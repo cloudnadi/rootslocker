@@ -1,0 +1,199 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+/**
+ * Minimum critical E2E (UI-driven, two roles):
+ * Register → Verify → Login → Address → Locker → Shopping request → Admin quotation →
+ * Approve → Payment → Purchase → Receive → Consolidation → Shipping quotation → Payment →
+ * Shipment → Tracking → Delivered.
+ */
+test.describe.configure({ mode: 'serial' });
+
+const email = `e2e-${Date.now()}@example.com`;
+const password = 'Str0ng!Passw0rd';
+let customer: Page;
+let admin: Page;
+let lockerId = '';
+
+async function adminLogin(browser: Browser) {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/dev-login/?realm=admin');
+  await page.getByRole('button', { name: /Super Admin/ }).click();
+  await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible();
+  return page;
+}
+
+test.beforeAll(async ({ browser }) => {
+  customer = await (await browser.newContext()).newPage();
+  admin = await adminLogin(browser);
+});
+
+test('customer registers, verifies email and completes onboarding', async () => {
+  await customer.goto('/register/');
+  await customer.getByLabel('Full name').fill('Priya E2E');
+  await customer.getByLabel('Email').fill(email);
+  await customer.getByLabel('Country you live in').selectOption('JP');
+  await customer.getByLabel('Password', { exact: true }).fill(password);
+  await customer.getByLabel('Confirm password').fill(password);
+  await customer.getByLabel(/I agree to the Terms/).check();
+  await customer.getByRole('button', { name: 'Create account' }).click();
+
+  await expect(customer.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+  await customer.getByLabel('Verification code').fill('123456');
+  await customer.getByRole('button', { name: 'Verify email' }).click();
+
+  await expect(customer.getByRole('heading', { name: 'Where should we ship your parcels?' })).toBeVisible();
+  await customer.getByLabel('Recipient name').fill('Priya E2E');
+  await customer.getByLabel('Postal code').fill('150-0001');
+  await customer.getByLabel('Address line 1').fill('1-1-1 Jingumae');
+  await customer.getByLabel('City').fill('Shibuya-ku');
+  await customer.getByLabel('Prefecture').fill('Tokyo');
+  await customer.getByLabel('Phone').fill('+81 90 1234 5678');
+  await customer.getByRole('button', { name: 'Save' }).click();
+  await customer.getByRole('button', { name: 'Go to my dashboard' }).click();
+  await expect(customer.getByRole('heading', { name: /Namaste, Priya/ })).toBeVisible();
+});
+
+test('customer views locker address and ID', async () => {
+  await customer.getByRole('navigation', { name: 'Account' }).first().getByRole('link', { name: 'My Locker' }).click();
+  lockerId = (await customer.getByTestId('locker-id').textContent())!.trim();
+  expect(lockerId).toMatch(/^ROOTS-\d{6}$/);
+  await expect(customer.getByRole('button', { name: 'Copy Address' })).toBeVisible();
+  await expect(customer.getByRole('button', { name: 'Copy Locker ID' })).toBeVisible();
+});
+
+test('customer submits a personal shopping request', async () => {
+  await customer.goto('/account/shopping-requests/new/');
+  await customer.getByLabel('Product name').fill('Kanjivaram silk saree');
+  await customer.getByLabel('Product link').fill('https://example.com/saree');
+  await customer.getByLabel('Colour').fill('Maroon');
+  await customer.getByLabel('Maximum budget (INR)').fill('12000');
+  await customer.getByLabel('Notes', { exact: false }).first().fill('I want this saree from this website.');
+  await customer.getByRole('button', { name: 'Submit request' }).click();
+  await expect(customer.getByText(/Request SR-\w+ submitted/)).toBeVisible();
+});
+
+test('admin reviews the request and sends a quotation', async () => {
+  await admin.goto('/admin/shopping-requests/');
+  await admin.getByRole('link', { name: /^SR-/ }).first().click();
+  await expect(admin.getByRole('heading', { name: /Request SR-/ })).toBeVisible();
+  await admin.getByLabel('Move to').selectOption('REVIEWING');
+  await admin.getByRole('button', { name: 'Update status' }).click();
+  await expect(admin.getByText('Create quotation')).toBeVisible();
+  await admin.getByLabel('Product price (₹)').fill('11500');
+  await admin.getByLabel('India domestic shipping (₹)').fill('150');
+  await expect(admin.getByText('Total (INR)')).toBeVisible();
+  await admin.getByRole('button', { name: 'Create & send to customer' }).click();
+  await expect(admin.getByText('Quotation saved.')).toBeVisible();
+});
+
+test('customer approves the quotation with explicit confirmation', async () => {
+  await customer.goto('/account/quotations/');
+  await customer.getByRole('link', { name: /^Q-/ }).first().click();
+  await customer.getByRole('button', { name: 'Approve & Pay' }).click();
+  const confirm = customer.getByRole('button', { name: 'Confirm approval' });
+  await expect(confirm).toBeDisabled();
+  await customer.getByLabel(/I accept the Personal Shopping Terms/).check();
+  await confirm.click();
+  await expect(customer.getByRole('heading', { name: 'Payments' })).toBeVisible();
+  await expect(customer.getByText('Pending').first()).toBeVisible();
+});
+
+async function recordFirstPendingPayment() {
+  await admin.goto('/admin/payments/');
+  await admin.getByRole('button', { name: 'Record' }).first().click();
+  await admin.getByLabel('Provider / bank reference').fill('BANK-E2E');
+  await admin.getByRole('button', { name: 'Confirm' }).click();
+  await expect(admin.getByText('Recorded and audited.')).toBeVisible();
+}
+
+test('finance records payment; agent purchases; operations receives the package', async () => {
+  await recordFirstPendingPayment();
+
+  await admin.goto('/admin/shopping-requests/');
+  await admin.getByLabel('Status').selectOption('');
+  await admin.getByRole('link', { name: /^SR-/ }).first().click();
+  await admin.waitForURL(/shopping-requests\/view\/\?id=/);
+  const srId = new URL(admin.url()).searchParams.get('id')!;
+  await admin.getByLabel('Move to').selectOption('PURCHASE_IN_PROGRESS');
+  await admin.getByRole('button', { name: 'Update status' }).click();
+  await admin.getByLabel('Supplier', { exact: true }).fill('Sample Silks Chennai');
+  await admin.getByLabel('Unit price (₹)').fill('11500');
+  await admin.getByRole('button', { name: 'Record purchase' }).click();
+  await expect(admin.getByText(/Purchase.*Sample Silks Chennai/).or(admin.getByText(/Sample Silks Chennai · /)).first()).toBeVisible();
+  await admin.getByLabel('Move to').selectOption('PURCHASED');
+  await admin.getByRole('button', { name: 'Update status' }).click();
+
+  await admin.goto(`/admin/lockers/receive/?locker=${lockerId}`);
+  await admin.getByLabel('Personal shopper request ID').fill(srId);
+  await admin.getByLabel('Product description').fill('Kanjivaram silk saree');
+  await admin.getByLabel('Weight (grams)').fill('950');
+  await admin.getByLabel('Length (cm)').fill('35');
+  await admin.getByLabel('Width (cm)').fill('28');
+  await admin.getByLabel('Height (cm)').fill('6');
+  await admin.getByLabel('Condition').selectOption('GOOD');
+  await admin.getByRole('button', { name: 'Receive package' }).click();
+  await expect(admin.getByText('Package received. The customer has been notified.')).toBeVisible();
+});
+
+test('customer sees the item and requests consolidated shipping', async () => {
+  await customer.goto('/account/locker/');
+  await expect(customer.getByRole('link', { name: 'Kanjivaram silk saree' })).toBeVisible();
+  await customer.getByRole('checkbox', { name: /Kanjivaram silk saree/ }).check();
+  await customer.getByRole('button', { name: 'Request shipping' }).click();
+  await expect(customer.getByRole('heading', { name: 'Request consolidation & shipping' })).toBeVisible();
+  await expect(customer.getByText(/Shipping eligibility has not yet been verified/)).toBeVisible();
+  await customer.getByLabel('I understand the shipping warnings above').check();
+  await customer.getByRole('button', { name: 'Request Consolidation' }).click();
+  await expect(customer.getByText(/Shipping request SH-\w+ received/)).toBeVisible();
+});
+
+test('operations quotes the shipment; customer approves; payment recorded', async () => {
+  await admin.goto('/admin/shipments/');
+  await admin.getByRole('link', { name: /^SH-/ }).first().click();
+  await admin.getByLabel('Move to').selectOption('PREPARING');
+  await admin.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(admin.getByText('Create quotation')).toBeVisible();
+  await admin.getByLabel('International shipping (₹)').fill('2900');
+  await admin.getByLabel('Carrier').first().selectOption('DHL');
+  await admin.getByRole('button', { name: 'Create & send to customer' }).click();
+  await expect(admin.getByText('Quotation saved.')).toBeVisible();
+
+  await customer.goto('/account/shipments/');
+  await customer.getByRole('link', { name: /^SH-/ }).first().click();
+  await customer.getByRole('link', { name: 'Approve & Pay' }).click();
+  await customer.getByRole('button', { name: 'Approve & Pay' }).click();
+  await customer.getByLabel(/I accept the Personal Shopping Terms/).check();
+  await customer.getByRole('button', { name: 'Confirm approval' }).click();
+  await expect(customer.getByRole('heading', { name: 'Payments' })).toBeVisible();
+
+  await recordFirstPendingPayment();
+});
+
+test('operations packs, labels and ships; customer tracks to delivery', async () => {
+  await admin.goto('/admin/shipments/');
+  await admin.getByLabel('Status').selectOption('PAID');
+  await admin.getByRole('link', { name: /^SH-/ }).first().click();
+  await admin.getByLabel('Packed weight (g)').fill('1100');
+  await admin.getByLabel('Length (cm)').fill('36');
+  await admin.getByLabel('Width (cm)').fill('29');
+  await admin.getByLabel('Height (cm)').fill('8');
+  await admin.getByLabel('Tracking number').fill('JD014600003RU');
+  await admin.getByRole('button', { name: 'Save' }).click();
+  await expect(admin.getByText('Shipment updated.')).toBeVisible();
+
+  for (const status of ['PACKED', 'LABEL_CREATED', 'PICKED_UP', 'IN_TRANSIT', 'CUSTOMS', 'OUT_FOR_DELIVERY', 'DELIVERED']) {
+    await admin.getByLabel('Move to').selectOption(status);
+    await admin.getByRole('button', { name: 'Update', exact: true }).click();
+    await expect(admin.getByText('Shipment updated.')).toBeVisible();
+  }
+
+  await customer.goto('/account/shipments/');
+  await customer.getByRole('link', { name: /^SH-/ }).first().click();
+  await expect(customer.getByText('Delivered — enjoy!')).toBeVisible();
+  await expect(customer.getByText('JD014600003RU')).toBeVisible();
+  const timeline = customer.getByRole('list').filter({ hasText: 'Shipping label created' });
+  await expect(timeline.getByText('Delivered')).toBeVisible();
+
+  await customer.goto('/account/notifications/');
+  await expect(customer.getByText('Delivered!')).toBeVisible();
+});

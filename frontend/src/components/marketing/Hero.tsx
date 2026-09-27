@@ -30,12 +30,12 @@ function FlowVisual({ countryName }: { countryName: string }) {
         {[
           { x: 70, y: 200, label: t('home.flowIndia') },
           { x: 240, y: 150, label: t('home.flowHub'), hub: true },
-          { x: 410, y: 110, label: countryName },
+          { x: 410, y: 110, label: countryName, above: true },
         ].map((p) => (
           <g key={p.label}>
             <circle cx={p.x} cy={p.y} r={p.hub ? 26 : 14} fill={p.hub ? '#CBA65A' : '#262626'} stroke="#CBA65A" strokeWidth="2" />
             {p.hub && <path d={`M${p.x - 7} ${p.y - 2}v-5a7 7 0 0 1 14 0v5M${p.x - 10} ${p.y - 2}h20v14h-20z`} fill="none" stroke="#1A1A1A" strokeWidth="2.5" strokeLinejoin="round" />}
-            <text x={p.x} y={p.y + (p.hub ? 50 : 36)} textAnchor="middle" fill="#F3ECDD" fontSize="15" fontWeight="700" fontFamily="Manrope Variable, sans-serif">
+            <text x={p.x} y={'above' in p ? p.y - 24 : p.y + (p.hub ? 50 : 36)} textAnchor="middle" fill="#F3ECDD" fontSize="15" fontWeight="700" fontFamily="Manrope Variable, sans-serif">
               {p.label}
             </text>
           </g>

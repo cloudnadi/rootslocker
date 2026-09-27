@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  SHIPMENT_TRANSITIONS,
-  assertTransition,
   checkRestrictions,
   convertTotal,
   formatMoney,
@@ -18,6 +16,7 @@ import { audit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { getActiveProfile } from './profile';
+import { transitionShipment } from './shipments';
 
 async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
   const provider = deps.payments.forCurrency(order.amount.currency);
@@ -195,8 +194,7 @@ export async function recordPayment(deps: Deps, id: string, input: unknown, acto
     await deps.repos.orders.save({ ...order, status: 'PAID' });
     if (order.subjectType === 'SHIPMENT' && order.subjectId) {
       const s = await deps.repos.shipments.getOrThrow(order.subjectId);
-      assertTransition('Shipment', SHIPMENT_TRANSITIONS, s.status, 'PAID');
-      await deps.repos.shipments.save({ ...s, status: 'PAID' });
+      await transitionShipment(deps, s, 'PAID', {}, 'Payment received — preparing your consolidated parcel');
     }
     await notify(
       deps,

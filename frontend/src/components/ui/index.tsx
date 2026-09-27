@@ -47,7 +47,10 @@ export function Loading({ label = t('common.loading') }: { label?: string }) {
 }
 
 export function Card({ children, className, as: Tag = 'section' }: { children: ReactNode; className?: string; as?: 'section' | 'div' | 'article' }) {
-  return <Tag className={cx('rounded-2xl border border-charcoal-900/10 bg-white p-5 shadow-card sm:p-6', className)}>{children}</Tag>;
+  // Only apply default surface/border colours when the caller does not override them.
+  const customBg = /(^|\s)bg-/.test(className ?? '');
+  const customBorder = /(^|\s)border-(gold|earth|charcoal|ivory)/.test(className ?? '');
+  return <Tag className={cx('rounded-2xl border p-5 shadow-card sm:p-6', !customBg && 'bg-white', !customBorder && 'border-charcoal-900/10', className)}>{children}</Tag>;
 }
 
 export function PageHeader({ title, intro, actions }: { title: string; intro?: string; actions?: ReactNode }) {

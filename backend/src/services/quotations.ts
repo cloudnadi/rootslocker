@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   CURRENCIES,
   QUOTATION_TRANSITIONS,
-  SHIPMENT_TRANSITIONS,
   SHOPPING_REQUEST_TRANSITIONS,
   assertTransition,
   calculateQuotation,
@@ -19,6 +18,7 @@ import { audit, buildAudit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { createOrderWithPayment } from './payments';
+import { transitionShipment } from './shipments';
 
 const amount = z.number().int().nonnegative().max(1e11);
 
@@ -137,8 +137,7 @@ export async function sendQuotation(deps: Deps, id: string, actor: AdminActor) {
     await deps.repos.shoppingRequests.save({ ...sr, status: 'CUSTOMER_APPROVAL_REQUIRED', activeQuotationId: q.id });
   } else {
     const s = await deps.repos.shipments.getOrThrow(q.subjectId);
-    if (s.status !== 'QUOTATION_PENDING') assertTransition('Shipment', SHIPMENT_TRANSITIONS, s.status, 'QUOTATION_PENDING');
-    await deps.repos.shipments.save({ ...s, status: 'QUOTATION_PENDING', activeQuotationId: q.id });
+    await transitionShipment(deps, s, 'QUOTATION_PENDING', { activeQuotationId: q.id }, 'Shipping quotation sent');
   }
   const saved = await deps.repos.quotations.save({ ...q, status: 'SENT' });
   await audit(deps, actor, 'quotation.sent', { type: 'QUOTATION', id, userId: q.userId }, q, saved);
@@ -209,8 +208,7 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
     await deps.repos.shoppingRequests.save({ ...sr, status: 'APPROVED', orderId: order.id });
   } else {
     const s = await deps.repos.shipments.getOrThrow(q.subjectId);
-    assertTransition('Shipment', SHIPMENT_TRANSITIONS, s.status, 'PAYMENT_PENDING');
-    await deps.repos.shipments.save({ ...s, status: 'PAYMENT_PENDING', orderId: order.id });
+    await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id }, 'Quotation approved — awaiting payment');
   }
   await deps.repos.audit.add(buildAudit(deps, actor, 'quotation.approved', { type: 'QUOTATION', id, userId }, q, saved));
   return { quotation: saved, order, payment };
@@ -226,7 +224,7 @@ export async function requestQuotationChanges(deps: Deps, userId: string, id: st
     await deps.repos.shoppingRequests.save({ ...sr, status: 'REVIEWING' });
   } else {
     const s = await deps.repos.shipments.getOrThrow(q.subjectId);
-    await deps.repos.shipments.save({ ...s, status: 'PREPARING' });
+    await transitionShipment(deps, s, 'PREPARING', {}, 'Customer requested changes to the quotation');
   }
   await audit(deps, actor, 'quotation.changes_requested', { type: 'QUOTATION', id, userId }, q, saved);
   return saved;

@@ -1,0 +1,37 @@
+import { createDeps } from '../container';
+import { MemoryStore } from '../data/memory-store';
+import type { AdminActor, Deps } from '../services/context';
+import { ensureProfile } from '../services/profile';
+import { encodeLocalDevToken } from '../auth/local-dev';
+import type { HttpEvent } from '../lib/http';
+import { OutboxEmailSender } from '../integrations/email';
+
+export function testDeps(now = '2026-09-01T09:00:00.000Z') {
+  let current = new Date(now);
+  const email = new OutboxEmailSender();
+  const deps = createDeps({ store: new MemoryStore(), email, clock: { now: () => new Date(current) } });
+  return {
+    deps,
+    email,
+    advance: (days: number) => { current = new Date(current.getTime() + days * 86_400_000); },
+  };
+}
+
+export const ADMIN: AdminActor = { type: 'ADMIN', id: 'admin-1', email: 'admin@test' };
+
+export async function customer(deps: Deps, id: string, country = 'JP', currency = 'JPY') {
+  return ensureProfile(deps, { userId: id, email: `${id}@example.com` }, { fullName: `Customer ${id}`, country, preferredCurrency: currency });
+}
+
+export function event(method: string, path: string, opts: { body?: unknown; claims?: Record<string, unknown>; query?: Record<string, string> } = {}): HttpEvent {
+  return {
+    rawPath: path,
+    headers: {
+      'content-type': 'application/json',
+      ...(opts.claims ? { authorization: `Bearer ${encodeLocalDevToken({ token_use: 'id', ...opts.claims })}` } : {}),
+    },
+    queryStringParameters: opts.query,
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    requestContext: { requestId: 'test', http: { method, path, sourceIp: '127.0.0.1' } },
+  };
+}

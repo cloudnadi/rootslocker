@@ -119,7 +119,7 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
   return { shipment };
 }
 
-async function addTrackingEvent(
+export async function addTrackingEvent(
   deps: Deps,
   shipment: Shipment,
   status: ShipmentStatus,
@@ -140,6 +140,19 @@ async function addTrackingEvent(
   };
   await deps.repos.shipments.events.add(shipment.id, ev);
   return ev;
+}
+
+/**
+ * Changes a shipment's status from other workflows (quotation sent/approved, payment recorded)
+ * and records the matching tracking event so the customer timeline stays complete.
+ */
+export async function transitionShipment(deps: Deps, shipment: Shipment, status: ShipmentStatus, changes: Partial<Shipment> = {}, description?: string) {
+  if (shipment.status !== status) assertTransition('Shipment', SHIPMENT_TRANSITIONS, shipment.status, status);
+  const saved = await deps.repos.shipments.save({ ...shipment, ...changes, status });
+  if (shipment.status !== status) {
+    await addTrackingEvent(deps, saved, status, description ?? `Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`, 'SYSTEM');
+  }
+  return saved;
 }
 
 /** Builds the customer-facing milestone timeline from stored tracking events. */

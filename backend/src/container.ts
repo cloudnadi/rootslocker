@@ -1,0 +1,61 @@
+import { createHmac } from 'node:crypto';
+import { createRepositories } from './data/repositories';
+import { DynamoStore } from './data/dynamo-store';
+import { MemoryStore } from './data/memory-store';
+import type { Store } from './data/store';
+import { CarrierRegistry } from './integrations/carriers';
+import { OutboxEmailSender, SesEmailSender, type EmailSender } from './integrations/email';
+import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
+import { LocalFileStorage, S3FileStorage, type FileStorage } from './integrations/storage';
+import { systemClock, type Clock } from './lib/clock';
+import type { Deps } from './services/context';
+
+function required(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Missing required environment variable ${name}`);
+  return v;
+}
+
+export function localSigner(secret: string) {
+  return (key: string, exp: number) => createHmac('sha256', secret).update(`${key}:${exp}`).digest('base64url');
+}
+
+/**
+ * Wires dependencies from environment variables. In AWS every value comes from Terraform
+ * (secrets via Secrets Manager/SSM, never in code). When STAGE is `local` or `test`,
+ * in-memory/local adapters are used and clearly isolated.
+ */
+export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: Clock } = {}): Deps {
+  const stage = process.env.STAGE ?? 'local';
+  const isLocal = stage === 'local' || stage === 'test';
+  const store = overrides.store ?? (isLocal ? new MemoryStore() : new DynamoStore(required('TABLE_NAME')));
+
+  let storage: FileStorage;
+  let email: EmailSender;
+  if (isLocal) {
+    const base = process.env.LOCAL_API_URL ?? 'http://localhost:4000';
+    storage = new LocalFileStorage(base, localSigner(process.env.LOCAL_SIGNING_SECRET ?? 'local-dev-only'));
+    email = new OutboxEmailSender();
+  } else {
+    storage = new S3FileStorage(required('UPLOADS_BUCKET'));
+    email = new SesEmailSender(required('EMAIL_FROM'), process.env.SES_CONFIGURATION_SET);
+  }
+
+  return {
+    repos: createRepositories(store),
+    storage: overrides.storage ?? storage,
+    email: overrides.email ?? email,
+    extraChannels: overrides.extraChannels ?? [],
+    payments: overrides.payments ?? new PaymentProviderRegistry([new ManualPaymentProvider()], process.env.PAYMENT_PROVIDER ?? 'MANUAL'),
+    carriers: overrides.carriers ?? new CarrierRegistry(),
+    clock: overrides.clock ?? systemClock,
+    settings: overrides.settings ?? { stage, appUrl: process.env.APP_URL ?? 'http://localhost:3000' },
+  };
+}
+
+let cached: Deps | undefined;
+/** Reused across warm Lambda invocations. */
+export function getDeps(): Deps {
+  cached ??= createDeps();
+  return cached;
+}

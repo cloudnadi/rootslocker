@@ -1,0 +1,41 @@
+import type { AdminAuth, AuthContext } from '../auth/context';
+import type { Repositories } from '../data/repositories';
+import type { CarrierRegistry } from '../integrations/carriers';
+import type { EmailSender } from '../integrations/email';
+import type { PaymentProviderRegistry } from '../integrations/payments';
+import type { FileStorage } from '../integrations/storage';
+import type { Clock } from '../lib/clock';
+import type { NotificationChannelSender } from './notifications';
+
+export interface Deps {
+  repos: Repositories;
+  storage: FileStorage;
+  email: EmailSender;
+  extraChannels: NotificationChannelSender[];
+  payments: PaymentProviderRegistry;
+  carriers: CarrierRegistry;
+  clock: Clock;
+  settings: {
+    stage: string;
+    appUrl: string;
+  };
+}
+
+/** Who is performing an action — recorded in audit logs. */
+export interface Actor {
+  type: 'ADMIN' | 'CUSTOMER' | 'SYSTEM';
+  id: string;
+  email?: string;
+  ip?: string;
+}
+
+export const SYSTEM_ACTOR: Actor = { type: 'SYSTEM', id: 'system' };
+
+export function actorFrom(auth: AuthContext, ip?: string): Actor {
+  if (auth.kind === 'admin') return { type: 'ADMIN', id: auth.userId, email: auth.email, ip };
+  if (auth.kind === 'customer') return { type: 'CUSTOMER', id: auth.userId, ip };
+  return { type: 'SYSTEM', id: 'anonymous', ip };
+}
+
+export type AdminActor = Actor & { type: 'ADMIN' };
+export const adminActor = (auth: AdminAuth, ip?: string) => actorFrom(auth, ip) as AdminActor;

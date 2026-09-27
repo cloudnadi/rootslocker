@@ -1,0 +1,14 @@
+import { ProductGrid } from '@/components/marketing/ProductGrid';
+import { SimplePage } from '@/components/marketing/Sections';
+import { t } from '@/i18n';
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({ title: t('festival.diwaliTitle'), description: t('festival.diwaliIntro'), path: '/diwali/' });
+
+export default function Page() {
+  return (
+    <SimplePage title={t('festival.diwaliTitle')} intro={t('festival.diwaliIntro')}>
+      <ProductGrid collection="diwali" />
+    </SimplePage>
+  );
+}

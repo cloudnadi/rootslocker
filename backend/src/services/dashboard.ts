@@ -1,0 +1,106 @@
+import type { Deps } from './context';
+import { getCustomerLocker } from './locker';
+
+const count = <T extends { status: string }>(items: T[], statuses: string[]) => items.filter((i) => statuses.includes(i.status)).length;
+
+export async function customerDashboard(deps: Deps, userId: string) {
+  const [locker, requests, shipments, payments, notifications, quotations] = await Promise.all([
+    getCustomerLocker(deps, userId),
+    deps.repos.shoppingRequests.listAllByOwner(userId),
+    deps.repos.shipments.listAllByOwner(userId),
+    deps.repos.payments.listAllByOwner(userId),
+    deps.repos.notifications.listByOwner(userId, { limit: 5 }),
+    deps.repos.quotations.listAllByOwner(userId),
+  ]);
+  return {
+    locker: { lockerId: locker.locker.lockerId, status: locker.locker.status, ...locker.summary },
+    shoppingRequests: {
+      pending: count(requests, ['SUBMITTED', 'REVIEWING', 'PRICE_VERIFICATION', 'CUSTOMER_APPROVAL_REQUIRED', 'APPROVED']),
+      inProgress: count(requests, ['PURCHASE_IN_PROGRESS']),
+      purchased: count(requests, ['PURCHASED', 'RECEIVED']),
+      completed: count(requests, ['COMPLETED']),
+    },
+    shipments: {
+      preparing: count(shipments, ['CONSOLIDATION_REQUESTED', 'PREPARING', 'PAID', 'PACKED', 'LABEL_CREATED']),
+      quotationPending: count(shipments, ['QUOTATION_PENDING']),
+      paymentPending: count(shipments, ['PAYMENT_PENDING']),
+      shipped: count(shipments, ['PICKED_UP', 'IN_TRANSIT', 'CUSTOMS', 'OUT_FOR_DELIVERY', 'EXCEPTION']),
+      delivered: count(shipments, ['DELIVERED']),
+    },
+    payments: {
+      pending: count(payments, ['PENDING', 'AUTHORIZED']),
+      paid: count(payments, ['PAID']),
+      failed: count(payments, ['FAILED']),
+      refunded: count(payments, ['REFUNDED', 'PARTIALLY_REFUNDED']),
+    },
+    actionRequired: {
+      quotationsToReview: quotations.filter((q) => q.status === 'SENT').map((q) => ({ id: q.id, quotationNumber: q.quotationNumber, subjectType: q.subjectType })),
+      paymentsDue: payments.filter((p) => p.status === 'PENDING').map((p) => ({ id: p.id, paymentId: p.paymentId, amount: p.amount })),
+    },
+    notifications: notifications.items,
+  };
+}
+
+export async function adminDashboard(deps: Deps, range: { from?: string; to?: string }) {
+  const now = deps.clock.now();
+  const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+  const today = { from: startOfDay };
+  const r = deps.repos;
+  const period = { from: range.from, to: range.to };
+
+  const [
+    newCustomers, newRequests, packagesReceivedToday, awaitingInspection, stored, consolidationRequests,
+    pendingQuotations, pendingPayments, shipmentsToday, openTickets, activeLockers, customersInPeriod,
+  ] = await Promise.all([
+    r.users.countAll(today),
+    r.shoppingRequests.countByStatus('SUBMITTED'),
+    r.items.listAll({ ...today, limit: 1000 }).then((p) => p.items.filter((i) => i.receivedAt && i.receivedAt >= startOfDay).length),
+    r.items.countByStatus('INSPECTION_PENDING'),
+    r.items.countByStatus('STORED'),
+    r.shipments.countByStatus('CONSOLIDATION_REQUESTED'),
+    r.quotations.countByStatus('SENT'),
+    r.payments.countByStatus('PENDING'),
+    r.shipments.listAll({ limit: 1000 }).then((p) => p.items.filter((s) => s.updatedAt >= startOfDay && ['PICKED_UP', 'LABEL_CREATED'].includes(s.status)).length),
+    Promise.all(['OPEN', 'ASSIGNED', 'IN_PROGRESS'].map((s) => r.tickets.countByStatus(s))).then((x) => x.reduce((a, b) => a + b, 0)),
+    r.lockers.countByStatus('ACTIVE'),
+    r.users.countAll(period),
+  ]);
+
+  // Revenue (INR base amounts of paid orders in the period).
+  const paidOrders = [
+    ...(await r.orders.listByStatus('PAID', { ...period, limit: 1000 })).items,
+    ...(await r.orders.listByStatus('FULFILLING', { ...period, limit: 1000 })).items,
+    ...(await r.orders.listByStatus('COMPLETED', { ...period, limit: 1000 })).items,
+  ];
+  const quotationIds = paidOrders.map((o) => o.quotationId).filter(Boolean) as string[];
+  const quotations = await Promise.all(quotationIds.map((id) => r.quotations.get(id)));
+  const lineSum = (codes: string[]) =>
+    quotations.reduce((s, q) => s + (q?.lines.filter((l) => codes.includes(l.code)).reduce((a, l) => a + l.amount, 0) ?? 0), 0);
+  const shipmentsInPeriod = await r.shipments.countAll(period);
+
+  return {
+    today: {
+      newCustomers,
+      newShoppingRequests: newRequests,
+      packagesReceived: packagesReceivedToday,
+      packagesAwaitingInspection: awaitingInspection,
+      itemsInLockers: stored,
+      consolidationRequests,
+      pendingQuotations,
+      pendingPayments,
+      shipmentsToday,
+      openSupportTickets: openTickets,
+    },
+    metrics: {
+      range: period,
+      revenueInr: paidOrders.reduce((s, o) => s + o.baseAmountInr, 0),
+      serviceFeesInr: lineSum(['SERVICE_FEE', 'HANDLING', 'PACKAGING', 'STORAGE']),
+      shippingRevenueInr: lineSum(['INTERNATIONAL_SHIPPING']),
+      productSalesInr: paidOrders.filter((o) => o.transactionType === 'STORE_ORDER').reduce((s, o) => s + o.baseAmountInr, 0),
+      activeLockers,
+      newCustomers: customersInPeriod,
+      shipmentVolume: shipmentsInPeriod,
+      paidOrders: paidOrders.length,
+    },
+  };
+}

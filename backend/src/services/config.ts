@@ -1,0 +1,110 @@
+import { z } from 'zod';
+import { CURRENCIES, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig } from '@rootslocker/shared';
+import { badRequest } from '../lib/errors';
+import { parse, text } from '../lib/validation';
+import { audit } from './audit';
+import type { AdminActor, Deps } from './context';
+
+const inr = z.number().int().nonnegative().max(1e10);
+
+const carrierSchema = z.object({
+  code: z.string().regex(/^[A-Z0-9_]{2,20}$/),
+  name: text(60).pipe(z.string().min(1)),
+  enabled: z.boolean(),
+  serviceLevels: z.array(z.object({ code: z.string().regex(/^[A-Z0-9_]{1,20}$/), name: text(60) })).min(1).max(10),
+  rateCard: z
+    .array(
+      z.object({
+        zone: text(40),
+        countries: z.array(z.string().length(2).toUpperCase()).min(1),
+        baseInr: inr,
+        perKgInr: inr,
+        estimatedDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }),
+      }),
+    )
+    .max(50),
+  volumetricDivisor: z.number().int().min(1000).max(10000),
+});
+
+export const configUpdateInput = z
+  .object({
+    expectedVersion: z.number().int().min(0),
+    personalShoppingFeePct: z.number().min(0).max(100),
+    minimumServiceFeeInr: inr,
+    handlingFeeInr: inr,
+    packagingFeeInr: inr,
+    repackFeeInr: inr,
+    freeStorageDays: z.number().int().min(0).max(365),
+    storageFeePerDayInr: inr,
+    storageReminderDaysBefore: z.number().int().min(0).max(60),
+    minimumShipmentValueInr: inr,
+    quotationValidityDays: z.number().int().min(1).max(60),
+    supportedCountries: z.array(z.string().length(2).toUpperCase()).min(1),
+    supportedCurrencies: z.array(z.enum(CURRENCIES)).min(1),
+    exchangeRates: z.record(z.enum(CURRENCIES), z.number().positive().max(100_000)),
+    carriers: z.array(carrierSchema).max(20),
+    countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
+    notificationTemplates: z.record(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
+    warehouse: z.object({
+      id: text(20),
+      name: text(120),
+      line1: text(200),
+      line2: text(200).optional(),
+      city: text(100),
+      state: text(100),
+      pin: z.string().regex(/^\d{6}$/),
+      country: text(60),
+      phone: text(30),
+    }),
+  })
+  .partial()
+  .required({ expectedVersion: true });
+
+export async function getConfig(deps: Deps) {
+  const config = await deps.repos.config.get();
+  return {
+    ...config,
+    warnings: [
+      ...(config.warehouse.line1 === 'ADDRESS TO BE CONFIGURED' ? ['WAREHOUSE_ADDRESS_NOT_CONFIGURED'] : []),
+      ...(config.carriers.every((c) => !c.rateCard.length) ? ['NO_CARRIER_RATE_CARDS'] : []),
+      ...(Object.keys(config.exchangeRates).length ? [] : ['NO_EXCHANGE_RATES']),
+    ],
+  };
+}
+
+/** Configuration changes are versioned (optimistic lock) and fully audited. */
+export async function updateConfig(deps: Deps, input: unknown, actor: AdminActor) {
+  const data = parse(configUpdateInput, input);
+  const current = await deps.repos.config.get();
+  if (current.version !== data.expectedVersion) throw badRequest('Configuration was changed by someone else. Reload and retry.');
+  if (data.supportedCountries?.some((c) => !getCountry(c))) throw badRequest('Unknown country in supported countries');
+  const { expectedVersion: _v, ...changes } = data;
+  const next: PlatformConfig = {
+    ...current,
+    ...(changes as Partial<PlatformConfig>),
+    version: current.version + 1,
+    updatedAt: deps.clock.now().toISOString(),
+    updatedBy: actor.id,
+  };
+  await deps.repos.config.save(next, current.version);
+  await audit(deps, actor, 'config.updated', { type: 'CONFIG', id: 'CURRENT' }, current, next);
+  return next;
+}
+
+/** Public subset for the website (no templates or internal settings). */
+export async function getPublicConfig(deps: Deps) {
+  const c = await deps.repos.config.get();
+  return {
+    personalShoppingFeePct: c.personalShoppingFeePct,
+    minimumServiceFeeInr: c.minimumServiceFeeInr,
+    handlingFeeInr: c.handlingFeeInr,
+    packagingFeeInr: c.packagingFeeInr,
+    repackFeeInr: c.repackFeeInr,
+    freeStorageDays: c.freeStorageDays,
+    storageFeePerDayInr: c.storageFeePerDayInr,
+    supportedCountries: c.supportedCountries,
+    supportedCurrencies: c.supportedCurrencies,
+    exchangeRates: c.exchangeRates,
+    carriers: c.carriers.filter((x) => x.enabled).map((x) => ({ code: x.code, name: x.name, rateCard: x.rateCard, volumetricDivisor: x.volumetricDivisor, serviceLevels: x.serviceLevels, enabled: true })),
+  };
+}

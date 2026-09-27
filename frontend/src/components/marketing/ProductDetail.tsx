@@ -1,0 +1,99 @@
+'use client';
+
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { JsonLd } from '@/components/JsonLd';
+import { Badge, Button, DefinitionList, ErrorState, Loading } from '@/components/ui';
+import { RestrictionNotice } from '@/components/ui/workflow';
+import { t } from '@/i18n';
+import { api, useApi } from '@/lib/api';
+import { useCart } from '@/lib/cart';
+import { useCountry } from '@/lib/country';
+import { env } from '@/lib/env';
+import { inr, weight } from '@/lib/format';
+import type { PublicProduct } from './ProductGrid';
+
+interface Option { carrierName: string; amountInr: number }
+
+export function ProductDetail() {
+  const slug = useSearchParams().get('slug') ?? '';
+  const { country, info } = useCountry();
+  const { data: p, error, loading, reload } = useApi<PublicProduct>(slug ? `/public/products/${encodeURIComponent(slug)}?country=${country}` : null, 'public');
+  const cart = useCart();
+  const [added, setAdded] = useState(false);
+  const [shipping, setShipping] = useState<Option | null | undefined>();
+
+  useEffect(() => {
+    if (!p?.weightGrams) return;
+    api<{ options: Option[] }>('/public/shipping-estimate', { realm: 'public', body: { weightGrams: p.weightGrams, country } })
+      .then((r) => setShipping(r.options[0] ?? null))
+      .catch(() => setShipping(null));
+  }, [p?.weightGrams, country]);
+
+  useDocumentTitle(p?.name);
+
+  if (loading) return <Loading />;
+  if (error || !p) return <ErrorState error={error ?? { message: t('common.notFound') }} onRetry={reload} />;
+
+  const canBuy = p.availability !== 'OUT_OF_STOCK' && p.restrictions.canProceed;
+  return (
+    <article className="grid gap-10 lg:grid-cols-2">
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: p.name,
+          description: p.description,
+          image: p.images,
+          countryOfOrigin: p.origin,
+          offers: { '@type': 'Offer', priceCurrency: 'INR', price: (p.priceInr / 100).toFixed(2), availability: p.availability === 'OUT_OF_STOCK' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `${env.siteUrl}/shop/item/?slug=${p.slug}` },
+        }}
+      />
+      <div className="flex aspect-square items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-ivory-200 to-gold-100">
+        {p.images[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={p.images[0]} alt={p.name} className="h-full w-full object-cover" />
+        ) : (
+          <span className="font-serif text-6xl text-gold-700" aria-hidden="true">{p.name.slice(0, 1)}</span>
+        )}
+      </div>
+      <div>
+        <Link href="/shop/" className="text-sm font-semibold text-gold-700">← {t('shop.title')}</Link>
+        <h1 className="mt-3 font-serif text-3xl font-semibold sm:text-4xl">{p.name}</h1>
+        <p className="mt-4 text-2xl font-bold">{inr(p.priceInr)}</p>
+        <div className="mt-3"><Badge tone={p.availability === 'OUT_OF_STOCK' ? 'red' : 'green'}>{t(`shop.availabilityValue.${p.availability}`)}</Badge></div>
+        <p className="mt-6 whitespace-pre-line text-charcoal-700">{p.description}</p>
+        <div className="mt-6">
+          <DefinitionList
+            rows={[
+              [t('shop.origin'), p.origin],
+              [t('shop.weight'), weight(p.weightGrams)],
+              [t('shop.ingredients'), p.ingredients],
+              [`${t('shop.estimatedShipping')} (${info.name})`, shipping === undefined ? '…' : shipping ? `${inr(shipping.amountInr)} · ${shipping.carrierName}` : t('shipments.noEstimate')],
+            ]}
+          />
+        </div>
+        <div className="mt-6"><RestrictionNotice restrictions={p.restrictions} /></div>
+        <p className="mt-4 text-sm text-charcoal-600">{t('shop.storeNote')}</p>
+        <Button
+          className="mt-6 px-8 py-3"
+          disabled={!canBuy}
+          onClick={() => {
+            cart.add({ productId: p.id, slug: p.slug, name: p.name, priceInr: p.priceInr });
+            setAdded(true);
+          }}
+        >
+          {added ? t('shop.added') : t('shop.addToCart')}
+        </Button>
+        {added && <Link href="/shop/cart/" className="ml-4 font-semibold text-gold-700 underline">{t('shop.cart')} ({cart.count})</Link>}
+      </div>
+    </article>
+  );
+}
+
+function useDocumentTitle(title?: string) {
+  useEffect(() => {
+    if (title) document.title = `${title} | ROOTSLOCKER`;
+  }, [title]);
+}

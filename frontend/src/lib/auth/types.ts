@@ -1,0 +1,39 @@
+export type Realm = 'customer' | 'admin';
+
+export interface Session {
+  realm: Realm;
+  sub: string;
+  email: string;
+  name?: string;
+  groups: string[];
+  idToken: string;
+  expiresAt: number;
+}
+
+export type SignInResult =
+  | { status: 'SIGNED_IN'; session: Session }
+  | { status: 'MFA_REQUIRED'; kind: 'TOTP' | 'SMS' }
+  | { status: 'NEW_PASSWORD_REQUIRED' }
+  | { status: 'NOT_CONFIRMED' };
+
+export interface SignUpParams {
+  email: string;
+  password: string;
+  fullName: string;
+  country: string;
+  currency: string;
+}
+
+/** Same contract for Cognito and the isolated local-dev implementation. */
+export interface AuthClient {
+  signUp(p: SignUpParams): Promise<void>;
+  confirmSignUp(email: string, code: string): Promise<void>;
+  resendCode(email: string): Promise<void>;
+  signIn(email: string, password: string): Promise<SignInResult>;
+  submitMfa(code: string): Promise<SignInResult>;
+  completeNewPassword(password: string): Promise<SignInResult>;
+  forgotPassword(email: string): Promise<void>;
+  confirmForgotPassword(email: string, code: string, newPassword: string): Promise<void>;
+  currentSession(): Promise<Session | null>;
+  signOut(): Promise<void>;
+}

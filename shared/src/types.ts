@@ -1,0 +1,387 @@
+import type { CurrencyCode, Money } from './currency';
+import type {
+  AddressType,
+  ItemCondition,
+  LockerItemSource,
+  LockerItemStatus,
+  LockerStatus,
+  NotificationChannel,
+  NotificationEvent,
+  OrderStatus,
+  PaymentStatus,
+  PhotoKind,
+  ProductStatus,
+  QuotationStatus,
+  QuotationSubject,
+  RefundStatus,
+  RestrictionFlag,
+  ShipmentStatus,
+  ShippingEligibility,
+  ShoppingRequestStatus,
+  TicketCategory,
+  TicketStatus,
+  TrackingMilestone,
+  TransactionType,
+  UserStatus,
+} from './statuses';
+
+/** Fields common to every persisted entity. */
+export interface BaseEntity {
+  id: string;
+  createdAt: string; // ISO-8601 UTC
+  updatedAt: string;
+  /** Optimistic-locking version, incremented on every write. */
+  version: number;
+}
+
+export interface NotificationPreferences {
+  email: boolean;
+  inApp: boolean;
+  sms: boolean;
+  whatsapp: boolean;
+  marketing: boolean;
+}
+
+export interface UserProfile extends BaseEntity {
+  /** Cognito `sub`. `id` === `userId`. */
+  userId: string;
+  email: string;
+  fullName: string;
+  phone?: string;
+  country: string;
+  preferredCurrency: CurrencyCode;
+  preferredLanguage: string;
+  lockerId?: string;
+  status: UserStatus;
+  notificationPreferences: NotificationPreferences;
+  onboardingCompleted: boolean;
+}
+
+export interface Address extends BaseEntity {
+  userId: string;
+  type: AddressType;
+  label?: string;
+  name: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  region: string;
+  postalCode: string;
+  country: string;
+  phone: string;
+  isDefault: boolean;
+}
+
+export interface Locker extends BaseEntity {
+  /** Human-friendly locker reference, e.g. ROOTS-001234. Same as `id`. */
+  lockerId: string;
+  userId: string;
+  status: LockerStatus;
+  warehouseId: string;
+}
+
+export interface Dimensions {
+  lengthCm: number;
+  widthCm: number;
+  heightCm: number;
+}
+
+export interface ItemPhoto {
+  id: string;
+  kind: PhotoKind;
+  /** Private S3 object key. Never a public URL. */
+  s3Key: string;
+  uploadedAt: string;
+  uploadedBy: string;
+}
+
+export interface LockerItem extends BaseEntity {
+  lockerId: string;
+  userId: string;
+  source: LockerItemSource;
+  status: LockerItemStatus;
+  productName: string;
+  seller?: string;
+  orderReference?: string;
+  trackingNumber?: string;
+  expectedDeliveryDate?: string;
+  expectedPackageCount?: number;
+  declaredValue?: Money;
+  receivedAt?: string;
+  weightGrams?: number;
+  dimensions?: Dimensions;
+  condition?: ItemCondition;
+  storageLocation?: string;
+  storageDeadline?: string;
+  photos: ItemPhoto[];
+  restrictionFlags: RestrictionFlag[];
+  shippingEligibility: ShippingEligibility;
+  customerActionRequired?: string;
+  shoppingRequestId?: string;
+  shipmentId?: string;
+  notes?: string;
+}
+
+export interface ShoppingRequestItem {
+  id: string;
+  productName: string;
+  productUrl?: string;
+  preferredStore?: string;
+  quantity: number;
+  size?: string;
+  color?: string;
+  brand?: string;
+  maxBudget?: Money;
+  originRequirement?: string;
+  notes?: string;
+  referenceImageKeys: string[];
+  /** Filled by the shopping agent after purchase. */
+  purchase?: {
+    supplier: string;
+    supplierOrderRef?: string;
+    unitPrice: Money;
+    purchasedAt: string;
+  };
+}
+
+export interface ShoppingRequest extends BaseEntity {
+  requestNumber: string;
+  userId: string;
+  lockerId?: string;
+  status: ShoppingRequestStatus;
+  items: ShoppingRequestItem[];
+  customerNotes?: string;
+  assignedAgentId?: string;
+  activeQuotationId?: string;
+  orderId?: string;
+  cancelledReason?: string;
+}
+
+export type QuotationLineCode =
+  | 'PRODUCT'
+  | 'SERVICE_FEE'
+  | 'DOMESTIC_SHIPPING'
+  | 'HANDLING'
+  | 'PACKAGING'
+  | 'STORAGE'
+  | 'INTERNATIONAL_SHIPPING'
+  | 'TAX'
+  | 'OTHER'
+  | 'DISCOUNT';
+
+export interface QuotationLine {
+  code: QuotationLineCode;
+  label: string;
+  /** Amount in the quotation's base currency (INR) minor units. */
+  amount: number;
+  estimated?: boolean;
+}
+
+export interface Quotation extends BaseEntity {
+  quotationNumber: string;
+  userId: string;
+  subjectType: QuotationSubject;
+  subjectId: string;
+  status: QuotationStatus;
+  baseCurrency: 'INR';
+  lines: QuotationLine[];
+  totalBase: number;
+  /** Customer-facing currency, locked at the time the quotation was sent. */
+  displayCurrency: CurrencyCode;
+  /** INR per 1 unit of displayCurrency, snapshot used for this quotation. */
+  exchangeRate: number;
+  totalDisplay: number;
+  validUntil?: string;
+  notesToCustomer?: string;
+  changeRequest?: string;
+  approvedAt?: string;
+  createdBy: string;
+}
+
+export interface Order extends BaseEntity {
+  orderNumber: string;
+  userId: string;
+  transactionType: TransactionType;
+  status: OrderStatus;
+  quotationId?: string;
+  subjectType?: QuotationSubject;
+  subjectId?: string;
+  /** Currency and amount charged — locked at checkout, never silently changed. */
+  amount: Money;
+  baseAmountInr: number;
+  exchangeRate: number;
+  items?: OrderItem[];
+}
+
+export interface OrderItem {
+  productId?: string;
+  description: string;
+  quantity: number;
+  unitPriceInr: number;
+}
+
+export interface PaymentNextAction {
+  type: 'REDIRECT' | 'INSTRUCTIONS' | 'NONE';
+  url?: string;
+  instructionsKey?: string;
+}
+
+export interface Payment extends BaseEntity {
+  paymentId: string;
+  userId: string;
+  orderId: string;
+  amount: Money;
+  status: PaymentStatus;
+  provider: string;
+  providerReference?: string;
+  nextAction?: PaymentNextAction;
+  refundedAmount: number;
+  failureReason?: string;
+  paidAt?: string;
+}
+
+export interface Refund extends BaseEntity {
+  paymentId: string;
+  userId: string;
+  amount: Money;
+  reason: string;
+  status: RefundStatus;
+  processedBy: string;
+}
+
+export interface Shipment extends BaseEntity {
+  shipmentNumber: string;
+  userId: string;
+  lockerId: string;
+  status: ShipmentStatus;
+  itemIds: string[];
+  destinationAddress: Omit<Address, keyof BaseEntity | 'userId' | 'isDefault' | 'type'>;
+  customerNotes?: string;
+  repackRequested: boolean;
+  totalWeightGrams: number;
+  packedWeightGrams?: number;
+  packedDimensions?: Dimensions;
+  estimate?: { amountInr: number; carrierCode?: string; note?: string };
+  carrierCode?: string;
+  serviceLevel?: string;
+  estimatedDeliveryDays?: { min: number; max: number };
+  trackingNumber?: string;
+  activeQuotationId?: string;
+  orderId?: string;
+  restrictionWarnings: RestrictionFlag[];
+}
+
+export interface TrackingEvent {
+  id: string;
+  shipmentId: string;
+  milestone?: TrackingMilestone;
+  status: ShipmentStatus;
+  description: string;
+  location?: string;
+  occurredAt: string;
+  source: 'ADMIN' | 'CARRIER' | 'SYSTEM';
+}
+
+export interface AppNotification extends BaseEntity {
+  userId: string;
+  event: NotificationEvent;
+  title: string;
+  body: string;
+  link?: string;
+  channels: NotificationChannel[];
+  readAt?: string;
+}
+
+export interface SupportTicket extends BaseEntity {
+  ticketNumber: string;
+  userId?: string;
+  guestEmail?: string;
+  guestName?: string;
+  category: TicketCategory;
+  subject: string;
+  status: TicketStatus;
+  assignedTo?: string;
+  relatedEntity?: { type: string; id: string };
+  lastMessageAt: string;
+}
+
+export interface SupportMessage {
+  id: string;
+  ticketId: string;
+  authorType: 'CUSTOMER' | 'ADMIN' | 'SYSTEM';
+  authorId?: string;
+  authorName?: string;
+  body: string;
+  /** Internal notes are NEVER returned by customer APIs. */
+  internal: boolean;
+  createdAt: string;
+}
+
+export interface Product extends BaseEntity {
+  slug: string;
+  name: string;
+  description: string;
+  categorySlugs: string[];
+  collectionSlugs: string[];
+  brand?: string;
+  supplier?: string;
+  origin?: string;
+  ingredients?: string;
+  weightGrams?: number;
+  priceInr: number;
+  stock: number;
+  status: ProductStatus;
+  imageKeys: string[];
+  restrictionFlags: RestrictionFlag[];
+  shippingEligibility: ShippingEligibility;
+  /** ISO country codes where the product may be shipped. Empty = none verified. */
+  allowedCountries: string[];
+}
+
+export interface Category extends BaseEntity {
+  slug: string;
+  name: string;
+  description?: string;
+  kind: 'CATEGORY' | 'COLLECTION';
+  sortOrder: number;
+}
+
+export interface ContentPage extends BaseEntity {
+  slug: string;
+  kind: 'LEGAL' | 'PAGE' | 'FAQ' | 'BANNER' | 'ARTICLE';
+  title: string;
+  /** Restricted markdown (headings, paragraphs, lists, bold, links). Rendered safely. */
+  body: string;
+  published: boolean;
+  locale: string;
+  updatedBy: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorId: string;
+  actorType: 'ADMIN' | 'CUSTOMER' | 'SYSTEM';
+  actorEmail?: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  subjectUserId?: string;
+  previousValue?: unknown;
+  newValue?: unknown;
+  ipAddress?: string;
+  timestamp: string;
+}
+
+export interface CustomerNote {
+  id: string;
+  userId: string;
+  authorId: string;
+  authorEmail?: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  nextCursor?: string;
+}

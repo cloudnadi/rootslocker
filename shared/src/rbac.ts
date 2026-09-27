@@ -1,0 +1,104 @@
+/**
+ * Role-based access control for the admin portal. Roles map 1:1 to Cognito groups in the
+ * ADMIN user pool. Authorization is enforced by the admin API, never only in the UI.
+ */
+export const ADMIN_ROLES = [
+  'SUPER_ADMIN',
+  'OPERATIONS',
+  'SHOPPING_AGENT',
+  'FINANCE',
+  'CONTENT_MANAGER',
+  'SUPPORT',
+] as const;
+export type AdminRole = (typeof ADMIN_ROLES)[number];
+
+export const PERMISSIONS = [
+  'dashboard:read',
+  'customers:read',
+  'customers:write',
+  'lockers:read',
+  'lockers:write',
+  'shopping:read',
+  'shopping:write',
+  'quotations:write',
+  'shipments:read',
+  'shipments:write',
+  'payments:read',
+  'payments:write',
+  'refunds:write',
+  'catalog:write',
+  'content:write',
+  'support:read',
+  'support:write',
+  'config:read',
+  'config:write',
+  'audit:read',
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+const ALL = [...PERMISSIONS];
+
+export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
+  SUPER_ADMIN: ALL,
+  OPERATIONS: [
+    'dashboard:read',
+    'customers:read',
+    'lockers:read',
+    'lockers:write',
+    'shipments:read',
+    'shipments:write',
+    'quotations:write',
+    'shopping:read',
+    'support:read',
+    'config:read',
+  ],
+  SHOPPING_AGENT: [
+    'dashboard:read',
+    'customers:read',
+    'lockers:read',
+    'shopping:read',
+    'shopping:write',
+    'quotations:write',
+    'support:read',
+    'config:read',
+  ],
+  FINANCE: [
+    'dashboard:read',
+    'customers:read',
+    'payments:read',
+    'payments:write',
+    'refunds:write',
+    'shipments:read',
+    'shopping:read',
+    'config:read',
+    'audit:read',
+  ],
+  CONTENT_MANAGER: ['dashboard:read', 'catalog:write', 'content:write', 'config:read'],
+  SUPPORT: [
+    'dashboard:read',
+    'customers:read',
+    'lockers:read',
+    'shopping:read',
+    'shipments:read',
+    'payments:read',
+    'support:read',
+    'support:write',
+  ],
+};
+
+export function isAdminRole(value: string): value is AdminRole {
+  return (ADMIN_ROLES as readonly string[]).includes(value);
+}
+
+export function permissionsForRoles(roles: readonly string[]): Set<Permission> {
+  const out = new Set<Permission>();
+  for (const role of roles) {
+    if (!isAdminRole(role)) continue;
+    ROLE_PERMISSIONS[role].forEach((p) => out.add(p));
+  }
+  return out;
+}
+
+export function hasPermission(roles: readonly string[], permission: Permission): boolean {
+  return permissionsForRoles(roles).has(permission);
+}

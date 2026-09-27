@@ -1,0 +1,157 @@
+'use client';
+
+import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, type Quotation, type UserProfile } from '@rootslocker/shared';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import type { ShipmentDetail } from '@/components/account/types';
+import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
+import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
+import { AdminLink, adminApi, errorText, useAdminApi } from '@/components/admin/common';
+import { Alert, Button, Card, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Textarea } from '@/components/ui';
+import { MilestoneTimeline, RestrictionNotice } from '@/components/ui/workflow';
+import { t } from '@/i18n';
+import { date, dims, inCurrency, inr, weight } from '@/lib/format';
+
+type Detail = ShipmentDetail & { customer?: UserProfile; quotations: Quotation[] };
+
+function ShipmentAdmin() {
+  const id = useSearchParams().get('id');
+  const { can } = useAdmin();
+  const { data: s, error, loading, reload } = useAdminApi<Detail>(id ? `/admin/shipments/${id}` : null);
+  const carriers = useAdminApi<{ code: string; name: string; enabled: boolean; serviceLevels: { code: string; name: string }[] }[]>('/admin/carriers');
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string }>();
+  if (loading) return <Loading />;
+  if (error || !s) return <ErrorState error={error} onRetry={reload} />;
+  const next = SHIPMENT_TRANSITIONS[s.status];
+  const d = s.destinationAddress;
+
+  async function update(body: Record<string, unknown>) {
+    try {
+      await adminApi(`/admin/shipments/${s!.id}`, { method: 'PATCH', body: { expectedVersion: s!.version, ...body } });
+      setMsg({ tone: 'success', text: 'Shipment updated.' });
+      void reload();
+    } catch (err) {
+      setMsg({ tone: 'error', text: errorText(err) });
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title={`Shipment ${s.shipmentNumber}`} intro={s.customer ? `${s.customer.fullName} · ${s.lockerId}` : s.lockerId} actions={<StatusBadge entity="shipment" status={s.status} />} />
+      {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          <Card>
+            <DefinitionList rows={[
+              ['Destination', `${d.name}, ${d.line1}${d.line2 ? `, ${d.line2}` : ''}, ${d.city} ${d.region} ${d.postalCode}, ${d.country} · ${d.phone}`],
+              ['Items weight', weight(s.totalWeightGrams)], ['Packed weight', weight(s.packedWeightGrams)], ['Packed dimensions', dims(s.packedDimensions)],
+              ['Repack requested', s.repackRequested ? 'Yes' : 'No'], ['Customer notes', s.customerNotes],
+              ['System estimate', s.estimate ? `${inr(s.estimate.amountInr)} (${s.estimate.carrierCode})` : 'No rate card'],
+              ['Carrier', s.carrierName], ['Tracking', s.trackingNumber],
+            ]} />
+            {s.restrictionWarnings.length > 0 && <div className="mt-4"><RestrictionNotice restrictions={{ flags: s.restrictionWarnings, blockingFlags: [], warningKeys: s.restrictionWarnings.map((f) => `restriction.warning.${f}`).filter((k) => t(k) !== k), canProceed: true }} /></div>}
+          </Card>
+          <Card>
+            <h2 className="mb-3 font-bold">Items</h2>
+            <ul className="divide-y divide-charcoal-900/5 text-sm">
+              {s.items.map((i) => <li key={i.id} className="flex justify-between py-2"><AdminLink href={`/admin/lockers/item/?id=${i.id}`}>{i.productName}</AdminLink><span>{weight(i.weightGrams)} · {t(`status.lockerItem.${i.status}`)}</span></li>)}
+            </ul>
+          </Card>
+          {can('quotations:write') && ['PREPARING', 'QUOTATION_PENDING'].includes(s.status) && (
+            <QuotationBuilder subjectType="SHIPMENT" subjectId={s.id} defaultCurrency={s.customer?.preferredCurrency ?? 'INR'} suggestedShippingInr={s.estimate?.amountInr} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
+          )}
+          {can('shipments:write') && (
+            <Card>
+              <h2 className="mb-4 font-bold">Packing & carrier</h2>
+              <form className="grid gap-4 md:grid-cols-3" key={s.version} onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                const n = (k: string) => (f.get(k) ? Number(f.get(k)) : undefined);
+                const l = n('length'), w = n('width'), h = n('height');
+                void update({
+                  packedWeightGrams: n('packedWeightGrams'),
+                  packedDimensions: l && w && h ? { lengthCm: l, widthCm: w, heightCm: h } : undefined,
+                  carrierCode: f.get('carrierCode') || undefined,
+                  serviceLevel: f.get('serviceLevel') || undefined,
+                  trackingNumber: f.get('trackingNumber') || undefined,
+                });
+              }}>
+                <Input name="packedWeightGrams" type="number" label="Packed weight (g)" defaultValue={s.packedWeightGrams} optional />
+                <Input name="length" type="number" step="0.1" label="Length (cm)" defaultValue={s.packedDimensions?.lengthCm} optional />
+                <Input name="width" type="number" step="0.1" label="Width (cm)" defaultValue={s.packedDimensions?.widthCm} optional />
+                <Input name="height" type="number" step="0.1" label="Height (cm)" defaultValue={s.packedDimensions?.heightCm} optional />
+                <Select name="carrierCode" label="Carrier" defaultValue={s.carrierCode ?? ''}>
+                  <option value="">—</option>
+                  {carriers.data?.filter((c) => c.enabled).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                </Select>
+                <Input name="serviceLevel" label="Service level" defaultValue={s.serviceLevel} optional />
+                <div className="md:col-span-2"><Input name="trackingNumber" label="Tracking number" defaultValue={s.trackingNumber} optional /></div>
+                <div className="md:col-span-3"><Button type="submit" variant="secondary">{t('common.save')}</Button></div>
+              </form>
+            </Card>
+          )}
+        </div>
+        <div className="space-y-6">
+          {can('shipments:write') && next.length > 0 && (
+            <Card>
+              <h2 className="mb-3 font-bold">Update status</h2>
+              <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void update({ status: f.get('status'), eventDescription: f.get('desc') || undefined, eventLocation: f.get('loc') || undefined }); }}>
+                <Select name="status" label="Move to" defaultValue={next[0]}>
+                  {SHIPMENT_STATUSES.filter((x) => next.includes(x)).map((x) => <option key={x} value={x}>{t(`status.shipment.${x}`)}</option>)}
+                </Select>
+                <Input name="desc" label="Event description (customer-visible)" optional />
+                <Input name="loc" label="Location" optional />
+                <Button type="submit">Update</Button>
+              </form>
+              <p className="mt-3 text-xs text-charcoal-600">Payment status moves automatically when Finance records the payment.</p>
+            </Card>
+          )}
+          {can('shipments:write') && (
+            <Card>
+              <h2 className="mb-3 font-bold">Add tracking event</h2>
+              <form className="space-y-3" onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const f = new FormData(form);
+                try {
+                  await adminApi(`/admin/shipments/${s.id}/tracking-events`, { body: { description: f.get('description'), location: f.get('location') || undefined } });
+                  form.reset();
+                  void reload();
+                } catch (err) {
+                  setMsg({ tone: 'error', text: errorText(err) });
+                }
+              }}>
+                <Textarea name="description" label="Description" rows={2} required />
+                <Input name="location" label="Location" optional />
+                <Button type="submit" variant="secondary">Add event</Button>
+              </form>
+            </Card>
+          )}
+          <Card>
+            <h2 className="mb-3 font-bold">Timeline</h2>
+            <MilestoneTimeline timeline={s.timeline} />
+          </Card>
+          <Card>
+            <h2 className="mb-3 font-bold">Quotations</h2>
+            <ul className="space-y-2 text-sm">
+              {s.quotations.map((q) => (
+                <li key={q.id} className="flex items-center justify-between gap-2">
+                  {q.quotationNumber} <StatusBadge entity="quotation" status={q.status} /> <b>{inCurrency(q.totalDisplay, q.displayCurrency)}</b>
+                  {q.status === 'DRAFT' && can('quotations:write') && <Button variant="secondary" onClick={async () => { await adminApi(`/admin/quotations/${q.id}/send`, { body: {} }); void reload(); }}>Send</Button>}
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card>
+            <h2 className="mb-3 font-bold">Events</h2>
+            <ul className="space-y-2 text-xs">{s.events.map((e) => <li key={e.id}>{date(e.occurredAt, true)} — {e.description} {e.location && `(${e.location})`}</li>)}</ul>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function Page() {
+  return <RequirePermission permission="shipments:read"><Suspense fallback={<Loading />}><ShipmentAdmin /></Suspense></RequirePermission>;
+}

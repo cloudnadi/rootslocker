@@ -1,0 +1,261 @@
+import { z } from 'zod';
+import {
+  SHIPMENT_NEXT_ACTION,
+  SHIPMENT_STATUSES,
+  SHIPMENT_STATUS_MILESTONE,
+  SHIPMENT_TRANSITIONS,
+  TRACKING_MILESTONES,
+  assertTransition,
+  checkRestrictions,
+  estimateConsolidatedDimensions,
+  estimateInternationalShipping,
+  type LockerItemStatus,
+  type Shipment,
+  type ShipmentStatus,
+  type TrackingEvent,
+} from '@rootslocker/shared';
+import { badRequest } from '../lib/errors';
+import { humanRef, newId } from '../lib/ids';
+import { dimensions, parse, text } from '../lib/validation';
+import { audit } from './audit';
+import type { Actor, AdminActor, Deps } from './context';
+import { notify } from './notifications';
+import { getActiveProfile } from './profile';
+
+const consolidationInput = z.object({
+  itemIds: z.array(z.string().min(1)).min(1).max(50),
+  addressId: z.string().min(1),
+  repack: z.boolean().default(false),
+  notes: text(1000).optional(),
+  acknowledgeWarnings: z.boolean().default(false),
+});
+
+/** Customer: preview weight/dimensions/estimate for a selection of locker items. */
+export async function estimateSelection(deps: Deps, userId: string, input: unknown) {
+  const data = parse(consolidationInput.pick({ itemIds: true }).extend({ country: z.string().length(2).optional() }), input);
+  const profile = await deps.repos.users.getOrThrow(userId);
+  const config = await deps.repos.config.get();
+  const items = await Promise.all(data.itemIds.map((id) => deps.repos.items.getOwned(id, userId, 'Item')));
+  const country = (data.country ?? profile.country).toUpperCase();
+  const weight = items.reduce((s, i) => s + (i.weightGrams ?? 0), 0);
+  const dims = estimateConsolidatedDimensions(items.flatMap((i) => (i.dimensions ? [i.dimensions] : [])));
+  const restrictions = items.map((i) => ({
+    itemId: i.id,
+    productName: i.productName,
+    ...checkRestrictions({ flags: i.restrictionFlags, eligibility: i.shippingEligibility, destinationCountry: country, countryRestrictions: config.countryRestrictions }),
+  }));
+  return {
+    country,
+    itemCount: items.length,
+    totalWeightGrams: weight,
+    estimatedDimensions: dims,
+    packagingFeeInr: config.packagingFeeInr,
+    repackFeeInr: config.repackFeeInr,
+    shippingOptions: estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country }, config.carriers),
+    restrictions,
+    disclaimerKey: 'shipping.estimate.disclaimer',
+  };
+}
+
+export async function requestConsolidation(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const data = parse(consolidationInput, input);
+  const profile = await getActiveProfile(deps, userId);
+  const config = await deps.repos.config.get();
+  const address = await deps.repos.addresses.getOwned(data.addressId, userId, 'Address');
+  if (!config.supportedCountries.includes(address.country)) throw badRequest('We do not ship to this country yet');
+  const uniqueIds = [...new Set(data.itemIds)];
+  const items = await Promise.all(uniqueIds.map((id) => deps.repos.items.getOwned(id, userId, 'Item')));
+  const notReady = items.filter((i) => i.status !== 'STORED');
+  if (notReady.length) throw badRequest('Only items stored in your locker can be shipped');
+
+  const warnings = new Set<string>();
+  const flagged = new Set<string>();
+  for (const i of items) {
+    const check = checkRestrictions({ flags: i.restrictionFlags, eligibility: i.shippingEligibility, destinationCountry: address.country, countryRestrictions: config.countryRestrictions });
+    if (!check.canProceed) throw badRequest(`"${i.productName}" cannot be shipped to ${address.country}`);
+    check.warningKeys.forEach((w) => warnings.add(w));
+    check.flags.forEach((f) => flagged.add(f));
+  }
+  if (warnings.size && !data.acknowledgeWarnings) return { requiresAcknowledgement: true, warningKeys: [...warnings] };
+
+  const weight = items.reduce((s, i) => s + (i.weightGrams ?? 0), 0);
+  const dims = estimateConsolidatedDimensions(items.flatMap((i) => (i.dimensions ? [i.dimensions] : [])));
+  const [cheapest] = estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country: address.country }, config.carriers);
+  const now = deps.clock.now().toISOString();
+  const shipment: Shipment = {
+    id: newId(),
+    shipmentNumber: humanRef('SH'),
+    userId,
+    lockerId: profile.lockerId!,
+    status: 'CONSOLIDATION_REQUESTED',
+    itemIds: uniqueIds,
+    destinationAddress: {
+      label: address.label,
+      name: address.name,
+      line1: address.line1,
+      line2: address.line2,
+      city: address.city,
+      region: address.region,
+      postalCode: address.postalCode,
+      country: address.country,
+      phone: address.phone,
+    },
+    customerNotes: data.notes,
+    repackRequested: data.repack,
+    totalWeightGrams: weight,
+    estimate: cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode } : undefined,
+    restrictionWarnings: [...flagged] as Shipment['restrictionWarnings'],
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.shipments.create(shipment);
+  for (const i of items) {
+    await deps.repos.items.save({ ...i, status: 'CONSOLIDATION_REQUESTED', shipmentId: shipment.id });
+  }
+  await addTrackingEvent(deps, shipment, 'CONSOLIDATION_REQUESTED', 'Shipping request received', 'SYSTEM');
+  await audit(deps, actor, 'shipment.requested', { type: 'SHIPMENT', id: shipment.id, userId }, undefined, { items: uniqueIds.length });
+  await notify(deps, userId, 'SHIPMENT_CREATED', { shipmentNumber: shipment.shipmentNumber }, `/account/shipments/view/?id=${shipment.id}`);
+  return { shipment };
+}
+
+async function addTrackingEvent(
+  deps: Deps,
+  shipment: Shipment,
+  status: ShipmentStatus,
+  description: string,
+  source: TrackingEvent['source'],
+  location?: string,
+  occurredAt?: string,
+) {
+  const ev: TrackingEvent = {
+    id: newId(),
+    shipmentId: shipment.id,
+    status,
+    milestone: SHIPMENT_STATUS_MILESTONE[status],
+    description,
+    location,
+    occurredAt: occurredAt ?? deps.clock.now().toISOString(),
+    source,
+  };
+  await deps.repos.shipments.events.add(shipment.id, ev);
+  return ev;
+}
+
+/** Builds the customer-facing milestone timeline from stored tracking events. */
+export function buildTimeline(events: TrackingEvent[], status: ShipmentStatus) {
+  const reached = new Map<string, string>();
+  for (const e of events) if (e.milestone && !reached.has(e.milestone)) reached.set(e.milestone, e.occurredAt);
+  const currentMilestone = SHIPMENT_STATUS_MILESTONE[status];
+  return TRACKING_MILESTONES.map((m) => ({
+    milestone: m,
+    reachedAt: reached.get(m),
+    current: m === currentMilestone,
+  }));
+}
+
+export async function listCustomerShipments(deps: Deps, userId: string) {
+  return (await deps.repos.shipments.listAllByOwner(userId)).map((s) => ({ ...s, nextAction: SHIPMENT_NEXT_ACTION[s.status] }));
+}
+
+export async function getShipmentDetail(deps: Deps, shipment: Shipment) {
+  const config = await deps.repos.config.get();
+  const events = await deps.repos.shipments.events.list(shipment.id, false);
+  const items = await Promise.all(shipment.itemIds.map((id) => deps.repos.items.get(id)));
+  const adapter = shipment.carrierCode ? deps.carriers.resolve(shipment.carrierCode, config.carriers) : undefined;
+  const carrier = config.carriers.find((c) => c.code === shipment.carrierCode);
+  return {
+    ...shipment,
+    nextAction: SHIPMENT_NEXT_ACTION[shipment.status],
+    carrierName: carrier?.name,
+    trackingUrl: shipment.trackingNumber ? adapter?.trackingUrl(shipment.trackingNumber) : undefined,
+    items: items.filter(Boolean).map((i) => ({ id: i!.id, productName: i!.productName, weightGrams: i!.weightGrams, status: i!.status })),
+    events: events.slice().reverse(),
+    timeline: buildTimeline(events, shipment.status),
+  };
+}
+
+export async function getCustomerShipment(deps: Deps, userId: string, id: string) {
+  return getShipmentDetail(deps, await deps.repos.shipments.getOwned(id, userId, 'Shipment'));
+}
+
+// ---------------------------------------------------------------------------
+// Admin
+// ---------------------------------------------------------------------------
+
+const ITEM_STATUS_FOR_SHIPMENT: Partial<Record<ShipmentStatus, LockerItemStatus>> = {
+  PACKED: 'PACKED',
+  LABEL_CREATED: 'READY_TO_SHIP',
+  PICKED_UP: 'SHIPPED',
+  CANCELLED: 'STORED',
+};
+
+export const adminUpdateShipmentInput = z.object({
+  expectedVersion: z.number().int(),
+  status: z.enum(SHIPMENT_STATUSES).optional(),
+  carrierCode: text(40).optional(),
+  serviceLevel: text(40).optional(),
+  trackingNumber: text(80).optional(),
+  packedWeightGrams: z.number().int().positive().max(200_000).optional(),
+  packedDimensions: dimensions.optional(),
+  estimatedDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }).optional(),
+  eventDescription: text(300).optional(),
+  eventLocation: text(120).optional(),
+});
+
+export async function adminUpdateShipment(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(adminUpdateShipmentInput, input);
+  const s = await deps.repos.shipments.getOrThrow(id, 'Shipment');
+  if (s.version !== data.expectedVersion) throw badRequest('Shipment was modified by someone else. Reload and retry.');
+  const config = await deps.repos.config.get();
+  if (data.carrierCode && !deps.carriers.resolve(data.carrierCode, config.carriers)) throw badRequest('Unknown or disabled carrier');
+  const { expectedVersion: _v, eventDescription, eventLocation, status, ...changes } = data;
+  const next: Shipment = { ...s, ...changes };
+
+  if (status && status !== s.status) {
+    assertTransition('Shipment', SHIPMENT_TRANSITIONS, s.status, status);
+    if (status === 'PACKED' && !(next.packedWeightGrams && next.packedDimensions)) {
+      throw badRequest('Enter packed weight and dimensions before marking as packed');
+    }
+    if (status === 'LABEL_CREATED' && !(next.carrierCode && next.trackingNumber)) {
+      throw badRequest('Select a carrier and enter the tracking number first');
+    }
+    next.status = status;
+  }
+  const saved = await deps.repos.shipments.save(next);
+
+  if (status && status !== s.status) {
+    const itemStatus = ITEM_STATUS_FOR_SHIPMENT[status];
+    if (itemStatus) {
+      for (const itemId of s.itemIds) {
+        const item = await deps.repos.items.get(itemId);
+        if (!item) continue;
+        await deps.repos.items.save({ ...item, status: itemStatus, shipmentId: status === 'CANCELLED' ? undefined : item.shipmentId });
+      }
+    }
+    await addTrackingEvent(deps, saved, status, eventDescription || `Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`, 'ADMIN', eventLocation);
+    const link = `/account/shipments/view/?id=${id}`;
+    const carrierName = config.carriers.find((c) => c.code === saved.carrierCode)?.name ?? saved.carrierCode;
+    if (status === 'PACKED') await notify(deps, s.userId, 'CONSOLIDATION_COMPLETED', { shipmentNumber: s.shipmentNumber }, link);
+    if (status === 'PICKED_UP') await notify(deps, s.userId, 'SHIPMENT_DISPATCHED', { shipmentNumber: s.shipmentNumber, carrier: carrierName, trackingNumber: saved.trackingNumber }, link);
+    if (status === 'CUSTOMS') await notify(deps, s.userId, 'CUSTOMS_UPDATE', { shipmentNumber: s.shipmentNumber, message: eventDescription ?? 'Your shipment is being processed by customs.' }, link);
+    if (status === 'DELIVERED') await notify(deps, s.userId, 'SHIPMENT_DELIVERED', { shipmentNumber: s.shipmentNumber }, link);
+  }
+  await audit(deps, actor, 'shipment.updated', { type: 'SHIPMENT', id, userId: s.userId }, s, saved);
+  return saved;
+}
+
+export const trackingEventInput = z.object({
+  description: text(300).pipe(z.string().min(2)),
+  location: text(120).optional(),
+  occurredAt: z.string().datetime().optional(),
+});
+
+/** Adds an informational event without changing status (e.g. "Arrived at hub"). */
+export async function adminAddTrackingEvent(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(trackingEventInput, input);
+  const s = await deps.repos.shipments.getOrThrow(id, 'Shipment');
+  const ev = await addTrackingEvent(deps, s, s.status, data.description, 'ADMIN', data.location, data.occurredAt);
+  await audit(deps, actor, 'shipment.tracking_event.added', { type: 'SHIPMENT', id, userId: s.userId }, undefined, { description: data.description });
+  return { ...ev, milestone: undefined };
+}

@@ -1,0 +1,250 @@
+import { z } from 'zod';
+import {
+  SHIPMENT_TRANSITIONS,
+  assertTransition,
+  checkRestrictions,
+  convertTotal,
+  formatMoney,
+  type Order,
+  type Payment,
+  type Quotation,
+  type Refund,
+  type TransactionType,
+} from '@rootslocker/shared';
+import { badRequest } from '../lib/errors';
+import { humanRef, newId } from '../lib/ids';
+import { parse, requiredText, text } from '../lib/validation';
+import { audit } from './audit';
+import type { Actor, AdminActor, Deps } from './context';
+import { notify } from './notifications';
+import { getActiveProfile } from './profile';
+
+async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
+  const provider = deps.payments.forCurrency(order.amount.currency);
+  const paymentId = newId();
+  const result = await provider.createPayment({
+    paymentId,
+    orderNumber: order.orderNumber,
+    amount: order.amount,
+    customerEmail,
+    description: `ROOTSLOCKER order ${order.orderNumber}`,
+    returnUrl: `${deps.settings.appUrl}/account/payments`,
+  });
+  const now = deps.clock.now().toISOString();
+  const payment: Payment = {
+    id: paymentId,
+    paymentId: humanRef('PAY'),
+    userId: order.userId,
+    orderId: order.id,
+    amount: order.amount,
+    status: result.status,
+    provider: provider.code,
+    providerReference: result.providerReference,
+    nextAction: result.nextAction,
+    refundedAmount: 0,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.payments.create(payment);
+  return payment;
+}
+
+export async function createOrderWithPayment(
+  deps: Deps,
+  params: { userId: string; customerEmail: string; transactionType: TransactionType; quotation: Quotation },
+) {
+  const q = params.quotation;
+  const now = deps.clock.now().toISOString();
+  const order: Order = {
+    id: newId(),
+    orderNumber: humanRef('ORD'),
+    userId: params.userId,
+    transactionType: params.transactionType,
+    status: 'PENDING_PAYMENT',
+    quotationId: q.id,
+    subjectType: q.subjectType,
+    subjectId: q.subjectId,
+    // Currency and amount are locked from the approved quotation.
+    amount: { amount: q.totalDisplay, currency: q.displayCurrency },
+    baseAmountInr: q.totalBase,
+    exchangeRate: q.exchangeRate,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.orders.create(order);
+  const payment = await startPayment(deps, order, params.customerEmail);
+  return { order, payment };
+}
+
+export async function retryPayment(deps: Deps, userId: string, input: unknown) {
+  const { orderId } = parse(z.object({ orderId: z.string().min(1) }), input);
+  const order = await deps.repos.orders.getOwned(orderId, userId, 'Order');
+  if (order.status !== 'PENDING_PAYMENT') throw badRequest('This order does not need payment');
+  const payments = (await deps.repos.payments.listAllByOwner(userId)).filter((p) => p.orderId === orderId);
+  const open = payments.find((p) => ['PENDING', 'AUTHORIZED'].includes(p.status));
+  if (open) return open;
+  const profile = await deps.repos.users.getOrThrow(userId);
+  return startPayment(deps, order, profile.email);
+}
+
+export async function listCustomerPayments(deps: Deps, userId: string) {
+  const [payments, orders] = await Promise.all([
+    deps.repos.payments.listAllByOwner(userId),
+    deps.repos.orders.listAllByOwner(userId),
+  ]);
+  const byId = new Map(orders.map((o) => [o.id, o]));
+  return payments.map((p) => {
+    const o = byId.get(p.orderId);
+    return { ...p, order: o && { id: o.id, orderNumber: o.orderNumber, transactionType: o.transactionType, status: o.status } };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// ROOTSLOCKER store checkout (curated products → delivered into the customer's locker)
+// ---------------------------------------------------------------------------
+
+export const storeOrderInput = z.object({
+  items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(50) })).min(1).max(30),
+  acknowledgeWarnings: z.boolean().default(false),
+  confirm: z.literal(true),
+});
+
+export async function createStoreOrder(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const data = parse(storeOrderInput, input);
+  const profile = await getActiveProfile(deps, userId);
+  const config = await deps.repos.config.get();
+  let totalInr = 0;
+  const items = [];
+  const warnings = new Set<string>();
+  for (const line of data.items) {
+    const p = await deps.repos.products.get(line.productId);
+    if (!p || p.status !== 'PUBLISHED') throw badRequest('A product in your cart is no longer available');
+    if (p.stock < line.quantity) throw badRequest(`Only ${p.stock} of "${p.name}" left in stock`);
+    const check = checkRestrictions({
+      flags: p.restrictionFlags,
+      eligibility: p.shippingEligibility,
+      destinationCountry: profile.country,
+      allowedCountries: p.allowedCountries,
+      countryRestrictions: config.countryRestrictions,
+    });
+    if (!check.canProceed) throw badRequest(`"${p.name}" cannot be shipped to your country`);
+    check.warningKeys.forEach((w) => warnings.add(w));
+    totalInr += p.priceInr * line.quantity;
+    items.push({ productId: p.id, description: p.name, quantity: line.quantity, unitPriceInr: p.priceInr });
+  }
+  if (warnings.size && !data.acknowledgeWarnings) {
+    return { requiresAcknowledgement: true, warningKeys: [...warnings] };
+  }
+  let converted;
+  try {
+    converted = convertTotal(totalInr, profile.preferredCurrency, config.exchangeRates);
+  } catch {
+    converted = { amount: totalInr, rate: 1 };
+  }
+  const currency = converted.rate === 1 && profile.preferredCurrency !== 'INR' ? 'INR' : profile.preferredCurrency;
+  const now = deps.clock.now().toISOString();
+  const order: Order = {
+    id: newId(),
+    orderNumber: humanRef('ORD'),
+    userId,
+    transactionType: 'STORE_ORDER',
+    status: 'PENDING_PAYMENT',
+    amount: { amount: converted.amount, currency },
+    baseAmountInr: totalInr,
+    exchangeRate: converted.rate,
+    items,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.orders.create(order);
+  const payment = await startPayment(deps, order, profile.email);
+  await audit(deps, actor, 'store_order.created', { type: 'ORDER', id: order.id, userId }, undefined, { totalInr, items: items.length });
+  return { order, payment };
+}
+
+// ---------------------------------------------------------------------------
+// Admin: record payments & refunds
+// ---------------------------------------------------------------------------
+
+export const recordPaymentInput = z.object({
+  status: z.enum(['PAID', 'FAILED', 'AUTHORIZED']),
+  providerReference: text(120).optional(),
+  failureReason: text(500).optional(),
+});
+
+export async function recordPayment(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(recordPaymentInput, input);
+  const payment = await deps.repos.payments.getOrThrow(id, 'Payment');
+  if (!['PENDING', 'AUTHORIZED'].includes(payment.status)) throw badRequest(`Payment is already ${payment.status}`);
+  const now = deps.clock.now().toISOString();
+  const saved = await deps.repos.payments.save({
+    ...payment,
+    status: data.status,
+    providerReference: data.providerReference ?? payment.providerReference,
+    failureReason: data.status === 'FAILED' ? data.failureReason : undefined,
+    paidAt: data.status === 'PAID' ? now : undefined,
+    nextAction: data.status === 'PAID' ? { type: 'NONE' } : payment.nextAction,
+  });
+  await audit(deps, actor, `payment.${data.status.toLowerCase()}`, { type: 'PAYMENT', id, userId: payment.userId }, payment, saved);
+
+  if (data.status === 'PAID') {
+    const order = await deps.repos.orders.getOrThrow(payment.orderId, 'Order');
+    await deps.repos.orders.save({ ...order, status: 'PAID' });
+    if (order.subjectType === 'SHIPMENT' && order.subjectId) {
+      const s = await deps.repos.shipments.getOrThrow(order.subjectId);
+      assertTransition('Shipment', SHIPMENT_TRANSITIONS, s.status, 'PAID');
+      await deps.repos.shipments.save({ ...s, status: 'PAID' });
+    }
+    await notify(
+      deps,
+      payment.userId,
+      'PAYMENT_SUCCESSFUL',
+      { amount: formatMoney(payment.amount), orderNumber: order.orderNumber },
+      '/account/payments/',
+    );
+  }
+  return saved;
+}
+
+export const refundInput = z.object({
+  paymentId: z.string().min(1),
+  amount: z.number().int().positive(),
+  reason: requiredText(500),
+});
+
+export async function createRefund(deps: Deps, input: unknown, actor: AdminActor) {
+  const data = parse(refundInput, input);
+  const payment = await deps.repos.payments.getOrThrow(data.paymentId, 'Payment');
+  if (!['PAID', 'PARTIALLY_REFUNDED'].includes(payment.status)) throw badRequest('Only paid payments can be refunded');
+  const remaining = payment.amount.amount - payment.refundedAmount;
+  if (data.amount > remaining) throw badRequest(`Refund exceeds the refundable amount (${remaining})`);
+  const provider = deps.payments.get(payment.provider);
+  const result = await provider.refund({ providerReference: payment.providerReference, amount: { amount: data.amount, currency: payment.amount.currency } });
+  const now = deps.clock.now().toISOString();
+  const refund: Refund = {
+    id: newId(),
+    paymentId: payment.id,
+    userId: payment.userId,
+    amount: { amount: data.amount, currency: payment.amount.currency },
+    reason: data.reason,
+    status: result.ok ? 'PROCESSED' : 'FAILED',
+    processedBy: actor.id,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.refunds.create(refund);
+  if (!result.ok) throw badRequest('The payment provider rejected the refund');
+  const refundedAmount = payment.refundedAmount + data.amount;
+  const full = refundedAmount >= payment.amount.amount;
+  const saved = await deps.repos.payments.save({ ...payment, refundedAmount, status: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED' });
+  if (full) {
+    const order = await deps.repos.orders.get(payment.orderId);
+    if (order) await deps.repos.orders.save({ ...order, status: 'REFUNDED' });
+  }
+  await audit(deps, actor, 'payment.refunded', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
+  return { refund, payment: saved };
+}

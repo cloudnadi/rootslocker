@@ -141,3 +141,22 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# --- ROOTSLOCKER additions ---
+.next/
+out/
+dist/
+.env
+.env.*
+!.env.example
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl.bak
+crash.log
+*.tfvars
+!*.tfvars.example
+.local-data/
+test-results/
+playwright-report/
+.DS_Store

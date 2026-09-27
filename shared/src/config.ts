@@ -1,0 +1,110 @@
+import type { CurrencyCode } from './currency';
+import type { NotificationEvent, RestrictionFlag } from './statuses';
+
+export interface RateCardZone {
+  /** e.g. "ZONE_ASIA" */
+  zone: string;
+  countries: string[];
+  /** INR minor units. */
+  baseInr: number;
+  perKgInr: number;
+  estimatedDays: { min: number; max: number };
+}
+
+export interface CarrierConfig {
+  code: string; // DHL | FEDEX | UPS | INDIA_POST | custom
+  name: string;
+  enabled: boolean;
+  serviceLevels: { code: string; name: string }[];
+  /** Admin-maintained rate card used for *estimates only*. Final price is always quoted. */
+  rateCard: RateCardZone[];
+  /** Volumetric divisor (cm³/kg), typically 5000. */
+  volumetricDivisor: number;
+}
+
+export interface NotificationTemplate {
+  subject: string;
+  body: string; // plain text with {{placeholders}}
+}
+
+/**
+ * Platform configuration — admin-editable, versioned and audited.
+ * Monetary values are INR minor units (paise).
+ */
+export interface PlatformConfig {
+  version: number;
+  updatedAt: string;
+  updatedBy: string;
+  personalShoppingFeePct: number;
+  minimumServiceFeeInr: number;
+  handlingFeeInr: number;
+  packagingFeeInr: number;
+  repackFeeInr: number;
+  freeStorageDays: number;
+  storageFeePerDayInr: number;
+  storageReminderDaysBefore: number;
+  minimumShipmentValueInr: number;
+  quotationValidityDays: number;
+  supportedCountries: string[];
+  supportedCurrencies: CurrencyCode[];
+  /** INR per 1 unit of currency. Admin-maintained; snapshot onto every quotation. */
+  exchangeRates: Partial<Record<CurrencyCode, number>>;
+  carriers: CarrierConfig[];
+  /** Restriction flags that block shipping to specific countries. */
+  countryRestrictions: Record<string, RestrictionFlag[]>;
+  notificationTemplates: Partial<Record<NotificationEvent, NotificationTemplate>>;
+  warehouse: {
+    id: string;
+    name: string;
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    pin: string;
+    country: string;
+    phone: string;
+  };
+}
+
+/**
+ * Defaults used when no configuration has been saved yet.
+ * Rate cards are intentionally EMPTY: estimates show "quote on request" until an
+ * administrator enters verified carrier rates. The warehouse address is a placeholder
+ * that MUST be replaced before launch (flagged in the admin portal).
+ */
+export const DEFAULT_CONFIG: PlatformConfig = {
+  version: 0,
+  updatedAt: '1970-01-01T00:00:00.000Z',
+  updatedBy: 'system',
+  personalShoppingFeePct: 10,
+  minimumServiceFeeInr: 50000,
+  handlingFeeInr: 20000,
+  packagingFeeInr: 30000,
+  repackFeeInr: 25000,
+  freeStorageDays: 45,
+  storageFeePerDayInr: 2000,
+  storageReminderDaysBefore: 7,
+  minimumShipmentValueInr: 0,
+  quotationValidityDays: 7,
+  supportedCountries: ['JP', 'US', 'GB', 'AE', 'SG', 'AU', 'DE', 'FR', 'NL', 'IE', 'CA', 'NZ'],
+  supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],
+  exchangeRates: {},
+  carriers: [
+    { code: 'DHL', name: 'DHL Express', enabled: true, serviceLevels: [{ code: 'EXPRESS', name: 'Express Worldwide' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'FEDEX', name: 'FedEx', enabled: true, serviceLevels: [{ code: 'IP', name: 'International Priority' }, { code: 'IE', name: 'International Economy' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'UPS', name: 'UPS', enabled: true, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'INDIA_POST', name: 'India Post', enabled: true, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
+  ],
+  countryRestrictions: {},
+  notificationTemplates: {},
+  warehouse: {
+    id: 'IN-01',
+    name: 'ROOTSLOCKER India Hub',
+    line1: 'ADDRESS TO BE CONFIGURED',
+    city: 'City',
+    state: 'State',
+    pin: '000000',
+    country: 'India',
+    phone: '+91 00000 00000',
+  },
+};

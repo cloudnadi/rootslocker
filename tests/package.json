@@ -1,0 +1,18 @@
+{
+  "name": "@rootslocker/tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:integration": "vitest run --config vitest.config.ts",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@rootslocker/backend": "0.1.0",
+    "@rootslocker/shared": "0.1.0",
+    "@types/node": "^22.19.0",
+    "vitest": "^3.2.4"
+  }
+}

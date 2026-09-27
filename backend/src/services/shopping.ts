@@ -1,0 +1,174 @@
+import { z } from 'zod';
+import {
+  SHOPPING_REQUEST_NEXT_ACTION,
+  SHOPPING_REQUEST_STATUSES,
+  SHOPPING_REQUEST_TRANSITIONS,
+  assertTransition,
+  type ShoppingRequest,
+} from '@rootslocker/shared';
+import { badRequest } from '../lib/errors';
+import { humanRef, newId } from '../lib/ids';
+import { httpUrl, money, parse, requiredText, text } from '../lib/validation';
+import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
+import { audit } from './audit';
+import type { Actor, AdminActor, Deps } from './context';
+import { getActiveProfile } from './profile';
+
+const itemInput = z.object({
+  productName: requiredText(200),
+  productUrl: httpUrl.optional(),
+  preferredStore: text(120).optional(),
+  quantity: z.number().int().min(1).max(100),
+  size: text(40).optional(),
+  color: text(40).optional(),
+  brand: text(80).optional(),
+  maxBudget: money.optional(),
+  originRequirement: text(120).optional(),
+  notes: text(1000).optional(),
+  referenceImageKeys: z.array(z.string().max(300)).max(5).default([]),
+});
+
+export const shoppingRequestInput = z.object({
+  items: z.array(itemInput).min(1).max(20),
+  customerNotes: text(2000).optional(),
+});
+
+export function withNextAction(r: ShoppingRequest) {
+  return { ...r, nextAction: SHOPPING_REQUEST_NEXT_ACTION[r.status] };
+}
+
+export async function presignReferenceImage(deps: Deps, userId: string, input: unknown) {
+  const data = parse(
+    z.object({ contentType: z.string().refine((t) => !!ALLOWED_UPLOAD_TYPES[t], 'Unsupported file type'), contentLength: z.number().int().positive() }),
+    input,
+  );
+  const key = `customers/${userId}/references/${newId()}.${ALLOWED_UPLOAD_TYPES[data.contentType]}`;
+  return deps.storage.presignUpload(key, data.contentType, data.contentLength);
+}
+
+export async function createShoppingRequest(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const data = parse(shoppingRequestInput, input);
+  const profile = await getActiveProfile(deps, userId);
+  for (const item of data.items) {
+    // Customers may only reference files they uploaded under their own prefix.
+    if (item.referenceImageKeys.some((k) => !k.startsWith(`customers/${userId}/references/`))) {
+      throw badRequest('Invalid reference image');
+    }
+  }
+  const now = deps.clock.now().toISOString();
+  const request: ShoppingRequest = {
+    id: newId(),
+    requestNumber: humanRef('SR'),
+    userId,
+    lockerId: profile.lockerId,
+    status: 'SUBMITTED',
+    items: data.items.map((i) => ({ ...i, id: newId() })),
+    customerNotes: data.customerNotes,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.shoppingRequests.create(request);
+  await audit(deps, actor, 'shopping_request.submitted', { type: 'SHOPPING_REQUEST', id: request.id, userId }, undefined, {
+    items: request.items.length,
+  });
+  return withNextAction(request);
+}
+
+export async function listCustomerRequests(deps: Deps, userId: string) {
+  return (await deps.repos.shoppingRequests.listAllByOwner(userId)).map(withNextAction);
+}
+
+export async function getCustomerRequest(deps: Deps, userId: string, id: string) {
+  const r = await deps.repos.shoppingRequests.getOwned(id, userId, 'Shopping request');
+  const quotations = (await deps.repos.quotations.listAllByOwner(userId)).filter(
+    (q) => q.subjectType === 'SHOPPING_REQUEST' && q.subjectId === id && q.status !== 'DRAFT',
+  );
+  const referenceImages = await Promise.all(
+    r.items.flatMap((i) => i.referenceImageKeys.map(async (k) => ({ itemId: i.id, url: await deps.storage.presignDownload(k) }))),
+  );
+  return { ...withNextAction(r), quotations, referenceImages };
+}
+
+export async function cancelCustomerRequest(deps: Deps, userId: string, id: string, actor: Actor) {
+  const r = await deps.repos.shoppingRequests.getOwned(id, userId, 'Shopping request');
+  // Customers may cancel only before anything was purchased on their behalf.
+  if (!['SUBMITTED', 'REVIEWING', 'PRICE_VERIFICATION', 'CUSTOMER_APPROVAL_REQUIRED'].includes(r.status)) {
+    throw badRequest('This request can no longer be cancelled online. Please contact support.');
+  }
+  const saved = await deps.repos.shoppingRequests.save({ ...r, status: 'CANCELLED', cancelledReason: 'Cancelled by customer' });
+  await audit(deps, actor, 'shopping_request.cancelled', { type: 'SHOPPING_REQUEST', id, userId }, r, saved);
+  return withNextAction(saved);
+}
+
+// ---------------------------------------------------------------------------
+// Admin
+// ---------------------------------------------------------------------------
+
+export const adminUpdateRequestInput = z.object({
+  expectedVersion: z.number().int(),
+  status: z.enum(SHOPPING_REQUEST_STATUSES).optional(),
+  assignedAgentId: text(100).optional(),
+  cancelledReason: text(500).optional(),
+  purchases: z
+    .array(
+      z.object({
+        itemId: z.string(),
+        supplier: requiredText(120),
+        supplierOrderRef: text(120).optional(),
+        unitPrice: money,
+      }),
+    )
+    .optional(),
+});
+
+export async function adminUpdateRequest(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(adminUpdateRequestInput, input);
+  const r = await deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request');
+  if (r.version !== data.expectedVersion) throw badRequest('Request was modified by someone else. Reload and retry.');
+  const next: ShoppingRequest = { ...r };
+  if (data.status && data.status !== r.status) {
+    assertTransition('ShoppingRequest', SHOPPING_REQUEST_TRANSITIONS, r.status, data.status);
+    // Money is never committed on the customer's behalf without an approved quotation.
+    if (data.status === 'PURCHASE_IN_PROGRESS' && !r.orderId) throw badRequest('Customer approval (paid order) required before purchasing');
+    if (data.status === 'PURCHASE_IN_PROGRESS' && r.orderId) {
+      const order = await deps.repos.orders.getOrThrow(r.orderId, 'Order');
+      if (order.status !== 'PAID') throw badRequest('Payment must be recorded before purchasing');
+    }
+    if (data.status === 'CUSTOMER_APPROVAL_REQUIRED' && !r.activeQuotationId) {
+      throw badRequest('Send a quotation to request customer approval');
+    }
+    next.status = data.status;
+  }
+  if (data.assignedAgentId !== undefined) next.assignedAgentId = data.assignedAgentId || undefined;
+  if (data.cancelledReason) next.cancelledReason = data.cancelledReason;
+  if (data.purchases?.length) {
+    const now = deps.clock.now().toISOString();
+    next.items = r.items.map((item) => {
+      const p = data.purchases!.find((x) => x.itemId === item.id);
+      return p ? { ...item, purchase: { supplier: p.supplier, supplierOrderRef: p.supplierOrderRef, unitPrice: p.unitPrice, purchasedAt: now } } : item;
+    });
+  }
+  const saved = await deps.repos.shoppingRequests.save(next);
+  await audit(deps, actor, 'shopping_request.updated', { type: 'SHOPPING_REQUEST', id, userId: r.userId }, r, saved);
+  return withNextAction(saved);
+}
+
+export async function adminGetRequest(deps: Deps, id: string) {
+  const r = await deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request');
+  const [customer, quotations, auditTrail] = await Promise.all([
+    deps.repos.users.get(r.userId),
+    deps.repos.quotations.listAllByOwner(r.userId),
+    deps.repos.audit.forEntity('SHOPPING_REQUEST', id),
+  ]);
+  const referenceImages = await Promise.all(
+    r.items.flatMap((i) => i.referenceImageKeys.map(async (k) => ({ itemId: i.id, url: await deps.storage.presignDownload(k) }))),
+  );
+  return {
+    ...withNextAction(r),
+    customer: customer && { userId: customer.userId, fullName: customer.fullName, email: customer.email, country: customer.country, lockerId: customer.lockerId, preferredCurrency: customer.preferredCurrency },
+    quotations: quotations.filter((q) => q.subjectType === 'SHOPPING_REQUEST' && q.subjectId === id),
+    referenceImages,
+    audit: auditTrail,
+  };
+}

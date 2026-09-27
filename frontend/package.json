@@ -1,0 +1,31 @@
+{
+  "name": "@rootslocker/frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "npx serve out -l 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
+    "@rootslocker/shared": "0.1.0",
+    "amazon-cognito-identity-js": "^6.3.12",
+    "next": "15.5.26",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "15.5.26",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17"
+  }
+}

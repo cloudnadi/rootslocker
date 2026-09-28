@@ -13,10 +13,11 @@ export const metadata: Metadata = {
   description: t('home.heroText'),
   applicationName: t('brand.name'),
   manifest: '/manifest.webmanifest',
+  icons: { apple: '/apple-touch-icon.png' },
   robots: env.stage === 'production' ? { index: true, follow: true } : { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: '#1A1A1A', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#1A1916', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

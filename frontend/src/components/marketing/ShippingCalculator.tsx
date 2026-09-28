@@ -1,8 +1,8 @@
 'use client';
 
-import { COUNTRIES } from '@rootslocker/shared';
 import { useState } from 'react';
-import { Alert, Button, Card, Input, Select } from '@/components/ui';
+import { Alert, Button, Card, Input } from '@/components/ui';
+import { CountrySelect } from '@/components/ui/CountrySelect';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import { useCountry } from '@/lib/country';
@@ -35,9 +35,7 @@ export function ShippingCalculator() {
     <Card>
       <h2 className="text-xl font-bold">{t('shippingPage.calculatorTitle')}</h2>
       <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
-        <Select label={t('common.selectCountry')} value={country} onChange={(e) => setCountry(e.target.value)}>
-          {COUNTRIES.filter((c) => c.code !== 'IN').map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-        </Select>
+        <CountrySelect label={t('common.selectCountry')} value={country} onChange={(e) => setCountry(e.target.value)} required />
         <Input label={t('shippingPage.weightLabel')} type="number" min="0.1" max="100" step="0.1" value={kg} onChange={(e) => setKg(e.target.value)} required />
         <Button type="submit" loading={loading}>{t('shippingPage.estimate')}</Button>
       </form>

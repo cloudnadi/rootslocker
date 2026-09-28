@@ -48,3 +48,25 @@ test.describe('public website', () => {
     expect(await sitemap.text()).toContain('/personal-shopper/');
   });
 });
+
+test.describe('worldwide: no market is assumed', () => {
+  test.describe('visitor in the UK', () => {
+    test.use({ locale: 'en-GB' });
+    test('destination is detected from the browser locale', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByLabel('Ship to')).toHaveValue('GB');
+      await expect(page.getByRole('img', { name: /United Kingdom/ })).toBeVisible();
+    });
+  });
+
+  test.describe('visitor with a region-less locale', () => {
+    test.use({ locale: 'en' });
+    test('no country is pre-selected anywhere', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByLabel('Ship to')).toHaveValue('');
+      await expect(page.getByRole('img', { name: /Your country/ })).toBeVisible();
+      await page.goto('/register/');
+      await expect(page.getByLabel('Country you live in')).toHaveValue('');
+    });
+  });
+});

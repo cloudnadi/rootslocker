@@ -9,8 +9,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        charcoal: { 950: '#101010', 900: '#1A1A1A', 800: '#262626', 700: '#3A3A3A', 600: '#525252', 500: '#6B6B6B' },
-        gold: { 50: '#FBF6E9', 100: '#F4E8C8', 200: '#E9D6A4', 300: '#DCC07F', 400: '#CBA65A', 500: '#B8913F', 600: '#9A7632', 700: '#7A5C27', 800: '#5E461E' },
+        charcoal: { 950: '#121110', 900: '#1A1916', 800: '#262626', 700: '#3A3A3A', 600: '#525252', 500: '#6B6B6B' },
+        // gold-400 is the exact logo gold; text on light backgrounds uses gold-700+ for AA contrast.
+        gold: { 50: '#FCF7EC', 100: '#F7EAD0', 200: '#F0D9AB', 300: '#EBC985', 400: '#E5B866', 500: '#C99A3E', 600: '#A67C2E', 700: '#7A5C27', 800: '#5E461E' },
         ivory: { 50: '#FFFDF8', 100: '#FAF6EE', 200: '#F3ECDD', 300: '#E8DDC8' },
         earth: { clay: '#A5634A', sage: '#5F6E52', sand: '#D8C3A5', teak: '#6B4F3A' },
       },

@@ -1,12 +1,14 @@
 'use client';
 
-import { COUNTRIES, CURRENCIES, getCountry, type UserProfile } from '@rootslocker/shared';
+import { CURRENCIES, getCountry, type UserProfile } from '@rootslocker/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AddressForm } from '@/components/account/AddressForm';
 import { Alert, Button, Card, Checkbox, Input, Loading, PageHeader, Select } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
+import { CountrySelect } from '@/components/ui/CountrySelect';
+import { detectCountry } from '@/lib/country';
 import { useAuth } from '@/lib/auth/AuthProvider';
 
 /** Completes onboarding: (profile if missing) → shipping address → notification preferences. */
@@ -16,7 +18,7 @@ export default function OnboardingPage() {
   const me = useApi<{ profile: UserProfile | null }>('/me');
   const [step, setStep] = useState<'address' | 'prefs'>('address');
   const [error, setError] = useState<string>();
-  const [country, setCountry] = useState((COUNTRIES.find((c) => c.priority) ?? COUNTRIES[0]!).code);
+  const [country, setCountry] = useState(() => detectCountry());
 
   if (me.loading) return <Loading />;
   const profile = me.data?.profile;
@@ -39,10 +41,8 @@ export default function OnboardingPage() {
           }}
         >
           <div className="sm:col-span-2"><Input name="fullName" label={t('auth.fullName')} defaultValue={session?.name} required /></div>
-          <Select label={t('auth.country')} value={country} onChange={(e) => setCountry(e.target.value)}>
-            {COUNTRIES.filter((c) => c.code !== 'IN').map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-          </Select>
-          <Select name="currency" label={t('auth.currency')} key={country} defaultValue={getCountry(country)?.defaultCurrency}>
+          <CountrySelect label={t('auth.country')} value={country} onChange={(e) => setCountry(e.target.value)} required />
+          <Select name="currency" label={t('auth.currency')} key={country} defaultValue={country ? getCountry(country)?.defaultCurrency : 'USD'}>
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </Select>
           <Input name="phone" type="tel" label={t('auth.phone')} optional />

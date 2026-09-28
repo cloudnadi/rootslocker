@@ -19,13 +19,13 @@ interface Option { carrierName: string; amountInr: number }
 export function ProductDetail() {
   const slug = useSearchParams().get('slug') ?? '';
   const { country, info } = useCountry();
-  const { data: p, error, loading, reload } = useApi<PublicProduct>(slug ? `/public/products/${encodeURIComponent(slug)}?country=${country}` : null, 'public');
+  const { data: p, error, loading, reload } = useApi<PublicProduct>(slug ? `/public/products/${encodeURIComponent(slug)}${country ? `?country=${country}` : ''}` : null, 'public');
   const cart = useCart();
   const [added, setAdded] = useState(false);
   const [shipping, setShipping] = useState<Option | null | undefined>();
 
   useEffect(() => {
-    if (!p?.weightGrams) return;
+    if (!p?.weightGrams || !country) return;
     api<{ options: Option[] }>('/public/shipping-estimate', { realm: 'public', body: { weightGrams: p.weightGrams, country } })
       .then((r) => setShipping(r.options[0] ?? null))
       .catch(() => setShipping(null));
@@ -70,7 +70,7 @@ export function ProductDetail() {
               [t('shop.origin'), p.origin],
               [t('shop.weight'), weight(p.weightGrams)],
               [t('shop.ingredients'), p.ingredients],
-              [`${t('shop.estimatedShipping')} (${info.name})`, shipping === undefined ? '…' : shipping ? `${inr(shipping.amountInr)} · ${shipping.carrierName}` : t('shipments.noEstimate')],
+              [info ? `${t('shop.estimatedShipping')} (${info.name})` : t('shop.estimatedShipping'), !info ? t('common.selectCountryPlaceholder') : shipping === undefined ? '…' : shipping ? `${inr(shipping.amountInr)} · ${shipping.carrierName}` : t('shipments.noEstimate')],
             ]}
           />
         </div>

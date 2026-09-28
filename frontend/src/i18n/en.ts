@@ -45,6 +45,7 @@ const en = {
     signOut: 'Sign out',
     menu: 'Menu',
     selectCountry: 'Ship to',
+    selectCountryPlaceholder: 'Select your country',
   },
   nav: {
     home: 'Home',
@@ -119,7 +120,7 @@ const en = {
   },
   shippingPage: {
     title: 'International shipping from India',
-    intro: 'We work with multiple carriers — including express couriers and India Post — and recommend the best option for your parcel. Every shipment is quoted before you pay.',
+    intro: 'We ship from India to customers around the world. We work with multiple carriers — including express couriers and India Post — and recommend the best option for your parcel. Every shipment is quoted before you pay.',
     calculatorTitle: 'Estimate shipping',
     weightLabel: 'Parcel weight (kg)',
     estimate: 'Get estimate',

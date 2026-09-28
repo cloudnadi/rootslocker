@@ -2,6 +2,8 @@
 
 ## Goals
 
+- Serve customers **worldwide**. Countries, currencies, address formats, carriers and restrictions are data (`shared/src/countries.ts` + admin configuration), never code paths for one market. The site detects the visitor's country from the browser locale or asks — it never assumes one.
+
 - Customers always know **where their item is, what they need to do, how much it costs and what happens next** — every workflow exposes *status + timeline + next action*.
 - Strong separation between customer-facing services, operational workflows and administration.
 - Start small (serverless, pay-per-use) and scale without replacing the core platform.

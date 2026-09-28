@@ -86,7 +86,8 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   storageReminderDaysBefore: 7,
   minimumShipmentValueInr: 0,
   quotationValidityDays: 7,
-  supportedCountries: ['JP', 'US', 'GB', 'AE', 'SG', 'AU', 'DE', 'FR', 'NL', 'IE', 'CA', 'NZ'],
+  // Worldwide by default; administrators can narrow this list in Configuration.
+  supportedCountries: ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'MY', 'NL', 'NZ', 'OM', 'QA', 'SA', 'SE', 'SG', 'US'],
   supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],
   exchangeRates: {},
   carriers: [

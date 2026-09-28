@@ -24,7 +24,7 @@ export interface PublicProduct {
 
 export function ProductGrid({ collection, category }: { collection?: string; category?: string }) {
   const { country } = useCountry();
-  const qs = new URLSearchParams({ country, ...(collection ? { collection } : {}), ...(category ? { category } : {}) });
+  const qs = new URLSearchParams({ ...(country ? { country } : {}), ...(collection ? { collection } : {}), ...(category ? { category } : {}) });
   const { data, error, loading, reload } = useApi<{ items: PublicProduct[] }>(`/public/products?${qs}`, 'public');
   if (loading) return <Loading />;
   if (error) return <ErrorState error={error} onRetry={reload} />;

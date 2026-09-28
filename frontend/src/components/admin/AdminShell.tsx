@@ -57,7 +57,7 @@ function Guarded({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen bg-[#F7F5F0]">
         <aside className="hidden w-60 shrink-0 bg-charcoal-950 text-ivory-200 md:block">
           <div className="flex items-center gap-2 px-5 py-5">
-            <LogoMark className="h-8 w-8" />
+            <LogoMark tone="dark" className="h-9 w-auto" />
             <span className="text-sm font-extrabold tracking-[0.18em] text-ivory-50">ADMIN</span>
           </div>
           <nav aria-label="Admin">

@@ -33,6 +33,9 @@ Never give every employee Super Admin.
 
 ## Daily operations
 
+### Brand assets
+The approved logo master is `docs/brand/rootslocker-logo-source.png`; vector versions for print, stickers and social media are in `frontend/public/brand/` (dark background, and dark/light transparent variants).
+
 ### Receiving packages
 1. **Receive package** → scan/type the locker ID (e.g. `ROOTS-001234`) → *Find locker*.
 2. Match an *expected package* if the customer registered one, or enter the personal-shopper request ID.
@@ -61,7 +64,7 @@ Customers receive instructions to pay; Finance verifies funds, then **Record →
 bank/provider reference. Refunds (full or partial) are recorded with a reason.
 
 ### Configuration
-Fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
+Supported destination countries (worldwide by default — remove any you cannot yet serve), fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
 country restriction rules, notification templates and the warehouse address. Changes are
 versioned; if someone else saved first you'll be asked to reload.
 

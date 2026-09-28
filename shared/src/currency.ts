@@ -49,8 +49,12 @@ export function convertFromInr(inrMinor: number, target: CurrencyCode, inrPerUni
   return toMinor(inrMajor / inrPerUnit, target);
 }
 
-export function formatMoney(money: Money, locale = 'en-IN'): string {
-  return new Intl.NumberFormat(locale, {
+/**
+ * Formats money for display. INR uses Indian digit grouping (₹1,23,456.00); other currencies use
+ * the viewer's own locale (browser) or international English, so each customer sees familiar formats.
+ */
+export function formatMoney(money: Money, locale?: string): string {
+  return new Intl.NumberFormat(locale ?? (money.currency === 'INR' ? 'en-IN' : undefined), {
     style: 'currency',
     currency: money.currency,
     minimumFractionDigits: CURRENCY_DECIMALS[money.currency],

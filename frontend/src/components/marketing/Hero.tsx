@@ -1,6 +1,7 @@
 'use client';
 
-import { COUNTRIES } from '@rootslocker/shared';
+import { DESTINATION_COUNTRIES } from '@rootslocker/shared';
+import { LogoPaths } from '@/components/brand/Logo';
 import { LinkButton } from '@/components/ui';
 import { t } from '@/i18n';
 import { useCountry } from '@/lib/country';
@@ -13,11 +14,11 @@ function FlowVisual({ countryName }: { countryName: string }) {
         <title id="flow-title">{`${t('home.flowIndia')} → ${t('home.flowHub')} → ${countryName}`}</title>
         <defs>
           <linearGradient id="route" x1="0" x2="1">
-            <stop offset="0" stopColor="#CBA65A" />
+            <stop offset="0" stopColor="#E5B866" />
             <stop offset="1" stopColor="#E9D6A4" />
           </linearGradient>
         </defs>
-        <rect x="0" y="0" width="480" height="300" rx="28" fill="#1A1A1A" />
+        <rect x="0" y="0" width="480" height="300" rx="28" fill="#1A1916" />
         <g opacity="0.08" stroke="#F3ECDD">
           {Array.from({ length: 9 }).map((_, i) => (
             <line key={`h${i}`} x1="0" x2="480" y1={i * 36 + 6} y2={i * 36 + 6} />
@@ -33,9 +34,27 @@ function FlowVisual({ countryName }: { countryName: string }) {
           { x: 410, y: 110, label: countryName, above: true },
         ].map((p) => (
           <g key={p.label}>
-            <circle cx={p.x} cy={p.y} r={p.hub ? 26 : 14} fill={p.hub ? '#CBA65A' : '#262626'} stroke="#CBA65A" strokeWidth="2" />
-            {p.hub && <path d={`M${p.x - 7} ${p.y - 2}v-5a7 7 0 0 1 14 0v5M${p.x - 10} ${p.y - 2}h20v14h-20z`} fill="none" stroke="#1A1A1A" strokeWidth="2.5" strokeLinejoin="round" />}
-            <text x={p.x} y={'above' in p ? p.y - 24 : p.y + (p.hub ? 50 : 36)} textAnchor="middle" fill="#F3ECDD" fontSize="15" fontWeight="700" fontFamily="Manrope Variable, sans-serif">
+            <circle cx={p.x} cy={p.y} r={p.hub ? 30 : 14} fill={p.hub ? '#121110' : '#262626'} stroke="#E5B866" strokeWidth="2" />
+            {p.hub && (
+              <svg x={p.x - 13} y={p.y - 19} width="26" height="38" viewBox="360 220 550 800" aria-hidden="true">
+                <LogoPaths tone="dark" />
+              </svg>
+            )}
+            {/* Destination label is right-aligned so long names (e.g. "United Arab Emirates") stay inside;
+                a dark halo keeps labels legible where they cross the route line. */}
+            <text
+              x={'above' in p ? p.x + 16 : p.x}
+              y={'above' in p ? p.y - 26 : p.y + (p.hub ? 52 : 36)}
+              textAnchor={'above' in p ? 'end' : 'middle'}
+              fill="#F3ECDD"
+              stroke="#1A1916"
+              strokeWidth="6"
+              paintOrder="stroke"
+              strokeLinejoin="round"
+              fontSize="15"
+              fontWeight="700"
+              fontFamily="Manrope Variable, sans-serif"
+            >
               {p.label}
             </text>
           </g>
@@ -48,6 +67,7 @@ function FlowVisual({ countryName }: { countryName: string }) {
 
 export function Hero() {
   const { country, setCountry, info } = useCountry();
+  const destination = info?.name ?? t('home.flowYou');
   return (
     <section className="relative overflow-hidden bg-ivory-100">
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
@@ -67,13 +87,14 @@ export function Hero() {
               onChange={(e) => setCountry(e.target.value)}
               className="flex-1 rounded-full border border-charcoal-900/20 bg-white px-4 py-2 text-sm"
             >
-              {COUNTRIES.filter((c) => c.code !== 'IN').map((c) => (
+              <option value="">{t('common.selectCountryPlaceholder')}</option>
+              {DESTINATION_COUNTRIES.map((c) => (
                 <option key={c.code} value={c.code}>{c.name}</option>
               ))}
             </select>
           </div>
         </div>
-        <FlowVisual countryName={info.name} />
+        <FlowVisual countryName={destination} />
       </div>
     </section>
   );

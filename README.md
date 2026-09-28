@@ -3,8 +3,9 @@
 **Your Personal Shopper & Shipping Partner in India.**
 
 ROOTSLOCKER is an India-based personal shopping, sourcing, virtual-locker, consolidation and
-international-shipping platform for customers living outside India (initial focus: Japan; built
-for worldwide customers).
+international-shipping platform for Indians, NRIs and India-lovers **anywhere in the world** —
+the Gulf, Asia-Pacific, Europe, North America and beyond. No market is hard-coded: destinations,
+currencies and restrictions are admin configuration.
 
 > Find it in India → Send it to ROOTSLOCKER → We handle the rest.
 

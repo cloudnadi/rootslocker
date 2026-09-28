@@ -1,10 +1,12 @@
 'use client';
 
-import { COUNTRIES, CURRENCIES, getCountry } from '@rootslocker/shared';
+import { CURRENCIES, getCountry } from '@rootslocker/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Input, Select } from '@/components/ui';
+import { CountrySelect } from '@/components/ui/CountrySelect';
+import { detectCountry } from '@/lib/country';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth/client';
@@ -17,8 +19,13 @@ export function RegisterFlow() {
   const router = useRouter();
   const client = authClient('customer');
   const [step, setStep] = useState<'details' | 'verify'>('details');
-  const initial = COUNTRIES.find((c) => c.priority) ?? COUNTRIES[0]!;
-  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', country: initial.code, currency: initial.defaultCurrency, password: '' });
+  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', country: '', currency: 'USD', password: '' });
+
+  // Pre-fill from the browser locale when it matches a destination; never assume a market.
+  useEffect(() => {
+    const detected = detectCountry();
+    if (detected) setForm((f) => (f.country ? f : { ...f, country: detected, currency: getCountry(detected)?.defaultCurrency ?? f.currency }));
+  }, []);
   const [error, setError] = useState<string>();
   const [info, setInfo] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -93,9 +100,7 @@ export function RegisterFlow() {
         <div className="sm:col-span-2"><Input label={t('auth.fullName')} value={form.fullName} onChange={set('fullName')} autoComplete="name" required maxLength={120} /></div>
         <Input label={t('auth.email')} type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
         <Input label={t('auth.phone')} type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" optional pattern="\+?[0-9 ()-]{6,20}" />
-        <Select label={t('auth.country')} value={form.country} onChange={set('country')} required>
-          {COUNTRIES.filter((c) => c.code !== 'IN').map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-        </Select>
+        <CountrySelect label={t('auth.country')} value={form.country} onChange={set('country')} required />
         <Select label={t('auth.currency')} value={form.currency} onChange={set('currency')} required>
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>

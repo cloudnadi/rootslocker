@@ -1,0 +1,38 @@
+name: Deploy
+
+# main → dev → integration smoke tests → staging → MANUAL APPROVAL → production.
+# Each environment is a GitHub Environment holding its own AWS role (OIDC) and variables;
+# the `production` environment is configured with required reviewers.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-dev:
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: dev
+    secrets: inherit
+
+  deploy-staging:
+    needs: deploy-dev
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: staging
+    secrets: inherit
+
+  deploy-production:
+    needs: deploy-staging
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: production # requires manual approval (GitHub environment protection)
+    secrets: inherit

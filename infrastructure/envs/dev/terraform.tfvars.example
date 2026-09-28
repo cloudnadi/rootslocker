@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (gitignored) and adjust. No secrets belong in this file.
+hosted_zone_name = "rootslocker.com"
+web_domain       = "dev.rootslocker.com"
+api_domain       = "api.dev.rootslocker.com"
+mail_domain      = "rootslocker.com"
+email_from       = "no-reply@rootslocker.com"
+alarm_emails     = ["ops@rootslocker.com"]
+# admin_allowed_cidrs = ["203.0.113.0/24"]

@@ -1,0 +1,90 @@
+# Deployment
+
+## 1. Prerequisites
+
+- AWS account(s) — recommended: one for production, one for dev/staging.
+- A Route 53 public hosted zone for your domain (e.g. `rootslocker.com`).
+- Terraform ≥ 1.6, Node 22, AWS CLI v2.
+
+## 2. Bootstrap (once per AWS account)
+
+```bash
+cd infrastructure/bootstrap
+terraform init && terraform apply -var 'environments=["dev","staging"]'   # non-prod account
+# in the production account:  -var 'environments=["production"]'
+```
+
+Outputs: state bucket, lock table and GitHub OIDC deploy-role ARNs.
+
+## 3. Configure each environment
+
+```bash
+cd infrastructure/envs/dev
+cp backend.hcl.example backend.hcl            # fill in the state bucket name (keep local, not committed)
+cp terraform.tfvars.example terraform.tfvars  # domains, sender, alarm e-mails
+```
+
+## 4. First deploy (manual)
+
+```bash
+npm ci
+npm run build --workspace backend             # produces backend/dist used by Terraform
+cd infrastructure/envs/dev
+terraform init -backend-config=backend.hcl
+terraform plan && terraform apply
+cd ../../.. && scripts/deploy-frontend.sh dev # builds with Terraform outputs, syncs S3, invalidates CloudFront
+WEB_URL=https://dev.rootslocker.com API_URL=https://api.dev.rootslocker.com node tests/smoke/smoke.mjs
+```
+
+## 5. Create administrators
+
+Admins are never self-registered:
+
+```bash
+POOL=$(terraform -chdir=infrastructure/envs/dev output -json stack | jq -r .admin_pool_id)
+aws cognito-idp admin-create-user --user-pool-id "$POOL" --username ops@rootslocker.com \
+  --user-attributes Name=email,Value=ops@rootslocker.com Name=email_verified,Value=true Name=name,Value="Ops Lead"
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username ops@rootslocker.com --group-name OPERATIONS
+```
+
+The user receives a temporary password, must set a new one and enrol a TOTP authenticator at
+first sign-in. Grant `SUPER_ADMIN` to as few people as possible.
+
+## 6. CI/CD (GitHub Actions)
+
+```
+Pull request → Lint → Type check → Unit tests → Security scan → Build → Integration (DynamoDB Local) → E2E
+             → Terraform fmt/validate (+ plan for dev/staging when infrastructure changes)
+main         → deploy dev → smoke tests → deploy staging → smoke tests → MANUAL APPROVAL → deploy production → smoke tests
+```
+
+Create GitHub **Environments** `dev`, `staging`, `production` (production with required
+reviewers) and `dev-plan`, `staging-plan`. Per environment set variables:
+
+| Variable | Value |
+| --- | --- |
+| `AWS_DEPLOY_ROLE_ARN` | from bootstrap output |
+| `TF_BACKEND_HCL` | contents of `backend.hcl` |
+| `TF_VARS` | contents of `terraform.tfvars` |
+
+No AWS keys are stored in GitHub (OIDC).
+
+## Go-live checklist
+
+- [ ] **Warehouse address** set in Admin → Configuration (dashboard warns while it is the placeholder).
+- [ ] **Exchange rates** entered and a review process agreed (rates are locked into each quotation).
+- [ ] **Carrier rate cards** entered (otherwise customers see "quote on request").
+- [ ] **Country restrictions** and product restriction flags reviewed by someone qualified in customs/import rules.
+- [ ] **Legal pages** (Terms, Privacy, Shipping, Refund, Cancellation, Restricted Products, Customs & Duties, Personal Shopping Terms, Locker Terms, Data Processing) written and reviewed by a lawyer — the seeded texts are placeholders.
+- [ ] **SES production access** requested (new accounts are sandboxed) and DKIM verified.
+- [ ] **Payment process**: MANUAL provider instructions agreed with finance, or a real provider implemented (see roadmap).
+- [ ] Admin users created with least-privilege roles; MFA enrolled.
+- [ ] Alarm e-mail subscriptions confirmed.
+- [ ] Final brand tagline approved (currently marked `BRAND_PENDING` in `frontend/src/i18n/en.ts`).
+- [ ] Security contact e-mail configured; privacy notice covers data processing locations (India region).
+
+## Rollback
+
+- Frontend: re-run `deploy-frontend.sh` from the previous commit (S3 sync + invalidation).
+- Backend/infrastructure: re-run the deploy workflow on the previous commit (`workflow_dispatch`).
+- Data: DynamoDB point-in-time recovery (35 days) restores to a new table.

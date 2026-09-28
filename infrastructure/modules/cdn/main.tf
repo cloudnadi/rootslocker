@@ -1,0 +1,297 @@
+terraform {
+  required_providers {
+    aws = {
+      source                = "hashicorp/aws"
+      configuration_aliases = [aws.us_east_1]
+    }
+  }
+}
+
+# Two CloudFront distributions, both behind WAF and HTTPS-only:
+#  - web: static Next.js export from a private S3 bucket (Origin Access Control)
+#  - api: API Gateway HTTP API; adds the secret x-origin-verify header so the Lambdas can
+#         reject any request that bypassed CloudFront/WAF. Nothing is cached on the API.
+
+data "aws_route53_zone" "zone" {
+  name = var.hosted_zone_name
+}
+
+resource "aws_acm_certificate" "cert" {
+  provider                  = aws.us_east_1
+  domain_name               = var.web_domain
+  subject_alternative_names = [var.api_domain]
+  validation_method         = "DNS"
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "aws_route53_record" "validation" {
+  for_each = { for o in aws_acm_certificate.cert.domain_validation_options : o.domain_name => o }
+  zone_id  = data.aws_route53_zone.zone.zone_id
+  name     = each.value.resource_record_name
+  type     = each.value.resource_record_type
+  records  = [each.value.resource_record_value]
+  ttl      = 300
+}
+
+resource "aws_acm_certificate_validation" "cert" {
+  provider                = aws.us_east_1
+  certificate_arn         = aws_acm_certificate.cert.arn
+  validation_record_fqdns = [for r in aws_route53_record.validation : r.fqdn]
+}
+
+resource "aws_cloudfront_origin_access_control" "web" {
+  name                              = "${var.name_prefix}-web"
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
+
+# /path and /path/ → /path/index.html (Next.js static export with trailingSlash).
+resource "aws_cloudfront_function" "rewrite" {
+  name    = "${var.name_prefix}-rewrite"
+  runtime = "cloudfront-js-2.0"
+  publish = true
+  code    = <<-JS
+    function handler(event) {
+      var req = event.request;
+      var uri = req.uri;
+      if (uri.endsWith('/')) req.uri = uri + 'index.html';
+      else if (uri.split('/').pop().indexOf('.') === -1) req.uri = uri + '/index.html';
+      return req;
+    }
+  JS
+}
+
+resource "aws_cloudfront_response_headers_policy" "web" {
+  name = "${var.name_prefix}-security-headers"
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 63072000
+      include_subdomains         = true
+      preload                    = true
+      override                   = true
+    }
+    content_type_options {
+      override = true
+    }
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    content_security_policy {
+      override = true
+      # Next.js static export hydrates with inline scripts, hence 'unsafe-inline' for scripts.
+      content_security_policy = join("; ", [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: https://${var.uploads_bucket_regional_domain}",
+        "font-src 'self'",
+        "connect-src 'self' https://${var.api_domain} https://cognito-idp.${var.region}.amazonaws.com https://${var.uploads_bucket_regional_domain}",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+      ])
+    }
+  }
+  custom_headers_config {
+    items {
+      header   = "Permissions-Policy"
+      value    = "camera=(), microphone=(), geolocation=()"
+      override = true
+    }
+  }
+}
+
+data "aws_cloudfront_cache_policy" "optimized" {
+  name = "Managed-CachingOptimized"
+}
+
+data "aws_cloudfront_cache_policy" "disabled" {
+  name = "Managed-CachingDisabled"
+}
+
+data "aws_cloudfront_origin_request_policy" "all_except_host" {
+  name = "Managed-AllViewerExceptHostHeader"
+}
+
+resource "aws_cloudfront_distribution" "web" {
+  enabled             = true
+  is_ipv6_enabled     = true
+  aliases             = [var.web_domain]
+  default_root_object = "index.html"
+  price_class         = var.price_class
+  web_acl_id          = var.web_acl_arn
+  comment             = "${var.name_prefix} web"
+
+  origin {
+    origin_id                = "web"
+    domain_name              = var.web_bucket_regional_domain
+    origin_access_control_id = aws_cloudfront_origin_access_control.web.id
+  }
+
+  default_cache_behavior {
+    target_origin_id           = "web"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.web.id
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.rewrite.arn
+    }
+  }
+
+  custom_error_response {
+    error_code         = 403
+    response_code      = 404
+    response_page_path = "/404.html"
+  }
+
+  logging_config {
+    bucket = var.logs_bucket_domain
+    prefix = "cloudfront/web/"
+  }
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  viewer_certificate {
+    acm_certificate_arn      = aws_acm_certificate_validation.cert.certificate_arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
+  }
+
+  tags = var.tags
+}
+
+resource "aws_cloudfront_distribution" "api" {
+  enabled         = true
+  is_ipv6_enabled = true
+  aliases         = [var.api_domain]
+  price_class     = var.price_class
+  web_acl_id      = var.web_acl_arn
+  comment         = "${var.name_prefix} api"
+
+  origin {
+    origin_id   = "api"
+    domain_name = var.api_endpoint_host
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+    custom_header {
+      name  = "x-origin-verify"
+      value = var.origin_verify_secret
+    }
+  }
+
+  default_cache_behavior {
+    target_origin_id         = "api"
+    viewer_protocol_policy   = "https-only"
+    allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods           = ["GET", "HEAD"]
+    cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
+    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_except_host.id
+  }
+
+  logging_config {
+    bucket = var.logs_bucket_domain
+    prefix = "cloudfront/api/"
+  }
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  viewer_certificate {
+    acm_certificate_arn      = aws_acm_certificate_validation.cert.certificate_arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
+  }
+
+  tags = var.tags
+}
+
+# Only this distribution may read the web bucket.
+data "aws_iam_policy_document" "web_bucket" {
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${var.web_bucket_arn}/*"]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.web.arn]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "web" {
+  bucket = var.web_bucket
+  policy = data.aws_iam_policy_document.web_bucket.json
+}
+
+resource "aws_route53_record" "alias" {
+  for_each = {
+    web = { name = var.web_domain, dist = aws_cloudfront_distribution.web }
+    api = { name = var.api_domain, dist = aws_cloudfront_distribution.api }
+  }
+  zone_id = data.aws_route53_zone.zone.zone_id
+  name    = each.value.name
+  type    = "A"
+  alias {
+    name                   = each.value.dist.domain_name
+    zone_id                = each.value.dist.hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
+variable "name_prefix" { type = string }
+variable "region" { type = string }
+variable "hosted_zone_name" { type = string }
+variable "web_domain" { type = string }
+variable "api_domain" { type = string }
+variable "web_bucket" { type = string }
+variable "web_bucket_arn" { type = string }
+variable "web_bucket_regional_domain" { type = string }
+variable "uploads_bucket_regional_domain" { type = string }
+variable "logs_bucket_domain" { type = string }
+variable "api_endpoint_host" { type = string }
+variable "web_acl_arn" { type = string }
+variable "origin_verify_secret" {
+  type      = string
+  sensitive = true
+}
+variable "price_class" {
+  type    = string
+  default = "PriceClass_200" # includes India and Japan edge locations
+}
+variable "tags" {
+  type    = map(string)
+  default = {}
+}
+
+output "web_distribution_id" { value = aws_cloudfront_distribution.web.id }
+output "api_distribution_id" { value = aws_cloudfront_distribution.api.id }
+output "web_url" { value = "https://${var.web_domain}" }
+output "api_url" { value = "https://${var.api_domain}" }

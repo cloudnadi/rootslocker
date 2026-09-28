@@ -1,5 +1,6 @@
 import type { AuthContext } from '../auth/context';
-import { AppError, notFound, toAppError, badRequest } from './errors';
+import { timingSafeEqual } from 'node:crypto';
+import { AppError, forbidden, notFound, toAppError, badRequest } from './errors';
 import { logger, type Logger } from './logger';
 
 /** Minimal subset of the API Gateway HTTP API (payload v2) event we rely on. */
@@ -97,6 +98,20 @@ export class Router<A extends AuthContext> {
 
 const MAX_BODY_BYTES = 256 * 1024;
 
+/**
+ * API Gateway HTTP APIs cannot be protected by AWS WAF directly, so the API is fronted by
+ * CloudFront + WAF, which adds a secret `x-origin-verify` header. Requests that bypass
+ * CloudFront (and therefore WAF) are rejected here. Disabled when the variable is unset (local).
+ */
+export function assertFromCloudFront(headers: Record<string, string | undefined>) {
+  const expected = process.env.ORIGIN_VERIFY_SECRET;
+  if (!expected) return;
+  const given = headers['x-origin-verify'] ?? '';
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) throw forbidden('Direct access is not allowed');
+}
+
 function parseBody(event: HttpEvent): unknown {
   if (!event.body) return undefined;
   const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
@@ -129,12 +144,13 @@ export function createHttpHandler<A extends AuthContext>(opts: {
     let status = 500;
     try {
       if (method === 'OPTIONS') return (status = 204), json(204, undefined);
-      const matched = opts.router.match(method, path);
-      if (!matched) throw notFound('Route');
-      const auth = await opts.resolveAuth(event);
       const headers = Object.fromEntries(
         Object.entries(event.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
       );
+      assertFromCloudFront(headers);
+      const matched = opts.router.match(method, path);
+      if (!matched) throw notFound('Route');
+      const auth = await opts.resolveAuth(event);
       const req: Request<A> = {
         method,
         path,
@@ -143,7 +159,8 @@ export function createHttpHandler<A extends AuthContext>(opts: {
         body: parseBody(event),
         headers,
         auth,
-        ip: event.requestContext.http.sourceIp,
+        // Behind CloudFront the viewer IP arrives in cloudfront-viewer-address ("ip:port").
+        ip: headers['cloudfront-viewer-address']?.replace(/:\d+$/, '') ?? event.requestContext.http.sourceIp,
         requestId,
         log: log.child({ actor: 'userId' in auth ? auth.userId : 'anonymous' }),
       };

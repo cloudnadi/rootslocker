@@ -1,0 +1,70 @@
+# Admin guide
+
+The admin portal lives at `/admin/` and uses a **separate** staff sign-in (admin user pool,
+MFA required). Menus only show what your role allows; the API enforces the same rules.
+Every sensitive action is recorded in the **Audit Log** with your identity and IP address.
+Passwords are managed by Cognito — administrators can never see customer passwords.
+
+## Roles
+
+| Permission | Super Admin | Operations | Shopping Agent | Finance | Content Manager | Support |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: |
+| Dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| View customers | ✓ | ✓ | ✓ | ✓ | | ✓ |
+| Suspend customers / notes | ✓ | | | | | |
+| Lockers & packages (view) | ✓ | ✓ | ✓ | | | ✓ |
+| Receive / update packages | ✓ | ✓ | | | | |
+| Shopping requests (view) | ✓ | ✓ | ✓ | ✓ | | ✓ |
+| Shopping requests (update) | ✓ | | ✓ | | | |
+| Create/send quotations | ✓ | ✓ | ✓ | | | |
+| Shipments (view) | ✓ | ✓ | | ✓ | | ✓ |
+| Shipments (update) | ✓ | ✓ | | | | |
+| Payments (view) | ✓ | | | ✓ | | ✓ |
+| Record payments | ✓ | | | ✓ | | |
+| Refunds | ✓ | | | ✓ | | |
+| Support (reply, notes, status) | ✓ | | | | | ✓ |
+| Products & categories | ✓ | | | | ✓ | |
+| Content pages | ✓ | | | | ✓ | |
+| Configuration (view) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| Configuration (edit) | ✓ | | | | | |
+| Audit log | ✓ | | | ✓ | | |
+
+Never give every employee Super Admin.
+
+## Daily operations
+
+### Receiving packages
+1. **Receive package** → scan/type the locker ID (e.g. `ROOTS-001234`) → *Find locker*.
+2. Match an *expected package* if the customer registered one, or enter the personal-shopper request ID.
+3. Enter weight (grams), dimensions, condition, shelf location. `Not yet inspected` puts it in *Inspection pending*.
+4. On the item page upload photos (exterior, opened, product, invoice). The customer is notified.
+5. After inspection set status **Stored**, confirm **shipping eligibility** and restriction flags.
+   Use *Request customer clarification* to ask the customer something — they see it on the item.
+
+### Personal shopping
+`Submitted → Reviewing → (Price verification) → quotation sent → customer approves → Finance records payment → Purchase in progress → record supplier & price per item → Purchased → receive package (with request ID) → Received → Completed`.
+You cannot start purchasing before payment is recorded.
+
+### Quotations
+The builder previews totals with the live fee configuration. Amounts are entered in ₹; the
+customer sees their currency using the configured exchange rate, which is **locked** into the
+quotation. Customers must explicitly approve; if they request changes, create a new quotation —
+the old one is superseded automatically.
+
+### Shipments
+`Consolidation requested → Preparing → quotation → Payment pending → Paid → Packed (packed weight & dimensions required) → Label created (carrier & tracking required) → Picked up → In transit → Customs → Out for delivery → Delivered`.
+Each change adds a timeline event and notifies the customer at key milestones. Add
+informational tracking events (e.g. "Arrived at Narita hub") without changing status.
+
+### Payments (MVP manual provider)
+Customers receive instructions to pay; Finance verifies funds, then **Record → Paid** with the
+bank/provider reference. Refunds (full or partial) are recorded with a reason.
+
+### Configuration
+Fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
+country restriction rules, notification templates and the warehouse address. Changes are
+versioned; if someone else saved first you'll be asked to reload.
+
+### Content
+Edit legal pages, FAQ and banners with a live preview. Supported formatting: `## headings`,
+`- lists`, `**bold**`, `[links](https://…)`. Unpublished pages are hidden from the site.

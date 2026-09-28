@@ -89,3 +89,17 @@ describe('memory store', () => {
     expect(await s.get('C', 'META')).toBeUndefined();
   });
 });
+
+describe('origin verification', () => {
+  it('rejects requests that bypass CloudFront when a secret is configured', async () => {
+    const { assertFromCloudFront } = await import('../lib/http');
+    process.env.ORIGIN_VERIFY_SECRET = 's3cret-value';
+    try {
+      expect(() => assertFromCloudFront({})).toThrow();
+      expect(() => assertFromCloudFront({ 'x-origin-verify': 'wrong-value!' })).toThrow();
+      expect(() => assertFromCloudFront({ 'x-origin-verify': 's3cret-value' })).not.toThrow();
+    } finally {
+      delete process.env.ORIGIN_VERIFY_SECRET;
+    }
+  });
+});

@@ -1,0 +1,49 @@
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build --workspace backend
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+      - name: Terraform apply
+        working-directory: infrastructure/envs/${{ inputs.environment }}
+        run: |
+          echo "${{ vars.TF_BACKEND_HCL }}" > backend.hcl
+          echo "${{ vars.TF_VARS }}" > terraform.tfvars
+          terraform init -input=false -backend-config=backend.hcl
+          terraform apply -input=false -auto-approve
+      - name: Deploy frontend
+        run: scripts/deploy-frontend.sh ${{ inputs.environment }}
+      - name: Smoke tests
+        run: |
+          cd infrastructure/envs/${{ inputs.environment }}
+          export WEB_URL=$(terraform output -json stack | jq -r .web_url)
+          export API_URL=$(terraform output -json stack | jq -r .api_url)
+          cd - && node tests/smoke/smoke.mjs

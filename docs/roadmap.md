@@ -1,0 +1,38 @@
+# Roadmap & extensibility
+
+## Phase status
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1 | Brand + public website (home, how it works, personal shopper, locker, shipping, pricing, FAQ, contact, legal, SEO) | ✅ |
+| 2 | Cognito auth (two pools) + customer dashboard | ✅ |
+| 3 | Locker management (address, items, photos, expected packages, storage) | ✅ |
+| 4 | Personal shopper workflow | ✅ |
+| 5 | Admin portal (RBAC, customers, lockers, requests, shipments, payments, support, content, config, audit) | ✅ |
+| 6 | Quotation / payment workflow (manual provider, refunds, locked FX) | ✅ — real provider pending |
+| 7 | Shipping / tracking (consolidation, carriers abstraction, timeline) | ✅ — carrier APIs pending |
+| 8 | E-commerce / catalog (products, categories, collections, restrictions, cart → store order) | ✅ MVP — product pages are client-rendered (`/shop/item/?slug=`); pre-render for SEO later |
+| 9 | Notifications (e-mail + in-app, templates, storage reminders) | ✅ — WhatsApp/SMS pending |
+| 10 | Production hardening & AWS (Terraform, WAF, alarms, CI/CD) | ✅ IaC — first real deployment pending |
+
+## How to extend
+
+**Payment provider (Razorpay, Stripe, PayPal, Japanese methods)** — implement `PaymentProvider`
+in `backend/src/integrations/payments.ts` (hosted checkout → `nextAction: REDIRECT`; implement
+`parseWebhook` with signature verification), register it in `container.ts`, add a public webhook
+route that calls `recordPayment`-equivalent logic with `SYSTEM` actor, store keys in the
+`payment-providers` secret.
+
+**Carrier API (DHL, FedEx, UPS, India Post)** — implement `CarrierAdapter.createLabel` /
+`fetchTracking`, register in `CarrierRegistry`, add a scheduled job that polls active shipments
+and calls `addTrackingEvent` with source `CARRIER`.
+
+**WhatsApp / SMS** — implement `NotificationChannelSender` (e.g. WhatsApp Business Cloud API or
+SNS SMS) and add it to `extraChannels`; customers opt in via notification preferences.
+
+**New language** — add `frontend/src/i18n/ja.ts` mirroring `en.ts`, add it to `LOCALES`, and
+create localized CMS pages (`locale` field). Notification templates can be overridden per event.
+
+**Other planned capabilities** — loyalty/referral, subscription lockers, corporate accounts &
+bulk gifting, supplier portal, affiliates, multi-warehouse (`warehouseId` already on lockers),
+mobile app (reuse the REST API and Cognito pools), OpenSearch for catalog/customer search.

@@ -1,7 +1,7 @@
 {
   "name": "rootslocker",
   "private": true,
-  "description": "ROOTSLOCKER — India-based personal shopping, locker, consolidation and international shipping platform",
+  "description": "ROOTSLOCKER \u2014 India-based personal shopping, locker, consolidation and international shipping platform",
   "workspaces": [
     "shared",
     "backend",
@@ -27,5 +27,8 @@
   "devDependencies": {
     "prettier": "^3.3.3",
     "typescript": "~5.9.3"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }

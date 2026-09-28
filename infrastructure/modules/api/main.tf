@@ -1,0 +1,136 @@
+# HTTP API with TWO JWT authorizers (customer pool, admin pool). Every /me/* route requires
+# the customer authorizer; every /admin/* route requires the admin authorizer; /public/*
+# is anonymous. Authorization is re-checked inside the Lambdas (defence in depth).
+
+resource "aws_apigatewayv2_api" "this" {
+  name          = var.name
+  protocol_type = "HTTP"
+  cors_configuration {
+    allow_origins = var.allowed_origins
+    allow_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    allow_headers = ["authorization", "content-type"]
+    max_age       = 3600
+  }
+  tags = var.tags
+}
+
+resource "aws_apigatewayv2_authorizer" "customer" {
+  api_id           = aws_apigatewayv2_api.this.id
+  name             = "customer-pool"
+  authorizer_type  = "JWT"
+  identity_sources = ["$request.header.Authorization"]
+  jwt_configuration {
+    issuer   = var.customer_issuer
+    audience = [var.customer_client_id]
+  }
+}
+
+resource "aws_apigatewayv2_authorizer" "admin" {
+  api_id           = aws_apigatewayv2_api.this.id
+  name             = "admin-pool"
+  authorizer_type  = "JWT"
+  identity_sources = ["$request.header.Authorization"]
+  jwt_configuration {
+    issuer   = var.admin_issuer
+    audience = [var.admin_client_id]
+  }
+}
+
+locals {
+  integrations = {
+    public   = var.lambda_invoke_arns["public-api"]
+    customer = var.lambda_invoke_arns["customer-api"]
+    admin    = var.lambda_invoke_arns["admin-api"]
+  }
+  # Greedy proxy routes per context; exact routes are resolved by the in-Lambda router.
+  routes = {
+    "ANY /public/{proxy+}" = { target = "public", auth = null }
+    "ANY /me"              = { target = "customer", auth = "customer" }
+    "ANY /me/{proxy+}"     = { target = "customer", auth = "customer" }
+    "ANY /auth/{proxy+}"   = { target = "customer", auth = "customer" }
+    "ANY /admin/{proxy+}"  = { target = "admin", auth = "admin" }
+  }
+}
+
+resource "aws_apigatewayv2_integration" "fn" {
+  for_each               = local.integrations
+  api_id                 = aws_apigatewayv2_api.this.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = each.value
+  payload_format_version = "2.0"
+  timeout_milliseconds   = 29000
+}
+
+resource "aws_apigatewayv2_route" "r" {
+  for_each           = local.routes
+  api_id             = aws_apigatewayv2_api.this.id
+  route_key          = each.key
+  target             = "integrations/${aws_apigatewayv2_integration.fn[each.value.target].id}"
+  authorization_type = each.value.auth == null ? "NONE" : "JWT"
+  authorizer_id      = each.value.auth == "customer" ? aws_apigatewayv2_authorizer.customer.id : each.value.auth == "admin" ? aws_apigatewayv2_authorizer.admin.id : null
+}
+
+resource "aws_cloudwatch_log_group" "access" {
+  name              = "/aws/apigateway/${var.name}"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
+}
+
+resource "aws_apigatewayv2_stage" "default" {
+  api_id      = aws_apigatewayv2_api.this.id
+  name        = "$default"
+  auto_deploy = true
+
+  default_route_settings {
+    throttling_burst_limit = var.throttle_burst
+    throttling_rate_limit  = var.throttle_rate
+  }
+
+  # Access logs contain no request bodies or tokens.
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.access.arn
+    format = jsonencode({
+      requestId = "$context.requestId", ip = "$context.identity.sourceIp", method = "$context.httpMethod",
+      route     = "$context.routeKey", status = "$context.status", latency = "$context.responseLatency",
+      authError = "$context.authorizer.error", integrationError = "$context.integrationErrorMessage"
+    })
+  }
+}
+
+resource "aws_lambda_permission" "api" {
+  for_each      = local.integrations
+  statement_id  = "AllowApiGateway"
+  action        = "lambda:InvokeFunction"
+  function_name = var.lambda_function_names["${each.key}-api"]
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
+}
+
+variable "name" { type = string }
+variable "allowed_origins" { type = list(string) }
+variable "customer_issuer" { type = string }
+variable "customer_client_id" { type = string }
+variable "admin_issuer" { type = string }
+variable "admin_client_id" { type = string }
+variable "lambda_invoke_arns" { type = map(string) }
+variable "lambda_function_names" { type = map(string) }
+variable "kms_key_arn" { type = string }
+variable "throttle_burst" {
+  type    = number
+  default = 200
+}
+variable "throttle_rate" {
+  type    = number
+  default = 100
+}
+variable "log_retention_days" {
+  type    = number
+  default = 90
+}
+variable "tags" {
+  type    = map(string)
+  default = {}
+}
+
+output "api_id" { value = aws_apigatewayv2_api.this.id }
+output "api_endpoint_host" { value = replace(aws_apigatewayv2_api.this.api_endpoint, "https://", "") }

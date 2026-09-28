@@ -1,0 +1,4 @@
+# terraform init -backend-config=backend.hcl
+bucket         = "rootslocker-terraform-state-<account-id>"
+region         = "ap-south-1"
+dynamodb_table = "rootslocker-terraform-locks"

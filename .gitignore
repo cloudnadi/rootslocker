@@ -160,3 +160,6 @@ crash.log
 test-results/
 playwright-report/
 .DS_Store
+.build/
+.terraform.lock.hcl
+backend.hcl

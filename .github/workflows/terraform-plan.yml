@@ -1,0 +1,44 @@
+name: Terraform plan
+
+# Infrastructure changes are reviewed as a plan on the pull request before any apply.
+on:
+  pull_request:
+    paths: ['infrastructure/**', 'backend/**']
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment: [dev, staging]
+    environment: ${{ matrix.environment }}-plan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci && npm run build --workspace backend
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: Plan
+        working-directory: infrastructure/envs/${{ matrix.environment }}
+        run: |
+          echo "${{ vars.TF_BACKEND_HCL }}" > backend.hcl
+          echo "${{ vars.TF_VARS }}" > terraform.tfvars
+          terraform init -input=false -backend-config=backend.hcl
+          terraform plan -input=false -no-color -out=tfplan | tee plan.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ matrix.environment }}
+          path: infrastructure/envs/${{ matrix.environment }}/plan.txt

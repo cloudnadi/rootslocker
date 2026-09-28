@@ -1,0 +1,241 @@
+# One Lambda per bounded context, each with its OWN least-privilege IAM role:
+#  - public-api:   read catalog/content/config, write contact tickets
+#  - customer-api: read/write the table, presign uploads/downloads, send email
+#  - admin-api:    same data access as customer-api (RBAC enforced in code per route)
+#  - post-confirmation / scheduled-jobs: table + email
+
+locals {
+  functions = {
+    "public-api"                = { memory = 512, timeout = 10, write = true, s3 = "read", email = false }
+    "customer-api"              = { memory = 1024, timeout = 15, write = true, s3 = "readwrite", email = true }
+    "admin-api"                 = { memory = 1024, timeout = 20, write = true, s3 = "readwrite", email = true }
+    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true }
+    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true }
+  }
+  # Post-confirmation is a separate resource: Cognito needs its ARN while the API functions
+  # need Cognito's issuer — keeping them apart avoids a dependency cycle.
+  api_functions = { for k, v in local.functions : k => v if k != "cognito-post-confirmation" }
+  common_env = {
+    STAGE                               = var.stage
+    SERVICE_NAME                        = "rootslocker"
+    TABLE_NAME                          = var.table_name
+    UPLOADS_BUCKET                      = var.uploads_bucket
+    EMAIL_FROM                          = var.email_from
+    SES_CONFIGURATION_SET               = var.ses_configuration_set
+    APP_URL                             = var.app_url
+    LOG_LEVEL                           = var.log_level
+    PAYMENT_PROVIDER                    = "MANUAL"
+    NODE_OPTIONS                        = "--enable-source-maps"
+    AWS_NODEJS_CONNECTION_REUSE_ENABLED = "1"
+  }
+}
+
+data "archive_file" "bundle" {
+  for_each    = local.functions
+  type        = "zip"
+  source_dir  = "${var.dist_dir}/${each.key}"
+  output_path = "${path.module}/.build/${each.key}.zip"
+}
+
+data "aws_iam_policy_document" "assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "fn" {
+  for_each           = local.functions
+  name               = "${var.name_prefix}-${each.key}"
+  assume_role_policy = data.aws_iam_policy_document.assume.json
+  tags               = var.tags
+}
+
+data "aws_iam_policy_document" "fn" {
+  for_each = local.functions
+
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.fn[each.key].arn}:*"]
+  }
+
+  statement {
+    sid = "Table"
+    actions = concat(
+      ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:ConditionCheckItem"],
+      each.value.write ? ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"] : [],
+    )
+    resources = [var.table_arn, "${var.table_arn}/index/*"]
+  }
+
+  statement {
+    sid       = "Kms"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey", "kms:Encrypt"]
+    resources = [var.kms_key_arn]
+  }
+
+  dynamic "statement" {
+    for_each = each.value.s3 == "none" ? [] : [1]
+    content {
+      sid       = "Uploads"
+      actions   = each.value.s3 == "readwrite" ? ["s3:GetObject", "s3:PutObject"] : ["s3:GetObject"]
+      resources = ["${var.uploads_bucket_arn}/*"]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = each.value.email ? [1] : []
+    content {
+      sid       = "Email"
+      actions   = ["ses:SendEmail"]
+      resources = ["*"]
+      condition {
+        test     = "StringEquals"
+        variable = "ses:FromAddress"
+        values   = [var.email_from]
+      }
+    }
+  }
+
+  statement {
+    sid       = "Tracing"
+    actions   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "fn" {
+  for_each = local.functions
+  name     = "least-privilege"
+  role     = aws_iam_role.fn[each.key].id
+  policy   = data.aws_iam_policy_document.fn[each.key].json
+}
+
+resource "aws_cloudwatch_log_group" "fn" {
+  for_each          = local.functions
+  name              = "/aws/lambda/${var.name_prefix}-${each.key}"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
+  tags              = var.tags
+}
+
+resource "aws_lambda_function" "fn" {
+  for_each         = local.api_functions
+  function_name    = "${var.name_prefix}-${each.key}"
+  role             = aws_iam_role.fn[each.key].arn
+  runtime          = "nodejs22.x"
+  architectures    = ["arm64"]
+  handler          = "index.handler"
+  filename         = data.archive_file.bundle[each.key].output_path
+  source_code_hash = data.archive_file.bundle[each.key].output_base64sha256
+  memory_size      = each.value.memory
+  timeout          = each.value.timeout
+  kms_key_arn      = var.kms_key_arn
+
+  # The API functions only accept requests carrying CloudFront's origin-verify secret.
+  environment {
+    variables = merge(local.common_env, each.key == "scheduled-jobs" ? {} : {
+      ORIGIN_VERIFY_SECRET = var.origin_verify_secret
+      CUSTOMER_POOL_ISSUER = var.customer_pool_issuer
+      ADMIN_POOL_ISSUER    = var.admin_pool_issuer
+    })
+  }
+
+  tracing_config {
+    mode = "Active"
+  }
+
+  reserved_concurrent_executions = lookup(var.reserved_concurrency, each.key, -1)
+
+  depends_on = [aws_cloudwatch_log_group.fn, aws_iam_role_policy.fn]
+  tags       = var.tags
+}
+
+resource "aws_lambda_function" "post_confirmation" {
+  function_name    = "${var.name_prefix}-cognito-post-confirmation"
+  role             = aws_iam_role.fn["cognito-post-confirmation"].arn
+  runtime          = "nodejs22.x"
+  architectures    = ["arm64"]
+  handler          = "index.handler"
+  filename         = data.archive_file.bundle["cognito-post-confirmation"].output_path
+  source_code_hash = data.archive_file.bundle["cognito-post-confirmation"].output_base64sha256
+  memory_size      = 512
+  timeout          = 10
+  kms_key_arn      = var.kms_key_arn
+  environment {
+    variables = local.common_env
+  }
+  tracing_config {
+    mode = "Active"
+  }
+  depends_on = [aws_cloudwatch_log_group.fn, aws_iam_role_policy.fn]
+  tags       = var.tags
+}
+
+# Daily storage-period reminders.
+resource "aws_cloudwatch_event_rule" "daily" {
+  name                = "${var.name_prefix}-daily-jobs"
+  schedule_expression = "cron(30 3 * * ? *)" # 09:00 IST
+}
+
+resource "aws_cloudwatch_event_target" "daily" {
+  rule = aws_cloudwatch_event_rule.daily.name
+  arn  = aws_lambda_function.fn["scheduled-jobs"].arn
+}
+
+resource "aws_lambda_permission" "daily" {
+  statement_id  = "AllowEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.fn["scheduled-jobs"].function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.daily.arn
+}
+
+variable "name_prefix" { type = string }
+variable "stage" { type = string }
+variable "dist_dir" { type = string }
+variable "table_name" { type = string }
+variable "table_arn" { type = string }
+variable "uploads_bucket" { type = string }
+variable "uploads_bucket_arn" { type = string }
+variable "kms_key_arn" { type = string }
+variable "email_from" { type = string }
+variable "ses_configuration_set" { type = string }
+variable "app_url" { type = string }
+variable "origin_verify_secret" {
+  type      = string
+  sensitive = true
+}
+variable "customer_pool_issuer" {
+  type    = string
+  default = ""
+}
+variable "admin_pool_issuer" {
+  type    = string
+  default = ""
+}
+variable "log_level" {
+  type    = string
+  default = "info"
+}
+variable "log_retention_days" {
+  type    = number
+  default = 90
+}
+variable "reserved_concurrency" {
+  type    = map(number)
+  default = {}
+}
+variable "tags" {
+  type    = map(string)
+  default = {}
+}
+
+output "post_confirmation_arn" { value = aws_lambda_function.post_confirmation.arn }
+output "function_arns" { value = { for k, f in aws_lambda_function.fn : k => f.arn } }
+output "function_names" { value = merge({ for k, f in aws_lambda_function.fn : k => f.function_name }, { "cognito-post-confirmation" = aws_lambda_function.post_confirmation.function_name }) }
+output "invoke_arns" { value = { for k, f in aws_lambda_function.fn : k => f.invoke_arn } }

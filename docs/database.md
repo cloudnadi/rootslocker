@@ -35,6 +35,7 @@ Child collections live in the parent's partition: `PK=<PARENT>#<id>`, `SK=<CHILD
 | Payment | `PAYMENT#<id>` / `META` | ✓ | ✓ | provider, reference, refundedAmount — never card data |
 | Refund | `REFUND#<id>` / `META` | ✓ | ✓ | |
 | Shipment | `SHIPMENT#<id>` / `META` | ✓ | ✓ | consolidation → delivery |
+| GiftOrder | `GIFT#<id>` / `META` | ✓ | ✓ | hamper, quantity, LOCAL/INTERNATIONAL, recipient address, gift message, hide-prices flag, carrier/tracking |
 | ShipmentTrackingEvent | `SHIPMENT#<id>` / `EVENT#<ts>#<id>` | — | — | milestone mapping for timeline |
 | Notification | `NOTIF#<id>` / `META` | ✓ | — | in-app inbox |
 | SupportTicket | `TICKET#<id>` / `META` | ✓ | ✓ | guest tickets have no owner |

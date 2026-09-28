@@ -18,10 +18,11 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | GET | `/public/health` | Liveness |
 | GET | `/public/config` | Public fees, supported countries/currencies, exchange rates, enabled carriers, country metadata |
 | GET | `/public/content/{slug}?locale=` | Published CMS page (legal pages, FAQ, banners) |
-| GET | `/public/products?category=&collection=&country=` | Published products with availability and restriction check for `country` |
+| GET | `/public/products?category=&collection=&country=&kind=HAMPER&occasion=` | Published products with availability and restriction check for `country` |
 | GET | `/public/products/{slug}?country=` | Product detail |
 | GET | `/public/categories` | Categories and collections |
 | POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
+| POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
 | POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |
 
 ## Customer (customer-pool JWT authorizer)
@@ -53,6 +54,9 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/shipping-estimate` | `{itemIds, country?}` → weight, dimensions, fees, carrier estimates, restrictions |
 | POST | `/me/consolidations` | `{itemIds, addressId, repack, notes?, acknowledgeWarnings}` → shipment (or `requiresAcknowledgement`) |
 | GET | `/me/shipments` · `/{id}` | Shipments · detail with items, events, milestone timeline, carrier tracking URL |
+| GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?}` — LOCAL returns order + payment; INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
+| GET | `/me/gift-orders/{id}` | Detail with quotations and next action |
+| POST | `/me/gift-orders/{id}/cancel` | Cancel before payment |
 | GET | `/me/notifications` | In-app notifications |
 | POST | `/me/notifications/{id}/read` · `/read-all` | Mark read |
 | GET / POST | `/me/support/tickets` | List / create `{category,subject,message,relatedEntity?}` |
@@ -78,6 +82,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET / POST | `/admin/quotations` · `/preview` · `/{id}/send` · `/{id}/cancel` | `quotations:write` |
 | GET | `/admin/shipments?status=` · `/{id}` · `/admin/carriers` | `shipments:read` |
 | PATCH | `/admin/shipments/{id}` · POST `/{id}/tracking-events` | `shipments:write` |
+| GET | `/admin/gift-orders?status=` · `/{id}` (packing list, recipient, card text, shipping estimate) | `shipments:read` |
+| PATCH | `/admin/gift-orders/{id}` (status, carrier, tracking) | `shipments:write` |
 | GET | `/admin/payments?status=` · `/admin/orders` | `payments:read` |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
 | POST | `/admin/refunds` | `refunds:write` |

@@ -13,6 +13,7 @@ interface PublicConfig {
   repackFeeInr: number;
   freeStorageDays: number;
   storageFeePerDayInr: number;
+  giftLocalDeliveryFeeInr: number;
 }
 
 /** Fees are read from admin configuration — never hard-coded in the UI. */
@@ -28,6 +29,8 @@ export function PricingTable() {
     [t('pricing.repack'), inr(c.repackFeeInr)],
     [t('pricing.storage'), t('pricing.storageValue', { days: c.freeStorageDays, fee: inr(c.storageFeePerDayInr) })],
     [t('pricing.shipping'), t('pricing.shippingValue')],
+    [t('pricing.giftLocal'), inr(c.giftLocalDeliveryFeeInr)],
+    [t('pricing.giftIntl'), t('pricing.giftIntlValue')],
   ];
   return (
     <div>

@@ -13,7 +13,7 @@ interface Carrier { code: string; name: string; enabled: boolean; serviceLevels:
  * Amounts are entered in rupees and sent as paise. Nothing is charged here.
  */
 export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, suggestedProductInr, suggestedShippingInr, onDone }: {
-  subjectType: 'SHOPPING_REQUEST' | 'SHIPMENT';
+  subjectType: 'SHOPPING_REQUEST' | 'SHIPMENT' | 'GIFT_ORDER';
   subjectId: string;
   defaultCurrency: string;
   suggestedProductInr?: number;
@@ -21,6 +21,7 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
   onDone: () => void;
 }) {
   const isShipment = subjectType === 'SHIPMENT';
+  const isGift = subjectType === 'GIFT_ORDER';
   const carriers = useAdminApi<Carrier[]>(isShipment ? '/admin/carriers' : null);
   const [v, setV] = useState({
     product: suggestedProductInr ? String(suggestedProductInr / 100) : '',
@@ -33,7 +34,7 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
     discount: '',
     serviceOverride: '',
   });
-  const [flags, setFlags] = useState({ service: !isShipment, handling: true, packaging: isShipment, repack: false, estimatedIntl: !isShipment });
+  const [flags, setFlags] = useState({ service: subjectType === 'SHOPPING_REQUEST', handling: !isGift, packaging: isShipment, repack: false, estimatedIntl: subjectType === 'SHOPPING_REQUEST' });
   const [currency, setCurrency] = useState(defaultCurrency);
   const [carrier, setCarrier] = useState({ code: '', service: '', min: '', max: '' });
   const [notes, setNotes] = useState('');
@@ -102,8 +103,8 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
     <Card>
       <h2 className="mb-4 text-lg font-bold">Create quotation</h2>
       <div className="grid gap-4 md:grid-cols-3">
-        {!isShipment && num('product', 'Product price (₹)')}
-        {!isShipment && num('domestic', 'India domestic shipping (₹)')}
+        {!isShipment && num('product', isGift ? 'Hamper price (₹)' : 'Product price (₹)')}
+        {subjectType === 'SHOPPING_REQUEST' && num('domestic', 'India domestic shipping (₹)')}
         {num('intl', 'International shipping (₹)')}
         {num('storage', 'Storage fees (₹)')}
         {num('taxPct', 'Tax rate (%)')}
@@ -113,7 +114,7 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
         {flags.service && num('serviceOverride', 'Override service fee (₹)')}
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-3">
-        {!isShipment && <Checkbox label="Personal shopping fee" checked={flags.service} onChange={(e) => setFlags((f) => ({ ...f, service: e.target.checked }))} />}
+        {subjectType === 'SHOPPING_REQUEST' && <Checkbox label="Personal shopping fee" checked={flags.service} onChange={(e) => setFlags((f) => ({ ...f, service: e.target.checked }))} />}
         <Checkbox label="Handling fee" checked={flags.handling} onChange={(e) => setFlags((f) => ({ ...f, handling: e.target.checked }))} />
         <Checkbox label="Packaging fee" checked={flags.packaging} onChange={(e) => setFlags((f) => ({ ...f, packaging: e.target.checked }))} />
         <Checkbox label="Repacking" checked={flags.repack} onChange={(e) => setFlags((f) => ({ ...f, repack: e.target.checked }))} />

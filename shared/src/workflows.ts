@@ -1,4 +1,5 @@
 import type {
+  GiftOrderStatus,
   LockerItemStatus,
   QuotationStatus,
   ShipmentStatus,
@@ -63,6 +64,34 @@ export const SHIPMENT_TRANSITIONS: TransitionMap<ShipmentStatus> = {
   EXCEPTION: ['IN_TRANSIT', 'CUSTOMS', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'],
   DELIVERED: [],
   CANCELLED: [],
+};
+
+export const GIFT_ORDER_TRANSITIONS: TransitionMap<GiftOrderStatus> = {
+  QUOTATION_PENDING: ['QUOTATION_SENT', 'CANCELLED'],
+  QUOTATION_SENT: ['PENDING_PAYMENT', 'QUOTATION_PENDING', 'CANCELLED'],
+  PENDING_PAYMENT: ['PAID', 'CANCELLED'],
+  PAID: ['PREPARING', 'CANCELLED'],
+  PREPARING: ['PACKED', 'CANCELLED'],
+  PACKED: ['DISPATCHED'],
+  DISPATCHED: ['IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'],
+  IN_TRANSIT: ['OUT_FOR_DELIVERY', 'DELIVERED'],
+  OUT_FOR_DELIVERY: ['DELIVERED'],
+  DELIVERED: [],
+  CANCELLED: [],
+};
+
+export const GIFT_ORDER_NEXT_ACTION: Record<GiftOrderStatus, NextAction> = {
+  QUOTATION_PENDING: { key: 'next.gift.QUOTATION_PENDING', customerMustAct: false },
+  QUOTATION_SENT: { key: 'next.gift.QUOTATION_SENT', customerMustAct: true },
+  PENDING_PAYMENT: { key: 'next.gift.PENDING_PAYMENT', customerMustAct: true },
+  PAID: { key: 'next.gift.PAID', customerMustAct: false },
+  PREPARING: { key: 'next.gift.PREPARING', customerMustAct: false },
+  PACKED: { key: 'next.gift.PACKED', customerMustAct: false },
+  DISPATCHED: { key: 'next.gift.DISPATCHED', customerMustAct: false },
+  IN_TRANSIT: { key: 'next.gift.IN_TRANSIT', customerMustAct: false },
+  OUT_FOR_DELIVERY: { key: 'next.gift.OUT_FOR_DELIVERY', customerMustAct: false },
+  DELIVERED: { key: 'next.gift.DELIVERED', customerMustAct: false },
+  CANCELLED: { key: 'next.gift.CANCELLED', customerMustAct: false },
 };
 
 export const TICKET_TRANSITIONS: TransitionMap<TicketStatus> = {

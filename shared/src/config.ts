@@ -45,6 +45,11 @@ export interface PlatformConfig {
   storageReminderDaysBefore: number;
   minimumShipmentValueInr: number;
   quotationValidityDays: number;
+  /** Gift hampers: flat delivery fee within India (INR paise), lead time and delivery window. */
+  giftLocalDeliveryFeeInr: number;
+  giftMinLeadDays: number;
+  giftLocalDeliveryDays: { min: number; max: number };
+  giftMessageMaxLength: number;
   supportedCountries: string[];
   supportedCurrencies: CurrencyCode[];
   /** INR per 1 unit of currency. Admin-maintained; snapshot onto every quotation. */
@@ -86,6 +91,10 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   storageReminderDaysBefore: 7,
   minimumShipmentValueInr: 0,
   quotationValidityDays: 7,
+  giftLocalDeliveryFeeInr: 15000,
+  giftMinLeadDays: 3,
+  giftLocalDeliveryDays: { min: 3, max: 7 },
+  giftMessageMaxLength: 300,
   // Worldwide by default; administrators can narrow this list in Configuration.
   supportedCountries: ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'MY', 'NL', 'NZ', 'OM', 'QA', 'SA', 'SE', 'SG', 'US'],
   supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],

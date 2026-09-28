@@ -28,6 +28,7 @@ const NAV: [string, string, Permission][] = [
   ['/admin/shopping-requests/', 'shopping', 'shopping:read'],
   ['/admin/quotations/', 'quotations', 'quotations:write'],
   ['/admin/shipments/', 'shipments', 'shipments:read'],
+  ['/admin/gifts/', 'gifts', 'shipments:read'],
   ['/admin/payments/', 'payments', 'payments:read'],
   ['/admin/support/', 'support', 'support:read'],
   ['/admin/products/', 'products', 'catalog:write'],

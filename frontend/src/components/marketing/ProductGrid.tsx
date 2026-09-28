@@ -20,15 +20,19 @@ export interface PublicProduct {
   weightGrams?: number;
   restrictionFlags: string[];
   restrictions: { flags: string[]; blockingFlags: string[]; warningKeys: string[]; canProceed: boolean };
+  kind?: 'PRODUCT' | 'HAMPER';
+  hamperContents?: { name: string; quantity: string }[];
+  localDelivery?: boolean;
+  internationalDelivery?: boolean;
 }
 
-export function ProductGrid({ collection, category }: { collection?: string; category?: string }) {
+export function ProductGrid({ collection, category, kind }: { collection?: string; category?: string; kind?: 'HAMPER' }) {
   const { country } = useCountry();
-  const qs = new URLSearchParams({ ...(country ? { country } : {}), ...(collection ? { collection } : {}), ...(category ? { category } : {}) });
+  const qs = new URLSearchParams({ ...(country ? { country } : {}), ...(collection ? { collection } : {}), ...(category ? { category } : {}), ...(kind ? { kind } : {}) });
   const { data, error, loading, reload } = useApi<{ items: PublicProduct[] }>(`/public/products?${qs}`, 'public');
   if (loading) return <Loading />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!data?.items.length) return <EmptyState title={t('shop.empty')} />;
+  if (!data?.items.length) return <EmptyState title={kind ? t('gifts.empty') : t('shop.empty')} />;
   return (
     <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {data.items.map((p) => (
@@ -51,7 +55,20 @@ export function ProductGrid({ collection, category }: { collection?: string; cat
               {!p.restrictions.canProceed && <Badge tone="red">{t('restriction.blocked')}</Badge>}
               {p.restrictions.canProceed && p.restrictions.warningKeys.length > 0 && <Badge tone="gold">{t('shop.restrictions')}</Badge>}
             </div>
-            <p className="mt-auto pt-4 text-xl font-bold">{inr(p.priceInr)}</p>
+            {p.kind === 'HAMPER' && p.hamperContents?.length ? (
+              <ul className="mt-3 space-y-0.5 text-xs text-charcoal-700">
+                {p.hamperContents.slice(0, 4).map((c) => <li key={c.name}>· {c.name}{c.quantity ? ` (${c.quantity})` : ''}</li>)}
+                {p.hamperContents.length > 4 && <li>+ {p.hamperContents.length - 4} more</li>}
+              </ul>
+            ) : null}
+            <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+              <p className="text-xl font-bold">{inr(p.priceInr)}</p>
+              {p.kind === 'HAMPER' && p.availability !== 'OUT_OF_STOCK' && (
+                <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="rounded-full bg-charcoal-900 px-4 py-2 text-xs font-bold text-ivory-50 hover:bg-charcoal-700">
+                  {t('gifts.sendAsGift')}
+                </Link>
+              )}
+            </div>
           </div>
         </li>
       ))}

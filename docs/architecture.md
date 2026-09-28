@@ -70,9 +70,11 @@ ROOTSLOCKER is not just a courier. Orders carry an explicit `transactionType`:
 | `CUSTOMER_PURCHASE` | Customer buys from an Indian retailer and ships to their locker | (Optional) expected-package registration → received into locker |
 | `STORE_ORDER` | ROOTSLOCKER sells its own/curated products | Cart → restriction check → order → payment → fulfilled into locker |
 | `INTERNATIONAL_SHIPPING` | ROOTSLOCKER ships eligible goods abroad | Consolidation request → shipping quotation → approval → payment → pack → label → track → deliver |
+| `GIFT_HAMPER` | ROOTSLOCKER packs a curated hamper and delivers it to a recipient | **Within India:** priced at checkout (hamper + configured delivery fee) → payment → prepare → pack → dispatch → deliver. **Abroad:** eligibility check → shipping quotation → approval → payment → prepare → dispatch → deliver |
 
-All goods flow through the **locker**, so every transaction type can be consolidated into a
-single international shipment.
+Locker goods can be consolidated into a single international shipment. Gift hampers are the
+exception: they are packed and sent straight to the recipient (in India or abroad) with a
+greeting card, sender name and an optional gift receipt (no prices in the parcel).
 
 ## Workflows (state machines)
 
@@ -83,6 +85,7 @@ Defined once in `shared/src/workflows.ts` and enforced server-side (`assertTrans
 - **Quotation**: `DRAFT → SENT → APPROVED | CHANGES_REQUESTED | SUPERSEDED | EXPIRED | CANCELLED`
 - **Shipment**: `CONSOLIDATION_REQUESTED → PREPARING → QUOTATION_PENDING → PAYMENT_PENDING → PAID → PACKED → LABEL_CREATED → PICKED_UP → IN_TRANSIT → CUSTOMS → OUT_FOR_DELIVERY → DELIVERED` (+ `EXCEPTION`, `CANCELLED`)
 - **Payment**: `PENDING → AUTHORIZED → PAID | FAILED → REFUNDED | PARTIALLY_REFUNDED`
+- **Gift order**: `QUOTATION_PENDING → QUOTATION_SENT` (international only) `→ PENDING_PAYMENT → PAID → PREPARING → PACKED → DISPATCHED → IN_TRANSIT → OUT_FOR_DELIVERY → DELIVERED` (+ `CANCELLED`). Quotation/payment states are set only by those workflows, never by hand; dispatch requires carrier + tracking number.
 - **Support ticket**: `OPEN → ASSIGNED → IN_PROGRESS → WAITING_FOR_CUSTOMER → RESOLVED → CLOSED`
 
 Guard rails implemented in services:

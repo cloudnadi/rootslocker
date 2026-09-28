@@ -1,6 +1,10 @@
 import type { CurrencyCode, Money } from './currency';
 import type {
   AddressType,
+  GiftDeliveryMode,
+  GiftOrderStatus,
+  Occasion,
+  ProductKind,
   ItemCondition,
   LockerItemSource,
   LockerItemStatus,
@@ -336,6 +340,56 @@ export interface Product extends BaseEntity {
   shippingEligibility: ShippingEligibility;
   /** ISO country codes where the product may be shipped. Empty = none verified. */
   allowedCountries: string[];
+  /** 'HAMPER' = curated gift hamper that can be delivered to a recipient. Defaults to 'PRODUCT'. */
+  kind?: ProductKind;
+  occasions?: Occasion[];
+  /** "What's inside" for hampers, e.g. { name: 'Kaju Katli', quantity: '100 g' }. */
+  hamperContents?: { name: string; quantity: string }[];
+  /** Hampers only: can be delivered within India / shipped abroad. */
+  localDelivery?: boolean;
+  internationalDelivery?: boolean;
+}
+
+export interface GiftRecipient {
+  name: string;
+  phone: string;
+  email?: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  region: string;
+  postalCode: string;
+  country: string;
+}
+
+/** A gift hamper sent to a recipient — in India (LOCAL) or abroad (INTERNATIONAL). */
+export interface GiftOrder extends BaseEntity {
+  giftOrderNumber: string;
+  userId: string;
+  mode: GiftDeliveryMode;
+  status: GiftOrderStatus;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPriceInr: number;
+  /** LOCAL only: delivery fee charged at checkout (from configuration at order time). */
+  deliveryFeeInr: number;
+  recipient: GiftRecipient;
+  occasion?: Occasion;
+  giftMessage?: string;
+  senderName: string;
+  /** Recipient receives no price information (gift receipt). */
+  hidePrices: boolean;
+  preferredDeliveryDate?: string;
+  specialInstructions?: string;
+  restrictionWarnings: RestrictionFlag[];
+  orderId?: string;
+  activeQuotationId?: string;
+  carrierCode?: string;
+  trackingNumber?: string;
+  dispatchedAt?: string;
+  deliveredAt?: string;
+  cancelledReason?: string;
 }
 
 export interface Category extends BaseEntity {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PRODUCT_STATUSES, RESTRICTION_FLAGS, SHIPPING_ELIGIBILITY, checkRestrictions, type Category, type Product } from '@rootslocker/shared';
+import { OCCASIONS, PRODUCT_KINDS, PRODUCT_STATUSES, RESTRICTION_FLAGS, SHIPPING_ELIGIBILITY, checkRestrictions, type Category, type Product } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
@@ -27,6 +27,11 @@ export const productInput = z.object({
   restrictionFlags: z.array(z.enum(RESTRICTION_FLAGS)).default([]),
   shippingEligibility: z.enum(SHIPPING_ELIGIBILITY).default('UNVERIFIED'),
   allowedCountries: z.array(z.string().length(2).toUpperCase()).default([]),
+  kind: z.enum(PRODUCT_KINDS).default('PRODUCT'),
+  occasions: z.array(z.enum(OCCASIONS)).max(11).default([]),
+  hamperContents: z.array(z.object({ name: requiredText(120), quantity: text(40).default('') })).max(30).default([]),
+  localDelivery: z.boolean().default(true),
+  internationalDelivery: z.boolean().default(true),
 });
 
 /** Public projection: never exposes supplier or stock counts. */
@@ -48,13 +53,17 @@ export async function toPublicProduct(deps: Deps, p: Product, country?: string) 
   };
 }
 
-export async function listPublicProducts(deps: Deps, q: { category?: string; collection?: string; country?: string }) {
+export async function listPublicProducts(deps: Deps, q: { category?: string; collection?: string; country?: string; kind?: string; occasion?: string }) {
   const [published, oos] = await Promise.all([
     deps.repos.products.listByStatus('PUBLISHED', { limit: 200 }),
     deps.repos.products.listByStatus('OUT_OF_STOCK', { limit: 200 }),
   ]);
   const items = [...published.items, ...oos.items].filter(
-    (p) => (!q.category || p.categorySlugs.includes(q.category)) && (!q.collection || p.collectionSlugs.includes(q.collection)),
+    (p) =>
+      (!q.category || p.categorySlugs.includes(q.category)) &&
+      (!q.collection || p.collectionSlugs.includes(q.collection)) &&
+      (!q.kind || (p.kind ?? 'PRODUCT') === q.kind) &&
+      (!q.occasion || (p.occasions ?? []).includes(q.occasion as never)),
   );
   return Promise.all(items.map((p) => toPublicProduct(deps, p, q.country)));
 }

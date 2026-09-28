@@ -16,12 +16,15 @@ const MONEY_FIELDS: [keyof PlatformConfig, string][] = [
   ['repackFeeInr', 'Repacking fee (₹)'],
   ['storageFeePerDayInr', 'Storage fee per item per day (₹)'],
   ['minimumShipmentValueInr', 'Minimum shipment value (₹)'],
+  ['giftLocalDeliveryFeeInr', 'Gift hamper delivery within India (₹)'],
 ];
 const NUMBER_FIELDS: [keyof PlatformConfig, string][] = [
   ['personalShoppingFeePct', 'Personal shopping fee (%)'],
   ['freeStorageDays', 'Free storage days'],
   ['storageReminderDaysBefore', 'Storage reminder (days before deadline)'],
   ['quotationValidityDays', 'Quotation validity (days)'],
+  ['giftMinLeadDays', 'Gift hampers: minimum days before delivery'],
+  ['giftMessageMaxLength', 'Gift message max length (characters)'],
 ];
 /** Structured sections edited as JSON (validated server-side by strict schemas). */
 const JSON_FIELDS: [keyof PlatformConfig, string][] = [
@@ -30,6 +33,7 @@ const JSON_FIELDS: [keyof PlatformConfig, string][] = [
   ['countryRestrictions', 'Country restrictions (country → blocked restriction flags)'],
   ['notificationTemplates', 'Notification template overrides'],
   ['warehouse', 'India warehouse address'],
+  ['giftLocalDeliveryDays', 'Gift delivery within India: typical days { min, max }'],
 ];
 
 export default function ConfigPage() {

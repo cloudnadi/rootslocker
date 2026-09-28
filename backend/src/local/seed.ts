@@ -57,6 +57,29 @@ const PRODUCTS: Array<Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'version'
   { slug: 'kerala-banana-chips', name: 'Kerala Banana Chips (SAMPLE)', description: 'Thin, crisp banana chips fried in coconut oil.', categorySlugs: ['snacks'], collectionSlugs: ['kerala-collection', 'onam'], origin: 'Kerala, India', ingredients: 'Raw banana, coconut oil, salt', weightGrams: 400, priceInr: 34900, stock: 40, status: 'PUBLISHED', imageKeys: [], restrictionFlags: ['FOOD'], shippingEligibility: 'ALLOWED', allowedCountries: ['JP', 'US', 'GB', 'SG', 'AE'] },
   { slug: 'diwali-sweets-box', name: 'Diwali Sweets Box (SAMPLE)', description: 'Assorted festive sweets, freshly packed.', categorySlugs: ['indian-sweets'], collectionSlugs: ['diwali'], origin: 'India', ingredients: 'Milk solids, sugar, ghee, nuts', weightGrams: 1000, priceInr: 129900, stock: 12, status: 'PUBLISHED', imageKeys: [], restrictionFlags: ['FOOD', 'PERISHABLE'], shippingEligibility: 'RESTRICTED', allowedCountries: ['JP', 'SG', 'AE'] },
   { slug: 'kasavu-set-mundu', name: 'Kasavu Set Mundu (SAMPLE)', description: 'Traditional Kerala handloom with golden border.', categorySlugs: ['fashion'], collectionSlugs: ['kerala-collection', 'onam'], origin: 'Balaramapuram, Kerala', weightGrams: 450, priceInr: 249900, stock: 8, status: 'PUBLISHED', imageKeys: [], restrictionFlags: [], shippingEligibility: 'ALLOWED', allowedCountries: [] },
+  {
+    slug: 'shubh-deepavali-hamper', name: 'Shubh Deepavali Gift Hamper (SAMPLE)', kind: 'HAMPER', occasions: ['DIWALI'],
+    description: 'A little box of Indian happiness — festive sweets, roasted dry fruits and traditional diyas in a premium keepsake box.',
+    hamperContents: [
+      { name: 'Kaju Katli', quantity: '100 g' }, { name: 'Motichoor Ladoo', quantity: '2 pcs' }, { name: 'Besan Ladoo', quantity: '2 pcs' },
+      { name: 'Roasted Cashews', quantity: '50 g' }, { name: 'Roasted Almonds', quantity: '50 g' },
+      { name: 'Traditional Diyas & Tealights', quantity: '2 + 2' }, { name: 'Festive Greeting Card', quantity: '1' },
+    ],
+    categorySlugs: ['gifts'], collectionSlugs: ['diwali', 'gift-hampers'], origin: 'India', ingredients: 'Cashews, milk solids, sugar, gram flour, ghee, almonds',
+    weightGrams: 1200, priceInr: 199900, stock: 25, status: 'PUBLISHED', imageKeys: [], restrictionFlags: ['FOOD', 'FRAGILE'],
+    shippingEligibility: 'ALLOWED', allowedCountries: ['AE', 'SG', 'GB', 'US', 'JP', 'AU', 'CA', 'DE'], localDelivery: true, internationalDelivery: true,
+  },
+  {
+    slug: 'onam-sadya-hamper', name: 'Onam Celebration Hamper (SAMPLE)', kind: 'HAMPER', occasions: ['ONAM'],
+    description: 'Kerala favourites for Onam: banana chips, sharkara varatti, payasam mix and a kasavu-bordered greeting card.',
+    hamperContents: [
+      { name: 'Kerala Banana Chips', quantity: '200 g' }, { name: 'Sharkara Varatti', quantity: '200 g' },
+      { name: 'Palada Payasam Mix', quantity: '1 pack' }, { name: 'Kasavu Greeting Card', quantity: '1' },
+    ],
+    categorySlugs: ['gifts'], collectionSlugs: ['onam', 'kerala-collection', 'gift-hampers'], origin: 'Kerala, India',
+    weightGrams: 900, priceInr: 149900, stock: 15, status: 'PUBLISHED', imageKeys: [], restrictionFlags: ['FOOD'],
+    shippingEligibility: 'ALLOWED', allowedCountries: ['AE', 'SG', 'GB', 'US'], localDelivery: true, internationalDelivery: true,
+  },
   { slug: 'premium-dry-fruits-gift', name: 'Premium Dry Fruits Gift Box (SAMPLE)', description: 'Almonds, cashews and pistachios in a keepsake box.', categorySlugs: ['dry-fruits', 'gifts'], collectionSlugs: ['diwali', 'corporate-gifting'], origin: 'India', ingredients: 'Almonds, cashews, pistachios', weightGrams: 750, priceInr: 189900, stock: 0, status: 'OUT_OF_STOCK', imageKeys: [], restrictionFlags: ['FOOD'], shippingEligibility: 'UNVERIFIED', allowedCountries: [] },
 ];
 
@@ -65,6 +88,7 @@ const CATEGORIES = [
   ['snacks', 'Snacks', 'CATEGORY'], ['dry-fruits', 'Dry Fruits', 'CATEGORY'], ['gifts', 'Gifts', 'CATEGORY'],
   ['fashion', 'Fashion', 'CATEGORY'], ['lifestyle', 'Lifestyle', 'CATEGORY'], ['kerala-collection', 'Kerala Collection', 'COLLECTION'],
   ['north-indian-collection', 'North Indian Collection', 'COLLECTION'], ['corporate-gifting', 'Corporate Gifting', 'COLLECTION'],
+  ['gift-hampers', 'Gift Hampers', 'COLLECTION'],
 ] as const;
 
 const LEGAL_TITLES: Record<string, string> = {

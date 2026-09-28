@@ -9,6 +9,9 @@ currencies and restrictions are admin configuration.
 
 > Find it in India → Send it to ROOTSLOCKER → We handle the rest.
 
+Services: personal shopping, India locker & consolidation, international shipping, the ROOTSLOCKER
+store, and **gift hampers** delivered to recipients within India or abroad.
+
 This repository contains the complete platform: public website, customer dashboard, admin
 portal, serverless API, infrastructure-as-code, CI/CD and tests.
 

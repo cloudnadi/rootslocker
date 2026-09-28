@@ -59,6 +59,22 @@ the old one is superseded automatically.
 Each change adds a timeline event and notifies the customer at key milestones. Add
 informational tracking events (e.g. "Arrived at Narita hub") without changing status.
 
+### Gift hampers
+**Products:** create a product with *Type = Gift hamper*, fill in *What's inside* (one item per line,
+`Kaju Katli | 100 g`), occasions, and whether it can be delivered within India and/or abroad.
+For abroad, set restriction flags, eligibility and verified destination countries as for any food product.
+
+**Within India:** the customer pays hamper + the configured delivery fee at checkout. After Finance
+records the payment the order appears under **Gift Orders → Paid**: Preparing → Packed (tick the
+packing list, print the greeting card) → Dispatched (carrier + tracking required) → Delivered.
+
+**Abroad:** the order arrives as *Awaiting quotation*. Confirm the hamper may enter the destination,
+then create a quotation on the gift order (hamper price + international shipping; the rate-card
+estimate is pre-filled). The customer approves and pays; then prepare and dispatch as above.
+
+If *Hide prices* is set, never put prices or invoices in the parcel. Gift delivery fee, lead time,
+typical delivery days and maximum message length are in Configuration.
+
 ### Payments (MVP manual provider)
 Customers receive instructions to pay; Finance verifies funds, then **Record → Paid** with the
 bank/provider reference. Refunds (full or partial) are recorded with a reason.

@@ -50,7 +50,7 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
 
   const [
     newCustomers, newRequests, packagesReceivedToday, awaitingInspection, stored, consolidationRequests,
-    pendingQuotations, pendingPayments, shipmentsToday, openTickets, activeLockers, customersInPeriod,
+    pendingQuotations, pendingPayments, shipmentsToday, openTickets, activeLockers, customersInPeriod, giftsToPrepare,
   ] = await Promise.all([
     r.users.countAll(today),
     r.shoppingRequests.countByStatus('SUBMITTED'),
@@ -64,6 +64,7 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
     Promise.all(['OPEN', 'ASSIGNED', 'IN_PROGRESS'].map((s) => r.tickets.countByStatus(s))).then((x) => x.reduce((a, b) => a + b, 0)),
     r.lockers.countByStatus('ACTIVE'),
     r.users.countAll(period),
+    Promise.all(['PAID', 'PREPARING', 'PACKED', 'QUOTATION_PENDING'].map((s) => r.giftOrders.countByStatus(s))).then((x) => x.reduce((a, b) => a + b, 0)),
   ]);
 
   // Revenue (INR base amounts of paid orders in the period).
@@ -90,6 +91,7 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
       pendingPayments,
       shipmentsToday,
       openSupportTickets: openTickets,
+      giftOrdersToPrepare: giftsToPrepare,
     },
     metrics: {
       range: period,
@@ -97,6 +99,7 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
       serviceFeesInr: lineSum(['SERVICE_FEE', 'HANDLING', 'PACKAGING', 'STORAGE']),
       shippingRevenueInr: lineSum(['INTERNATIONAL_SHIPPING']),
       productSalesInr: paidOrders.filter((o) => o.transactionType === 'STORE_ORDER').reduce((s, o) => s + o.baseAmountInr, 0),
+      giftHamperSalesInr: paidOrders.filter((o) => o.transactionType === 'GIFT_HAMPER').reduce((s, o) => s + o.baseAmountInr, 0),
       activeLockers,
       newCustomers: customersInPeriod,
       shipmentVolume: shipmentsInPeriod,

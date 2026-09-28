@@ -19,6 +19,7 @@ import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { createOrderWithPayment } from './payments';
 import { transitionShipment } from './shipments';
+import { transitionGift } from './gifts';
 
 const amount = z.number().int().nonnegative().max(1e11);
 
@@ -39,7 +40,7 @@ export const pricingInputSchema = z.object({
 });
 
 export const createQuotationInput = z.object({
-  subjectType: z.enum(['SHOPPING_REQUEST', 'SHIPMENT']),
+  subjectType: z.enum(['SHOPPING_REQUEST', 'SHIPMENT', 'GIFT_ORDER']),
   subjectId: z.string().min(1),
   pricing: pricingInputSchema,
   displayCurrency: z.enum(CURRENCIES).optional(),
@@ -51,7 +52,12 @@ export const createQuotationInput = z.object({
   estimatedDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }).optional(),
 });
 
-async function loadSubject(deps: Deps, type: 'SHOPPING_REQUEST' | 'SHIPMENT', id: string) {
+async function loadSubject(deps: Deps, type: 'SHOPPING_REQUEST' | 'SHIPMENT' | 'GIFT_ORDER', id: string) {
+  if (type === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.getOrThrow(id, 'Gift order');
+    if (g.mode !== 'INTERNATIONAL') throw badRequest('Only international gift orders are quoted');
+    return g;
+  }
   return type === 'SHOPPING_REQUEST'
     ? deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request')
     : deps.repos.shipments.getOrThrow(id, 'Shipment');
@@ -135,6 +141,9 @@ export async function sendQuotation(deps: Deps, id: string, actor: AdminActor) {
       assertTransition('ShoppingRequest', SHOPPING_REQUEST_TRANSITIONS, sr.status, 'CUSTOMER_APPROVAL_REQUIRED');
     }
     await deps.repos.shoppingRequests.save({ ...sr, status: 'CUSTOMER_APPROVAL_REQUIRED', activeQuotationId: q.id });
+  } else if (q.subjectType === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.getOrThrow(q.subjectId);
+    await transitionGift(deps, g, 'QUOTATION_SENT', { activeQuotationId: q.id });
   } else {
     const s = await deps.repos.shipments.getOrThrow(q.subjectId);
     await transitionShipment(deps, s, 'QUOTATION_PENDING', { activeQuotationId: q.id }, 'Shipping quotation sent');
@@ -198,7 +207,7 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
   const { order, payment } = await createOrderWithPayment(deps, {
     userId,
     customerEmail: customer.email,
-    transactionType: q.subjectType === 'SHOPPING_REQUEST' ? 'PERSONAL_SHOPPING' : 'INTERNATIONAL_SHIPPING',
+    transactionType: q.subjectType === 'SHOPPING_REQUEST' ? 'PERSONAL_SHOPPING' : q.subjectType === 'GIFT_ORDER' ? 'GIFT_HAMPER' : 'INTERNATIONAL_SHIPPING',
     quotation: saved,
   });
 
@@ -206,6 +215,9 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
     const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
     assertTransition('ShoppingRequest', SHOPPING_REQUEST_TRANSITIONS, sr.status, 'APPROVED');
     await deps.repos.shoppingRequests.save({ ...sr, status: 'APPROVED', orderId: order.id });
+  } else if (q.subjectType === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.getOrThrow(q.subjectId);
+    await transitionGift(deps, g, 'PENDING_PAYMENT', { orderId: order.id });
   } else {
     const s = await deps.repos.shipments.getOrThrow(q.subjectId);
     await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id }, 'Quotation approved — awaiting payment');
@@ -222,6 +234,9 @@ export async function requestQuotationChanges(deps: Deps, userId: string, id: st
   if (q.subjectType === 'SHOPPING_REQUEST') {
     const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
     await deps.repos.shoppingRequests.save({ ...sr, status: 'REVIEWING' });
+  } else if (q.subjectType === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.getOrThrow(q.subjectId);
+    await transitionGift(deps, g, 'QUOTATION_PENDING');
   } else {
     const s = await deps.repos.shipments.getOrThrow(q.subjectId);
     await transitionShipment(deps, s, 'PREPARING', {}, 'Customer requested changes to the quotation');

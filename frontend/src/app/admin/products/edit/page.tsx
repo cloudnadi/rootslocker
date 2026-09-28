@@ -1,6 +1,6 @@
 'use client';
 
-import { PRODUCT_STATUSES, RESTRICTION_FLAGS, SHIPPING_ELIGIBILITY, type Category, type Product } from '@rootslocker/shared';
+import { OCCASIONS, PRODUCT_KINDS, PRODUCT_STATUSES, RESTRICTION_FLAGS, SHIPPING_ELIGIBILITY, type Category, type Product } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission } from '@/components/admin/AdminShell';
@@ -38,6 +38,16 @@ function ProductEditor() {
       restrictionFlags: RESTRICTION_FLAGS.filter((r) => f.get(`flag-${r}`) === 'on'),
       shippingEligibility: f.get('shippingEligibility'),
       allowedCountries: list('allowedCountries').map((c) => c.toUpperCase()),
+      kind: f.get('kind'),
+      occasions: OCCASIONS.filter((o) => f.get(`occ-${o}`) === 'on'),
+      // One item per line: "Kaju Katli | 100 g"
+      hamperContents: String(f.get('hamperContents') ?? '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => { const [name, quantity = ''] = l.split('|').map((x) => x.trim()); return { name: name!, quantity }; }),
+      localDelivery: f.get('localDelivery') === 'on',
+      internationalDelivery: f.get('internationalDelivery') === 'on',
     };
     try {
       if (p) {
@@ -100,6 +110,26 @@ function ProductEditor() {
             {SHIPPING_ELIGIBILITY.map((s) => <option key={s} value={s}>{t(`status.eligibility.${s}`)}</option>)}
           </Select>
           <div className="md:col-span-2"><Input name="allowedCountries" label="Verified destination countries (comma-separated ISO codes)" defaultValue={p?.allowedCountries.join(', ')} optional /></div>
+          <fieldset className="rounded-2xl bg-ivory-100 p-4 md:col-span-3">
+            <legend className="px-1 text-sm font-semibold">Gift hamper</legend>
+            <div className="grid gap-4 md:grid-cols-3">
+              <Select name="kind" label="Type" defaultValue={p?.kind ?? 'PRODUCT'}>
+                {PRODUCT_KINDS.map((k) => <option key={k} value={k}>{k === 'HAMPER' ? 'Gift hamper' : 'Product'}</option>)}
+              </Select>
+              <Checkbox name="localDelivery" label="Deliverable within India" defaultChecked={p?.localDelivery ?? true} />
+              <Checkbox name="internationalDelivery" label="Can be shipped abroad (quoted)" defaultChecked={p?.internationalDelivery ?? true} />
+              <div className="md:col-span-3">
+                <Textarea name="hamperContents" label={"What's inside — one item per line, e.g. \"Kaju Katli | 100 g\""} rows={6} optional
+                  defaultValue={(p?.hamperContents ?? []).map((c) => (c.quantity ? `${c.name} | ${c.quantity}` : c.name)).join('\n')} />
+              </div>
+              <div className="md:col-span-3">
+                <p className="mb-2 text-sm font-semibold">Occasions</p>
+                <div className="grid gap-2 sm:grid-cols-4">
+                  {OCCASIONS.map((o) => <Checkbox key={o} name={`occ-${o}`} label={t(`gifts.occasions.${o}`)} defaultChecked={p?.occasions?.includes(o)} />)}
+                </div>
+              </div>
+            </div>
+          </fieldset>
           <div className="md:col-span-3"><Button type="submit">{t('common.save')}</Button></div>
         </form>
       </Card>

@@ -20,6 +20,9 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> 
   SHIPMENT_DISPATCHED: { subject: 'Your shipment is on its way', body: 'Shipment {{shipmentNumber}} was handed to {{carrier}}. Tracking: {{trackingNumber}}.' },
   CUSTOMS_UPDATE: { subject: 'Customs update for {{shipmentNumber}}', body: '{{message}}' },
   SHIPMENT_DELIVERED: { subject: 'Delivered!', body: 'Shipment {{shipmentNumber}} has been delivered. Enjoy!' },
+  GIFT_ORDER_RECEIVED: { subject: 'Gift order {{giftOrderNumber}} received', body: 'We have received your gift order for {{recipient}}. We will keep you updated at every step.' },
+  GIFT_DISPATCHED: { subject: 'Your gift for {{recipient}} is on its way', body: 'Gift order {{giftOrderNumber}} has been dispatched. Tracking: {{trackingNumber}}.' },
+  GIFT_DELIVERED: { subject: 'Your gift has been delivered', body: 'Gift order {{giftOrderNumber}} was delivered to {{recipient}}.' },
   SUPPORT_REPLY: { subject: 'Reply to your ticket {{ticketNumber}}', body: 'Our team replied to "{{subject}}". Sign in to read it.' },
 };
 

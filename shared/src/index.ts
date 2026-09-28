@@ -7,3 +7,4 @@ export * from './types';
 export * from './config';
 export * from './pricing';
 export * from './restrictions';
+export * from './gifts';

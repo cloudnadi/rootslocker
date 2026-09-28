@@ -25,6 +25,7 @@ const NAV = [
   ['/account/shopping-requests/', 'shopping'],
   ['/account/quotations/', 'quotations'],
   ['/account/shipments/', 'shipments'],
+  ['/account/gifts/', 'gifts'],
   ['/account/payments/', 'payments'],
   ['/account/notifications/', 'notifications'],
   ['/account/support/', 'support'],

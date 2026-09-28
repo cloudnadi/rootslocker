@@ -9,6 +9,7 @@ export const TRANSACTION_TYPES = [
   'CUSTOMER_PURCHASE', // customer buys directly from an Indian retailer, ships to their locker
   'STORE_ORDER', // ROOTSLOCKER sells its own/curated products
   'INTERNATIONAL_SHIPPING', // ROOTSLOCKER arranges shipment of eligible goods abroad
+  'GIFT_HAMPER', // ROOTSLOCKER packs a hamper and delivers it to a recipient (in India or abroad)
 ] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
@@ -65,7 +66,7 @@ export const QUOTATION_STATUSES = [
 ] as const;
 export type QuotationStatus = (typeof QUOTATION_STATUSES)[number];
 
-export const QUOTATION_SUBJECTS = ['SHOPPING_REQUEST', 'SHIPMENT', 'STORE_ORDER'] as const;
+export const QUOTATION_SUBJECTS = ['SHOPPING_REQUEST', 'SHIPMENT', 'STORE_ORDER', 'GIFT_ORDER'] as const;
 export type QuotationSubject = (typeof QUOTATION_SUBJECTS)[number];
 
 export const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAID', 'FULFILLING', 'COMPLETED', 'CANCELLED', 'REFUNDED'] as const;
@@ -128,6 +129,36 @@ export const TICKET_CATEGORIES = [
 ] as const;
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 
+export const PRODUCT_KINDS = ['PRODUCT', 'HAMPER'] as const;
+export type ProductKind = (typeof PRODUCT_KINDS)[number];
+
+export const OCCASIONS = ['DIWALI', 'ONAM', 'HOLI', 'RAKSHA_BANDHAN', 'EID', 'CHRISTMAS', 'PONGAL', 'WEDDING', 'BIRTHDAY', 'CORPORATE', 'ANY'] as const;
+export type Occasion = (typeof OCCASIONS)[number];
+
+/**
+ * Gift hamper delivery:
+ *  - LOCAL: delivered to a recipient within India (priced at checkout: hamper + configured local delivery fee)
+ *  - INTERNATIONAL: shipped to a recipient abroad — contains food, so eligibility is verified and
+ *    shipping is QUOTED before the customer pays (never charged without an approved quotation)
+ */
+export const GIFT_DELIVERY_MODES = ['LOCAL', 'INTERNATIONAL'] as const;
+export type GiftDeliveryMode = (typeof GIFT_DELIVERY_MODES)[number];
+
+export const GIFT_ORDER_STATUSES = [
+  'QUOTATION_PENDING', // international: awaiting ROOTSLOCKER's shipping quotation
+  'QUOTATION_SENT', // international: customer must approve the quotation
+  'PENDING_PAYMENT',
+  'PAID',
+  'PREPARING',
+  'PACKED',
+  'DISPATCHED',
+  'IN_TRANSIT',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'CANCELLED',
+] as const;
+export type GiftOrderStatus = (typeof GIFT_ORDER_STATUSES)[number];
+
 export const PRODUCT_STATUSES = ['DRAFT', 'PUBLISHED', 'HIDDEN', 'OUT_OF_STOCK'] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
@@ -154,6 +185,9 @@ export const NOTIFICATION_EVENTS = [
   'CUSTOMS_UPDATE',
   'SHIPMENT_DELIVERED',
   'SUPPORT_REPLY',
+  'GIFT_ORDER_RECEIVED',
+  'GIFT_DISPATCHED',
+  'GIFT_DELIVERED',
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 

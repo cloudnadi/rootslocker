@@ -4,7 +4,7 @@ import { LEGAL_SLUGS } from '@/lib/legal';
 
 export const dynamic = 'force-static';
 
-const PAGES = ['', 'how-it-works', 'personal-shopper', 'india-locker', 'international-shipping', 'festival-boxes', 'diwali', 'onam', 'shop', 'pricing', 'faq', 'contact', 'register', 'login'];
+const PAGES = ['', 'how-it-works', 'personal-shopper', 'india-locker', 'international-shipping', 'gift-hampers', 'festival-boxes', 'diwali', 'onam', 'shop', 'pricing', 'faq', 'contact', 'register', 'login'];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();

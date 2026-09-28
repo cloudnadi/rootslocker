@@ -10,6 +10,7 @@ import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
+import * as gifts from '../services/gifts';
 
 type Req = Request<CustomerAuth>;
 
@@ -71,6 +72,11 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/consolidations', active((req) => shipments.requestConsolidation(deps(), uid(req), req.body, actor(req))), 201);
   r.get('/me/shipments', async (req) => ({ items: await shipments.listCustomerShipments(deps(), uid(req)) }));
   r.get('/me/shipments/{id}', (req) => shipments.getCustomerShipment(deps(), uid(req), req.params.id!));
+
+  r.get('/me/gift-orders', async (req) => ({ items: await gifts.listCustomerGifts(deps(), uid(req)) }));
+  r.post('/me/gift-orders', active((req) => gifts.createGiftOrder(deps(), uid(req), req.body, actor(req))), 201);
+  r.get('/me/gift-orders/{id}', (req) => gifts.getCustomerGift(deps(), uid(req), req.params.id!));
+  r.post('/me/gift-orders/{id}/cancel', active((req) => gifts.cancelCustomerGift(deps(), uid(req), req.params.id!, actor(req))));
 
   r.get('/me/notifications', (req) => deps().repos.notifications.listByOwner(uid(req), { limit: 50, cursor: req.query.cursor }));
   r.post('/me/notifications/{id}/read', (req) => markRead(deps(), uid(req), req.params.id!));

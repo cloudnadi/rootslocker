@@ -74,8 +74,26 @@ export function ProductDetail() {
             ]}
           />
         </div>
+        {p.kind === 'HAMPER' && !!p.hamperContents?.length && (
+          <section className="mt-6 rounded-2xl bg-charcoal-900 p-5 text-ivory-100" aria-labelledby="inside">
+            <h2 id="inside" className="font-serif text-xl text-gold-300">{t('gifts.whatsInside')}</h2>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {p.hamperContents.map((c) => (
+                <li key={c.name} className="flex justify-between gap-3 border-b border-white/10 pb-1 text-sm">
+                  <span>{c.name}</span>
+                  <span className="text-ivory-300">{c.quantity}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <div className="mt-6"><RestrictionNotice restrictions={p.restrictions} /></div>
         <p className="mt-4 text-sm text-charcoal-600">{t('shop.storeNote')}</p>
+        {p.kind === 'HAMPER' && p.availability !== 'OUT_OF_STOCK' && (
+          <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="mr-3 mt-6 inline-flex rounded-full bg-gold-400 px-8 py-3 text-sm font-bold text-charcoal-950 hover:bg-gold-300">
+            {t('gifts.sendAsGift')}
+          </Link>
+        )}
         <Button
           className="mt-6 px-8 py-3"
           disabled={!canBuy}

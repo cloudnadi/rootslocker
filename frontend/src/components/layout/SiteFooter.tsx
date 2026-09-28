@@ -20,6 +20,7 @@ export function SiteFooter() {
             <li><Link className="hover:text-white" href="/india-locker/">{t('services.locker.title')}</Link></li>
             <li><Link className="hover:text-white" href="/international-shipping/">{t('services.consolidation.title')}</Link></li>
             <li><Link className="hover:text-white" href="/shop/">{t('nav.shop')}</Link></li>
+            <li><Link className="hover:text-white" href="/gift-hampers/">{t('nav.giftHampers')}</Link></li>
             <li><Link className="hover:text-white" href="/festival-boxes/">{t('nav.festival')}</Link></li>
           </ul>
         </nav>

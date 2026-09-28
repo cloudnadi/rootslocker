@@ -4,6 +4,7 @@ import {
   type AppNotification,
   type AuditLogEntry,
   type Category,
+  type GiftOrder,
   type ContentPage,
   type CustomerNote,
   type Locker,
@@ -114,6 +115,12 @@ export class ShipmentRepository extends EntityRepository<Shipment> {
   constructor(store: Store) {
     super(store, { type: 'SHIPMENT', prefix: 'SHIPMENT', owner: (s) => s.userId, status: (s) => s.status });
     this.events = new ChildCollection<TrackingEvent>(store, 'SHIPMENT', 'EVENT', (e) => e.occurredAt);
+  }
+}
+
+export class GiftOrderRepository extends EntityRepository<GiftOrder> {
+  constructor(store: Store) {
+    super(store, { type: 'GIFT_ORDER', prefix: 'GIFT', owner: (g) => g.userId, status: (g) => g.status });
   }
 }
 
@@ -260,6 +267,7 @@ export interface Repositories {
   payments: PaymentRepository;
   refunds: RefundRepository;
   shipments: ShipmentRepository;
+  giftOrders: GiftOrderRepository;
   notifications: NotificationRepository;
   tickets: TicketRepository;
   products: ProductRepository;
@@ -282,6 +290,7 @@ export function createRepositories(store: Store): Repositories {
     payments: new PaymentRepository(store),
     refunds: new RefundRepository(store),
     shipments: new ShipmentRepository(store),
+    giftOrders: new GiftOrderRepository(store),
     notifications: new NotificationRepository(store),
     tickets: new TicketRepository(store),
     products: new ProductRepository(store),

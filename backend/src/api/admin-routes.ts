@@ -15,6 +15,7 @@ import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
+import * as gifts from '../services/gifts';
 
 type Req = Request<AdminAuth>;
 
@@ -94,6 +95,13 @@ export function adminRouter(deps: () => Deps) {
   r.patch('/admin/shipments/{id}', can('shipments:write', (req) => shipments.adminUpdateShipment(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/shipments/{id}/tracking-events', can('shipments:write', (req) => shipments.adminAddTrackingEvent(deps(), req.params.id!, req.body, actor(req))), 201);
   r.get('/admin/carriers', can('shipments:read', async () => (await deps().repos.config.get()).carriers));
+
+  // Gift hampers (packing & delivery handled by operations)
+  r.get('/admin/gift-orders', can('shipments:read', (req) =>
+    req.query.status ? deps().repos.giftOrders.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.giftOrders.listAll(pageParams(req.query)),
+  ));
+  r.get('/admin/gift-orders/{id}', can('shipments:read', (req) => gifts.adminGetGift(deps(), req.params.id!)));
+  r.patch('/admin/gift-orders/{id}', can('shipments:write', (req) => gifts.adminUpdateGift(deps(), req.params.id!, req.body, actor(req))));
 
   // Payments
   r.get('/admin/payments', can('payments:read', (req) =>

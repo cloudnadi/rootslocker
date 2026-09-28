@@ -13,7 +13,7 @@ const NAV = [
   ['/personal-shopper/', 'nav.personalShopper'],
   ['/india-locker/', 'nav.myLocker'],
   ['/shop/', 'nav.shop'],
-  ['/festival-boxes/', 'nav.festival'],
+  ['/gift-hampers/', 'nav.giftHampers'],
   ['/pricing/', 'nav.pricing'],
   ['/faq/', 'nav.faq'],
   ['/contact/', 'nav.contact'],

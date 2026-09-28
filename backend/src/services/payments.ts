@@ -17,8 +17,9 @@ import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { getActiveProfile } from './profile';
 import { transitionShipment } from './shipments';
+import { onGiftPaid } from './gifts';
 
-async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
+export async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
   const provider = deps.payments.forCurrency(order.amount.currency);
   const paymentId = newId();
   const result = await provider.createPayment({
@@ -196,6 +197,7 @@ export async function recordPayment(deps: Deps, id: string, input: unknown, acto
       const s = await deps.repos.shipments.getOrThrow(order.subjectId);
       await transitionShipment(deps, s, 'PAID', {}, 'Payment received — preparing your consolidated parcel');
     }
+    if (order.subjectType === 'GIFT_ORDER' && order.subjectId) await onGiftPaid(deps, order.subjectId);
     await notify(
       deps,
       payment.userId,

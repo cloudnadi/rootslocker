@@ -29,12 +29,25 @@ resource "aws_s3_bucket_versioning" "state" {
   }
 }
 
+resource "aws_kms_key" "state" {
+  description             = "ROOTSLOCKER Terraform state encryption"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+}
+
+resource "aws_kms_alias" "state" {
+  name          = "alias/rootslocker-terraform-state"
+  target_key_id = aws_kms_key.state.key_id
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
   bucket = aws_s3_bucket.state.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "aws:kms"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.state.arn
     }
+    bucket_key_enabled = true
   }
 }
 
@@ -50,6 +63,10 @@ resource "aws_dynamodb_table" "locks" {
   name         = "rootslocker-terraform-locks"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "LockID"
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = aws_kms_key.state.arn
+  }
   attribute {
     name = "LockID"
     type = "S"
@@ -79,7 +96,11 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:environment:${each.value}"
+          # A list means "any of" — the deploy environment or its read-only-in-practice plan environment.
+          "token.actions.githubusercontent.com:sub" = [
+            "repo:${var.github_repository}:environment:${each.value}",
+            "repo:${var.github_repository}:environment:${each.value}-plan",
+          ]
         }
       }
     }]
@@ -122,4 +143,5 @@ variable "environments" {
 
 output "state_bucket" { value = aws_s3_bucket.state.bucket }
 output "lock_table" { value = aws_dynamodb_table.locks.name }
+output "state_kms_key_arn" { value = aws_kms_key.state.arn }
 output "deploy_role_arns" { value = { for k, r in aws_iam_role.deploy : k => r.arn } }

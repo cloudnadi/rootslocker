@@ -1,8 +1,8 @@
 name: Deploy
 
-# main → dev → integration smoke tests → staging → MANUAL APPROVAL → production.
-# Each environment is a GitHub Environment holding its own AWS role (OIDC) and variables;
-# the `production` environment is configured with required reviewers.
+# main → dev → smoke tests → staging → smoke tests → MANUAL APPROVAL → production → smoke tests.
+# Disabled until AWS is configured: set the repository variable DEPLOY_ENABLED=true
+# (Settings → Secrets and variables → Actions → Variables) after completing docs/deployment.md.
 on:
   push:
     branches: [main]
@@ -17,7 +17,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    name: Deployment enabled?
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED }}
+        run: |
+          if [ "$DEPLOY_ENABLED" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Deployment skipped — set repository variable DEPLOY_ENABLED=true once AWS is configured (docs/deployment.md)."
+          fi
+
   deploy-dev:
+    needs: gate
+    if: needs.gate.outputs.enabled == 'true'
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: dev
@@ -34,5 +53,5 @@ jobs:
     needs: deploy-staging
     uses: ./.github/workflows/deploy-environment.yml
     with:
-      environment: production # requires manual approval (GitHub environment protection)
+      environment: production # requires manual approval (GitHub environment protection rule)
     secrets: inherit

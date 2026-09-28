@@ -26,6 +26,11 @@ cp terraform.tfvars.example terraform.tfvars  # domains, sender, alarm e-mails
 
 ## 4. First deploy (manual)
 
+> **First apply:** leave `cognito_email_via_ses = false`. Cognito refuses an SES identity that is not
+> verified yet. After the apply, wait until SES shows the domain as **Verified** (DKIM, usually minutes),
+> set `cognito_email_via_ses = true` in `terraform.tfvars` and apply again. Also request **SES production
+> access** — until then SES only delivers to verified addresses.
+
 ```bash
 npm ci
 npm run build --workspace backend             # produces backend/dist used by Terraform
@@ -52,6 +57,10 @@ first sign-in. Grant `SUPER_ADMIN` to as few people as possible.
 
 ## 6. CI/CD (GitHub Actions)
 
+Deployment is **off by default**. Turn it on only after steps 1–5 work manually: set the repository
+variable `DEPLOY_ENABLED=true` (Settings → Secrets and variables → Actions → Variables). Until then,
+pushes to `main` run CI only and the Deploy workflow reports "Deployment skipped".
+
 ```
 Pull request → Lint → Type check → Unit tests → Security scan → Build → Integration (DynamoDB Local) → E2E
              → Terraform fmt/validate (+ plan for dev/staging when infrastructure changes)
@@ -66,6 +75,9 @@ reviewers) and `dev-plan`, `staging-plan`. Per environment set variables:
 | `AWS_DEPLOY_ROLE_ARN` | from bootstrap output |
 | `TF_BACKEND_HCL` | contents of `backend.hcl` |
 | `TF_VARS` | contents of `terraform.tfvars` |
+
+The `*-plan` environments need the same three variables (they reuse the environment's deploy role).
+If a variable is missing, the deploy job stops at its **Preflight** step and names it.
 
 No AWS keys are stored in GitHub (OIDC).
 

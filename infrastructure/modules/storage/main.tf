@@ -96,7 +96,7 @@ resource "aws_s3_bucket_cors_configuration" "uploads" {
   cors_rule {
     allowed_methods = ["PUT", "GET"]
     allowed_origins = var.allowed_origins
-    allowed_headers = ["content-type", "x-amz-server-side-encryption"]
+    allowed_headers = ["content-type"]
     max_age_seconds = 3000
   }
 }

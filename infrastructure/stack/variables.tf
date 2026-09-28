@@ -53,6 +53,23 @@ variable "lambda_dist_dir" {
   type        = string
 }
 
+variable "cognito_email_via_ses" {
+  description = <<-EOT
+    Send Cognito e-mails (verification codes, password resets) through SES from your own domain.
+    Leave false on the FIRST apply: Cognito rejects an SES identity that is not verified yet.
+    Set true once the SES domain shows "Verified" (DKIM), then apply again. While false, Cognito's
+    built-in sender is used (limited to ~50 e-mails/day — fine for setup, not for launch).
+  EOT
+  type        = bool
+  default     = false
+}
+
+variable "reserved_concurrency" {
+  description = "Optional reserved Lambda concurrency per function, e.g. { \"public-api\" = 50 }. New AWS accounts have a concurrency quota of 10 — request an increase before setting this."
+  type        = map(number)
+  default     = {}
+}
+
 variable "log_retention_days" {
   type    = number
   default = 90

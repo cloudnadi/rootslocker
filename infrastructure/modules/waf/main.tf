@@ -17,7 +17,14 @@ resource "aws_wafv2_web_acl" "this" {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesCommonRuleSet"
-        # Pre-signed upload bodies go straight to S3, so API bodies stay small; keep all rules.
+        # The 8 KB body limit would block legitimate admin saves (carrier rate cards, legal pages).
+        # Counted instead of blocked; the API enforces its own 256 KB limit. Uploads go straight to S3.
+        rule_action_override {
+          name = "SizeRestrictions_BODY"
+          action_to_use {
+            count {}
+          }
+        }
       }
     }
     visibility_config {

@@ -55,6 +55,9 @@ module "stack" {
   admin_allowed_cidrs = var.admin_allowed_cidrs
   lambda_dist_dir     = "${path.root}/../../../backend/dist"
   log_retention_days  = var.log_retention_days
+
+  cognito_email_via_ses = var.cognito_email_via_ses
+  reserved_concurrency  = var.reserved_concurrency
 }
 
 variable "region" {
@@ -73,6 +76,15 @@ variable "alarm_emails" {
 variable "admin_allowed_cidrs" {
   type    = list(string)
   default = []
+}
+variable "cognito_email_via_ses" {
+  description = "Set true after the SES domain is verified (see docs/deployment.md)."
+  type        = bool
+  default     = false
+}
+variable "reserved_concurrency" {
+  type    = map(number)
+  default = {}
 }
 variable "log_retention_days" {
   type    = number

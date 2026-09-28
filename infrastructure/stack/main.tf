@@ -88,7 +88,7 @@ module "lambda" {
   customer_pool_issuer  = module.cognito_customer.issuer
   admin_pool_issuer     = module.cognito_admin.issuer
   log_retention_days    = var.log_retention_days
-  reserved_concurrency  = local.is_production ? { "public-api" = 50 } : {}
+  reserved_concurrency  = var.reserved_concurrency
   tags                  = local.tags
 }
 
@@ -101,7 +101,7 @@ module "cognito_customer" {
   deletion_protection          = local.is_production
   enable_post_confirmation     = true
   post_confirmation_lambda_arn = module.lambda.post_confirmation_arn
-  use_ses_email                = true
+  use_ses_email                = var.cognito_email_via_ses
   ses_identity_arn             = module.ses.identity_arn
   email_from                   = var.email_from
   tags                         = local.tags
@@ -116,7 +116,7 @@ module "cognito_admin" {
   deletion_protection = local.is_production
   groups              = local.admin_roles
   refresh_token_days  = 1
-  use_ses_email       = true
+  use_ses_email       = var.cognito_email_via_ses
   ses_identity_arn    = module.ses.identity_arn
   email_from          = var.email_from
   tags                = local.tags

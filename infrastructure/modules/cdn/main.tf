@@ -26,13 +26,20 @@ resource "aws_acm_certificate" "cert" {
   }
 }
 
+# Keyed by the configured domain names (known at plan time) rather than by
+# domain_validation_options, which can be unknown until the certificate exists.
+locals {
+  validation_options = { for o in aws_acm_certificate.cert.domain_validation_options : o.domain_name => o }
+}
+
 resource "aws_route53_record" "validation" {
-  for_each = { for o in aws_acm_certificate.cert.domain_validation_options : o.domain_name => o }
-  zone_id  = data.aws_route53_zone.zone.zone_id
-  name     = each.value.resource_record_name
-  type     = each.value.resource_record_type
-  records  = [each.value.resource_record_value]
-  ttl      = 300
+  for_each        = toset([var.web_domain, var.api_domain])
+  zone_id         = data.aws_route53_zone.zone.zone_id
+  name            = local.validation_options[each.key].resource_record_name
+  type            = local.validation_options[each.key].resource_record_type
+  records         = [local.validation_options[each.key].resource_record_value]
+  ttl             = 300
+  allow_overwrite = true
 }
 
 resource "aws_acm_certificate_validation" "cert" {

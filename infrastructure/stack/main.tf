@@ -99,7 +99,9 @@ module "cognito_customer" {
   mfa                          = "OPTIONAL"
   advanced_security            = local.is_production
   deletion_protection          = local.is_production
+  enable_post_confirmation     = true
   post_confirmation_lambda_arn = module.lambda.post_confirmation_arn
+  use_ses_email                = true
   ses_identity_arn             = module.ses.identity_arn
   email_from                   = var.email_from
   tags                         = local.tags
@@ -114,6 +116,7 @@ module "cognito_admin" {
   deletion_protection = local.is_production
   groups              = local.admin_roles
   refresh_token_days  = 1
+  use_ses_email       = true
   ses_identity_arn    = module.ses.identity_arn
   email_from          = var.email_from
   tags                = local.tags

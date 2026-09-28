@@ -41,7 +41,7 @@ resource "aws_cognito_user_pool" "this" {
   }
 
   dynamic "email_configuration" {
-    for_each = var.ses_identity_arn == null ? [] : [1]
+    for_each = var.use_ses_email ? [1] : []
     content {
       email_sending_account = "DEVELOPER"
       source_arn            = var.ses_identity_arn
@@ -91,7 +91,7 @@ resource "aws_cognito_user_pool" "this" {
   }
 
   dynamic "lambda_config" {
-    for_each = var.post_confirmation_lambda_arn == null ? [] : [1]
+    for_each = var.enable_post_confirmation ? [1] : []
     content {
       post_confirmation = var.post_confirmation_lambda_arn
     }
@@ -132,7 +132,8 @@ resource "aws_cognito_user_group" "groups" {
 }
 
 resource "aws_lambda_permission" "post_confirmation" {
-  count         = var.post_confirmation_lambda_arn == null ? 0 : 1
+  # count must be known at plan time, so it uses a plain boolean — not the (apply-time) Lambda ARN.
+  count         = var.enable_post_confirmation ? 1 : 0
   statement_id  = "AllowCognitoInvoke"
   action        = "lambda:InvokeFunction"
   function_name = var.post_confirmation_lambda_arn
@@ -156,6 +157,16 @@ variable "deletion_protection" { type = bool }
 variable "groups" {
   type    = list(string)
   default = []
+}
+variable "enable_post_confirmation" {
+  description = "Attach the post-confirmation Lambda trigger (requires post_confirmation_lambda_arn)."
+  type        = bool
+  default     = false
+}
+variable "use_ses_email" {
+  description = "Send Cognito e-mails through SES (requires ses_identity_arn and email_from)."
+  type        = bool
+  default     = false
 }
 variable "post_confirmation_lambda_arn" {
   type    = string

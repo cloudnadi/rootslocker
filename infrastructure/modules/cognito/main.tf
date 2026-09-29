@@ -8,6 +8,13 @@ resource "aws_cognito_user_pool" "this" {
   auto_verified_attributes = ["email"]
   deletion_protection      = var.deletion_protection ? "ACTIVE" : "INACTIVE"
   mfa_configuration        = var.mfa
+  # Threat protection (advanced security) is only available on the PLUS feature plan.
+  user_pool_tier = var.advanced_security ? "PLUS" : "ESSENTIALS"
+
+  # A changed e-mail only takes effect after the new address is verified.
+  user_attribute_update_settings {
+    attributes_require_verification_before_update = ["email"]
+  }
 
   dynamic "software_token_mfa_configuration" {
     for_each = var.mfa == "OFF" ? [] : [1]
@@ -120,8 +127,11 @@ resource "aws_cognito_user_pool_client" "web" {
     id_token      = "minutes"
     refresh_token = "days"
   }
-  read_attributes  = ["email", "email_verified", "name"]
-  write_attributes = var.self_signup ? ["email", "name", "custom:country", "custom:currency"] : ["name"]
+  read_attributes = ["email", "email_verified", "name"]
+  # Cognito requires every *required* attribute (email) to be writable by the client, or client
+  # creation fails with "Invalid write attributes". Admins cannot self-register (admin-only
+  # creation), and an e-mail change must be re-verified before it takes effect.
+  write_attributes = var.self_signup ? ["email", "name", "custom:country", "custom:currency"] : ["email", "name"]
 }
 
 resource "aws_cognito_user_group" "groups" {

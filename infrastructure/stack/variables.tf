@@ -64,6 +64,12 @@ variable "cognito_email_via_ses" {
   default     = false
 }
 
+variable "cognito_threat_protection" {
+  description = "Cognito threat protection (compromised-credential and adaptive-auth checks). Requires the Cognito PLUS plan, billed per monthly active user — recommended for production once launched."
+  type        = bool
+  default     = false
+}
+
 variable "reserved_concurrency" {
   description = "Optional reserved Lambda concurrency per function, e.g. { \"public-api\" = 50 }. New AWS accounts have a concurrency quota of 10 — request an increase before setting this."
   type        = map(number)

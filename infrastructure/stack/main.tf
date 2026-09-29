@@ -97,7 +97,7 @@ module "cognito_customer" {
   name                         = "${local.prefix}-customers"
   self_signup                  = true
   mfa                          = "OPTIONAL"
-  advanced_security            = local.is_production
+  advanced_security            = var.cognito_threat_protection
   deletion_protection          = local.is_production
   enable_post_confirmation     = true
   post_confirmation_lambda_arn = module.lambda.post_confirmation_arn
@@ -112,7 +112,7 @@ module "cognito_admin" {
   name                = "${local.prefix}-admins"
   self_signup         = false
   mfa                 = "ON"
-  advanced_security   = local.is_production
+  advanced_security   = var.cognito_threat_protection
   deletion_protection = local.is_production
   groups              = local.admin_roles
   refresh_token_days  = 1

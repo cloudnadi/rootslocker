@@ -9,3 +9,6 @@ alarm_emails     = ["ops@rootslocker.com"]
 
 # First apply: keep false. After SES shows the domain as verified, set true and apply again.
 cognito_email_via_ses = false
+
+# Recommended for production: Cognito threat protection (PLUS plan, billed per monthly active user).
+# cognito_threat_protection = true

@@ -56,8 +56,9 @@ module "stack" {
   lambda_dist_dir     = "${path.root}/../../../backend/dist"
   log_retention_days  = var.log_retention_days
 
-  cognito_email_via_ses = var.cognito_email_via_ses
-  reserved_concurrency  = var.reserved_concurrency
+  cognito_email_via_ses     = var.cognito_email_via_ses
+  cognito_threat_protection = var.cognito_threat_protection
+  reserved_concurrency      = var.reserved_concurrency
 }
 
 variable "region" {
@@ -79,6 +80,11 @@ variable "admin_allowed_cidrs" {
 }
 variable "cognito_email_via_ses" {
   description = "Set true after the SES domain is verified (see docs/deployment.md)."
+  type        = bool
+  default     = false
+}
+variable "cognito_threat_protection" {
+  description = "Enable Cognito PLUS-plan threat protection (extra cost per monthly active user)."
   type        = bool
   default     = false
 }

@@ -49,6 +49,15 @@ locals {
     "ANY /me/{proxy+}"     = { target = "customer", auth = "customer" }
     "ANY /auth/{proxy+}"   = { target = "customer", auth = "customer" }
     "ANY /admin/{proxy+}"  = { target = "admin", auth = "admin" }
+    # CORS preflights carry no token, so they must not hit the JWT authorizers of the ANY
+    # routes above (that returns 401 and the browser blocks the real request). A method-
+    # specific route wins over ANY on the same path; API Gateway answers it from
+    # cors_configuration and the Lambdas return 204 for OPTIONS as a fallback.
+    "OPTIONS /me"              = { target = "customer", auth = null }
+    "OPTIONS /me/{proxy+}"     = { target = "customer", auth = null }
+    "OPTIONS /auth/{proxy+}"   = { target = "customer", auth = null }
+    "OPTIONS /admin/{proxy+}"  = { target = "admin", auth = null }
+    "OPTIONS /public/{proxy+}" = { target = "public", auth = null }
   }
 }
 

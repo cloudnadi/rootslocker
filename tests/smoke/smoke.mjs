@@ -11,6 +11,13 @@ const checks = [
   ['API health', async () => (await fetch(`${api}/public/health`)).ok],
   ['public config', async () => { const r = await fetch(`${api}/public/config`); return r.ok && Array.isArray((await r.json()).countries); }],
   ['customer API requires auth', async () => (await fetch(`${api}/me`)).status === 401],
+  ...[['customer', '/auth/profile'], ['admin', '/admin/dashboard']].map(([ctx, path]) => [`${ctx} API CORS preflight`, async () => {
+    const r = await fetch(`${api}${path}`, {
+      method: 'OPTIONS',
+      headers: { origin: web, 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization,content-type' },
+    });
+    return r.ok && r.headers.get('access-control-allow-origin') === web;
+  }]),
   ['admin API requires auth', async () => (await fetch(`${api}/admin/dashboard`)).status === 401],
 ];
 

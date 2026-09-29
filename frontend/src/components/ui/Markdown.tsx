@@ -28,8 +28,37 @@ function inline(text: string, keyBase: string): ReactNode[] {
   return out;
 }
 
+const HEADING = /^#{1,3}\s+/;
+const LIST_ITEM = /^\s*[-*]\s+/;
+
+/**
+ * Splits source into blocks. Blank lines separate blocks, and so does a heading line or a
+ * switch between list items and plain text — so a heading directly followed by text, or a
+ * sentence directly followed by a list, renders as authors expect.
+ */
+function toBlocks(source: string): string[] {
+  const blocks: string[][] = [];
+  let current: string[] = [];
+  const flush = () => {
+    if (current.length) blocks.push(current);
+    current = [];
+  };
+  for (const line of source.replace(/\r\n/g, '\n').split('\n')) {
+    if (!line.trim()) flush();
+    else if (HEADING.test(line)) {
+      flush();
+      blocks.push([line]);
+    } else {
+      if (current.length && LIST_ITEM.test(line) !== LIST_ITEM.test(current[current.length - 1]!)) flush();
+      current.push(line);
+    }
+  }
+  flush();
+  return blocks.map((b) => b.join('\n'));
+}
+
 export function Markdown({ source }: { source: string }) {
-  const blocks = source.replace(/\r\n/g, '\n').split(/\n{2,}/);
+  const blocks = toBlocks(source);
   return (
     <div className="prose-rl space-y-4">
       {blocks.map((block, bi) => {
@@ -42,10 +71,10 @@ export function Markdown({ source }: { source: string }) {
           const Tag = (`h${level + 1}`) as 'h2' | 'h3' | 'h4';
           return <Tag key={key} className={cls}>{inline(heading[2]!, key)}</Tag>;
         }
-        if (lines.every((l) => /^\s*[-*]\s+/.test(l))) {
+        if (lines.every((l) => LIST_ITEM.test(l))) {
           return (
             <ul key={key} className="list-disc space-y-1 pl-6">
-              {lines.map((l, li) => <li key={li}>{inline(l.replace(/^\s*[-*]\s+/, ''), `${key}-${li}`)}</li>)}
+              {lines.map((l, li) => <li key={li}>{inline(l.replace(LIST_ITEM, ''), `${key}-${li}`)}</li>)}
             </ul>
           );
         }

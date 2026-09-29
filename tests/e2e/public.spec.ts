@@ -19,10 +19,19 @@ test.describe('public website', () => {
     await expect(page.getByText(/% of product value/)).toBeVisible();
   });
 
-  test('legal pages are served from the CMS', async ({ page }) => {
+  test('legal pages show the built-in drafts with live configuration', async ({ page }) => {
     await page.goto('/legal/terms/');
     await expect(page.getByRole('heading', { level: 1, name: 'Terms & Conditions' })).toBeVisible();
-    await expect(page.getByText(/placeholder/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: '14. Grievance officer and contact' })).toBeVisible();
+    await expect(page.getByText('Sample Grievance Officer').first()).toBeVisible();
+    await page.goto('/legal/locker-terms/');
+    await expect(page.getByText(/stored free for/)).toBeVisible();
+  });
+
+  test('pricing explains how shipping is calculated', async ({ page }) => {
+    await page.goto('/pricing/');
+    await expect(page.getByRole('heading', { name: 'How international shipping is calculated' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Refund Policy' }).first()).toBeVisible();
   });
 
   test('shop lists products and shows restriction warnings', async ({ page }) => {

@@ -3,6 +3,7 @@ import type { ContentPage } from '@rootslocker/shared';
 import { notFound } from '../lib/errors';
 import { parse, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
+import { LEGAL_DEFAULTS, LEGAL_DEFAULTS_UPDATED_AT, fillPlaceholders, legalPlaceholders } from './legal-defaults';
 import type { AdminActor, Deps } from './context';
 
 /** Pages editable by administrators without code changes. */
@@ -33,11 +34,28 @@ export const contentInput = z.object({
 
 const key = (s: string, locale: string) => (locale === 'en' ? s : `${s}.${locale}`);
 
+/**
+ * Published page for `slug`. Legal pages fall back to the built-in drafts until an
+ * administrator publishes their own version. {{placeholders}} are filled from configuration.
+ */
 export async function getPublishedContent(deps: Deps, s: string, locale = 'en') {
   parse(slug, s);
-  const page = (await deps.repos.content.get(key(s, locale))) ?? (await deps.repos.content.get(s));
-  if (!page || !page.published) throw notFound('Page');
-  return { slug: page.slug, title: page.title, body: page.body, kind: page.kind, updatedAt: page.updatedAt };
+  const stored = (await deps.repos.content.get(key(s, locale))) ?? (await deps.repos.content.get(s));
+  const fallback = LEGAL_DEFAULTS[s];
+  const page = stored?.published
+    ? { slug: stored.slug, title: stored.title, body: stored.body, kind: stored.kind, updatedAt: stored.updatedAt }
+    : fallback && { slug: s, title: fallback.title, body: fallback.body, kind: 'LEGAL' as const, updatedAt: LEGAL_DEFAULTS_UPDATED_AT };
+  if (!page) throw notFound('Page');
+  return { ...page, body: fillPlaceholders(page.body, legalPlaceholders(await deps.repos.config.get())) };
+}
+
+/** Stored page for editing, or the built-in draft (as an unsaved template) for legal pages. */
+export async function getEditableContent(deps: Deps, s: string) {
+  parse(slug, s);
+  const stored = await deps.repos.content.get(s);
+  if (stored) return { ...stored, isDefault: false };
+  const fallback = LEGAL_DEFAULTS[s];
+  return fallback ? { slug: s, kind: 'LEGAL' as const, title: fallback.title, body: fallback.body, published: true, locale: 'en', isDefault: true } : null;
 }
 
 export async function listContent(deps: Deps) {

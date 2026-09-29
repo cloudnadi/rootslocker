@@ -87,7 +87,8 @@ No AWS keys are stored in GitHub (OIDC).
 - [ ] **Exchange rates** entered and a review process agreed (rates are locked into each quotation).
 - [ ] **Carrier rate cards** entered (otherwise customers see "quote on request").
 - [ ] **Country restrictions** and product restriction flags reviewed by someone qualified in customs/import rules.
-- [ ] **Legal pages** (Terms, Privacy, Shipping, Refund, Cancellation, Restricted Products, Customs & Duties, Personal Shopping Terms, Locker Terms, Data Processing) written and reviewed by a lawyer — the seeded texts are placeholders.
+- [ ] **Business & legal details** (legal name, registered address, grievance officer, jurisdiction) set in Admin → Configuration — they appear on the legal pages.
+- [ ] **Legal pages** (Terms, Privacy, Shipping, Refund, Cancellation, Restricted Products, Customs & Duties, Personal Shopping Terms, Locker Terms, Data Processing) reviewed by a lawyer. The site shows built-in drafts written for ROOTSLOCKER until an admin saves a reviewed version under Content.
 - [ ] **SES production access** requested (new accounts are sandboxed) and DKIM verified.
 - [ ] **Payment process**: MANUAL provider instructions agreed with finance, or a real provider implemented (see roadmap).
 - [ ] Admin users created with least-privilege roles; MFA enrolled.

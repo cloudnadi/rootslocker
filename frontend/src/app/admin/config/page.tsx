@@ -32,6 +32,7 @@ const JSON_FIELDS: [keyof PlatformConfig, string][] = [
   ['carriers', 'Carriers, service levels & rate cards (INR paise)'],
   ['countryRestrictions', 'Country restrictions (country → blocked restriction flags)'],
   ['notificationTemplates', 'Notification template overrides'],
+  ['business', 'Business & legal details (shown on legal pages; grievance officer is required in India)'],
   ['warehouse', 'India warehouse address'],
   ['giftLocalDeliveryDays', 'Gift delivery within India: typical days { min, max }'],
 ];

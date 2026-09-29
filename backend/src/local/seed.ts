@@ -5,13 +5,12 @@
  * Populates the in-memory store so every screen can be explored locally.
  * Never imported by Lambda handlers.
  */
-import type { ContentPage, PlatformConfig, Product } from '@rootslocker/shared';
+import type { PlatformConfig, Product } from '@rootslocker/shared';
 import type { AdminActor, Deps } from '../services/context';
 import { ensureProfile, createAddress } from '../services/profile';
 import { receivePackage, registerExpectedPackage, adminUpdateItem } from '../services/locker';
 import { createShoppingRequest } from '../services/shopping';
 import { createProduct, upsertCategory } from '../services/catalog';
-import { upsertContent, MANAGED_SLUGS } from '../services/content';
 import { updateConfig } from '../services/config';
 
 export const LOCAL_PERSONAS = [
@@ -47,6 +46,11 @@ const SAMPLE_CONFIG: Partial<PlatformConfig> = {
     { code: 'UPS', name: 'UPS', enabled: false, volumetricDivisor: 5000, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [] },
   ],
   countryRestrictions: { AU: ['PERISHABLE', 'FOOD'] },
+  business: {
+    legalName: 'ROOTSLOCKER (SAMPLE COMPANY)', registeredAddress: 'Sample Building, Sample Road, Kochi, Kerala 682001, India',
+    supportEmail: 'support@rootslocker.com', grievanceOfficerName: 'Sample Grievance Officer', grievanceOfficerEmail: 'grievance@rootslocker.com',
+    jurisdiction: 'Kochi, Kerala',
+  },
   warehouse: {
     id: 'IN-01', name: 'ROOTSLOCKER India Hub (SAMPLE)', line1: 'Sample Building, 1st Floor', line2: 'Sample Road',
     city: 'Kochi', state: 'Kerala', pin: '682001', country: 'India', phone: '+91 00000 00000',
@@ -91,28 +95,11 @@ const CATEGORIES = [
   ['gift-hampers', 'Gift Hampers', 'COLLECTION'],
 ] as const;
 
-const LEGAL_TITLES: Record<string, string> = {
-  terms: 'Terms & Conditions', privacy: 'Privacy Policy', 'shipping-policy': 'Shipping Policy', 'refund-policy': 'Refund Policy',
-  'cancellation-policy': 'Cancellation Policy', 'restricted-products': 'Restricted Products', 'customs-duties': 'Customs & Duties',
-  'personal-shopping-terms': 'Personal Shopping Terms', 'locker-terms': 'Locker Terms', 'data-processing': 'Data Processing & Privacy Notice',
-};
-
 export async function seedLocalData(deps: Deps) {
   await updateConfig(deps, { expectedVersion: 0, ...SAMPLE_CONFIG }, seedAdmin);
 
   for (const [slug, name, kind] of CATEGORIES) await upsertCategory(deps, { slug, name, kind }, seedAdmin);
   for (const p of PRODUCTS) await createProduct(deps, p, seedAdmin);
-
-  for (const slug of MANAGED_SLUGS) {
-    if (!LEGAL_TITLES[slug]) continue;
-    const page: Pick<ContentPage, 'kind' | 'title' | 'body' | 'published'> = {
-      kind: 'LEGAL',
-      title: LEGAL_TITLES[slug]!,
-      body: `## Placeholder\n\nThis ${LEGAL_TITLES[slug]!.toLowerCase()} is a **placeholder** and has not been reviewed by a lawyer. Administrators can edit it in the admin portal under Content.`,
-      published: true,
-    };
-    await upsertContent(deps, slug, page, seedAdmin);
-  }
 
   const [c1, c2] = LOCAL_PERSONAS;
   await ensureProfile(deps, { userId: c1.sub, email: c1.email }, { fullName: c1.name, country: 'JP', preferredCurrency: 'JPY', phone: '+81 90 0000 0000' });

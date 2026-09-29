@@ -58,6 +58,19 @@ export interface PlatformConfig {
   /** Restriction flags that block shipping to specific countries. */
   countryRestrictions: Record<string, RestrictionFlag[]>;
   notificationTemplates: Partial<Record<NotificationEvent, NotificationTemplate>>;
+  /**
+   * Business and legal details shown on the legal pages (terms, privacy, grievance redressal).
+   * Indian e-commerce and IT rules require a named grievance officer with contact details.
+   */
+  business: {
+    legalName: string;
+    registeredAddress: string;
+    supportEmail: string;
+    grievanceOfficerName: string;
+    grievanceOfficerEmail: string;
+    /** City whose courts have jurisdiction, e.g. "Kochi, Kerala". */
+    jurisdiction: string;
+  };
   warehouse: {
     id: string;
     name: string;
@@ -107,6 +120,14 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   ],
   countryRestrictions: {},
   notificationTemplates: {},
+  business: {
+    legalName: 'ROOTSLOCKER',
+    registeredAddress: 'ADDRESS TO BE CONFIGURED',
+    supportEmail: 'support@rootslocker.com',
+    grievanceOfficerName: 'Grievance Officer',
+    grievanceOfficerEmail: 'grievance@rootslocker.com',
+    jurisdiction: 'JURISDICTION TO BE CONFIGURED',
+  },
   warehouse: {
     id: 'IN-01',
     name: 'ROOTSLOCKER India Hub',

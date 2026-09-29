@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 
 function ContentEditor() {
   const slug = useSearchParams().get('slug') ?? '';
-  const { data, loading, reload } = useAdminApi<ContentPage | null>(slug ? `/admin/content/${slug}` : null);
+  const { data, loading, reload } = useAdminApi<(ContentPage & { isDefault?: boolean }) | null>(slug ? `/admin/content/${slug}` : null);
   const [body, setBody] = useState<string>();
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string }>();
   if (loading) return <Loading />;
@@ -21,6 +21,16 @@ function ContentEditor() {
     <>
       <PageHeader title={data?.title ?? slug} intro={`/${slug}`} />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+      {data?.isDefault && (
+        <div className="mb-4">
+          <Alert tone="warning">
+            The website is showing ROOTSLOCKER&apos;s built-in draft of this page. Have it reviewed by a lawyer; saving here replaces the draft with your version.
+          </Alert>
+        </div>
+      )}
+      <p className="mb-4 text-sm text-charcoal-600">
+        Placeholders such as {'{{freeStorageDays}}'}, {'{{handlingFee}}'}, {'{{supportEmail}}'} or {'{{grievanceOfficerName}}'} are filled from Configuration when the page is shown, so fees stay in sync.
+      </p>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <form className="space-y-4" onSubmit={async (e) => {

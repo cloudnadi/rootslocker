@@ -7,6 +7,7 @@ import * as customers from '../services/admin-customers';
 import * as catalog from '../services/catalog';
 import * as configSvc from '../services/config';
 import * as content from '../services/content';
+import { LEGAL_DEFAULTS } from '../services/legal-defaults';
 import { adminActor, type Deps } from '../services/context';
 import { adminDashboard } from '../services/dashboard';
 import * as locker from '../services/locker';
@@ -131,8 +132,8 @@ export function adminRouter(deps: () => Deps) {
   r.put('/admin/categories', can('catalog:write', (req) => catalog.upsertCategory(deps(), req.body, actor(req))));
 
   // Content
-  r.get('/admin/content', can('content:write', async () => ({ items: await content.listContent(deps()), managedSlugs: content.MANAGED_SLUGS })));
-  r.get('/admin/content/{slug}', can('content:write', async (req) => (await deps().repos.content.get(req.params.slug!)) ?? null));
+  r.get('/admin/content', can('content:write', async () => ({ items: await content.listContent(deps()), managedSlugs: content.MANAGED_SLUGS, defaultSlugs: Object.keys(LEGAL_DEFAULTS) })));
+  r.get('/admin/content/{slug}', can('content:write', (req) => content.getEditableContent(deps(), req.params.slug!)));
   r.put('/admin/content/{slug}', can('content:write', (req) => content.upsertContent(deps(), req.params.slug!, req.body, actor(req))));
 
   // Configuration

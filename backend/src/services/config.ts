@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { parse, text } from '../lib/validation';
 import { audit } from './audit';
@@ -49,6 +49,14 @@ export const configUpdateInput = z
     carriers: z.array(carrierSchema).max(20),
     countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
     notificationTemplates: z.record(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
+    business: z.object({
+      legalName: text(200),
+      registeredAddress: text(400),
+      supportEmail: z.string().email().max(200),
+      grievanceOfficerName: text(120),
+      grievanceOfficerEmail: z.string().email().max(200),
+      jurisdiction: text(120),
+    }),
     warehouse: z.object({
       id: text(20),
       name: text(120),
@@ -70,6 +78,7 @@ export async function getConfig(deps: Deps) {
     ...config,
     warnings: [
       ...(config.warehouse.line1 === 'ADDRESS TO BE CONFIGURED' ? ['WAREHOUSE_ADDRESS_NOT_CONFIGURED'] : []),
+      ...(config.business.registeredAddress === DEFAULT_CONFIG.business.registeredAddress || config.business.jurisdiction === DEFAULT_CONFIG.business.jurisdiction ? ['BUSINESS_DETAILS_NOT_CONFIGURED'] : []),
       ...(config.carriers.every((c) => !c.rateCard.length) ? ['NO_CARRIER_RATE_CARDS'] : []),
       ...(Object.keys(config.exchangeRates).length ? [] : ['NO_EXCHANGE_RATES']),
     ],

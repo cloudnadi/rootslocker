@@ -81,9 +81,17 @@ bank/provider reference. Refunds (full or partial) are recorded with a reason.
 
 ### Configuration
 Supported destination countries (worldwide by default — remove any you cannot yet serve), fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
-country restriction rules, notification templates and the warehouse address. Changes are
+country restriction rules, notification templates, business & legal details (legal name,
+registered address, grievance officer, jurisdiction — shown on the legal pages) and the warehouse address. Changes are
 versioned; if someone else saved first you'll be asked to reload.
 
 ### Content
 Edit legal pages, FAQ and banners with a live preview. Supported formatting: `## headings`,
 `- lists`, `**bold**`, `[links](https://…)`. Unpublished pages are hidden from the site.
+
+Legal pages start from **built-in drafts** (marked "Built-in draft") that the website shows until you
+save your own version; while your version is unpublished, the draft stays live. Placeholders such as
+`{{freeStorageDays}}`, `{{storageFeePerDay}}`, `{{handlingFee}}`, `{{personalShoppingFeePct}}`,
+`{{minimumServiceFee}}`, `{{quotationValidityDays}}`, `{{supportEmail}}`, `{{grievanceOfficerName}}`,
+`{{grievanceOfficerEmail}}`, `{{legalName}}`, `{{registeredAddress}}` and `{{jurisdiction}}` are filled
+from Configuration when a page is shown, so legal pages always match current fees.

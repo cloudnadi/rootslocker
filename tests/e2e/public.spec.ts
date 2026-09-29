@@ -22,7 +22,7 @@ test.describe('public website', () => {
   test('legal pages show the built-in drafts with live configuration', async ({ page }) => {
     await page.goto('/legal/terms/');
     await expect(page.getByRole('heading', { level: 1, name: 'Terms & Conditions' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '14. Grievance officer and contact' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '24. Grievance officer and contact' })).toBeVisible();
     await expect(page.getByText('Sample Grievance Officer').first()).toBeVisible();
     await page.goto('/legal/locker-terms/');
     await expect(page.getByText(/stored free for/)).toBeVisible();

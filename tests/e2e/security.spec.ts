@@ -17,3 +17,19 @@ test('a support agent does not see configuration, catalog or audit navigation', 
   await expect(nav.getByRole('link', { name: 'Audit Log' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0);
 });
+
+test('signing in on the staff login page reaches the admin area instead of bouncing back to login', async ({ page }) => {
+  // A local (non-staff) account: the admin area must recognise the new session and then refuse
+  // it for lacking a role — rather than treating the person as signed out.
+  await page.addInitScript(() => {
+    localStorage.setItem('rl.localdev.users', JSON.stringify({
+      'not.staff@example.com': { email: 'not.staff@example.com', password: 'Passw0rd!long', fullName: 'Not Staff', country: 'GB', currency: 'GBP', confirmed: true },
+    }));
+  });
+  await page.goto('/admin/login/');
+  await page.getByLabel('Email').fill('not.staff@example.com');
+  await page.getByLabel('Password').fill('Passw0rd!long');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/admin\/$/);
+  await expect(page.getByText('Administrator role required')).toBeVisible();
+});

@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Input } from '@/components/ui';
 import { t } from '@/i18n';
+import { useOptionalAuth } from '@/lib/auth/AuthProvider';
 import { authClient } from '@/lib/auth/client';
 import type { Realm, SignInResult } from '@/lib/auth/types';
 import { isLocalDevAuth } from '@/lib/env';
@@ -39,13 +40,19 @@ export function SignInForm({ realm }: { realm: Realm }) {
   const router = useRouter();
   const params = useSearchParams();
   const home = realm === 'admin' ? '/admin/' : '/account/';
+  // The admin login page shares its AuthProvider with the admin pages, so the provider must
+  // learn about the new session before navigating — otherwise the guard sees "signed out".
+  const auth = useOptionalAuth();
   const [step, setStep] = useState<'credentials' | 'mfa' | 'newPassword' | 'mfaSetup'>('credentials');
   const [enrolment, setEnrolment] = useState<{ secret: string; otpauthUri: string }>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   async function handle(result: SignInResult) {
-    if (result.status === 'SIGNED_IN') router.replace(safeNext(params.get('next'), home));
+    if (result.status === 'SIGNED_IN') {
+      await auth?.refresh();
+      router.replace(safeNext(params.get('next'), home));
+    }
     else if (result.status === 'MFA_REQUIRED') setStep('mfa');
     else if (result.status === 'NEW_PASSWORD_REQUIRED') setStep('newPassword');
     else if (result.status === 'MFA_SETUP') {

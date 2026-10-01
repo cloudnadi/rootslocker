@@ -86,6 +86,10 @@ export class LocalDevAuthClient implements AuthClient {
     throw new Error('Not supported in local mode');
   }
 
+  async verifyMfaSetup(): Promise<SignInResult> {
+    throw new Error('MFA is not simulated in local mode');
+  }
+
   async forgotPassword() {}
 
   async confirmForgotPassword(email: string, code: string, newPassword: string) {

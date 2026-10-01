@@ -68,6 +68,15 @@ export class CognitoAuthClient implements AuthClient {
       totpRequired: () => { this.pendingUser = user; ok({ status: 'MFA_REQUIRED', kind: 'TOTP' }); },
       mfaRequired: () => { this.pendingUser = user; ok({ status: 'MFA_REQUIRED', kind: 'SMS' }); },
       newPasswordRequired: () => { this.pendingUser = user; ok({ status: 'NEW_PASSWORD_REQUIRED' }); },
+      // MFA is required but no authenticator is enrolled yet (e.g. a newly invited admin).
+      mfaSetup: () => {
+        this.pendingUser = user;
+        user.associateSoftwareToken({
+          associateSecretCode: (secret: string) => ok({ status: 'MFA_SETUP', secret, otpauthUri: this.otpauthUri(user, secret) }),
+          onFailure: fail,
+        });
+      },
+      selectMFAType: () => user.sendMFASelectionAnswer('SOFTWARE_TOKEN_MFA', this.callbacks(user, ok, fail)),
     };
   }
 
@@ -82,6 +91,24 @@ export class CognitoAuthClient implements AuthClient {
     const user = this.pendingUser;
     if (!user) return Promise.reject(new Error('No sign-in in progress'));
     return new Promise<SignInResult>((ok, fail) => user.sendMFACode(code, this.callbacks(user, ok, fail), 'SOFTWARE_TOKEN_MFA'));
+  }
+
+  private otpauthUri(user: CognitoUser, secret: string) {
+    const issuer = this.realm === 'admin' ? 'ROOTSLOCKER Admin' : 'ROOTSLOCKER';
+    const label = encodeURIComponent(`${issuer}:${user.getUsername()}`);
+    return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}`;
+  }
+
+  verifyMfaSetup(code: string) {
+    const user = this.pendingUser;
+    if (!user) return Promise.reject(new Error('No sign-in in progress'));
+    return new Promise<SignInResult>((ok, fail) =>
+      user.verifySoftwareToken(code.trim(), this.realm === 'admin' ? 'ROOTSLOCKER Admin' : 'ROOTSLOCKER', {
+        // While answering the MFA_SETUP challenge the SDK completes sign-in and returns the session.
+        onSuccess: (s: CognitoUserSession) => ok({ status: 'SIGNED_IN', session: this.toSession(s) }),
+        onFailure: fail,
+      }),
+    );
   }
 
   completeNewPassword(password: string) {

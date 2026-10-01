@@ -2,12 +2,33 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import QRCode from 'qrcode';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Input } from '@/components/ui';
 import { t } from '@/i18n';
 import { authClient } from '@/lib/auth/client';
 import type { Realm, SignInResult } from '@/lib/auth/types';
 import { isLocalDevAuth } from '@/lib/env';
+
+/** QR code + manual setup key for enrolling an authenticator app (TOTP). */
+function AuthenticatorEnrolment({ secret, otpauthUri }: { secret: string; otpauthUri: string }) {
+  const [qr, setQr] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    QRCode.toDataURL(otpauthUri, { margin: 1, width: 200 }).then((url) => live && setQr(url)).catch(() => live && setQr(undefined));
+    return () => { live = false; };
+  }, [otpauthUri]);
+  return (
+    <div className="space-y-3 text-sm text-charcoal-800">
+      <p>{t('auth.mfaSetupScan')}</p>
+      {/* eslint-disable-next-line @next/next/no-img-element -- local data: URL, no optimisation needed */}
+      {qr && <img src={qr} alt={t('auth.mfaSetupQrAlt')} width={200} height={200} className="rounded-xl border border-charcoal-900/10 bg-white p-2" />}
+      <p>{t('auth.mfaSetupManual')}</p>
+      <code className="block break-all rounded-lg bg-ivory-100 px-3 py-2 font-mono text-xs tracking-wider">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
+      <p>{t('auth.mfaSetupCode')}</p>
+    </div>
+  );
+}
 
 /** Safe post-login redirect: only same-site relative paths are honoured. */
 export function safeNext(next: string | null, fallback: string) {
@@ -18,7 +39,8 @@ export function SignInForm({ realm }: { realm: Realm }) {
   const router = useRouter();
   const params = useSearchParams();
   const home = realm === 'admin' ? '/admin/' : '/account/';
-  const [step, setStep] = useState<'credentials' | 'mfa' | 'newPassword'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'mfa' | 'newPassword' | 'mfaSetup'>('credentials');
+  const [enrolment, setEnrolment] = useState<{ secret: string; otpauthUri: string }>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -26,6 +48,10 @@ export function SignInForm({ realm }: { realm: Realm }) {
     if (result.status === 'SIGNED_IN') router.replace(safeNext(params.get('next'), home));
     else if (result.status === 'MFA_REQUIRED') setStep('mfa');
     else if (result.status === 'NEW_PASSWORD_REQUIRED') setStep('newPassword');
+    else if (result.status === 'MFA_SETUP') {
+      setEnrolment({ secret: result.secret, otpauthUri: result.otpauthUri });
+      setStep('mfaSetup');
+    }
     else if (result.status === 'NOT_CONFIRMED') setError(t('auth.verifyTitle'));
   }
 
@@ -44,8 +70,12 @@ export function SignInForm({ realm }: { realm: Realm }) {
   const client = authClient(realm);
   return (
     <Card>
-      <h1 className="font-serif text-3xl font-semibold">{realm === 'admin' ? t('auth.adminLoginTitle') : step === 'mfa' ? t('auth.mfaTitle') : t('auth.loginTitle')}</h1>
-      <p className="mt-2 text-charcoal-600">{realm === 'admin' ? t('auth.adminLoginIntro') : step === 'mfa' ? t('auth.mfaIntro') : t('auth.loginIntro')}</p>
+      <h1 className="font-serif text-3xl font-semibold">
+        {step === 'mfaSetup' ? t('auth.mfaSetupTitle') : step === 'newPassword' ? t('auth.newPasswordTitle') : step === 'mfa' ? t('auth.mfaTitle') : realm === 'admin' ? t('auth.adminLoginTitle') : t('auth.loginTitle')}
+      </h1>
+      <p className="mt-2 text-charcoal-600">
+        {step === 'mfaSetup' ? t('auth.mfaSetupIntro') : step === 'mfa' ? t('auth.mfaIntro') : step === 'newPassword' ? t('auth.passwordHint') : realm === 'admin' ? t('auth.adminLoginIntro') : t('auth.loginIntro')}
+      </p>
       {isLocalDevAuth && (
         <div className="mt-4">
           <Alert tone="warning">
@@ -71,9 +101,17 @@ export function SignInForm({ realm }: { realm: Realm }) {
         )}
         {step === 'mfa' && (
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void run(() => client.submitMfa(String(new FormData(e.currentTarget).get('code')))); }}>
-            <Input name="code" label={t('auth.code')} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" required />
+            <Input name="code" label={t('auth.mfaCode')} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required />
             {error && <Alert tone="error">{error}</Alert>}
-            <Button type="submit" loading={busy} className="w-full">{t('auth.verify')}</Button>
+            <Button type="submit" loading={busy} className="w-full">{t('auth.mfaVerify')}</Button>
+          </form>
+        )}
+        {step === 'mfaSetup' && enrolment && (
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void run(() => client.verifyMfaSetup(String(new FormData(e.currentTarget).get('code')))); }}>
+            <AuthenticatorEnrolment secret={enrolment.secret} otpauthUri={enrolment.otpauthUri} />
+            <Input name="code" label={t('auth.mfaCode')} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required />
+            {error && <Alert tone="error">{error}</Alert>}
+            <Button type="submit" loading={busy} className="w-full">{t('auth.mfaVerify')}</Button>
           </form>
         )}
         {step === 'newPassword' && (

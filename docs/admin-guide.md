@@ -79,6 +79,22 @@ typical delivery days and maximum message length are in Configuration.
 Customers receive instructions to pay; Finance verifies funds, then **Record → Paid** with the
 bank/provider reference. Refunds (full or partial) are recorded with a reason.
 
+### Staff (Super Admin only)
+Invite team members, choose their roles, disable accounts and email new temporary passwords.
+- **Invite:** enter name, work email and at least one role. Cognito emails a temporary password
+  (valid 3 days); at first sign-in the person sets a password and an authenticator app.
+- **Roles** take effect at the person's next sign-in.
+- **Disable** signs the person out everywhere and blocks sign-in. An already-issued session token
+  can remain valid for up to an hour. Disable rather than delete, so the audit log keeps naming them.
+- **Email new temporary password** re-sends an invitation that never arrived, or resets a
+  forgotten password (the authenticator app stays enrolled).
+- Safeguards: you cannot disable yourself or remove your own Super Admin role, and the last
+  active Super Admin cannot be demoted or disabled.
+- Every change is recorded in the audit log (`staff.invited`, `staff.roles_changed`,
+  `staff.disabled`, `staff.enabled`, `staff.invite_resent`, `staff.password_reset`).
+- Until SES is enabled for Cognito (`cognito_email_via_ses`), Cognito sends invitations itself
+  and is limited to about 50 emails a day.
+
 ### Configuration
 Supported destination countries (worldwide by default — remove any you cannot yet serve), fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
 country restriction rules, notification templates, business & legal details (legal name,

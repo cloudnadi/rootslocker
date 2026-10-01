@@ -15,4 +15,5 @@ test('a support agent does not see configuration, catalog or audit navigation', 
   await expect(nav.getByRole('link', { name: 'Configuration' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Products' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Audit Log' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0);
 });

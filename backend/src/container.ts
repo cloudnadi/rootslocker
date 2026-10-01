@@ -6,6 +6,7 @@ import type { Store } from './data/store';
 import { CarrierRegistry } from './integrations/carriers';
 import { OutboxEmailSender, SesEmailSender, type EmailSender } from './integrations/email';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
+import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
 import { LocalFileStorage, S3FileStorage, type FileStorage } from './integrations/storage';
 import { systemClock, type Clock } from './lib/clock';
 import type { Deps } from './services/context';
@@ -41,6 +42,10 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     email = new SesEmailSender(required('EMAIL_FROM'), process.env.SES_CONFIGURATION_SET);
   }
 
+  // Only the admin API is given the admin pool id (and IAM access to it).
+  const poolId = process.env.ADMIN_USER_POOL_ID;
+  const staff: StaffDirectory = isLocal ? new MemoryStaffDirectory() : poolId ? new CognitoStaffDirectory(poolId) : new UnconfiguredStaffDirectory();
+
   return {
     repos: createRepositories(store),
     storage: overrides.storage ?? storage,
@@ -48,6 +53,7 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     extraChannels: overrides.extraChannels ?? [],
     payments: overrides.payments ?? new PaymentProviderRegistry([new ManualPaymentProvider()], process.env.PAYMENT_PROVIDER ?? 'MANUAL'),
     carriers: overrides.carriers ?? new CarrierRegistry(),
+    staff: overrides.staff ?? staff,
     clock: overrides.clock ?? systemClock,
     settings: overrides.settings ?? { stage, appUrl: process.env.APP_URL ?? 'http://localhost:3000' },
   };

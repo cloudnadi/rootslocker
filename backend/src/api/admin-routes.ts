@@ -17,6 +17,7 @@ import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
+import * as staff from '../services/staff';
 
 type Req = Request<AdminAuth>;
 
@@ -135,6 +136,14 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/content', can('content:write', async () => ({ items: await content.listContent(deps()), managedSlugs: content.MANAGED_SLUGS, defaultSlugs: Object.keys(LEGAL_DEFAULTS) })));
   r.get('/admin/content/{slug}', can('content:write', (req) => content.getEditableContent(deps(), req.params.slug!)));
   r.put('/admin/content/{slug}', can('content:write', (req) => content.upsertContent(deps(), req.params.slug!, req.body, actor(req))));
+
+  // Staff (admin user pool) — Super Admin only
+  r.get('/admin/staff', can('staff:manage', () => staff.listStaff(deps())));
+  r.post('/admin/staff', can('staff:manage', (req) => staff.inviteStaff(deps(), req.body, actor(req))), 201);
+  r.put('/admin/staff/{id}/roles', can('staff:manage', (req) => staff.updateStaffRoles(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/staff/{id}/disable', can('staff:manage', (req) => staff.setStaffEnabled(deps(), req.params.id!, false, actor(req))));
+  r.post('/admin/staff/{id}/enable', can('staff:manage', (req) => staff.setStaffEnabled(deps(), req.params.id!, true, actor(req))));
+  r.post('/admin/staff/{id}/temporary-password', can('staff:manage', (req) => staff.sendStaffTemporaryPassword(deps(), req.params.id!, actor(req))));
 
   // Configuration
   r.get('/admin/config', can('config:read', () => configSvc.getConfig(deps())));

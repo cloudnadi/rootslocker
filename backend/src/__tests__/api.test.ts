@@ -65,6 +65,10 @@ describe('RBAC matrix (API-level)', () => {
     ['OPERATIONS', 'GET', '/admin/locker-items', 200],
     ['CONTENT_MANAGER', 'GET', '/admin/content', 200],
     ['SUPER_ADMIN', 'GET', '/admin/audit', 200],
+    ['SUPER_ADMIN', 'GET', '/admin/staff', 200],
+    ['OPERATIONS', 'GET', '/admin/staff', 403],
+    ['FINANCE', 'POST', '/admin/staff', 403],
+    ['SUPPORT', 'POST', '/admin/staff/x/disable', 403],
   ];
   it.each(cases)('%s %s %s → %i', async (role, method, path, status) => {
     const { adminApi } = handlers();

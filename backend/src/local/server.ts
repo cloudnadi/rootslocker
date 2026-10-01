@@ -17,7 +17,9 @@ import { adminRouter } from '../api/admin-routes';
 import { customerRouter } from '../api/customer-routes';
 import { publicRouter } from '../api/public-routes';
 import { resolveAdminAuth, resolveAnonymous, resolveCustomerAuth } from '../auth/context';
+import { isAdminRole } from '@rootslocker/shared';
 import { createDeps, localSigner } from '../container';
+import { MemoryStaffDirectory } from '../integrations/staff-directory';
 import { createHttpHandler, type HttpEvent, type HttpResult } from '../lib/http';
 import { OutboxEmailSender } from '../integrations/email';
 import { LOCAL_PERSONAS, seedLocalData } from './seed';
@@ -30,7 +32,12 @@ const UPLOAD_DIR = resolve(process.env.LOCAL_UPLOAD_DIR ?? '.local-data/uploads'
 const sign = localSigner(process.env.LOCAL_SIGNING_SECRET ?? 'local-dev-only');
 mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const deps = createDeps();
+// Local staff directory mirrors the admin personas so Admin → Staff has people to manage.
+const deps = createDeps({
+  staff: new MemoryStaffDirectory(
+    LOCAL_PERSONAS.filter((p) => p.kind === 'admin').map((p) => ({ id: p.sub, email: p.email, name: p.name, roles: p.groups.filter(isAdminRole) })),
+  ),
+});
 const get = () => deps;
 const handlers = {
   customer: createHttpHandler({ name: 'customer-api', router: customerRouter(get), resolveAuth: resolveCustomerAuth }),

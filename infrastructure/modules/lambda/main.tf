@@ -1,16 +1,17 @@
 # One Lambda per bounded context, each with its OWN least-privilege IAM role:
 #  - public-api:   read catalog/content/config, write contact tickets
 #  - customer-api: read/write the table, presign uploads/downloads, send email
-#  - admin-api:    same data access as customer-api (RBAC enforced in code per route)
+#  - admin-api:    same data access as customer-api (RBAC enforced in code per route), plus
+#                  staff management in the ADMIN user pool only (never the customer pool)
 #  - post-confirmation / scheduled-jobs: table + email
 
 locals {
   functions = {
-    "public-api"                = { memory = 512, timeout = 10, write = true, s3 = "read", email = false }
-    "customer-api"              = { memory = 1024, timeout = 15, write = true, s3 = "readwrite", email = true }
-    "admin-api"                 = { memory = 1024, timeout = 20, write = true, s3 = "readwrite", email = true }
-    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true }
-    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true }
+    "public-api"                = { memory = 512, timeout = 10, write = true, s3 = "read", email = false, staff = false }
+    "customer-api"              = { memory = 1024, timeout = 15, write = true, s3 = "readwrite", email = true, staff = false }
+    "admin-api"                 = { memory = 1024, timeout = 20, write = true, s3 = "readwrite", email = true, staff = true }
+    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false }
+    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false }
   }
   # Post-confirmation is a separate resource: Cognito needs its ARN while the API functions
   # need Cognito's issuer — keeping them apart avoids a dependency cycle.
@@ -101,6 +102,28 @@ data "aws_iam_policy_document" "fn" {
     }
   }
 
+  # Staff management (Admin → Staff), scoped to the admin user pool.
+  dynamic "statement" {
+    for_each = each.value.staff ? [1] : []
+    content {
+      sid = "StaffDirectory"
+      actions = [
+        "cognito-idp:ListUsers",
+        "cognito-idp:ListUsersInGroup",
+        "cognito-idp:AdminGetUser",
+        "cognito-idp:AdminCreateUser",
+        "cognito-idp:AdminListGroupsForUser",
+        "cognito-idp:AdminAddUserToGroup",
+        "cognito-idp:AdminRemoveUserFromGroup",
+        "cognito-idp:AdminDisableUser",
+        "cognito-idp:AdminEnableUser",
+        "cognito-idp:AdminSetUserPassword",
+        "cognito-idp:AdminUserGlobalSignOut",
+      ]
+      resources = [var.admin_pool_arn]
+    }
+  }
+
   statement {
     sid       = "Tracing"
     actions   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
@@ -142,7 +165,9 @@ resource "aws_lambda_function" "fn" {
       ORIGIN_VERIFY_SECRET = var.origin_verify_secret
       CUSTOMER_POOL_ISSUER = var.customer_pool_issuer
       ADMIN_POOL_ISSUER    = var.admin_pool_issuer
-    })
+      }, each.value.staff ? {
+      ADMIN_USER_POOL_ID = var.admin_pool_id
+    } : {})
   }
 
   tracing_config {
@@ -218,6 +243,8 @@ variable "admin_pool_issuer" {
   type    = string
   default = ""
 }
+variable "admin_pool_id" { type = string }
+variable "admin_pool_arn" { type = string }
 variable "log_level" {
   type    = string
   default = "info"

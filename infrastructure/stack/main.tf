@@ -87,6 +87,8 @@ module "lambda" {
   origin_verify_secret  = random_password.origin_verify.result
   customer_pool_issuer  = module.cognito_customer.issuer
   admin_pool_issuer     = module.cognito_admin.issuer
+  admin_pool_id         = module.cognito_admin.user_pool_id
+  admin_pool_arn        = module.cognito_admin.user_pool_arn
   log_retention_days    = var.log_retention_days
   reserved_concurrency  = var.reserved_concurrency
   tags                  = local.tags

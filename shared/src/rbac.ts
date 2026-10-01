@@ -33,6 +33,8 @@ export const PERMISSIONS = [
   'config:read',
   'config:write',
   'audit:read',
+  /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
+  'staff:manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

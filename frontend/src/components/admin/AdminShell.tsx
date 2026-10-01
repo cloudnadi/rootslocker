@@ -35,6 +35,7 @@ const NAV: [string, string, Permission][] = [
   ['/admin/content/', 'content', 'content:write'],
   ['/admin/config/', 'config', 'config:read'],
   ['/admin/audit/', 'audit', 'audit:read'],
+  ['/admin/staff/', 'staff', 'staff:manage'],
 ];
 
 function Guarded({ children }: { children: ReactNode }) {

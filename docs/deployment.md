@@ -43,17 +43,19 @@ WEB_URL=https://dev.rootslocker.com API_URL=https://api.dev.rootslocker.com node
 
 ## 5. Create administrators
 
-Admins are never self-registered:
+Admins are never self-registered. Create the **first Super Admin** with the AWS CLI (once per
+environment):
 
 ```bash
 POOL=$(terraform -chdir=infrastructure/envs/dev output -json stack | jq -r .admin_pool_id)
-aws cognito-idp admin-create-user --user-pool-id "$POOL" --username ops@rootslocker.com \
-  --user-attributes Name=email,Value=ops@rootslocker.com Name=email_verified,Value=true Name=name,Value="Ops Lead"
-aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username ops@rootslocker.com --group-name OPERATIONS
+aws cognito-idp admin-create-user --user-pool-id "$POOL" --username you@rootslocker.com \
+  --user-attributes Name=email,Value=you@rootslocker.com Name=email_verified,Value=true Name=name,Value="Your Name"
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username you@rootslocker.com --group-name SUPER_ADMIN
 ```
 
 The user receives a temporary password, must set a new one and enrol a TOTP authenticator at
-first sign-in. Grant `SUPER_ADMIN` to as few people as possible.
+first sign-in. Everyone else is then invited from **Admin → Staff** (see the admin guide).
+Grant `SUPER_ADMIN` to as few people as possible.
 
 ## 6. CI/CD (GitHub Actions)
 

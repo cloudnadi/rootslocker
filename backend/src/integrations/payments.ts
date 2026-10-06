@@ -22,19 +22,26 @@ export interface CreatePaymentResult {
 }
 
 export interface ProviderWebhookResult {
+  /** Our payment id, echoed back by the provider (e.g. Razorpay order notes). */
   paymentId: string;
   status: PaymentStatus;
   providerReference?: string;
+  providerPaymentId?: string;
+  /** What the provider actually charged — checked against the payment before marking it paid. */
+  amount?: { amount: number; currency: string };
+  failureReason?: string;
 }
 
 export interface PaymentProvider {
   readonly code: string;
   /** Currencies this provider can charge in. */
   supports(currency: string): boolean;
+  /** False while credentials are missing or placeholders; the registry then falls back. */
+  isReady?(): Promise<boolean>;
   createPayment(params: CreatePaymentParams): Promise<CreatePaymentResult>;
-  refund(params: { providerReference?: string; amount: Money }): Promise<{ ok: boolean; reference?: string }>;
-  /** Verify signature and parse a provider webhook. Throws if the signature is invalid. */
-  parseWebhook?(headers: Record<string, string | undefined>, rawBody: string): Promise<ProviderWebhookResult>;
+  refund(params: { providerReference?: string; providerPaymentId?: string; amount: Money }): Promise<{ ok: boolean; reference?: string }>;
+  /** Verify signature and parse a provider webhook. Throws if the signature is invalid; null = event ignored. */
+  parseWebhook?(headers: Record<string, string | undefined>, rawBody: string): Promise<ProviderWebhookResult | null>;
 }
 
 /**
@@ -69,11 +76,24 @@ export class PaymentProviderRegistry {
     if (!p) throw new Error(`Payment provider ${code} is not configured`);
     return p;
   }
-  forCurrency(currency: string): PaymentProvider {
-    const def = this.get();
-    if (def.supports(currency)) return def;
-    const alt = [...this.providers.values()].find((p) => p.supports(currency));
-    if (!alt) throw new Error(`No payment provider supports ${currency}`);
-    return alt;
+  /** Provider instance of a specific type, if registered. */
+  find<T extends PaymentProvider>(code: string): T | undefined {
+    return this.providers.get(code) as T | undefined;
+  }
+  /**
+   * The provider to charge `currency` with: the default provider when it supports the currency
+   * and is ready (credentials configured), otherwise the first ready provider that does —
+   * in practice MANUAL, so checkout never breaks while gateway keys are still placeholders.
+   */
+  async forCurrency(currency: string): Promise<PaymentProvider> {
+    const ready = async (p: PaymentProvider) => p.supports(currency) && (p.isReady ? await p.isReady() : true);
+    const def = this.providers.get(this.defaultCode);
+    if (def && (await ready(def))) return def;
+    for (const p of this.providers.values()) if (await ready(p)) return p;
+    throw new Error(`No payment provider supports ${currency}`);
+  }
+  /** For the admin portal: which providers exist and whether each can take payments. */
+  async status() {
+    return Promise.all([...this.providers.values()].map(async (p) => ({ code: p.code, isDefault: p.code === this.defaultCode, ready: p.isReady ? await p.isReady() : true })));
   }
 }

@@ -571,6 +571,13 @@ const en = {
     refunded: 'Refunded',
     manualInstructions: 'Our finance team will email you secure payment instructions for this amount. Once payment is confirmed, the status here changes to Paid.',
     retry: 'Start a new payment',
+    payNow: 'Pay now',
+    payNowHint: 'Pay securely by card, UPI, net banking or wallet through Razorpay. Card details are entered with Razorpay and never reach ROOTSLOCKER.',
+    paying: 'Opening secure payment…',
+    confirming: 'Confirming your payment…',
+    paid: 'Payment received. Thank you!',
+    attemptFailed: 'The last payment attempt did not go through: {{reason}}. You can try again.',
+    confirmPending: 'We could not confirm the payment yet. If you were charged, it will update here automatically within a few minutes.',
   },
   shipments: {
     title: 'Shipments',
@@ -839,6 +846,7 @@ const en = {
     configWarnings: {
       WAREHOUSE_ADDRESS_NOT_CONFIGURED: 'The India warehouse address is still a placeholder. Configure it before launch.',
       BUSINESS_DETAILS_NOT_CONFIGURED: 'Registered address or jurisdiction is still a placeholder. The legal pages show these — configure them before launch.',
+      PAYMENT_PROVIDER_NOT_CONFIGURED: 'Razorpay is selected but its keys are still placeholders, so customers are shown manual payment instructions. Add the keys to the payment-providers secret in AWS Secrets Manager.',
       NO_CARRIER_RATE_CARDS: 'No carrier rate cards configured — customers will see "quote on request".',
       NO_EXCHANGE_RATES: 'No exchange rates configured — quotations can only be issued in INR.',
     },

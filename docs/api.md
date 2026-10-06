@@ -21,6 +21,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | GET | `/public/products?category=&collection=&country=&kind=HAMPER&occasion=` | Published products with availability and restriction check for `country` |
 | GET | `/public/products/{slug}?country=` | Product detail |
 | GET | `/public/categories` | Categories and collections |
+| POST | `/public/webhooks/razorpay` | Razorpay webhook (`payment.captured`, `order.paid`, `payment.failed`). Authenticated by `X-Razorpay-Signature` (HMAC of the raw body), not a token. See [payments](payments.md) |
 | POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
 | POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
 | POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |
@@ -49,6 +50,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/quotations/{id}/approve` | `{confirm:true, acceptTerms:true, expectedTotal, expectedCurrency}` → order + payment |
 | POST | `/me/quotations/{id}/request-changes` | `{message}` |
 | GET / POST | `/me/payments` | List / restart payment for an unpaid order `{orderId}` |
+| POST | `/me/payments/{id}/razorpay/confirm` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` from Razorpay Checkout → verified server-side, marks the payment paid |
 | GET | `/me/orders` | Orders |
 | POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true}` |
 | POST | `/me/shipping-estimate` | `{itemIds, country?}` → weight, dimensions, fees, carrier estimates, restrictions |

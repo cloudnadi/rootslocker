@@ -32,6 +32,8 @@ export interface Request<A extends AuthContext = AuthContext> {
   params: Record<string, string>;
   query: Record<string, string | undefined>;
   body: unknown;
+  /** Exact request body as received — needed to verify webhook signatures. */
+  rawBody?: string;
   headers: Record<string, string | undefined>;
   auth: A;
   ip?: string;
@@ -112,9 +114,14 @@ export function assertFromCloudFront(headers: Record<string, string | undefined>
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw forbidden('Direct access is not allowed');
 }
 
-function parseBody(event: HttpEvent): unknown {
+function rawBodyOf(event: HttpEvent): string | undefined {
   if (!event.body) return undefined;
-  const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+  return event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+}
+
+function parseBody(event: HttpEvent): unknown {
+  const raw = rawBodyOf(event);
+  if (raw === undefined) return undefined;
   if (Buffer.byteLength(raw) > MAX_BODY_BYTES) throw new AppError(413, 'PAYLOAD_TOO_LARGE', 'Request body too large');
   const ct = (event.headers?.['content-type'] ?? '').toLowerCase();
   if (ct && !ct.includes('application/json')) throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Expected application/json');
@@ -157,6 +164,7 @@ export function createHttpHandler<A extends AuthContext>(opts: {
         params: matched.params,
         query: event.queryStringParameters ?? {},
         body: parseBody(event),
+        rawBody: rawBodyOf(event),
         headers,
         auth,
         // Behind CloudFront the viewer IP arrives in cloudfront-viewer-address ("ip:port").

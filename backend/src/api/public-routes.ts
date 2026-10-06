@@ -9,6 +9,7 @@ import { getPublishedContent } from '../services/content';
 import type { Deps } from '../services/context';
 import { createContactTicket } from '../services/support';
 import { previewGift } from '../services/gifts';
+import { handlePaymentWebhook } from '../services/payments';
 
 /** Unauthenticated endpoints. Protected by WAF rate-based rules; responses contain no PII. */
 export function publicRouter(deps: () => Deps) {
@@ -22,6 +23,8 @@ export function publicRouter(deps: () => Deps) {
   r.get('/public/products/{slug}', (req) => catalog.getPublicProduct(deps(), req.params.slug!, req.query.country));
   r.get('/public/categories', async () => ({ items: await catalog.listCategories(deps()) }));
   r.post('/public/gift-quote', (req) => previewGift(deps(), req.body));
+  // Razorpay → us. Authenticated by the HMAC signature over the raw body, not by a user token.
+  r.post('/public/webhooks/razorpay', (req) => handlePaymentWebhook(deps(), 'RAZORPAY', req.headers, req.rawBody));
   r.post('/public/contact', (req) => createContactTicket(deps(), req.body), 201);
   r.post('/public/shipping-estimate', async (req) => {
     const data = parse(z.object({ weightGrams: z.number().int().positive().max(100_000), country: z.string().length(2) }), req.body);

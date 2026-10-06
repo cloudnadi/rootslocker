@@ -6,6 +6,7 @@ import type { Store } from './data/store';
 import { CarrierRegistry } from './integrations/carriers';
 import { OutboxEmailSender, SesEmailSender, type EmailSender } from './integrations/email';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
+import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
 import { LocalFileStorage, S3FileStorage, type FileStorage } from './integrations/storage';
 import { systemClock, type Clock } from './lib/clock';
@@ -51,7 +52,20 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     storage: overrides.storage ?? storage,
     email: overrides.email ?? email,
     extraChannels: overrides.extraChannels ?? [],
-    payments: overrides.payments ?? new PaymentProviderRegistry([new ManualPaymentProvider()], process.env.PAYMENT_PROVIDER ?? 'MANUAL'),
+    // Razorpay is registered alongside MANUAL; until real keys replace the placeholders in the
+    // payment-providers secret, payments fall back to MANUAL automatically.
+    payments:
+      overrides.payments ??
+      new PaymentProviderRegistry(
+        [new RazorpayPaymentProvider(
+          razorpayCredentialLoader(),
+          (process.env.RAZORPAY_CURRENCIES ?? 'INR').split(','),
+          undefined,
+          // Only local/E2E runs may point at a fake Razorpay API.
+          (isLocal && process.env.RAZORPAY_API_URL) || undefined,
+        ), new ManualPaymentProvider()],
+        process.env.PAYMENT_PROVIDER ?? 'MANUAL',
+      ),
     carriers: overrides.carriers ?? new CarrierRegistry(),
     staff: overrides.staff ?? staff,
     clock: overrides.clock ?? systemClock,

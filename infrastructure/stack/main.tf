@@ -37,13 +37,28 @@ resource "aws_secretsmanager_secret_version" "origin_verify" {
   secret_string = random_password.origin_verify.result
 }
 
-# Placeholder for future payment-provider credentials (Razorpay/Stripe). Values are set
-# out-of-band (console/CLI), never in Git or Terraform variables.
+# Payment-provider credentials. Terraform only writes PLACEHOLDER values once; real keys are
+# set out-of-band (console/CLI) and never appear in Git, Terraform variables or state diffs.
+# While any value contains "PLACEHOLDER", the app falls back to MANUAL payments.
 resource "aws_secretsmanager_secret" "payments" {
   name                    = "${local.prefix}/payment-providers"
   kms_key_id              = module.kms.key_arn
   recovery_window_in_days = local.is_production ? 30 : 0
   tags                    = local.tags
+}
+
+resource "aws_secretsmanager_secret_version" "payments_placeholder" {
+  secret_id = aws_secretsmanager_secret.payments.id
+  secret_string = jsonencode({
+    razorpay = {
+      keyId         = "rzp_test_PLACEHOLDER"
+      keySecret     = "PLACEHOLDER"
+      webhookSecret = "PLACEHOLDER"
+    }
+  })
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
 }
 
 module "dynamodb" {
@@ -89,6 +104,9 @@ module "lambda" {
   admin_pool_issuer     = module.cognito_admin.issuer
   admin_pool_id         = module.cognito_admin.user_pool_id
   admin_pool_arn        = module.cognito_admin.user_pool_arn
+  payment_provider      = var.payment_provider
+  payment_secret_arn    = aws_secretsmanager_secret.payments.arn
+  razorpay_currencies   = var.razorpay_currencies
   log_retention_days    = var.log_retention_days
   reserved_concurrency  = var.reserved_concurrency
   tags                  = local.tags

@@ -225,9 +225,23 @@ export interface OrderItem {
 }
 
 export interface PaymentNextAction {
-  type: 'REDIRECT' | 'INSTRUCTIONS' | 'NONE';
+  /** CHECKOUT: open the provider's embedded checkout (e.g. Razorpay) with `checkout`. */
+  type: 'REDIRECT' | 'INSTRUCTIONS' | 'CHECKOUT' | 'NONE';
   url?: string;
   instructionsKey?: string;
+  checkout?: ProviderCheckout;
+}
+
+/** Everything the browser needs to open a provider checkout. Contains no secrets. */
+export interface ProviderCheckout {
+  provider: 'RAZORPAY';
+  /** Public key id (rzp_live_… / rzp_test_…). */
+  keyId: string;
+  /** Provider order id (order_…). */
+  orderId: string;
+  /** Minor units, identical to the payment amount. */
+  amount: number;
+  currency: string;
 }
 
 export interface Payment extends BaseEntity {
@@ -237,7 +251,10 @@ export interface Payment extends BaseEntity {
   amount: Money;
   status: PaymentStatus;
   provider: string;
+  /** Provider order/session reference (Razorpay: order_…). */
   providerReference?: string;
+  /** Provider id of the successful charge (Razorpay: pay_…), needed for refunds. */
+  providerPaymentId?: string;
   nextAction?: PaymentNextAction;
   refundedAmount: number;
   failureReason?: string;

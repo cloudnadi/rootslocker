@@ -73,10 +73,12 @@ export const configUpdateInput = z
   .required({ expectedVersion: true });
 
 export async function getConfig(deps: Deps) {
-  const config = await deps.repos.config.get();
+  const [config, providers] = await Promise.all([deps.repos.config.get(), deps.payments.status()]);
   return {
     ...config,
+    paymentProviders: providers,
     warnings: [
+      ...(providers.some((p) => p.isDefault && !p.ready) ? ['PAYMENT_PROVIDER_NOT_CONFIGURED'] : []),
       ...(config.warehouse.line1 === 'ADDRESS TO BE CONFIGURED' ? ['WAREHOUSE_ADDRESS_NOT_CONFIGURED'] : []),
       ...(config.business.registeredAddress === DEFAULT_CONFIG.business.registeredAddress || config.business.jurisdiction === DEFAULT_CONFIG.business.jurisdiction ? ['BUSINESS_DETAILS_NOT_CONFIGURED'] : []),
       ...(config.carriers.every((c) => !c.rateCard.length) ? ['NO_CARRIER_RATE_CARDS'] : []),

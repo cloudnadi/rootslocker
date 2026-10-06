@@ -59,6 +59,8 @@ module "stack" {
   cognito_email_via_ses     = var.cognito_email_via_ses
   cognito_threat_protection = var.cognito_threat_protection
   reserved_concurrency      = var.reserved_concurrency
+  payment_provider          = var.payment_provider
+  razorpay_currencies       = var.razorpay_currencies
 }
 
 variable "region" {
@@ -99,4 +101,16 @@ variable "log_retention_days" {
 
 output "stack" {
   value = module.stack
+}
+
+variable "payment_provider" {
+  description = "Default payment provider: MANUAL or RAZORPAY. RAZORPAY falls back to MANUAL until real keys are in the payment-providers secret."
+  type        = string
+  default     = "MANUAL"
+}
+
+variable "razorpay_currencies" {
+  description = "Currencies charged through Razorpay (INR, plus others once international payments are enabled on the Razorpay account)."
+  type        = list(string)
+  default     = ["INR"]
 }

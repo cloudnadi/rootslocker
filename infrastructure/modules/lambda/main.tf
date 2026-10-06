@@ -1,5 +1,6 @@
 # One Lambda per bounded context, each with its OWN least-privilege IAM role:
-#  - public-api:   read catalog/content/config, write contact tickets
+#  - public-api:   read catalog/content/config, write contact tickets, payment webhooks
+#                  (reads the payment-providers secret; e-mails payment confirmations)
 #  - customer-api: read/write the table, presign uploads/downloads, send email
 #  - admin-api:    same data access as customer-api (RBAC enforced in code per route), plus
 #                  staff management in the ADMIN user pool only (never the customer pool)
@@ -7,11 +8,11 @@
 
 locals {
   functions = {
-    "public-api"                = { memory = 512, timeout = 10, write = true, s3 = "read", email = false, staff = false }
-    "customer-api"              = { memory = 1024, timeout = 15, write = true, s3 = "readwrite", email = true, staff = false }
-    "admin-api"                 = { memory = 1024, timeout = 20, write = true, s3 = "readwrite", email = true, staff = true }
-    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false }
-    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false }
+    "public-api"                = { memory = 512, timeout = 10, write = true, s3 = "read", email = true, staff = false, payments = true }
+    "customer-api"              = { memory = 1024, timeout = 15, write = true, s3 = "readwrite", email = true, staff = false, payments = true }
+    "admin-api"                 = { memory = 1024, timeout = 20, write = true, s3 = "readwrite", email = true, staff = true, payments = true }
+    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false, payments = false }
+    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false }
   }
   # Post-confirmation is a separate resource: Cognito needs its ARN while the API functions
   # need Cognito's issuer — keeping them apart avoids a dependency cycle.
@@ -25,7 +26,8 @@ locals {
     SES_CONFIGURATION_SET               = var.ses_configuration_set
     APP_URL                             = var.app_url
     LOG_LEVEL                           = var.log_level
-    PAYMENT_PROVIDER                    = "MANUAL"
+    PAYMENT_PROVIDER                    = var.payment_provider
+    RAZORPAY_CURRENCIES                 = join(",", var.razorpay_currencies)
     NODE_OPTIONS                        = "--enable-source-maps"
     AWS_NODEJS_CONNECTION_REUSE_ENABLED = "1"
   }
@@ -102,6 +104,16 @@ data "aws_iam_policy_document" "fn" {
     }
   }
 
+  # Payment-provider credentials (Razorpay) — read-only, one secret.
+  dynamic "statement" {
+    for_each = each.value.payments ? [1] : []
+    content {
+      sid       = "PaymentProviderSecret"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = [var.payment_secret_arn]
+    }
+  }
+
   # Staff management (Admin → Staff), scoped to the admin user pool.
   dynamic "statement" {
     for_each = each.value.staff ? [1] : []
@@ -165,7 +177,9 @@ resource "aws_lambda_function" "fn" {
       ORIGIN_VERIFY_SECRET = var.origin_verify_secret
       CUSTOMER_POOL_ISSUER = var.customer_pool_issuer
       ADMIN_POOL_ISSUER    = var.admin_pool_issuer
-      }, each.value.staff ? {
+      }, each.value.payments ? {
+      PAYMENT_SECRET_ARN = var.payment_secret_arn
+      } : {}, each.value.staff ? {
       ADMIN_USER_POOL_ID = var.admin_pool_id
     } : {})
   }
@@ -244,6 +258,15 @@ variable "admin_pool_issuer" {
   default = ""
 }
 variable "admin_pool_id" { type = string }
+variable "payment_secret_arn" { type = string }
+variable "payment_provider" {
+  type    = string
+  default = "MANUAL"
+}
+variable "razorpay_currencies" {
+  type    = list(string)
+  default = ["INR"]
+}
 variable "admin_pool_arn" { type = string }
 variable "log_level" {
   type    = string

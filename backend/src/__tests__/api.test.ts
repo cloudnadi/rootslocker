@@ -55,6 +55,15 @@ describe('HTTP layer', () => {
   });
 });
 
+describe('payment webhooks', () => {
+  it('accepts the Razorpay webhook without a user token but rejects unsigned deliveries', async () => {
+    const { publicApi, customerApi } = handlers();
+    const res = await publicApi(event('POST', '/public/webhooks/razorpay', { body: { event: 'payment.captured' } }));
+    expect(res.statusCode).toBe(401);
+    expect((await customerApi(event('POST', '/me/payments/x/razorpay/confirm', { body: {} }))).statusCode).toBe(401);
+  });
+});
+
 describe('RBAC matrix (API-level)', () => {
   const cases: [string, string, string, number][] = [
     ['SUPPORT', 'PUT', '/admin/config', 403],

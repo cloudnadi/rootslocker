@@ -56,6 +56,7 @@ any admin role. See [docs/local-development.md](docs/local-development.md).
 - [API](docs/api.md) — every endpoint with its authorizer and permission
 - [Security](docs/security.md) — controls mapped to OWASP
 - [Deployment](docs/deployment.md) — bootstrap, CI/CD, go-live checklist
+- [Payments](docs/payments.md) — Razorpay checkout, webhook, keys and the manual fallback
 - [Local development](docs/local-development.md)
 - [Admin guide](docs/admin-guide.md) — roles and day-to-day operations
 - [Testing](docs/testing.md)

@@ -9,3 +9,7 @@ alarm_emails     = ["ops@rootslocker.com"]
 
 # First apply: keep false. After SES shows the domain as verified, set true and apply again.
 cognito_email_via_ses = false
+
+# Payments: set to "RAZORPAY" after adding keys to the <prefix>/payment-providers secret (see docs/payments.md).
+# payment_provider    = "RAZORPAY"
+# razorpay_currencies = ["INR"]

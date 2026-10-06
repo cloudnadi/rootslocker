@@ -12,3 +12,7 @@ cognito_email_via_ses = false
 
 # Recommended for production: Cognito threat protection (PLUS plan, billed per monthly active user).
 # cognito_threat_protection = true
+
+# Payments: set to "RAZORPAY" after adding keys to the <prefix>/payment-providers secret (see docs/payments.md).
+# payment_provider    = "RAZORPAY"
+# razorpay_currencies = ["INR"]

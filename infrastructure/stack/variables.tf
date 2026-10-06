@@ -85,3 +85,19 @@ variable "extra_tags" {
   type    = map(string)
   default = {}
 }
+
+variable "payment_provider" {
+  description = "Default payment provider: MANUAL or RAZORPAY."
+  type        = string
+  default     = "MANUAL"
+  validation {
+    condition     = contains(["MANUAL", "RAZORPAY"], var.payment_provider)
+    error_message = "payment_provider must be MANUAL or RAZORPAY."
+  }
+}
+
+variable "razorpay_currencies" {
+  description = "Currencies charged through Razorpay."
+  type        = list(string)
+  default     = ["INR"]
+}

@@ -9,7 +9,8 @@ import {
   type Refund,
   type TransactionType,
 } from '@rootslocker/shared';
-import { badRequest } from '../lib/errors';
+import { badRequest, unauthorized } from '../lib/errors';
+import type { RazorpayPaymentProvider } from '../integrations/razorpay';
 import { humanRef, newId } from '../lib/ids';
 import { parse, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
@@ -20,7 +21,7 @@ import { transitionShipment } from './shipments';
 import { onGiftPaid } from './gifts';
 
 export async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
-  const provider = deps.payments.forCurrency(order.amount.currency);
+  const provider = await deps.payments.forCurrency(order.amount.currency);
   const paymentId = newId();
   const result = await provider.createPayment({
     paymentId,
@@ -179,34 +180,115 @@ export async function recordPayment(deps: Deps, id: string, input: unknown, acto
   const data = parse(recordPaymentInput, input);
   const payment = await deps.repos.payments.getOrThrow(id, 'Payment');
   if (!['PENDING', 'AUTHORIZED'].includes(payment.status)) throw badRequest(`Payment is already ${payment.status}`);
-  const now = deps.clock.now().toISOString();
+  if (data.status === 'PAID') return markPaymentPaid(deps, payment, { providerReference: data.providerReference }, actor);
   const saved = await deps.repos.payments.save({
     ...payment,
     status: data.status,
     providerReference: data.providerReference ?? payment.providerReference,
     failureReason: data.status === 'FAILED' ? data.failureReason : undefined,
-    paidAt: data.status === 'PAID' ? now : undefined,
-    nextAction: data.status === 'PAID' ? { type: 'NONE' } : payment.nextAction,
   });
   await audit(deps, actor, `payment.${data.status.toLowerCase()}`, { type: 'PAYMENT', id, userId: payment.userId }, payment, saved);
-
-  if (data.status === 'PAID') {
-    const order = await deps.repos.orders.getOrThrow(payment.orderId, 'Order');
-    await deps.repos.orders.save({ ...order, status: 'PAID' });
-    if (order.subjectType === 'SHIPMENT' && order.subjectId) {
-      const s = await deps.repos.shipments.getOrThrow(order.subjectId);
-      await transitionShipment(deps, s, 'PAID', {}, 'Payment received — preparing your consolidated parcel');
-    }
-    if (order.subjectType === 'GIFT_ORDER' && order.subjectId) await onGiftPaid(deps, order.subjectId);
-    await notify(
-      deps,
-      payment.userId,
-      'PAYMENT_SUCCESSFUL',
-      { amount: formatMoney(payment.amount), orderNumber: order.orderNumber },
-      '/account/payments/',
-    );
-  }
   return saved;
+}
+
+/**
+ * The single place a payment becomes PAID — used by finance (manual), Razorpay checkout and the
+ * Razorpay webhook. Marks the order paid and advances whatever was paid for.
+ */
+export async function markPaymentPaid(
+  deps: Deps,
+  payment: Payment,
+  refs: { providerReference?: string; providerPaymentId?: string },
+  actor: Actor,
+) {
+  const now = deps.clock.now().toISOString();
+  const saved = await deps.repos.payments.save({
+    ...payment,
+    status: 'PAID',
+    providerReference: refs.providerReference ?? payment.providerReference,
+    providerPaymentId: refs.providerPaymentId ?? payment.providerPaymentId,
+    failureReason: undefined,
+    paidAt: now,
+    nextAction: { type: 'NONE' },
+  });
+  await audit(deps, actor, 'payment.paid', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
+
+  const order = await deps.repos.orders.getOrThrow(payment.orderId, 'Order');
+  await deps.repos.orders.save({ ...order, status: 'PAID' });
+  if (order.subjectType === 'SHIPMENT' && order.subjectId) {
+    const s = await deps.repos.shipments.getOrThrow(order.subjectId);
+    await transitionShipment(deps, s, 'PAID', {}, 'Payment received — preparing your consolidated parcel');
+  }
+  if (order.subjectType === 'GIFT_ORDER' && order.subjectId) await onGiftPaid(deps, order.subjectId);
+  await notify(
+    deps,
+    payment.userId,
+    'PAYMENT_SUCCESSFUL',
+    { amount: formatMoney(payment.amount), orderNumber: order.orderNumber },
+    '/account/payments/',
+  );
+  return saved;
+}
+
+// ---------------------------------------------------------------------------
+// Razorpay: checkout confirmation (browser) and webhook (server-to-server)
+// ---------------------------------------------------------------------------
+
+const GATEWAY_ACTOR: Actor = { type: 'SYSTEM', id: 'razorpay' };
+
+export const razorpayConfirmInput = z.object({
+  razorpay_order_id: z.string().regex(/^order_[A-Za-z0-9]{6,40}$/),
+  razorpay_payment_id: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),
+  razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+/** Called by the browser after Razorpay Checkout succeeds. Trusts nothing but the signature. */
+export async function confirmRazorpayPayment(deps: Deps, userId: string, paymentId: string, input: unknown) {
+  const data = parse(razorpayConfirmInput, input);
+  const payment = await deps.repos.payments.getOwned(paymentId, userId, 'Payment');
+  if (payment.provider !== 'RAZORPAY') throw badRequest('This payment is not a Razorpay payment');
+  if (payment.status === 'PAID') return payment; // the webhook may have arrived first
+  if (!['PENDING', 'AUTHORIZED', 'FAILED'].includes(payment.status)) throw badRequest(`Payment is already ${payment.status}`);
+  if (data.razorpay_order_id !== payment.providerReference) throw badRequest('This checkout does not belong to this payment');
+  const provider = deps.payments.find<RazorpayPaymentProvider>('RAZORPAY');
+  if (!provider || !(await provider.verifyCheckout(data))) throw badRequest('Payment verification failed. If you were charged, it will be confirmed automatically or refunded.');
+  return markPaymentPaid(deps, payment, { providerReference: data.razorpay_order_id, providerPaymentId: data.razorpay_payment_id }, GATEWAY_ACTOR);
+}
+
+/**
+ * Handles a signed provider webhook. Idempotent: Razorpay retries deliveries and sends both
+ * payment.captured and order.paid for the same payment.
+ */
+export async function handlePaymentWebhook(deps: Deps, providerCode: string, headers: Record<string, string | undefined>, rawBody: string | undefined) {
+  const provider = deps.payments.find(providerCode);
+  if (!provider?.parseWebhook || !rawBody) throw badRequest('Unsupported webhook');
+  let event;
+  try {
+    event = await provider.parseWebhook(headers, rawBody);
+  } catch {
+    throw unauthorized('Invalid webhook signature');
+  }
+  if (!event) return { received: true, ignored: true };
+  const payment = await deps.repos.payments.get(event.paymentId);
+  if (!payment || payment.provider !== providerCode || payment.providerReference !== event.providerReference) {
+    return { received: true, ignored: true };
+  }
+  if (event.status === 'PAID') {
+    if (payment.status === 'PAID' || payment.status === 'REFUNDED' || payment.status === 'PARTIALLY_REFUNDED') return { received: true };
+    if (event.amount && (event.amount.amount !== payment.amount.amount || event.amount.currency !== payment.amount.currency)) {
+      // Never mark paid on an amount we did not ask for; finance investigates from the audit log.
+      await audit(deps, GATEWAY_ACTOR, 'payment.amount_mismatch', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, { amount: payment.amount }, { amount: event.amount });
+      return { received: true, ignored: true };
+    }
+    await markPaymentPaid(deps, payment, event, GATEWAY_ACTOR);
+    return { received: true };
+  }
+  if (event.status === 'FAILED' && payment.status === 'PENDING') {
+    // The Razorpay order stays open, so the customer can try again with the same "Pay now" button.
+    const saved = await deps.repos.payments.save({ ...payment, failureReason: event.failureReason });
+    await audit(deps, GATEWAY_ACTOR, 'payment.attempt_failed', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
+  }
+  return { received: true };
 }
 
 export const refundInput = z.object({
@@ -222,7 +304,7 @@ export async function createRefund(deps: Deps, input: unknown, actor: AdminActor
   const remaining = payment.amount.amount - payment.refundedAmount;
   if (data.amount > remaining) throw badRequest(`Refund exceeds the refundable amount (${remaining})`);
   const provider = deps.payments.get(payment.provider);
-  const result = await provider.refund({ providerReference: payment.providerReference, amount: { amount: data.amount, currency: payment.amount.currency } });
+  const result = await provider.refund({ providerReference: payment.providerReference, providerPaymentId: payment.providerPaymentId, amount: { amount: data.amount, currency: payment.amount.currency } });
   const now = deps.clock.now().toISOString();
   const refund: Refund = {
     id: newId(),

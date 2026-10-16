@@ -5,6 +5,7 @@ import { MemoryStore } from './data/memory-store';
 import type { Store } from './data/store';
 import { CarrierRegistry } from './integrations/carriers';
 import { OutboxEmailSender, SesEmailSender, type EmailSender } from './integrations/email';
+import { FrankfurterFxProvider } from './integrations/fx';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
 import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
@@ -68,6 +69,7 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
       ),
     carriers: overrides.carriers ?? new CarrierRegistry(),
     staff: overrides.staff ?? staff,
+    fx: overrides.fx ?? new FrankfurterFxProvider(),
     clock: overrides.clock ?? systemClock,
     settings: overrides.settings ?? { stage, appUrl: process.env.APP_URL ?? 'http://localhost:3000' },
   };

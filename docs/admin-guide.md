@@ -96,6 +96,14 @@ Invite team members, choose their roles, disable accounts and email new temporar
   and is limited to about 50 emails a day.
 
 ### Configuration
+**Exchange rates** update automatically every day at 09:00 IST from the European Central Bank's
+reference rates (via Frankfurter; AED is derived from its official USD peg of 3.6725). Each market
+rate is lowered by the **margin** (default 2 %) so converted prices cover card/bank conversion costs.
+A currency that moves more than the **hold** threshold (default 5 %) in one update is not applied —
+it is logged and e-mailed to the team alert recipients for review. "Update rates now" runs it
+immediately (even when the daily update is off). Every change is versioned and audited; manual
+edits are recorded as the source. Quotations keep the rate they were issued with.
+
 Website fees and service availability shown on Plans & Pricing and the shipping calculator come from
 here too (see [website](website.md)): Personal Shopper % and minimum, forwarding & consolidation fee per
 outbound shipment, concierge and gift-packaging "from" prices, the shipping handling fee (% and minimum),

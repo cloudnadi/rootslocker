@@ -1,10 +1,26 @@
 import { getDeps } from '../container';
 import { logger } from '../lib/logger';
+import { updateExchangeRates } from '../services/exchange-rates';
 import { sendStorageReminders } from '../services/jobs';
 
-/** Invoked daily by an EventBridge schedule. */
+/** Invoked daily by an EventBridge schedule (09:00 IST). Each job runs even if another fails. */
 export const handler = async () => {
-  const result = await sendStorageReminders(getDeps());
-  logger.info('storage reminders sent', result);
-  return result;
+  const deps = getDeps();
+  const results: Record<string, unknown> = {};
+  try {
+    results.storageReminders = await sendStorageReminders(deps);
+    logger.info('storage reminders sent', results.storageReminders as Record<string, unknown>);
+  } catch (err) {
+    logger.error('storage reminders failed', { err });
+    results.storageReminders = { error: true };
+  }
+  try {
+    const fx = await updateExchangeRates(deps, deps.fx);
+    results.exchangeRates = fx;
+    logger.info('exchange-rate update', { status: fx.status, asOf: fx.asOf, applied: Object.keys(fx.applied), held: Object.keys(fx.held), missing: fx.missing });
+  } catch (err) {
+    logger.error('exchange-rate update failed', { err });
+    results.exchangeRates = { error: true };
+  }
+  return results;
 };

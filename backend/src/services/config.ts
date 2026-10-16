@@ -77,6 +77,11 @@ export const configUpdateInput = z
     supportedCountries: z.array(z.string().length(2).toUpperCase()).min(1),
     supportedCurrencies: z.array(z.enum(CURRENCIES)).min(1),
     exchangeRates: z.record(z.enum(CURRENCIES), z.number().positive().max(100_000)),
+    fxAutoUpdate: z.object({
+      enabled: z.boolean(),
+      marginPct: z.number().min(0).max(20),
+      maxDailyChangePct: z.number().min(0.5).max(50),
+    }),
     carriers: z.array(carrierSchema).max(20),
     countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
     notificationTemplates: z.record(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
@@ -126,9 +131,11 @@ export async function updateConfig(deps: Deps, input: unknown, actor: AdminActor
   if (current.version !== data.expectedVersion) throw badRequest('Configuration was changed by someone else. Reload and retry.');
   if (data.supportedCountries?.some((c) => !getCountry(c))) throw badRequest('Unknown country in supported countries');
   const { expectedVersion: _v, ...changes } = data;
+  const ratesEdited = changes.exchangeRates !== undefined && JSON.stringify(changes.exchangeRates) !== JSON.stringify(current.exchangeRates);
   const next: PlatformConfig = {
     ...current,
     ...(changes as Partial<PlatformConfig>),
+    ...(ratesEdited ? { exchangeRatesUpdatedAt: deps.clock.now().toISOString(), exchangeRatesSource: `Manual edit by ${actor.email ?? actor.id}` } : {}),
     version: current.version + 1,
     updatedAt: deps.clock.now().toISOString(),
     updatedBy: actor.id,

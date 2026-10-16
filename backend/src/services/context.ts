@@ -2,6 +2,7 @@ import type { AdminAuth, AuthContext } from '../auth/context';
 import type { Repositories } from '../data/repositories';
 import type { CarrierRegistry } from '../integrations/carriers';
 import type { EmailSender } from '../integrations/email';
+import type { FxProvider } from '../integrations/fx';
 import type { PaymentProviderRegistry } from '../integrations/payments';
 import type { StaffDirectory } from '../integrations/staff-directory';
 import type { FileStorage } from '../integrations/storage';
@@ -15,6 +16,8 @@ export interface Deps {
   extraChannels: NotificationChannelSender[];
   payments: PaymentProviderRegistry;
   carriers: CarrierRegistry;
+  /** Exchange-rate source for the daily update. */
+  fx: FxProvider;
   /** Staff accounts and roles (admin user pool). */
   staff: StaffDirectory;
   clock: Clock;

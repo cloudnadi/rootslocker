@@ -75,6 +75,8 @@ describe('RBAC matrix (API-level)', () => {
     ['CONTENT_MANAGER', 'GET', '/admin/content', 200],
     ['SUPER_ADMIN', 'GET', '/admin/audit', 200],
     ['SUPER_ADMIN', 'GET', '/admin/staff', 200],
+    ['SUPPORT', 'POST', '/admin/config/exchange-rates/refresh', 403],
+    ['FINANCE', 'POST', '/admin/config/exchange-rates/refresh', 403],
     ['OPERATIONS', 'GET', '/admin/staff', 403],
     ['FINANCE', 'POST', '/admin/staff', 403],
     ['SUPPORT', 'POST', '/admin/staff/x/disable', 403],

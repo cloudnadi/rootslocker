@@ -18,6 +18,7 @@ import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 import * as staff from '../services/staff';
+import { updateExchangeRates } from '../services/exchange-rates';
 
 type Req = Request<AdminAuth>;
 
@@ -146,6 +147,7 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/staff/{id}/temporary-password', can('staff:manage', (req) => staff.sendStaffTemporaryPassword(deps(), req.params.id!, actor(req))));
 
   // Configuration
+  r.post('/admin/config/exchange-rates/refresh', can('config:write', (req) => updateExchangeRates(deps(), deps().fx, { actor: actor(req), manual: true })));
   r.get('/admin/config', can('config:read', () => configSvc.getConfig(deps())));
   r.put('/admin/config', can('config:write', (req) => configSvc.updateConfig(deps(), req.body, actor(req))));
 

@@ -45,6 +45,59 @@ const JSON_FIELDS: [keyof PlatformConfig, string][] = [
 const CARRIER_HINT =
   'Each zone uses EITHER weight steps — "steps": [{ "upToKg": 0.5, "amountInr": 300000 }, { "upToKg": 1, "amountInr": 380000 }, …] (price for weights up to that step; nothing is priced above the last step) — OR "baseInr" + "perKgInr". Amounts in paise (₹1 = 100). Optional per carrier: "weightStepKg" (default 0.5). INDIA_POST = economy; DHL, FEDEX, UPS = express.';
 
+interface FxResult {
+  status: 'UPDATED' | 'UNCHANGED' | 'DISABLED' | 'FAILED';
+  asOf?: string;
+  applied: Record<string, { from?: number; to: number }>;
+  held: Record<string, { current: number; proposed: number; changePct: number }>;
+  missing: string[];
+  error?: string;
+}
+
+/** Runs the exchange-rate update now (works even when the daily update is off). */
+function FxRefresh({ onDone }: { onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<FxResult>();
+  const [error, setError] = useState<string>();
+  async function run() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await adminApi<FxResult>('/admin/config/exchange-rates/refresh', { method: 'POST', body: {} });
+      setResult(r);
+      if (r.status === 'UPDATED') onDone();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const applied = result ? Object.entries(result.applied) : [];
+  const held = result ? Object.entries(result.held) : [];
+  return (
+    <div className="mt-4 space-y-3">
+      <Button type="button" variant="secondary" loading={busy} onClick={run}>Update rates now</Button>
+      <p className="text-xs text-charcoal-600">Save any other changes first — updating rates creates a new configuration version.</p>
+      {error && <Alert tone="error">{error}</Alert>}
+      {result?.status === 'FAILED' && <Alert tone="error">Could not reach the exchange-rate source: {result.error}. Existing rates were kept.</Alert>}
+      {result && result.status !== 'FAILED' && (
+        <Alert tone={held.length ? 'warning' : 'success'}>
+          {result.asOf && <span className="block">Source rates dated {result.asOf}.</span>}
+          {applied.length ? (
+            <span className="block">Updated: {applied.map(([c, a]) => `${c} ${a.from ?? '—'} → ${a.to}`).join(' · ')}</span>
+          ) : (
+            <span className="block">No changes to apply.</span>
+          )}
+          {held.length > 0 && (
+            <span className="block">Held for review (moved more than allowed): {held.map(([c, h]) => `${c} ${h.current} → ${h.proposed} (${h.changePct}%)`).join(' · ')}. Enter them manually below if correct.</span>
+          )}
+          {result.missing.length > 0 && <span className="block">Not available from the source: {result.missing.join(', ')}.</span>}
+        </Alert>
+      )}
+    </div>
+  );
+}
+
 export default function ConfigPage() {
   const { can } = useAdmin();
   const { data, error, loading, reload } = useAdminApi<Config>('/admin/config');
@@ -61,6 +114,11 @@ export default function ConfigPage() {
       for (const [k] of MONEY_FIELDS) body[k] = Math.round(Number(f.get(k)) * 100);
       for (const [k] of NUMBER_FIELDS) body[k] = Number(f.get(k));
       body.storagePolicyConfirmed = f.get('storagePolicyConfirmed') === 'on';
+      body.fxAutoUpdate = {
+        enabled: f.get('fxEnabled') === 'on',
+        marginPct: Number(f.get('fxMarginPct')),
+        maxDailyChangePct: Number(f.get('fxMaxChangePct')),
+      };
       body.enquiryAcknowledgements = f.get('enquiryAcknowledgements') === 'on';
       body.enquiryAlertEmails = String(f.get('enquiryAlertEmails')).split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
       body.supportedCountries = String(f.get('supportedCountries')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
@@ -98,12 +156,28 @@ export default function ConfigPage() {
             </div>
           </Card>
           <Card>
+            <h2 className="font-bold">Exchange rates</h2>
+            <p className="mt-1 text-sm text-charcoal-600">
+              {data.exchangeRatesUpdatedAt
+                ? `Last updated ${data.exchangeRatesUpdatedAt.slice(0, 16).replace('T', ' ')} UTC — ${data.exchangeRatesSource ?? ''}`
+                : 'Not updated yet.'}
+            </p>
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
+              <div className="md:col-span-3">
+                <Checkbox name="fxEnabled" defaultChecked={data.fxAutoUpdate.enabled} label="Update automatically every day (09:00 IST) from ECB reference rates" />
+              </div>
+              <Input name="fxMarginPct" type="number" step="0.1" min="0" max="20" label="Margin (%)" hint="Lowers each market rate so converted prices cover card/bank conversion costs." defaultValue={String(data.fxAutoUpdate.marginPct)} required />
+              <Input name="fxMaxChangePct" type="number" step="0.5" min="0.5" max="50" label="Hold if a rate moves more than (%)" hint="Larger moves are not applied; the team is e-mailed to review." defaultValue={String(data.fxAutoUpdate.maxDailyChangePct)} required />
+            </div>
+            {editable && <FxRefresh onDone={reload} />}
+          </Card>
+          <Card>
             <h2 className="mb-4 font-bold">Website enquiry e-mails</h2>
             <div className="space-y-4">
               <Input
                 name="enquiryAlertEmails"
                 label="Team alert recipients"
-                hint="Comma-separated. Each new shipping quote request and contact message is e-mailed here (reply goes to the customer)."
+                hint="Comma-separated. Each new shipping quote request and contact message is e-mailed here (reply goes to the customer), as are exchange-rate updates held for review."
                 defaultValue={data.enquiryAlertEmails.join(', ')}
               />
               <Checkbox

@@ -74,7 +74,7 @@ export interface PlatformConfig {
   shippingHandlingFeeMinInr: number;
   /** Website availability of each service and optional service. */
   serviceAvailability: Record<ServiceKey | OptionalServiceKey, ServiceAvailability>;
-  /** Team addresses alerted about every new website quote request and contact message. */
+  /** Team addresses alerted about new website enquiries and held exchange-rate updates. */
   enquiryAlertEmails: string[];
   /** E-mail an acknowledgement to people who send a quote request or contact message. */
   enquiryAcknowledgements: boolean;
@@ -92,8 +92,17 @@ export interface PlatformConfig {
   giftMessageMaxLength: number;
   supportedCountries: string[];
   supportedCurrencies: CurrencyCode[];
-  /** INR per 1 unit of currency. Admin-maintained; snapshot onto every quotation. */
+  /** INR per 1 unit of currency. Snapshot onto every quotation. */
   exchangeRates: Partial<Record<CurrencyCode, number>>;
+  /** When and where the exchange rates came from (set automatically). */
+  exchangeRatesUpdatedAt?: string;
+  exchangeRatesSource?: string;
+  /**
+   * Daily automatic exchange-rate update. `marginPct` lowers each market rate (INR per unit) so the
+   * customer's converted amount covers payment conversion costs; a currency whose new rate moves
+   * more than `maxDailyChangePct` from the current one is NOT applied and the team is alerted.
+   */
+  fxAutoUpdate: { enabled: boolean; marginPct: number; maxDailyChangePct: number };
   carriers: CarrierConfig[];
   /** Restriction flags that block shipping to specific countries. */
   countryRestrictions: Record<string, RestrictionFlag[]>;
@@ -172,6 +181,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   supportedCountries: ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'MY', 'NL', 'NZ', 'OM', 'QA', 'SA', 'SE', 'SG', 'US'],
   supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],
   exchangeRates: {},
+  fxAutoUpdate: { enabled: true, marginPct: 2, maxDailyChangePct: 5 },
   carriers: [
     { code: 'DHL', name: 'DHL Express', enabled: true, serviceLevels: [{ code: 'EXPRESS', name: 'Express Worldwide' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'FEDEX', name: 'FedEx', enabled: true, serviceLevels: [{ code: 'IP', name: 'International Priority' }, { code: 'IE', name: 'International Economy' }], rateCard: [], volumetricDivisor: 5000 },

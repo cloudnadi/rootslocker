@@ -86,7 +86,7 @@ No AWS keys are stored in GitHub (OIDC).
 ## Go-live checklist
 
 - [ ] **Warehouse address** set in Admin → Configuration (dashboard warns while it is the placeholder).
-- [ ] **Exchange rates** entered and a review process agreed (rates are locked into each quotation).
+- [ ] **Exchange rates**: daily auto-update on (Admin → Configuration), margin and hold threshold agreed; run "Update rates now" once after the first deploy.
 - [ ] **Carrier rate cards** entered (otherwise customers see "quote on request").
 - [ ] **Country restrictions** and product restriction flags reviewed by someone qualified in customs/import rules.
 - [ ] **Business & legal details** (legal name, registered address, grievance officer, jurisdiction) set in Admin → Configuration — they appear on the legal pages.

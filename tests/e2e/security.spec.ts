@@ -46,3 +46,15 @@ test('staff can reach the password reset from the staff login page', async ({ pa
   await page.getByRole('link', { name: 'Back to sign in' }).click();
   await expect(page).toHaveURL(/\/admin\/login\/$/);
 });
+
+test('a super admin can see the exchange-rate settings and run an update', async ({ page }) => {
+  await page.goto('/dev-login/?realm=admin');
+  await page.getByRole('button', { name: /^Super Admin/ }).click();
+  await page.goto('/admin/config/');
+  await expect(page.getByRole('heading', { name: 'Exchange rates' })).toBeVisible();
+  await expect(page.getByLabel(/Update automatically every day/)).toBeChecked();
+  await expect(page.getByLabel('Margin (%)')).toHaveValue('2');
+  await page.getByRole('button', { name: 'Update rates now' }).click();
+  // Live source when reachable (CI); a clear failure message when offline. Never silent.
+  await expect(page.getByText(/Source rates dated|Could not reach the exchange-rate source/)).toBeVisible({ timeout: 20_000 });
+});

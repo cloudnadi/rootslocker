@@ -29,6 +29,8 @@ export interface PricingInput {
   storageFeeInr?: number;
   internationalShippingInr?: number;
   internationalShippingEstimated?: boolean;
+  /** Add the ROOTSLOCKER shipping handling fee: max(international shipping × pct, minimum). */
+  applyShippingHandlingFee?: boolean;
   taxes?: { label: string; ratePct?: number; amountInr?: number }[];
   otherCharges?: { label: string; amountInr: number }[];
   discountInr?: number;
@@ -38,7 +40,8 @@ export interface PricingContext {
   config: Pick<
     PlatformConfig,
     'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
-  >;
+  > &
+    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr'>>;
 }
 
 export type PricingRule = (input: PricingInput, ctx: PricingContext, linesSoFar: QuotationLine[]) => QuotationLine[];
@@ -72,11 +75,11 @@ export const domesticShippingRule: PricingRule = (input) =>
   input.domesticShippingInr ? [line('DOMESTIC_SHIPPING', 'India domestic shipping', nonNegative(input.domesticShippingInr))] : [];
 
 export const handlingRule: PricingRule = (input, ctx) =>
-  input.applyHandlingFee ? [line('HANDLING', 'Handling fee', ctx.config.handlingFeeInr)] : [];
+  input.applyHandlingFee && ctx.config.handlingFeeInr > 0 ? [line('HANDLING', 'Receiving fee', ctx.config.handlingFeeInr)] : [];
 
 export const packagingRule: PricingRule = (input, ctx) => {
   const out: QuotationLine[] = [];
-  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Packaging', ctx.config.packagingFeeInr));
+  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Forwarding & consolidation', ctx.config.packagingFeeInr));
   if (input.repack) out.push(line('PACKAGING', 'Repacking', ctx.config.repackFeeInr));
   return out;
 };
@@ -95,6 +98,15 @@ export const internationalShippingRule: PricingRule = (input) =>
         ),
       ]
     : [];
+
+/** Same formula as the public shipping calculator (shippingHandlingFee). */
+export const shippingHandlingRule: PricingRule = (input, ctx) => {
+  if (!input.applyShippingHandlingFee || !input.internationalShippingInr) return [];
+  const pct = ctx.config.shippingHandlingFeePct ?? 0;
+  const min = ctx.config.shippingHandlingFeeMinInr ?? 0;
+  const fee = Math.max(Math.round((nonNegative(input.internationalShippingInr) * pct) / 100), min);
+  return [line('HANDLING', 'Shipping handling fee', fee, !!input.internationalShippingEstimated)];
+};
 
 export const otherChargesRule: PricingRule = (input) =>
   (input.otherCharges ?? []).map((c) => line('OTHER', c.label, nonNegative(c.amountInr)));
@@ -118,6 +130,7 @@ export const DEFAULT_RULES: PricingRule[] = [
   packagingRule,
   storageRule,
   internationalShippingRule,
+  shippingHandlingRule,
   otherChargesRule,
   taxRule,
   discountRule,

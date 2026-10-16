@@ -13,7 +13,7 @@ describe('legal content', () => {
 
   it('serves the built-in draft with fees and business details filled from configuration', async () => {
     const { deps } = testDeps();
-    await updateConfig(deps, { expectedVersion: 0, freeStorageDays: 30, handlingFeeInr: 25000 }, ADMIN);
+    await updateConfig(deps, { expectedVersion: 0, freeStorageDays: 30, storagePolicyConfirmed: true, packagingFeeInr: 25000 }, ADMIN);
     const page = await getPublishedContent(deps, 'locker-terms');
     expect(page.title).toBe('Locker Terms');
     expect(page.body).toContain('**30 days**');

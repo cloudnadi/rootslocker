@@ -1,0 +1,316 @@
+'use client';
+
+import { useSearchParams } from 'next/navigation';
+import { useMemo, useRef, useState } from 'react';
+import {
+  CURRENCIES,
+  estimateShipment,
+  FEATURED_DESTINATIONS,
+  getCountry,
+  ORIGIN_DEFAULTS,
+  PARCEL_CONTENTS,
+  POSTCODE_OPTIONAL,
+  validateShipmentInput,
+  WEIGHT_PRESETS_KG,
+  type ParcelContents,
+  type ShipmentEstimateInput,
+} from '@rootslocker/shared';
+import { Alert, Button, Input, Select } from '@/components/ui';
+import { t } from '@/i18n';
+import { track } from '@/lib/analytics';
+import { env } from '@/lib/env';
+import { usePublicConfig } from '@/lib/public-config';
+import { ChoiceGroup } from '../ChoiceGroup';
+import { QuoteRequestForm } from './QuoteRequestForm';
+import { ShippingResultCard } from './ShippingResultCard';
+
+type Weight = `${(typeof WEIGHT_PRESETS_KG)[number]}` | 'other';
+type Service = ShipmentEstimateInput['service'];
+
+interface FormState {
+  originPin: string;
+  country: string;
+  postcode: string;
+  weight: Weight;
+  customKg: string;
+  lengthCm: string;
+  widthCm: string;
+  heightCm: string;
+  service: Service;
+  contents: ParcelContents;
+  valueAmount: string;
+  valueCurrency: string;
+}
+
+const EMPTY: Omit<FormState, 'country'> = {
+  originPin: '',
+  postcode: '',
+  weight: '2',
+  customKg: '',
+  lengthCm: '',
+  widthCm: '',
+  heightCm: '',
+  service: 'COMPARE',
+  contents: 'GENERAL',
+  valueAmount: '',
+  valueCurrency: 'INR',
+};
+
+const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+
+/** Converts the form into engine input; partial dimensions are reported as errors, not ignored. */
+function toInput(s: FormState): { input: Partial<ShipmentEstimateInput>; dimsPartial: boolean } {
+  const dims = [num(s.lengthCm), num(s.widthCm), num(s.heightCm)];
+  const anyDim = dims.some((d) => d !== undefined);
+  const allDims = dims.every((d) => d !== undefined);
+  const value = num(s.valueAmount);
+  return {
+    dimsPartial: anyDim && !allDims,
+    input: {
+      originPin: s.originPin.trim() || undefined,
+      destinationCountry: s.country || undefined,
+      destinationPostcode: s.postcode.trim() || undefined,
+      actualWeightKg: s.weight === 'other' ? num(s.customKg) ?? NaN : Number(s.weight),
+      dimensionsCm: anyDim ? { lengthCm: dims[0] ?? NaN, widthCm: dims[1] ?? NaN, heightCm: dims[2] ?? NaN } : undefined,
+      contents: s.contents,
+      service: s.service,
+      shipmentValue: value !== undefined ? { amount: value, currency: s.valueCurrency } : undefined,
+    },
+  };
+}
+
+export function ShippingCalculator() {
+  const params = useSearchParams();
+  const preset = params.get('country')?.toUpperCase() ?? '';
+  const initialCountry = (FEATURED_DESTINATIONS as readonly string[]).includes(preset) ? preset : '';
+  const [state, setState] = useState<FormState>({ ...EMPTY, country: initialCountry });
+  const [submitted, setSubmitted] = useState(false);
+  const { config } = usePublicConfig();
+  const formTop = useRef<HTMLHeadingElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const quoteRef = useRef<HTMLHeadingElement>(null);
+
+  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setState((s) => ({ ...s, [k]: v }));
+  const { input, dimsPartial } = toInput(state);
+  const issues = validateShipmentInput(input);
+  const err: Record<string, string> = {};
+  for (const i of issues) err[i.field] ??= t(`site.calc.errors.${i.code}`);
+  if (dimsPartial) for (const k of ['lengthCm', 'widthCm', 'heightCm'] as const) if (state[k].trim() === '') err[k] ??= t('site.calc.errors.required');
+  const valid = issues.length === 0 && !dimsPartial;
+  const show = (field: string) => (submitted ? err[field] : undefined);
+
+  const handling = { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr };
+  const result = useMemo(
+    () => (valid ? estimateShipment(input as ShipmentEstimateInput, { stage: env.stage, handlingFee: handling, carriers: config.carriers }) : null),
+    // Recalculate whenever any input or the configuration changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(input), valid, config],
+  );
+
+  const country = getCountry(state.country);
+  const postcodeLabel = country?.postalCodeLabel ?? 'Postcode';
+  const postcodeOptional = !!country && POSTCODE_OPTIONAL.has(country.code);
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitted(true);
+    if (valid && result) {
+      track('calculator_estimate', { destination: state.country, service: state.service, types: result.services.map((s) => s.estimateType).join(',') });
+      requestAnimationFrame(() => resultsRef.current?.focus());
+    }
+  }
+
+  function reset() {
+    setState({ ...EMPTY, country: '' });
+    setSubmitted(false);
+    formTop.current?.focus();
+  }
+
+  const editShipment = () => {
+    formTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    formTop.current?.focus();
+  };
+  const toQuote = () => {
+    quoteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    quoteRef.current?.focus();
+  };
+
+  return (
+    <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
+      {/* ---- Inputs ---- */}
+      <section className="rounded-3xl border border-line bg-white p-5 sm:p-8" aria-labelledby="calc-form-title">
+        <h2 id="calc-form-title" ref={formTop} tabIndex={-1} className="scroll-mt-24 font-serif text-2xl font-semibold text-forest-900 focus:outline-none">
+          {t('site.calc.formTitle')}
+        </h2>
+        <form onSubmit={onSubmit} noValidate className="mt-6 space-y-8">
+          <fieldset className="space-y-4">
+            <legend className="text-xs font-bold uppercase tracking-widest text-brass-700">{t('site.calc.origin')}</legend>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input label={t('site.calc.originCountryLabel')} value={t('site.calc.originCountry')} readOnly aria-readonly="true" />
+              <Input label={t('site.calc.originRegion')} value={ORIGIN_DEFAULTS.region} readOnly aria-readonly="true" />
+              <Input
+                label={t('site.calc.originPin')}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={6}
+                value={state.originPin}
+                onChange={(e) => set('originPin', e.target.value.replace(/\D/g, ''))}
+                hint={t('site.calc.originPinHint')}
+                error={show('originPin')}
+                optional
+              />
+            </div>
+          </fieldset>
+
+          <fieldset className="space-y-4">
+            <legend className="text-xs font-bold uppercase tracking-widest text-brass-700">{t('site.calc.destination')}</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select label={t('site.calc.destinationCountry')} value={state.country} onChange={(e) => set('country', e.target.value)} required error={show('destinationCountry')}>
+                <option value="">{t('site.calc.choose')}</option>
+                {FEATURED_DESTINATIONS.map((c) => <option key={c} value={c}>{getCountry(c)?.name}</option>)}
+              </Select>
+              <Input
+                label={postcodeLabel}
+                value={state.postcode}
+                onChange={(e) => set('postcode', e.target.value)}
+                autoComplete="postal-code"
+                maxLength={20}
+                optional
+                hint={postcodeOptional ? t('site.calc.postcodeNone') : t('site.calc.postcodeHint')}
+                error={show('destinationPostcode')}
+              />
+            </div>
+          </fieldset>
+
+          <div className="space-y-4">
+            <ChoiceGroup<Weight>
+              legend={t('site.calc.weight')}
+              name="weight"
+              value={state.weight}
+              onChange={(v) => set('weight', v)}
+              options={[...WEIGHT_PRESETS_KG.map((w) => ({ value: `${w}` as Weight, label: `${w} kg` })), { value: 'other', label: t('site.calc.weightOther') }]}
+              error={state.weight !== 'other' ? show('actualWeightKg') : undefined}
+            />
+            {state.weight === 'other' && (
+              <div className="max-w-xs">
+                <Input label={t('site.calc.weightCustom')} type="number" inputMode="decimal" min="0.1" max="70" step="0.1" value={state.customKg} onChange={(e) => set('customKg', e.target.value)} error={show('actualWeightKg')} required />
+              </div>
+            )}
+          </div>
+
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-semibold text-charcoal-900">{t('site.calc.dimensions')}</legend>
+            <p className="text-xs text-muted">{t('site.calc.dimensionsHint')}</p>
+            <div className="grid grid-cols-3 gap-3">
+              {(['lengthCm', 'widthCm', 'heightCm'] as const).map((k) => (
+                <Input
+                  key={k}
+                  label={t(`site.calc.${k.replace('Cm', '')}`)}
+                  type="number"
+                  inputMode="decimal"
+                  min="1"
+                  max="300"
+                  step="1"
+                  value={state[k]}
+                  onChange={(e) => set(k, e.target.value)}
+                  error={show(k)}
+                />
+              ))}
+            </div>
+          </fieldset>
+
+          <ChoiceGroup<Service>
+            legend={t('site.calc.service')}
+            name="service"
+            value={state.service}
+            onChange={(v) => set('service', v)}
+            options={(['ECONOMY', 'EXPRESS', 'COMPARE'] as const).map((v) => ({ value: v, label: t(`site.calc.serviceOptions.${v}`) }))}
+          />
+
+          <div className="space-y-3">
+            <Select label={t('site.calc.contents')} value={state.contents} onChange={(e) => set('contents', e.target.value as ParcelContents)}>
+              {PARCEL_CONTENTS.map((c) => <option key={c} value={c}>{t(`site.calc.contentsOptions.${c}`)}</option>)}
+            </Select>
+            <p className="rounded-xl border-l-4 border-brass-500 bg-ivory-100 p-3 text-xs text-charcoal-800" role="note">{t('site.calc.contentsCaution')}</p>
+          </div>
+
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-semibold text-charcoal-900">{t('site.calc.value')}</legend>
+            <div className="grid grid-cols-[1fr_auto] gap-3">
+              <Input label={t('site.calc.valueAmount')} type="number" inputMode="decimal" min="0" step="1" value={state.valueAmount} onChange={(e) => set('valueAmount', e.target.value)} error={show('shipmentValue')} optional />
+              <Select label={t('site.calc.valueCurrency')} value={state.valueCurrency} onChange={(e) => set('valueCurrency', e.target.value)}>
+                {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+              </Select>
+            </div>
+            <p className="text-xs text-muted">{t('site.calc.valueHint')}</p>
+          </fieldset>
+
+          {submitted && !valid && <Alert tone="error">{t('site.calc.fixErrors')}</Alert>}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button type="submit" className="px-7 py-3 text-base">{t('site.calc.estimate')}</Button>
+            <Button type="button" variant="secondary" onClick={reset} className="px-7 py-3">{t('site.calc.reset')}</Button>
+          </div>
+        </form>
+      </section>
+
+      {/* ---- Results + quote request ---- */}
+      <div className="space-y-6">
+        <section ref={resultsRef} tabIndex={-1} aria-labelledby="calc-results-title" aria-live="polite" className="space-y-4 focus:outline-none" data-testid="calc-results">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="calc-results-title" className="font-serif text-2xl font-semibold text-forest-900">{t('site.calc.resultsTitle')}</h2>
+            {submitted && result && (
+              <button type="button" onClick={editShipment} className="text-sm font-semibold text-forest-800 underline underline-offset-2">{t('site.calc.change')}</button>
+            )}
+          </div>
+          {!submitted || !result ? (
+            <p className="rounded-3xl border border-dashed border-line bg-ivory-50 p-6 text-muted">{t('site.calc.resultsEmpty')}</p>
+          ) : (
+            <>
+              <dl className="grid grid-cols-2 gap-3 rounded-3xl bg-forest-900 p-5 text-ivory-100 sm:grid-cols-3">
+                <div className="col-span-2 sm:col-span-3">
+                  <dt className="sr-only">{t('site.calc.destination')}</dt>
+                  <dd className="font-semibold text-ivory-50">{t('site.calc.summary', { weight: result.actualWeightKg, country: country?.name ?? '' })}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-ivory-300">{t('site.calc.actualWeight')}</dt>
+                  <dd className="font-semibold">{result.actualWeightKg} kg</dd>
+                </div>
+                {result.volumeCm3 !== undefined && (
+                  <div>
+                    <dt className="text-xs text-ivory-300">{t('site.calc.volume')}</dt>
+                    <dd className="font-semibold">{result.volumeCm3.toLocaleString('en-IN')} cm³</dd>
+                  </div>
+                )}
+                {result.services.find((s) => s.volumetricWeightKg !== undefined) && (() => {
+                  const s = result.services.find((x) => x.volumetricWeightKg !== undefined)!;
+                  return (
+                    <div>
+                      <dt className="text-xs text-ivory-300">{t('site.calc.volumetricWeight', { divisor: s.volumetricDivisor ?? '' })}</dt>
+                      <dd className="font-semibold">{s.volumetricWeightKg} kg</dd>
+                    </div>
+                  );
+                })()}
+                <p className="col-span-2 text-xs text-ivory-300 sm:col-span-3">{t('site.calc.chargeableUnconfirmed')}</p>
+              </dl>
+              {result.reviewReasons.map((r) => (
+                <Alert key={r} tone="warning">{t(`site.calc.review.${r.replace('.', '_')}`)}</Alert>
+              ))}
+              {result.services.map((s) => (
+                <ShippingResultCard key={s.serviceType} s={s} handling={handling} onRequestQuote={toQuote} />
+              ))}
+            </>
+          )}
+        </section>
+
+        <section aria-labelledby="quote-title" className="rounded-3xl border border-line bg-white p-5 sm:p-8">
+          <h2 id="quote-title" ref={quoteRef} tabIndex={-1} className="scroll-mt-24 font-serif text-2xl font-semibold text-forest-900 focus:outline-none">
+            {t('site.quote.title')}
+          </h2>
+          <div className="mt-4">
+            <QuoteRequestForm shipment={input} onEditShipment={editShipment} />
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

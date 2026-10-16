@@ -95,7 +95,6 @@ No AWS keys are stored in GitHub (OIDC).
 - [ ] **Payments**: Razorpay keys and webhook configured and `payment_provider = "RAZORPAY"` (see `docs/payments.md`), or MANUAL instructions agreed with finance.
 - [ ] Admin users created with least-privilege roles; MFA enrolled.
 - [ ] Alarm e-mail subscriptions confirmed.
-- [ ] Final brand tagline approved (currently marked `BRAND_PENDING` in `frontend/src/i18n/en.ts`).
 - [ ] Security contact e-mail configured; privacy notice covers data processing locations (India region).
 
 ## Rollback

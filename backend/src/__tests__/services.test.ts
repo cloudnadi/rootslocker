@@ -202,7 +202,7 @@ describe('configuration', () => {
     expect(c1.version).toBe(1);
     await expect(updateConfig(deps, { expectedVersion: 0, personalShoppingFeePct: 15 }, ADMIN)).rejects.toThrow(/changed by someone else/);
     const audit = await deps.repos.audit.forEntity('CONFIG', 'CURRENT');
-    expect(audit[0]?.previousValue).toMatchObject({ personalShoppingFeePct: 10 });
+    expect(audit[0]?.previousValue).toMatchObject({ personalShoppingFeePct: 7 });
     expect(audit[0]?.newValue).toMatchObject({ personalShoppingFeePct: 12 });
   });
 });

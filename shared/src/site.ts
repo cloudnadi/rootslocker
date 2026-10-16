@@ -1,0 +1,64 @@
+/**
+ * Website & service reference configuration — the single source for brand copy anchors,
+ * featured destinations, service categories, transit planning ranges, origin defaults and
+ * parcel-content categories. Used by the landing page, Plans & Pricing, the shipping
+ * calculator and the backend quote-request validation.
+ *
+ * FEES are NOT here: they live in the admin-editable PlatformConfig (see config.ts) because
+ * the quotation engine charges them; the pricing page and calculator read them from there.
+ */
+
+export const BRAND = {
+  name: 'ROOTSLOCKER',
+  legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED',
+  tagline: 'From Indian Roots to Your Doorstep.',
+  descriptor: 'Your Personal Shopper & Shipping Partner in India.',
+  coreMessage: "Shop from India. We'll source, receive, consolidate and ship your purchases to you anywhere in the world.",
+} as const;
+
+/**
+ * Destinations featured on the landing page and offered by the shipping calculator.
+ * Availability, prices, transit times and permitted items still depend on destination and carrier.
+ */
+export const FEATURED_DESTINATIONS = ['JP', 'US', 'GB', 'CA', 'AU', 'AE'] as const;
+export type FeaturedDestination = (typeof FEATURED_DESTINATIONS)[number];
+
+/** Countries without a postcode system: the destination postcode is optional for these. */
+export const POSTCODE_OPTIONAL = new Set<string>(['AE']);
+
+/** Default shipment origin. The exact pickup PIN code is configured by operations (never invented). */
+export const ORIGIN_DEFAULTS = { country: 'IN', region: 'Kerala' } as const;
+
+export const SERVICE_KEYS = ['PERSONAL_SHOPPING', 'PARCEL_FORWARDING', 'CONSOLIDATION', 'CONCIERGE', 'GIFTING'] as const;
+export type ServiceKey = (typeof SERVICE_KEYS)[number];
+
+export const OPTIONAL_SERVICE_KEYS = ['GIFT_PACKAGING', 'EXTRA_STORAGE', 'SPECIAL_REPACKING', 'INSURANCE', 'URGENT_SOURCING'] as const;
+export type OptionalServiceKey = (typeof OPTIONAL_SERVICE_KEYS)[number];
+
+/**
+ * AVAILABLE: offered now · ENQUIRE: offered on request, quoted individually ·
+ * COMING_SOON: planned, not yet offered · DISABLED: hidden from the website.
+ */
+export const SERVICE_AVAILABILITY = ['AVAILABLE', 'ENQUIRE', 'COMING_SOON', 'DISABLED'] as const;
+export type ServiceAvailability = (typeof SERVICE_AVAILABILITY)[number];
+
+export const SHIPPING_SERVICE_TYPES = ['ECONOMY', 'EXPRESS'] as const;
+export type ShippingServiceType = (typeof SHIPPING_SERVICE_TYPES)[number];
+
+/**
+ * Planning windows only — never a guarantee. Confirmed per carrier, route and destination
+ * at quotation time; customs clearance and local delivery can add delays.
+ */
+export const TRANSIT_ESTIMATES: Record<ShippingServiceType, { min: number; max: number; unit: 'weeks' | 'businessDays'; mayBeLonger: boolean }> = {
+  ECONOMY: { min: 1, max: 3, unit: 'weeks', mayBeLonger: true },
+  EXPRESS: { min: 3, max: 7, unit: 'businessDays', mayBeLonger: false },
+};
+
+export const PARCEL_CONTENTS = ['GENERAL', 'CLOTHING_TEXTILES', 'GIFTS_HANDICRAFTS', 'BOOKS_DOCUMENTS', 'FOOD_SPECIAL', 'OTHER'] as const;
+export type ParcelContents = (typeof PARCEL_CONTENTS)[number];
+
+/** Content categories that always need a manual eligibility review before a quote is confirmed. */
+export const CONTENTS_REQUIRING_REVIEW = new Set<ParcelContents>(['FOOD_SPECIAL', 'OTHER']);
+
+/** Calculator weight presets (kg). Custom weights are accepted but only priced where data exists. */
+export const WEIGHT_PRESETS_KG = [2, 5, 10] as const;

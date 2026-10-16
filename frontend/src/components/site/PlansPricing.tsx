@@ -1,0 +1,282 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, type ReactNode } from 'react';
+import {
+  calculateQuotation,
+  estimateShipment,
+  FEATURED_DESTINATIONS,
+  getCountry,
+  OPTIONAL_SERVICE_KEYS,
+  WEIGHT_PRESETS_KG,
+  type ServiceEstimate,
+} from '@rootslocker/shared';
+import { Badge, LinkButton, cx } from '@/components/ui';
+import { messages, t } from '@/i18n';
+import { env } from '@/lib/env';
+import { date, inrShort } from '@/lib/format';
+import { usePublicConfig, type PublicConfig } from '@/lib/public-config';
+import { transitLabel } from '@/lib/transit';
+import { SiteSection } from './Landing';
+
+function Bullets({ items, tone = 'brass' }: { items: string[]; tone?: 'brass' | 'muted' }) {
+  return (
+    <ul className="space-y-2 text-sm leading-relaxed text-charcoal-800">
+      {items.map((i) => (
+        <li key={i} className="flex gap-2.5">
+          <span aria-hidden="true" className={cx('mt-2 h-1.5 w-1.5 shrink-0 rounded-full', tone === 'brass' ? 'bg-brass-500' : 'bg-charcoal-500')} />
+          {i}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PlanCard({ id, name, summary, price, unit, featured, children }: { id: string; name: string; summary: string; price: string; unit: string; featured?: boolean; children: ReactNode }) {
+  return (
+    <article id={id} aria-labelledby={`${id}-name`} className={cx('flex scroll-mt-24 flex-col rounded-3xl border p-6 sm:p-8', featured ? 'border-forest-800 bg-white shadow-card' : 'border-line bg-white')}>
+      <h3 id={`${id}-name`} className="font-serif text-2xl font-semibold text-forest-900">{name}</h3>
+      <p className="mt-2 text-sm text-muted">{summary}</p>
+      <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="font-serif text-4xl font-semibold text-forest-900">{price}</span>
+        <span className="text-sm text-muted">{unit}</span>
+      </p>
+      <div className="mt-6 flex-1 space-y-6">{children}</div>
+    </article>
+  );
+}
+
+function Label({ children }: { children: ReactNode }) {
+  return <h4 className="mb-3 text-xs font-bold uppercase tracking-widest text-brass-700">{children}</h4>;
+}
+
+function Plans({ c }: { c: PublicConfig }) {
+  const exampleProducts = 500000;
+  const example = calculateQuotation({ productValueInr: exampleProducts, applyServiceFee: true }, { config: c });
+  const exampleFee = example.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <PlanCard id="forwarding" name={t('site.plans.forwarding.name')} summary={t('site.plans.forwarding.summary')} price={inrShort(c.packagingFeeInr)} unit={t('site.plans.perShipment')} featured>
+        <div>
+          <Label>{t('site.plans.includesLabel')}</Label>
+          <Bullets items={messages<string[]>('site.plans.forwarding.includes')} />
+        </div>
+        <div>
+          <Label>{t('site.plans.separateLabel')}</Label>
+          <Bullets items={messages<string[]>('site.plans.forwarding.separate')} tone="muted" />
+        </div>
+        <p className="rounded-2xl bg-ivory-100 p-4 text-sm text-charcoal-800">
+          {c.storagePolicyConfirmed
+            ? t('site.plans.forwarding.storageConfirmed', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr) })
+            : t('site.plans.forwarding.storagePending')}
+        </p>
+      </PlanCard>
+
+      <PlanCard
+        id="personal-shopper"
+        name={t('site.plans.shopper.name')}
+        summary={t('site.plans.shopper.summary')}
+        price={`${c.personalShoppingFeePct}%`}
+        unit={t('site.plans.perOrderPct', { min: inrShort(c.minimumServiceFeeInr) })}
+      >
+        <Bullets items={messages<string[]>('site.plans.shopper.steps')} />
+        <figure className="rounded-2xl border border-dashed border-brass-500 bg-ivory-100 p-4">
+          <figcaption className="text-xs font-bold uppercase tracking-widest text-brass-700">{t('site.plans.shopper.exampleTitle')}</figcaption>
+          <dl className="mt-3 space-y-1.5 text-sm" data-testid="shopper-example">
+            <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleProducts')}</dt><dd className="font-semibold">{inrShort(exampleProducts)}</dd></div>
+            <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleFee', { pct: c.personalShoppingFeePct })}</dt><dd className="font-semibold">{inrShort(exampleFee)}</dd></div>
+            <div className="flex justify-between gap-4 border-t border-line pt-1.5"><dt>{t('site.plans.shopper.exampleTotal')}</dt><dd className="font-bold text-forest-900">{inrShort(example.totalInr)}</dd></div>
+          </dl>
+          <p className="mt-3 text-xs text-muted">{t('site.plans.shopper.exampleNote')}</p>
+        </figure>
+        <p className="text-xs text-muted">{t('site.plans.shopper.policyNote')}</p>
+      </PlanCard>
+
+      <PlanCard id="concierge" name={t('site.plans.concierge.name')} summary={t('site.plans.concierge.summary')} price={inrShort(c.conciergeFeeFromInr)} unit={t('site.plans.fromPerRequest')}>
+        <Bullets items={messages<string[]>('site.plans.concierge.points')} />
+        <Badge tone={c.serviceAvailability.CONCIERGE === 'AVAILABLE' ? 'green' : 'gold'}>{t(`site.status.${c.serviceAvailability.CONCIERGE}`)}</Badge>
+      </PlanCard>
+    </div>
+  );
+}
+
+function OptionalServices({ c }: { c: PublicConfig }) {
+  const price = (key: (typeof OPTIONAL_SERVICE_KEYS)[number]) => {
+    if (key === 'GIFT_PACKAGING') return t('site.plans.optional.GIFT_PACKAGING.price', { price: inrShort(c.giftPackagingFromInr) });
+    if (key === 'EXTRA_STORAGE') return c.storagePolicyConfirmed ? t('site.plans.optional.EXTRA_STORAGE.price', { price: inrShort(c.storageFeePerDayInr) }) : t('site.plans.optional.EXTRA_STORAGE.pricePending');
+    return t(`site.plans.optional.${key}.price`);
+  };
+  const keys = OPTIONAL_SERVICE_KEYS.filter((k) => c.serviceAvailability[k] !== 'DISABLED');
+  return (
+    <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-white">
+      {keys.map((k) => (
+        <li key={k} className="grid gap-2 px-6 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-6">
+          <span className="font-semibold text-charcoal-900">{t(`site.plans.optional.${k}.name`)}</span>
+          <span className="text-sm text-muted">{price(k)}</span>
+          <Badge tone={c.serviceAvailability[k] === 'AVAILABLE' ? 'green' : 'gold'}>{t(`site.status.${c.serviceAvailability[k]}`)}</Badge>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SpeedComparison() {
+  return (
+    <div>
+      <div className="grid gap-6 md:grid-cols-2">
+        {(['ECONOMY', 'EXPRESS'] as const).map((type) => (
+          <article key={type} className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+            <h3 className="font-serif text-2xl font-semibold text-forest-900">{t(`site.plans.${type.toLowerCase()}.name`)}</h3>
+            <div className="mt-4">
+              <Bullets items={messages<string[]>(`site.plans.${type.toLowerCase()}.points`)} />
+            </div>
+            <p className="mt-5 text-sm font-semibold text-forest-800">{t('site.plans.planningWindow', { range: transitLabel(type) })}</p>
+          </article>
+        ))}
+      </div>
+      <p className="mt-5 rounded-2xl border-l-4 border-brass-500 bg-ivory-50 p-4 text-sm text-charcoal-800" role="note">{t('site.plans.planningNote')}</p>
+    </div>
+  );
+}
+
+function RateCell({ s }: { s: ServiceEstimate }) {
+  if (s.estimateType === 'quote_required' || s.carrierAmountInr === undefined) {
+    return (
+      <Link href="/shipping-calculator/" className="text-sm font-semibold text-forest-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
+        {t('site.plans.rateRequest')}
+      </Link>
+    );
+  }
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="font-semibold text-charcoal-900">{inrShort(s.carrierAmountInr)}</span>
+      <span className="text-[11px] leading-tight text-brass-700">
+        {s.estimateType === 'verified_quote' ? t('site.plans.rateVerifiedLabel') : t(`site.calc.badge.${s.estimateType}`)}
+      </span>
+    </span>
+  );
+}
+
+function RateTable({ c }: { c: PublicConfig }) {
+  const [kg, setKg] = useState<number>(WEIGHT_PRESETS_KG[0]);
+  const ctx = { stage: env.stage, handlingFee: { pct: c.shippingHandlingFeePct, minInr: c.shippingHandlingFeeMinInr }, carriers: c.carriers };
+  const rows = FEATURED_DESTINATIONS.map((code) => ({
+    code,
+    services: estimateShipment({ destinationCountry: code, actualWeightKg: kg, contents: 'GENERAL', service: 'COMPARE' }, ctx).services,
+  }));
+  const sources = new Map<string, string>();
+  rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && sources.set(s.rateSource.title, s.lastUpdated)));
+  return (
+    <div>
+      <fieldset>
+        <legend className="mb-3 text-sm font-semibold text-charcoal-900">{t('site.plans.rateWeight')}</legend>
+        <div className="flex flex-wrap gap-2">
+          {WEIGHT_PRESETS_KG.map((w) => (
+            <label key={w} className={cx('cursor-pointer rounded-full border px-5 py-2 text-sm font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-brass-600', kg === w ? 'border-forest-800 bg-forest-800 text-ivory-50' : 'border-line bg-white text-charcoal-900')}>
+              <input type="radio" name="rate-weight" value={w} checked={kg === w} onChange={() => setKg(w)} className="sr-only" />
+              {w} kg
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="mt-6 overflow-x-auto rounded-3xl border border-line bg-white">
+        <table className="w-full min-w-[34rem] text-left text-sm">
+          <caption className="sr-only">{t('site.plans.rateTitle')} — {kg} kg</caption>
+          <thead className="bg-ivory-100 text-xs uppercase tracking-wider text-muted">
+            <tr>
+              <th scope="col" className="px-5 py-3">{t('site.plans.rateDestination')}</th>
+              <th scope="col" className="px-5 py-3">{t('site.plans.rateEconomy')}</th>
+              <th scope="col" className="px-5 py-3">{t('site.plans.rateExpress')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r) => (
+              <tr key={r.code}>
+                <th scope="row" className="px-5 py-4 font-semibold text-charcoal-900">{getCountry(r.code)?.name}</th>
+                {r.services.map((s) => (
+                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} /></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-4 space-y-2 text-xs text-muted">
+        {[...sources].map(([title, d]) => <p key={title}>{t('site.plans.rateSource', { source: title, date: date(d) })}</p>)}
+        <p>{t('site.plans.rateHandling', { pct: c.shippingHandlingFeePct, min: inrShort(c.shippingHandlingFeeMinInr) })}</p>
+        <p className="font-medium text-charcoal-800">{t('site.plans.rateNote')}</p>
+      </div>
+      <LinkButton href="/shipping-calculator/" className="mt-6 px-7 py-3">{t('site.plans.rateCta')}</LinkButton>
+    </div>
+  );
+}
+
+function PolicyLinks() {
+  const links = {
+    shipping: ['/legal/shipping-policy/', t('legal.links.shipping-policy')],
+    refunds: ['/legal/refund-policy/', t('legal.links.refund-policy')],
+    restricted: ['/legal/restricted-products/', t('legal.links.restricted-products')],
+    customs: ['/legal/customs-duties/', t('legal.links.customs-duties')],
+  } as const;
+  const parts = messages<string>('site.plans.policyLinks').split(/\{\{(\w+)\}\}/);
+  return (
+    <p className="mt-6 text-sm text-muted">
+      {parts.map((part, i) => {
+        const link = i % 2 ? links[part as keyof typeof links] : undefined;
+        return link ? <Link key={part} href={link[0]} className="font-semibold text-forest-800 underline underline-offset-2">{link[1]}</Link> : part;
+      })}
+    </p>
+  );
+}
+
+export function PlansPricing() {
+  const { config: c } = usePublicConfig();
+  return (
+    <>
+      <section className="bg-ivory-100">
+        <div className="mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 lg:pb-20 lg:pt-20">
+          <h1 className="max-w-3xl font-serif text-4xl font-semibold leading-tight text-forest-900 sm:text-5xl">{t('site.plans.title')}</h1>
+          <p className="mt-5 max-w-2xl text-lg text-muted">{t('site.plans.intro')}</p>
+          <LinkButton href="/shipping-calculator/" className="mt-8 px-7 py-3.5 text-base">{t('site.plans.cta')}</LinkButton>
+        </div>
+      </section>
+
+      <SiteSection id="cost-components" title={t('site.plans.componentsTitle')} intro={t('site.plans.componentsIntro')} tone="cream">
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {messages<{ title: string; text: string }[]>('site.plans.components').map((x, i) => (
+            <li key={x.title} className="flex gap-4 rounded-2xl border border-line bg-ivory-50 p-5">
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest-800 text-sm font-bold text-ivory-50">{i + 1}</span>
+              <span>
+                <span className="block font-semibold text-charcoal-900">{x.title}</span>
+                <span className="mt-1 block text-sm text-muted">{x.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </SiteSection>
+
+      <SiteSection id="plans" title={t('site.plans.plansTitle')}>
+        <Plans c={c} />
+      </SiteSection>
+
+      <SiteSection id="optional" title={t('site.plans.optionalTitle')} intro={t('site.plans.optionalIntro')} tone="cream">
+        <OptionalServices c={c} />
+      </SiteSection>
+
+      <SiteSection id="economy-express" title={t('site.plans.speedTitle')}>
+        <SpeedComparison />
+      </SiteSection>
+
+      <SiteSection id="rates" title={t('site.plans.rateTitle')} intro={t('site.plans.rateIntro')} tone="cream">
+        <RateTable c={c} />
+      </SiteSection>
+
+      <SiteSection id="policy" title={t('site.plans.policyTitle')}>
+        <div className="max-w-3xl">
+          <Bullets items={messages<string[]>('site.plans.policy')} />
+          <PolicyLinks />
+        </div>
+      </SiteSection>
+    </>
+  );
+}

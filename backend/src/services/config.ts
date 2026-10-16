@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { parse, text } from '../lib/validation';
 import { audit } from './audit';
@@ -34,6 +34,12 @@ export const configUpdateInput = z
     handlingFeeInr: inr,
     packagingFeeInr: inr,
     repackFeeInr: inr,
+    conciergeFeeFromInr: inr,
+    giftPackagingFromInr: inr,
+    shippingHandlingFeePct: z.number().min(0).max(100),
+    shippingHandlingFeeMinInr: inr,
+    serviceAvailability: z.record(z.enum([...SERVICE_KEYS, ...OPTIONAL_SERVICE_KEYS]), z.enum(SERVICE_AVAILABILITY)),
+    storagePolicyConfirmed: z.boolean(),
     freeStorageDays: z.number().int().min(0).max(365),
     storageFeePerDayInr: inr,
     storageReminderDaysBefore: z.number().int().min(0).max(60),
@@ -115,6 +121,12 @@ export async function getPublicConfig(deps: Deps) {
     handlingFeeInr: c.handlingFeeInr,
     packagingFeeInr: c.packagingFeeInr,
     repackFeeInr: c.repackFeeInr,
+    conciergeFeeFromInr: c.conciergeFeeFromInr,
+    giftPackagingFromInr: c.giftPackagingFromInr,
+    shippingHandlingFeePct: c.shippingHandlingFeePct,
+    shippingHandlingFeeMinInr: c.shippingHandlingFeeMinInr,
+    serviceAvailability: { ...DEFAULT_CONFIG.serviceAvailability, ...c.serviceAvailability },
+    storagePolicyConfirmed: c.storagePolicyConfirmed,
     freeStorageDays: c.freeStorageDays,
     storageFeePerDayInr: c.storageFeePerDayInr,
     giftLocalDeliveryFeeInr: c.giftLocalDeliveryFeeInr,

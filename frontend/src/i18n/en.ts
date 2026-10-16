@@ -1,14 +1,16 @@
 /**
  * English dictionary. All user-facing copy lives here so Japanese, Hindi and Malayalam can
  * be added as sibling files (ja.ts, hi.ts, ml.ts) without touching components.
- * Taglines are marked BRAND_PENDING until final brand approval.
+ * Brand tagline and descriptor are approved (see shared/src/site.ts BRAND).
  */
+import siteEn from './site-en';
+
 const en = {
+  site: siteEn,
   brand: {
     name: 'ROOTSLOCKER',
-    // BRAND_PENDING: final tagline not yet approved.
     tagline: 'From Indian Roots to Your Doorstep.',
-    proposition: 'Your personal shopping and shipping partner in India.',
+    proposition: 'Your Personal Shopper & Shipping Partner in India.',
   },
   common: {
     loading: 'Loading…',
@@ -588,13 +590,13 @@ const en = {
     totalWeight: 'Total weight',
     estimatedDimensions: 'Estimated dimensions',
     storageFees: 'Storage fees',
-    packaging: 'Estimated packaging',
+    packaging: 'Forwarding & consolidation (and repacking if chosen)',
     estimatedShipping: 'Estimated international shipping',
     noEstimate: 'Quote on request — we will send you a quotation.',
     estimateDisclaimer: 'Estimates are indicative. You will receive a final quotation to approve before paying.',
     destination: 'Destination address',
     addAddress: 'Add an address',
-    repack: 'Repack to reduce size and weight',
+    repack: 'Special repacking to reduce size and weight',
     notes: 'Notes for our team',
     acknowledge: 'I understand the shipping warnings above',
     submit: 'Request Consolidation',
@@ -636,6 +638,7 @@ const en = {
       MISSING_PACKAGE: 'Missing package',
       DAMAGED_PACKAGE: 'Damaged package',
       SHIPPING_ISSUE: 'Shipping issue',
+      SHIPPING_QUOTE: 'Shipping quote request',
       PAYMENT_ISSUE: 'Payment issue',
       REFUND_REQUEST: 'Refund request',
     },

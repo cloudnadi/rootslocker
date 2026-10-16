@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { createQuoteRequest } from '../services/quote-requests';
+import { testDeps } from './helpers';
+
+const valid = {
+  name: 'Anita Rao',
+  email: 'Anita@Example.com',
+  phone: '',
+  originPin: '682001',
+  destinationCountry: 'JP',
+  destinationPostcode: '150-0001',
+  actualWeightKg: 2,
+  dimensionsCm: { lengthCm: 30, widthCm: 20, heightCm: 15 },
+  contents: 'CLOTHING_TEXTILES',
+  contentsDescription: 'Two cotton sarees',
+  service: 'COMPARE',
+  consent: true,
+};
+
+describe('shipping quote requests', () => {
+  it('stores a validated request as a SHIPPING_QUOTE ticket with the estimate that was shown', async () => {
+    const { deps } = testDeps();
+    const { reference } = await createQuoteRequest(deps, valid);
+    expect(reference).toMatch(/^Q-/);
+    const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
+    expect(ticket).toMatchObject({ category: 'SHIPPING_QUOTE', guestEmail: 'anita@example.com', ticketNumber: reference });
+    const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
+    expect(msg!.body).toContain('Origin: India, PIN 682001');
+    expect(msg!.body).toContain('ECONOMY: quote required');
+    // The test stage may show the (labelled) public benchmark.
+    expect(msg!.body).toContain('EXPRESS: published_tariff_benchmark');
+  });
+
+  it('rejects invalid input, missing consent and bots', async () => {
+    const { deps } = testDeps();
+    await expect(createQuoteRequest(deps, { ...valid, consent: false })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(createQuoteRequest(deps, { ...valid, originPin: '12' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(createQuoteRequest(deps, { ...valid, destinationPostcode: 'nope' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(createQuoteRequest(deps, { ...valid, destinationPostcode: undefined })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(createQuoteRequest(deps, { ...valid, dimensionsCm: { lengthCm: 0, widthCm: 1, heightCm: 1 } })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(createQuoteRequest(deps, { ...valid, destinationCountry: 'IN' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(createQuoteRequest(deps, { ...valid, website: 'http://spam' })).rejects.toMatchObject({ statusCode: 400 });
+    // UAE has no postcodes.
+    await expect(createQuoteRequest(deps, { ...valid, destinationCountry: 'AE', destinationPostcode: undefined })).resolves.toHaveProperty('reference');
+  });
+});

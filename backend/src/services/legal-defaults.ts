@@ -201,7 +201,7 @@ Carriers charge by **chargeable weight** — the greater of the actual weight an
 Each carrier sets its own limits. As a guide, a single piece usually cannot exceed 70 kg or about 120 cm on its longest side. Larger consignments may need to be split into several parcels or shipped by a freight service on request.
 
 ## Consolidation and packing
-You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Packaging is charged at {{packagingFee}} per shipment and optional repacking at {{repackFee}}. Because every item is photographed on arrival, you can check the contents before you ship.
+You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; special repacking, when you request it, is {{repackFee}}. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. Because every item is photographed on arrival, you can check the contents before you ship.
 
 ## How long each step takes
 - **Arrival:** parcels are received, photographed and added to your locker within 1–2 business days of reaching our hub.
@@ -387,7 +387,7 @@ For international gift orders we tell you before payment whether duties are expe
 - You approve and pay the quotation. We then buy the items as your agent and have them delivered to your locker.
 
 ## Fees
-Our service fee is **{{personalShoppingFeePct}}%** of the product value, with a minimum of {{minimumServiceFee}} per request. A handling fee of {{handlingFee}} applies to each item received into your locker. All charges are shown on the quotation.
+Our service fee is **{{personalShoppingFeePct}}%** of the product value, with a minimum of {{minimumServiceFee}} per request. Receiving items into your locker is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). All charges are shown on the quotation.
 
 ## Price changes
 Seller prices, stock and delivery charges can change. If the price we would pay is higher than the quoted price, we send a revised quotation and will not buy without your approval. If it is lower, we refund the difference.
@@ -414,7 +414,7 @@ Every account receives a free India locker with a unique locker ID. When you buy
 If a parcel arrives without a locker ID, or with a name or ID we cannot match, we try to identify its owner from the name, order number and tracking details. You can help by registering expected parcels in your account. Parcels we cannot identify within 30 days may be returned to the sender or disposed of.
 
 ## Receiving items
-When a parcel arrives we match it to your locker, record its weight and dimensions, inspect and photograph the contents and add it to your locker, usually within 1–2 business days. A handling fee of {{handlingFee}} applies per item received. Please check the photos and tell us straight away if an item is not what you ordered.
+When a parcel arrives we match it to your locker, record its weight and dimensions, inspect and photograph the contents and add it to your locker, usually within 1–2 business days. Receiving and registering items is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). Please check the photos and tell us straight away if an item is not what you ordered.
 
 ## What we cannot accept
 - Parcels requiring payment on delivery (cash on delivery) — please pay sellers in full online.
@@ -423,12 +423,10 @@ When a parcel arrives we match it to your locker, record its weight and dimensio
 - Items listed as never shipped in [Restricted Products](/legal/restricted-products/). We may refuse, return or hand such items to the authorities.
 
 ## Storage
-- Each item is stored free for **{{freeStorageDays}} days** from the day it is received.
-- After that, storage is charged at {{storageFeePerDay}} per item per day.
-- We email you before the free period ends.
+{{storageTerms}}
 
 ## Unclaimed and abandoned items
-If storage charges remain unpaid for 60 days after the free period ends, and we have sent you at least two reminders, the items may be treated as abandoned. We may then sell, donate or dispose of them to recover our costs, as permitted by law.
+If storage charges remain unpaid for 60 days after the storage allowance ends, and we have sent you at least two reminders, the items may be treated as abandoned. We may then sell, donate or dispose of them to recover our costs, as permitted by law.
 
 ## Our responsibility
 We take reasonable care of items at our hub. Our liability for loss or damage while items are in our care is limited to the purchase value shown on the invoice. See our [Terms & Conditions](/legal/terms/).`,
@@ -476,6 +474,11 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
     repackFee: inr(config.repackFeeInr),
     freeStorageDays: String(config.freeStorageDays),
     storageFeePerDay: inr(config.storageFeePerDayInr),
+    shippingHandlingFee: `${config.shippingHandlingFeePct}% of the international shipping cost (minimum ${inr(config.shippingHandlingFeeMinInr)})`,
+    // No free-storage promise until the storage policy is confirmed in configuration.
+    storageTerms: config.storagePolicyConfirmed
+      ? `- Each item is stored free for **${config.freeStorageDays} days** from the day it is received.\n- After that, storage is charged at ${inr(config.storageFeePerDayInr)} per item per day.\n- We email you before the storage allowance ends.`
+      : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),
     giftLocalDeliveryFee: inr(config.giftLocalDeliveryFeeInr),

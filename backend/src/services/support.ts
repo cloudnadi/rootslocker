@@ -13,7 +13,7 @@ export const ticketInput = z.object({
   relatedEntity: z.object({ type: z.enum(['SHOPPING_REQUEST', 'LOCKER_ITEM', 'SHIPMENT', 'PAYMENT', 'ORDER']), id: z.string().max(40) }).optional(),
 });
 
-function newMessage(ticketId: string, authorType: SupportMessage['authorType'], body: string, internal: boolean, now: string, authorId?: string, authorName?: string): SupportMessage {
+export function newMessage(ticketId: string, authorType: SupportMessage['authorType'], body: string, internal: boolean, now: string, authorId?: string, authorName?: string): SupportMessage {
   return { id: newId(), ticketId, authorType, authorId, authorName, body, internal, createdAt: now };
 }
 

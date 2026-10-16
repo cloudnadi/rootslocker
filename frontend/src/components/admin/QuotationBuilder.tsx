@@ -34,7 +34,7 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
     discount: '',
     serviceOverride: '',
   });
-  const [flags, setFlags] = useState({ service: subjectType === 'SHOPPING_REQUEST', handling: !isGift, packaging: isShipment, repack: false, estimatedIntl: subjectType === 'SHOPPING_REQUEST' });
+  const [flags, setFlags] = useState({ service: subjectType === 'SHOPPING_REQUEST', handling: !isGift, packaging: isShipment, repack: false, shippingHandling: isShipment || isGift, estimatedIntl: subjectType === 'SHOPPING_REQUEST' });
   const [currency, setCurrency] = useState(defaultCurrency);
   const [carrier, setCarrier] = useState({ code: '', service: '', min: '', max: '' });
   const [notes, setNotes] = useState('');
@@ -51,6 +51,7 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
     applyHandlingFee: flags.handling,
     applyPackagingFee: flags.packaging,
     repack: flags.repack,
+    applyShippingHandlingFee: flags.shippingHandling,
     storageFeeInr: paise(v.storage),
     internationalShippingInr: paise(v.intl),
     internationalShippingEstimated: flags.estimatedIntl,
@@ -115,9 +116,10 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-3">
         {subjectType === 'SHOPPING_REQUEST' && <Checkbox label="Personal shopping fee" checked={flags.service} onChange={(e) => setFlags((f) => ({ ...f, service: e.target.checked }))} />}
-        <Checkbox label="Handling fee" checked={flags.handling} onChange={(e) => setFlags((f) => ({ ...f, handling: e.target.checked }))} />
-        <Checkbox label="Packaging fee" checked={flags.packaging} onChange={(e) => setFlags((f) => ({ ...f, packaging: e.target.checked }))} />
-        <Checkbox label="Repacking" checked={flags.repack} onChange={(e) => setFlags((f) => ({ ...f, repack: e.target.checked }))} />
+        <Checkbox label="Receiving fee per item (if configured)" checked={flags.handling} onChange={(e) => setFlags((f) => ({ ...f, handling: e.target.checked }))} />
+        <Checkbox label="Forwarding & consolidation fee" checked={flags.packaging} onChange={(e) => setFlags((f) => ({ ...f, packaging: e.target.checked }))} />
+        <Checkbox label="Special repacking" checked={flags.repack} onChange={(e) => setFlags((f) => ({ ...f, repack: e.target.checked }))} />
+        <Checkbox label="Shipping handling fee (max of % of shipping and minimum)" checked={flags.shippingHandling} onChange={(e) => setFlags((f) => ({ ...f, shippingHandling: e.target.checked }))} />
         <Checkbox label="International shipping is an estimate" checked={flags.estimatedIntl} onChange={(e) => setFlags((f) => ({ ...f, estimatedIntl: e.target.checked }))} />
       </div>
       {isShipment && (

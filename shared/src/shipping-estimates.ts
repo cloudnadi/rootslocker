@@ -1,0 +1,261 @@
+import type { CarrierConfig } from './config';
+import { getCountry } from './countries';
+import { isDatasetUsable, RATE_DATASETS, type RateDataset } from './shipping-rates';
+import {
+  CONTENTS_REQUIRING_REVIEW,
+  POSTCODE_OPTIONAL,
+  SHIPPING_SERVICE_TYPES,
+  TRANSIT_ESTIMATES,
+  type ParcelContents,
+  type ShippingServiceType,
+} from './site';
+
+/**
+ * Shipping fee estimate engine (pure, framework-free). Given a parcel and destination it returns,
+ * per shipping service, either a priced estimate with its provenance or "quote required".
+ * It NEVER invents a price: no interpolation between weight rows, no fallback numbers.
+ */
+
+export const ESTIMATE_TYPES = ['verified_quote', 'published_tariff_benchmark', 'configured_estimate', 'quote_required'] as const;
+export type EstimateType = (typeof ESTIMATE_TYPES)[number];
+
+export interface ParcelDimensionsCm {
+  lengthCm: number;
+  widthCm: number;
+  heightCm: number;
+}
+
+export interface ShipmentEstimateInput {
+  originPin?: string;
+  destinationCountry: string;
+  destinationPostcode?: string;
+  actualWeightKg: number;
+  dimensionsCm?: ParcelDimensionsCm;
+  contents: ParcelContents;
+  service: ShippingServiceType | 'COMPARE';
+  /** Declared value, informational (insurance/documentation); does not change the shipping rate. */
+  shipmentValue?: { amount: number; currency: string };
+}
+
+export interface HandlingFeeRule {
+  /** Percentage of the carrier shipping cost. */
+  pct: number;
+  /** Minimum fee, INR paise. */
+  minInr: number;
+}
+
+export interface EstimateContext {
+  /** Deployment stage (local | test | dev | staging | production) — gates unvalidated data. */
+  stage: string;
+  handlingFee: HandlingFeeRule;
+  /** Admin-configured carrier rate cards (PlatformConfig.carriers): "configured estimates". */
+  carriers?: CarrierConfig[];
+  datasets?: RateDataset[];
+  today?: Date;
+}
+
+export type QuoteRequiredReason = 'NO_RATE_DATA' | 'WEIGHT_NOT_COVERED' | 'DESTINATION_NOT_COVERED';
+
+export interface ServiceEstimate {
+  serviceType: ShippingServiceType;
+  estimateType: EstimateType;
+  currency: 'INR';
+  carrierName?: string;
+  serviceName?: string;
+  /** Carrier shipping cost (INR paise) — the carrier's charge, not ours. */
+  carrierAmountInr?: number;
+  /** ROOTSLOCKER handling fee (INR paise), shown separately from the carrier charge. */
+  handlingFeeInr?: number;
+  /** Carrier amount + handling fee, before taxes, duties and other exclusions. */
+  totalBeforeTaxesInr?: number;
+  /** Chargeable weight used for the rate (kg), and whether carrier rules for it are verified. */
+  chargeableWeightKg?: number;
+  volumetricWeightKg?: number;
+  volumetricDivisor?: number;
+  chargeableWeightConfirmed: boolean;
+  rateSource?: { title: string; url?: string };
+  lastUpdated?: string;
+  validUntil?: string;
+  /** True when the amounts are an illustration (benchmark or configured estimate), not a quote. */
+  illustrative: boolean;
+  quoteRequiredReason?: QuoteRequiredReason;
+  included: string[];
+  excluded: string[];
+  transit: (typeof TRANSIT_ESTIMATES)[ShippingServiceType];
+}
+
+export interface ShipmentEstimateResult {
+  actualWeightKg: number;
+  volumeCm3?: number;
+  services: ServiceEstimate[];
+  /** Reasons a person must review the shipment before a confirmed quote (message keys). */
+  reviewReasons: string[];
+}
+
+export interface ValidationIssue {
+  field: keyof ShipmentEstimateInput | 'lengthCm' | 'widthCm' | 'heightCm' | 'originPin';
+  code: string;
+}
+
+const MAX_KG = 70;
+const MAX_SIDE_CM = 300;
+const PIN_CODE = /^[1-9]\d{5}$/;
+
+/** Validates calculator / quote input. Shared by the browser and the server. */
+export function validateShipmentInput(input: Partial<ShipmentEstimateInput>, opts: { requireOriginPin?: boolean; requirePostcode?: boolean } = {}): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const country = input.destinationCountry ? getCountry(input.destinationCountry) : undefined;
+  if (!country || country.code === 'IN') issues.push({ field: 'destinationCountry', code: 'required' });
+  if (opts.requireOriginPin && !input.originPin) issues.push({ field: 'originPin', code: 'required' });
+  if (input.originPin && !PIN_CODE.test(input.originPin.trim())) issues.push({ field: 'originPin', code: 'invalidPin' });
+  const postcode = input.destinationPostcode?.trim();
+  if (country && !postcode && opts.requirePostcode && !POSTCODE_OPTIONAL.has(country.code)) issues.push({ field: 'destinationPostcode', code: 'required' });
+  if (country && postcode && country.postalCodePattern && !new RegExp(country.postalCodePattern).test(postcode)) {
+    issues.push({ field: 'destinationPostcode', code: 'invalidPostcode' });
+  }
+  const w = input.actualWeightKg;
+  if (typeof w !== 'number' || !Number.isFinite(w) || w <= 0) issues.push({ field: 'actualWeightKg', code: 'positive' });
+  else if (w > MAX_KG) issues.push({ field: 'actualWeightKg', code: 'tooHeavy' });
+  if (input.dimensionsCm) {
+    for (const k of ['lengthCm', 'widthCm', 'heightCm'] as const) {
+      const v = input.dimensionsCm[k];
+      if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) issues.push({ field: k, code: 'positive' });
+      else if (v > MAX_SIDE_CM) issues.push({ field: k, code: 'tooLarge' });
+    }
+  }
+  if (!input.contents) issues.push({ field: 'contents', code: 'required' });
+  if (!input.service) issues.push({ field: 'service', code: 'required' });
+  if (input.shipmentValue && !(input.shipmentValue.amount >= 0)) issues.push({ field: 'shipmentValue', code: 'positive' });
+  return issues;
+}
+
+/** Handling fee = max(carrier cost × pct, minimum). INR paise in and out. */
+export function shippingHandlingFee(carrierAmountInr: number, rule: HandlingFeeRule): number {
+  if (!(carrierAmountInr >= 0)) throw new Error('Carrier amount must be a non-negative number');
+  return Math.max(Math.round((carrierAmountInr * rule.pct) / 100), rule.minInr);
+}
+
+/** Volumetric weight (kg) = L × W × H (cm) ÷ divisor, rounded to 2 decimals for display. */
+export function volumetricWeightKg(d: ParcelDimensionsCm, divisor: number): number {
+  return Math.round(((d.lengthCm * d.widthCm * d.heightCm) / divisor) * 100) / 100;
+}
+
+/** Chargeable weight (kg) = max(actual, volumetric), rounded UP to the carrier's step. */
+export function chargeableWeightKg(actualKg: number, d: ParcelDimensionsCm | undefined, rule: { divisor: number; roundUpToKg: number }): number {
+  const vol = d ? (d.lengthCm * d.widthCm * d.heightCm) / rule.divisor : 0;
+  const raw = Math.max(actualKg, vol);
+  // Guard against floating point noise (e.g. 2.0000000001 → 2.5).
+  return Math.ceil(Math.round((raw / rule.roundUpToKg) * 1e6) / 1e6) * rule.roundUpToKg;
+}
+
+/** Carriers in the admin rate cards are classified by service type for the calculator. */
+export const CARRIER_SERVICE_TYPE: Record<string, ShippingServiceType> = {
+  INDIA_POST: 'ECONOMY',
+  DHL: 'EXPRESS',
+  FEDEX: 'EXPRESS',
+  UPS: 'EXPRESS',
+};
+
+const BASE_EXCLUDED = ['dutiesTaxes', 'domesticDelivery', 'insurance', 'consolidation', 'packaging'];
+
+function priced(
+  serviceType: ShippingServiceType,
+  estimateType: Exclude<EstimateType, 'quote_required'>,
+  carrierAmountInr: number,
+  ctx: EstimateContext,
+  extra: Partial<ServiceEstimate>,
+): ServiceEstimate {
+  const handlingFeeInr = shippingHandlingFee(carrierAmountInr, ctx.handlingFee);
+  return {
+    serviceType,
+    estimateType,
+    currency: 'INR',
+    carrierAmountInr,
+    handlingFeeInr,
+    totalBeforeTaxesInr: carrierAmountInr + handlingFeeInr,
+    illustrative: estimateType !== 'verified_quote',
+    chargeableWeightConfirmed: false,
+    included: ['carrierBaseRate', 'handlingFee'],
+    excluded: estimateType === 'published_tariff_benchmark' ? ['carrierSurcharges', 'remoteArea', ...BASE_EXCLUDED] : BASE_EXCLUDED,
+    transit: TRANSIT_ESTIMATES[serviceType],
+    ...extra,
+  };
+}
+
+function quoteRequired(serviceType: ShippingServiceType, reason: QuoteRequiredReason, extra: Partial<ServiceEstimate> = {}): ServiceEstimate {
+  return {
+    serviceType,
+    estimateType: 'quote_required',
+    currency: 'INR',
+    illustrative: false,
+    chargeableWeightConfirmed: false,
+    quoteRequiredReason: reason,
+    included: [],
+    excluded: [],
+    transit: TRANSIT_ESTIMATES[serviceType],
+    ...extra,
+  };
+}
+
+function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput, ctx: EstimateContext): ServiceEstimate {
+  const country = input.destinationCountry.toUpperCase();
+  const datasets = (ctx.datasets ?? RATE_DATASETS).filter((d) => d.serviceType === type && isDatasetUsable(d, ctx.stage, ctx.today));
+  // Verified rates first, then public benchmarks.
+  const ordered = [...datasets.filter((d) => d.kind === 'VERIFIED_RATE'), ...datasets.filter((d) => d.kind === 'PUBLIC_BENCHMARK')];
+  let notCovered: ServiceEstimate | undefined;
+  for (const d of ordered) {
+    const lane = d.rates[country as keyof RateDataset['rates']];
+    if (!lane) continue;
+    const cw = chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, d.volumetric);
+    const volKg = input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, d.volumetric.divisor) : undefined;
+    const amount = lane.byWeightKg[cw];
+    const weights = { chargeableWeightKg: cw, volumetricWeightKg: volKg, volumetricDivisor: d.volumetric.divisor };
+    if (amount === undefined) {
+      notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { ...weights, carrierName: d.carrierName, serviceName: d.serviceName });
+      continue;
+    }
+    return priced(type, d.kind === 'VERIFIED_RATE' ? 'verified_quote' : 'published_tariff_benchmark', amount, ctx, {
+      ...weights,
+      chargeableWeightConfirmed: d.kind === 'VERIFIED_RATE' && d.volumetric.verified,
+      carrierName: d.carrierName,
+      serviceName: d.serviceName,
+      rateSource: { title: d.source.title, url: d.source.url },
+      lastUpdated: d.lastUpdated,
+      validUntil: d.validUntil,
+    });
+  }
+
+  // Admin-entered carrier rate cards (estimates for planning).
+  for (const c of ctx.carriers ?? []) {
+    if (!c.enabled || CARRIER_SERVICE_TYPE[c.code] !== type) continue;
+    const zone = c.rateCard.find((z) => z.countries.includes(country));
+    if (!zone) continue;
+    const cw = chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, { divisor: c.volumetricDivisor, roundUpToKg: 0.5 });
+    const amount = Math.round(zone.baseInr + zone.perKgInr * cw);
+    return priced(type, 'configured_estimate', amount, ctx, {
+      chargeableWeightKg: cw,
+      volumetricWeightKg: input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, c.volumetricDivisor) : undefined,
+      volumetricDivisor: c.volumetricDivisor,
+      carrierName: c.name,
+      serviceName: c.serviceLevels[0]?.name,
+      rateSource: { title: 'ROOTSLOCKER configured rate card' },
+    });
+  }
+
+  return notCovered ?? quoteRequired(type, ordered.length ? 'DESTINATION_NOT_COVERED' : 'NO_RATE_DATA');
+}
+
+export function estimateShipment(input: ShipmentEstimateInput, ctx: EstimateContext): ShipmentEstimateResult {
+  const types = input.service === 'COMPARE' ? [...SHIPPING_SERVICE_TYPES] : [input.service];
+  const reviewReasons: string[] = [];
+  if (CONTENTS_REQUIRING_REVIEW.has(input.contents)) reviewReasons.push(`contents.${input.contents}`);
+  if (input.contents === 'BOOKS_DOCUMENTS') reviewReasons.push('contents.BOOKS_DOCUMENTS');
+  if (!input.dimensionsCm) reviewReasons.push('dimensionsMissing');
+  const d = input.dimensionsCm;
+  return {
+    actualWeightKg: input.actualWeightKg,
+    volumeCm3: d ? Math.round(d.lengthCm * d.widthCm * d.heightCm) : undefined,
+    services: types.map((t) => estimateService(t, input, ctx)),
+    reviewReasons,
+  };
+}

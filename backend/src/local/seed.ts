@@ -37,11 +37,8 @@ const SAMPLE_CONFIG: Partial<PlatformConfig> = {
         { zone: 'WEST', countries: ['US', 'GB', 'DE', 'FR', 'NL', 'IE', 'CA'], baseInr: 250000, perKgInr: 120000, estimatedDays: { min: 4, max: 7 } },
       ],
     },
-    {
-      code: 'INDIA_POST', name: 'India Post EMS (SAMPLE RATES)', enabled: true, volumetricDivisor: 5000,
-      serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }],
-      rateCard: [{ zone: 'ALL', countries: ['JP', 'SG', 'US', 'GB', 'AU', 'AE'], baseInr: 90000, perKgInr: 60000, estimatedDays: { min: 7, max: 14 } }],
-    },
+    // No economy sample rates: the website must never show a fabricated economy price.
+    { code: 'INDIA_POST', name: 'India Post', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }], rateCard: [] },
     { code: 'FEDEX', name: 'FedEx', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'IP', name: 'International Priority' }], rateCard: [] },
     { code: 'UPS', name: 'UPS', enabled: false, volumetricDivisor: 5000, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [] },
   ],

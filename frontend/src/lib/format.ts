@@ -15,3 +15,10 @@ export const dims = (d?: { lengthCm: number; widthCm: number; heightCm: number }
   d ? `${d.lengthCm} × ${d.widthCm} × ${d.heightCm} cm` : '—';
 
 export const shortId = (id: string) => id.slice(-8);
+
+/** INR for marketing copy: whole rupees without decimals (₹299), paise only when present (₹299.50). */
+export function inrShort(paise?: number | null) {
+  if (paise === undefined || paise === null) return '—';
+  if (paise % 100 !== 0) return inr(paise);
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(paise / 100);
+}

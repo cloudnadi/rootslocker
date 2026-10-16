@@ -1,0 +1,74 @@
+# Public website: landing, Plans & Pricing, Shipping Calculator
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Landing page: hero, problems we solve, how it works, services (with availability), why RootsLocker, destinations, FAQ, final CTA |
+| `/plans-pricing/` | Cost components, the three plans, optional services, economy vs express, rate reference table, pricing policy |
+| `/shipping-calculator/` | Shipping estimate + "Request a Confirmed Quote" form. `?country=JP` pre-selects a destination |
+| `/pricing/`, `/international-shipping/` | Old URLs — redirect to the pages above (not indexed) |
+
+## Where every number comes from
+
+| What | Source | How to change |
+| --- | --- | --- |
+| Service fees (Personal Shopper %, minimum, forwarding & consolidation per outbound shipment, concierge "from", gift packaging "from", shipping handling fee % and minimum, storage) | `PlatformConfig` — the same values the quotation engine charges | **Admin → Configuration** (versioned, audited). Defaults in `shared/src/config.ts` |
+| Service availability (Available / Enquire / Coming soon / Disabled) for the five services and optional services | `PlatformConfig.serviceAvailability` | Admin → Configuration ("Website service availability") |
+| Free-storage promise | Hidden until `storagePolicyConfirmed` is ticked | Admin → Configuration |
+| Brand, featured destinations, transit planning ranges, parcel content categories, weight presets, origin (India / Kerala) | `shared/src/site.ts` | Code change (reviewed) |
+| Carrier rate data (benchmarks / verified rates), volumetric divisors and rounding | `shared/src/shipping-rates.ts` | Code change (reviewed) — see below |
+| Admin-entered carrier rate cards ("configured estimates") | `PlatformConfig.carriers[].rateCard` | Admin → Configuration |
+| Page copy | `frontend/src/i18n/site-en.ts` | Code change |
+| Contact address, hero photo, analytics | `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_HERO_IMAGE`, `NEXT_PUBLIC_ANALYTICS_ENABLED` (see `frontend/.env.example`) | Build environment |
+
+Launch defaults (proposed, all configurable): Personal Shopper **7 %, minimum ₹299**; forwarding &
+consolidation **₹299 per outbound shipment** (receiving is included: per-item receiving fee ₹0);
+concierge **from ₹999**; gift packaging **from ₹199**; shipping handling fee **max(10 % of the
+carrier cost, ₹350)**. If an environment already has saved configuration, the saved values win —
+update them in Admin → Configuration.
+
+## The estimate engine (`shared/src/shipping-estimates.ts`)
+
+Pure TypeScript, used by the calculator, the Plans & Pricing rate table and the backend (which
+records the estimate the customer saw on each quote request). For each requested service
+(economy / express) it returns one of:
+
+| Estimate type | When | Shown as |
+| --- | --- | --- |
+| `verified_quote` | A `VERIFIED_RATE` dataset covers the destination and the exact chargeable weight, and has not passed `validUntil` | "Verified carrier rate" |
+| `published_tariff_benchmark` | A `PUBLIC_BENCHMARK` dataset covers it and may be used in this stage | "Public tariff benchmark — not a carrier quote"; handling fee and total marked illustrative |
+| `configured_estimate` | An admin rate card covers it | "Configured estimate — not a carrier quote" |
+| `quote_required` | Anything else | No amount; "Request a quote" |
+
+Rules: chargeable weight = max(actual, L×W×H ÷ divisor) rounded up to the carrier's step, using the
+divisor stored **per dataset/carrier**. Rates are looked up for the **exact** chargeable weight row —
+never interpolated. Economy has **no seeded data**, so it always asks for a quote until real rates
+exist. The handling fee is always a separate line from the carrier charge.
+
+### Validating the DHL benchmark for production
+
+`DHL_EXPRESS_2026_BENCHMARK` is **UNVALIDATED**. It is visible (labelled) only in `local`, `test`,
+`dev` and `staging`; in **production** the calculator shows "Request a quote" instead. To publish it:
+
+1. Check each country's zone and the 2 / 5 / 10 kg non-document rows, and the volumetric divisor
+   and rounding, against the official DHL India 2026 rate guide (URL in the dataset).
+2. Set `validation: { status: 'VALIDATED', by: '<name>', on: '<YYYY-MM-DD>' }` (and
+   `volumetric.verified: true` if confirmed), update `lastUpdated`, and merge via a reviewed PR.
+
+To add confirmed contract rates, add a `VERIFIED_RATE` dataset with `validUntil`; it takes
+precedence over benchmarks and expires automatically.
+
+## Quote requests
+
+`POST /public/quote-requests` validates everything server-side (same rules as the browser, plus
+origin PIN, destination postcode — optional for the UAE — dimensions, contents description and
+privacy consent), then stores a **SHIPPING_QUOTE** ticket with the shipment details and the
+estimate shown. The team handles it in **Admin → Support**. No e-mail is sent automatically, and
+the website says so. Spam: hidden honeypot field + AWS WAF rate limits on `/public/*`.
+
+## Accessibility & SEO
+
+Semantic headings and landmarks, labelled fields with inline errors (`aria-invalid` /
+`aria-describedby`), keyboard-operable radio "pills", an Escape-to-close mobile menu, visible focus
+rings, reduced-motion support. Colour pairs checked to WCAG AA (≥ 4.5:1). Each route has its own
+title, description, canonical URL and Open Graph tags; the FAQ has FAQPage structured data; the
+sitemap lists the new routes.

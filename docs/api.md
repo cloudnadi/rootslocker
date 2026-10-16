@@ -22,6 +22,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | GET | `/public/products/{slug}?country=` | Product detail |
 | GET | `/public/categories` | Categories and collections |
 | POST | `/public/webhooks/razorpay` | Razorpay webhook (`payment.captured`, `order.paid`, `payment.failed`). Authenticated by `X-Razorpay-Signature` (HMAC of the raw body), not a token. See [payments](payments.md) |
+| POST | `/public/quote-requests` | Shipping calculator "Request a Confirmed Quote" → validated, stored as a `SHIPPING_QUOTE` ticket (honeypot `website`). See [website](website.md) |
 | POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
 | POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
 | POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |

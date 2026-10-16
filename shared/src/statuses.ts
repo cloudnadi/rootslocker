@@ -126,6 +126,8 @@ export const TICKET_CATEGORIES = [
   'SHIPPING_ISSUE',
   'PAYMENT_ISSUE',
   'REFUND_REQUEST',
+  /** Website shipping-calculator quote requests. */
+  'SHIPPING_QUOTE',
 ] as const;
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 

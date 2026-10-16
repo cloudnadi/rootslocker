@@ -4,22 +4,26 @@ import type { PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
-import { Alert, Button, Card, ErrorState, Input, Loading, PageHeader, Textarea } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, ErrorState, Input, Loading, PageHeader, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 
 type Config = PlatformConfig & { warnings: string[] };
 
 const MONEY_FIELDS: [keyof PlatformConfig, string][] = [
-  ['minimumServiceFeeInr', 'Minimum service fee (₹)'],
-  ['handlingFeeInr', 'Handling fee (₹)'],
-  ['packagingFeeInr', 'Packaging fee (₹)'],
-  ['repackFeeInr', 'Repacking fee (₹)'],
+  ['minimumServiceFeeInr', 'Personal Shopper minimum fee per order (₹)'],
+  ['packagingFeeInr', 'Forwarding & consolidation fee per outbound shipment (₹)'],
+  ['handlingFeeInr', 'Receiving fee per item (₹, 0 = included in consolidation)'],
+  ['repackFeeInr', 'Special repacking fee (₹)'],
+  ['shippingHandlingFeeMinInr', 'Shipping handling fee minimum (₹)'],
+  ['conciergeFeeFromInr', 'Local Sourcing & Concierge from (₹ per request)'],
+  ['giftPackagingFromInr', 'Premium packaging / gift preparation from (₹)'],
   ['storageFeePerDayInr', 'Storage fee per item per day (₹)'],
   ['minimumShipmentValueInr', 'Minimum shipment value (₹)'],
   ['giftLocalDeliveryFeeInr', 'Gift hamper delivery within India (₹)'],
 ];
 const NUMBER_FIELDS: [keyof PlatformConfig, string][] = [
-  ['personalShoppingFeePct', 'Personal shopping fee (%)'],
+  ['personalShoppingFeePct', 'Personal Shopper fee (% of product value)'],
+  ['shippingHandlingFeePct', 'Shipping handling fee (% of carrier cost)'],
   ['freeStorageDays', 'Free storage days'],
   ['storageReminderDaysBefore', 'Storage reminder (days before deadline)'],
   ['quotationValidityDays', 'Quotation validity (days)'],
@@ -31,6 +35,7 @@ const JSON_FIELDS: [keyof PlatformConfig, string][] = [
   ['exchangeRates', 'Exchange rates (INR per 1 unit)'],
   ['carriers', 'Carriers, service levels & rate cards (INR paise)'],
   ['countryRestrictions', 'Country restrictions (country → blocked restriction flags)'],
+  ['serviceAvailability', 'Website service availability (AVAILABLE · ENQUIRE · COMING_SOON · DISABLED)'],
   ['notificationTemplates', 'Notification template overrides'],
   ['business', 'Business & legal details (shown on legal pages; grievance officer is required in India)'],
   ['warehouse', 'India warehouse address'],
@@ -52,6 +57,7 @@ export default function ConfigPage() {
       const body: Record<string, unknown> = { expectedVersion: data!.version };
       for (const [k] of MONEY_FIELDS) body[k] = Math.round(Number(f.get(k)) * 100);
       for (const [k] of NUMBER_FIELDS) body[k] = Number(f.get(k));
+      body.storagePolicyConfirmed = f.get('storagePolicyConfirmed') === 'on';
       body.supportedCountries = String(f.get('supportedCountries')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       body.supportedCurrencies = String(f.get('supportedCurrencies')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       for (const [k, label] of JSON_FIELDS) {
@@ -81,6 +87,9 @@ export default function ConfigPage() {
             <div className="grid gap-4 md:grid-cols-3">
               {NUMBER_FIELDS.map(([k, label]) => <Input key={k} name={k} type="number" step="0.01" label={label} defaultValue={String(data[k])} required />)}
               {MONEY_FIELDS.map(([k, label]) => <Input key={k} name={k} type="number" step="0.01" label={label} defaultValue={String((data[k] as number) / 100)} required />)}
+            </div>
+            <div className="mt-4">
+              <Checkbox name="storagePolicyConfirmed" defaultChecked={data.storagePolicyConfirmed} label="Storage policy confirmed — show the free-storage period on the website and legal pages" />
             </div>
           </Card>
           <Card>

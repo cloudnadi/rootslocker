@@ -1,5 +1,6 @@
 import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
+import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
 
 export interface RateCardZone {
   /** e.g. "ZONE_ASIA" */
@@ -35,11 +36,26 @@ export interface PlatformConfig {
   version: number;
   updatedAt: string;
   updatedBy: string;
+  /** Personal Shopper fee: % of product value, with a minimum per order. */
   personalShoppingFeePct: number;
   minimumServiceFeeInr: number;
+  /** Per item received into a locker. 0 = included in the forwarding & consolidation fee. */
   handlingFeeInr: number;
+  /** Parcel forwarding & consolidation fee, charged once per OUTBOUND shipment. */
   packagingFeeInr: number;
+  /** Special repacking (charged only when requested). */
   repackFeeInr: number;
+  /** Local Sourcing & Concierge: starting price per request (complex requests are quoted). */
+  conciergeFeeFromInr: number;
+  /** Premium packaging / gift preparation: starting price. */
+  giftPackagingFromInr: number;
+  /** ROOTSLOCKER handling fee on international shipping: max(carrier cost × pct, minimum). */
+  shippingHandlingFeePct: number;
+  shippingHandlingFeeMinInr: number;
+  /** Website availability of each service and optional service. */
+  serviceAvailability: Record<ServiceKey | OptionalServiceKey, ServiceAvailability>;
+  /** Until true, the website does not advertise a free-storage period. */
+  storagePolicyConfirmed: boolean;
   freeStorageDays: number;
   storageFeePerDayInr: number;
   storageReminderDaysBefore: number;
@@ -94,11 +110,29 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   version: 0,
   updatedAt: '1970-01-01T00:00:00.000Z',
   updatedBy: 'system',
-  personalShoppingFeePct: 10,
-  minimumServiceFeeInr: 50000,
-  handlingFeeInr: 20000,
-  packagingFeeInr: 30000,
+  // Proposed launch prices — change in Admin → Configuration; every page and quotation follows.
+  personalShoppingFeePct: 7,
+  minimumServiceFeeInr: 29900,
+  handlingFeeInr: 0,
+  packagingFeeInr: 29900,
   repackFeeInr: 25000,
+  conciergeFeeFromInr: 99900,
+  giftPackagingFromInr: 19900,
+  shippingHandlingFeePct: 10,
+  shippingHandlingFeeMinInr: 35000,
+  serviceAvailability: {
+    PERSONAL_SHOPPING: 'AVAILABLE',
+    PARCEL_FORWARDING: 'AVAILABLE',
+    CONSOLIDATION: 'AVAILABLE',
+    CONCIERGE: 'ENQUIRE',
+    GIFTING: 'ENQUIRE',
+    GIFT_PACKAGING: 'ENQUIRE',
+    EXTRA_STORAGE: 'ENQUIRE',
+    SPECIAL_REPACKING: 'ENQUIRE',
+    INSURANCE: 'ENQUIRE',
+    URGENT_SOURCING: 'ENQUIRE',
+  },
+  storagePolicyConfirmed: false,
   freeStorageDays: 45,
   storageFeePerDayInr: 2000,
   storageReminderDaysBefore: 7,
@@ -121,7 +155,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   countryRestrictions: {},
   notificationTemplates: {},
   business: {
-    legalName: 'ROOTSLOCKER',
+    legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED',
     registeredAddress: 'ADDRESS TO BE CONFIGURED',
     supportEmail: 'support@rootslocker.com',
     grievanceOfficerName: 'Grievance Officer',

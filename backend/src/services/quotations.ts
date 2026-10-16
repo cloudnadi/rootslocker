@@ -34,6 +34,7 @@ export const pricingInputSchema = z.object({
   storageFeeInr: amount.optional(),
   internationalShippingInr: amount.optional(),
   internationalShippingEstimated: z.boolean().optional(),
+  applyShippingHandlingFee: z.boolean().optional(),
   taxes: z.array(z.object({ label: text(60), ratePct: z.number().min(0).max(100).optional(), amountInr: amount.optional() })).max(5).optional(),
   otherCharges: z.array(z.object({ label: text(80), amountInr: amount })).max(10).optional(),
   discountInr: amount.optional(),

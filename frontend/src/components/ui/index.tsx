@@ -8,14 +8,14 @@ const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean)
 
 type Variant = 'primary' | 'gold' | 'secondary' | 'ghost' | 'danger';
 const variants: Record<Variant, string> = {
-  primary: 'bg-charcoal-900 text-ivory-50 hover:bg-charcoal-700',
-  gold: 'bg-gold-400 text-charcoal-950 hover:bg-gold-300',
-  secondary: 'border border-charcoal-900/20 bg-white text-charcoal-900 hover:border-charcoal-900/50',
+  primary: 'bg-forest-800 text-ivory-50 hover:bg-forest-700',
+  gold: 'bg-brass-400 text-forest-950 hover:bg-brass-300',
+  secondary: 'border border-forest-800/25 bg-white text-forest-900 hover:border-forest-800/60',
   ghost: 'text-charcoal-900 hover:bg-charcoal-900/5',
   danger: 'bg-earth-clay text-white hover:brightness-110',
 };
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass-600 disabled:cursor-not-allowed disabled:opacity-50';
 
 export function Button({ variant = 'primary', className, loading, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean }) {
   return (
@@ -153,7 +153,7 @@ function FieldShell({ id, label, error, hint, optional, children }: FieldProps &
 }
 
 const inputCls =
-  'w-full rounded-xl border border-charcoal-900/20 bg-white px-3.5 py-2.5 text-sm text-charcoal-900 placeholder:text-charcoal-500 focus:border-gold-600 focus:outline-none focus:ring-2 focus:ring-gold-300 aria-[invalid=true]:border-earth-clay';
+  'w-full rounded-xl border border-charcoal-900/20 bg-white px-3.5 py-2.5 text-sm text-charcoal-900 placeholder:text-charcoal-500 focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-200 aria-[invalid=true]:border-earth-clay';
 
 function describedBy(id: string, error?: string, hint?: string) {
   return error ? `${id}-error` : hint ? `${id}-hint` : undefined;
@@ -192,7 +192,7 @@ export function Checkbox({ label, ...rest }: { label: ReactNode } & InputHTMLAtt
   const id = useId();
   return (
     <div className="flex items-start gap-3">
-      <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-charcoal-900/30 accent-charcoal-900" {...rest} />
+      <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-charcoal-900/30 accent-forest-800" {...rest} />
       <label htmlFor={id} className="text-sm text-charcoal-800">
         {label}
       </label>

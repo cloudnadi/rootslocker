@@ -1,22 +1,81 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('public website', () => {
-  test('homepage presents the proposition, services and CTAs', async ({ page }) => {
+  test('homepage explains the service and links to the quote and pricing pages', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Your Personal Shopper & Shipping Partner in India' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Start Shopping' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Create My Locker' })).toBeVisible();
-    for (const s of ['Personal Shopper', 'India Locker', 'Consolidated Shipping', 'Curated Collections']) {
+    await expect(page).toHaveTitle('RootsLocker | Your Personal Shopper & Shipping Partner in India');
+    await expect(page.getByRole('heading', { level: 1, name: "Shop from India. We'll deliver it to you, anywhere in the world." })).toBeVisible();
+    const main = page.getByRole('main');
+    await expect(main.getByRole('link', { name: 'Get a Shipping Quote' })).toHaveAttribute('href', '/shipping-calculator/');
+    await expect(main.getByRole('link', { name: 'Explore Plans & Pricing' })).toHaveAttribute('href', '/plans-pricing/');
+    await expect(page.getByRole('heading', { name: 'Getting products from India should be easier.' })).toBeVisible();
+    for (const s of ['Personal Shopping', 'Parcel Forwarding', 'Parcel Consolidation', 'Local Sourcing & Concierge', 'Festival Hampers & Gifting']) {
       await expect(page.getByRole('heading', { level: 3, name: s, exact: true })).toBeVisible();
     }
-    await page.getByLabel('Ship to').selectOption('GB');
-    await expect(page.getByRole('img', { name: /United Kingdom/ })).toBeVisible();
+    // Planned / enquiry-only services are never presented as available.
+    const gifting = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Festival Hampers & Gifting' }) });
+    await expect(gifting.getByText('Enquire', { exact: true }).first()).toBeVisible();
+    for (const c of ['Japan', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates']) {
+      await expect(page.locator('#destinations').getByText(c, { exact: true })).toBeVisible();
+    }
+    await expect(page.locator('#faq details')).toHaveCount(10);
+    await page.getByText('Are customs duties and destination taxes included?').click();
+    await expect(page.getByText(/unless a written quote explicitly says so/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ready to bring something home from India?' })).toBeVisible();
   });
 
-  test('pricing is loaded from configuration', async ({ page }) => {
+  test('plans & pricing shows configured fees, the illustrative example and labelled rates', async ({ page }) => {
+    await page.goto('/plans-pricing/');
+    await expect(page).toHaveTitle('Plans & Pricing | RootsLocker');
+    await expect(page.getByRole('heading', { level: 1, name: 'Simple services. Transparent pricing.' })).toBeVisible();
+    await expect(page.locator('#forwarding')).toContainText('₹299');
+    await expect(page.locator('#forwarding')).toContainText('Storage allowance: to be confirmed');
+    await expect(page.locator('#personal-shopper')).toContainText('7%');
+    await expect(page.locator('#personal-shopper')).toContainText('minimum ₹299 per order');
+    await expect(page.getByTestId('shopper-example')).toContainText('₹5,000');
+    await expect(page.getByTestId('shopper-example')).toContainText('₹350');
+    await expect(page.getByTestId('shopper-example')).toContainText('₹5,350');
+    await expect(page.locator('#concierge')).toContainText('₹999');
+    const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
+    await expect(japan).toContainText('₹9,975');
+    await expect(japan).toContainText('Public tariff benchmark — not a carrier quote');
+    await expect(japan.getByRole('link', { name: 'Request a quote' })).toBeVisible(); // economy: never priced
+    await page.locator('#rates').getByText('10 kg', { exact: true }).click();
+    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹14,654');
+    await expect(page.getByText(/Planning estimates only/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Refund Policy' }).first()).toBeVisible();
+  });
+
+  test('old pricing URLs redirect to the new pages', async ({ page }) => {
     await page.goto('/pricing/');
-    await expect(page.getByText('Personal shopping fee')).toBeVisible();
-    await expect(page.getByText(/% of product value/)).toBeVisible();
+    await expect(page).toHaveURL(/\/plans-pricing\/$/);
+    await page.goto('/international-shipping/');
+    await expect(page).toHaveURL(/\/shipping-calculator\/$/);
+  });
+
+  test('header and footer navigation work', async ({ page, isMobile }) => {
+    await page.goto('/');
+    const openMenu = async () => {
+      if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
+    };
+    await openMenu();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Plans & Pricing' }).click();
+    await expect(page).toHaveURL(/\/plans-pricing\/$/);
+    await openMenu();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Shipping Calculator' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Estimate your shipping cost from India.' })).toBeVisible();
+    await openMenu();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'How It Works' }).click();
+    await expect(page).toHaveURL(/\/#how-it-works$/);
+    await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport();
+    const footer = page.getByRole('contentinfo');
+    for (const name of ['Shipping Policy', 'Privacy Policy', 'Terms & Conditions', 'Restricted Products', 'Customs & Duties']) {
+      await expect(footer.getByRole('link', { name })).toBeVisible();
+    }
+    await expect(footer).toContainText('From Indian Roots to Your Doorstep.');
+    await expect(footer).toContainText('ROOTSLOCKER GLOBAL PRIVATE LIMITED');
+    await footer.getByRole('link', { name: 'Shipping Policy' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Shipping Policy' })).toBeVisible();
   });
 
   test('legal pages show the built-in drafts with live configuration', async ({ page }) => {
@@ -24,14 +83,10 @@ test.describe('public website', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Terms & Conditions' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '24. Grievance officer and contact' })).toBeVisible();
     await expect(page.getByText('Sample Grievance Officer').first()).toBeVisible();
+    // No free-storage promise until the storage policy is confirmed in configuration.
     await page.goto('/legal/locker-terms/');
-    await expect(page.getByText(/stored free for/)).toBeVisible();
-  });
-
-  test('pricing explains how shipping is calculated', async ({ page }) => {
-    await page.goto('/pricing/');
-    await expect(page.getByRole('heading', { name: 'How international shipping is calculated' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Refund Policy' }).first()).toBeVisible();
+    await expect(page.getByText(/storage allowance and any storage fees are confirmed with you/)).toBeVisible();
+    await expect(page.getByText(/stored free for/)).toHaveCount(0);
   });
 
   test('shop lists products and shows restriction warnings', async ({ page }) => {
@@ -54,28 +109,18 @@ test.describe('public website', () => {
   test('robots and sitemap exist', async ({ request }) => {
     expect((await request.get('/robots.txt')).ok()).toBe(true);
     const sitemap = await request.get('/sitemap.xml');
-    expect(await sitemap.text()).toContain('/personal-shopper/');
+    const xml = await sitemap.text();
+    for (const p of ['/plans-pricing/', '/shipping-calculator/', '/personal-shopper/']) expect(xml).toContain(p);
+    expect(xml).not.toContain('/pricing/</loc>');
   });
 });
 
 test.describe('worldwide: no market is assumed', () => {
-  test.describe('visitor in the UK', () => {
-    test.use({ locale: 'en-GB' });
-    test('destination is detected from the browser locale', async ({ page }) => {
-      await page.goto('/');
-      await expect(page.getByLabel('Ship to')).toHaveValue('GB');
-      await expect(page.getByRole('img', { name: /United Kingdom/ })).toBeVisible();
-    });
-  });
-
-  test.describe('visitor with a region-less locale', () => {
-    test.use({ locale: 'en' });
-    test('no country is pre-selected anywhere', async ({ page }) => {
-      await page.goto('/');
-      await expect(page.getByLabel('Ship to')).toHaveValue('');
-      await expect(page.getByRole('img', { name: /Your country/ })).toBeVisible();
-      await page.goto('/register/');
-      await expect(page.getByLabel('Country you live in')).toHaveValue('');
-    });
+  test.use({ locale: 'en' });
+  test('no destination is pre-selected', async ({ page }) => {
+    await page.goto('/shipping-calculator/');
+    await expect(page.getByLabel('Destination country')).toHaveValue('');
+    await page.goto('/register/');
+    await expect(page.getByLabel('Country you live in')).toHaveValue('');
   });
 });

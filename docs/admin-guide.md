@@ -96,6 +96,12 @@ Invite team members, choose their roles, disable accounts and email new temporar
   and is limited to about 50 emails a day.
 
 ### Configuration
+Website fees and service availability shown on Plans & Pricing and the shipping calculator come from
+here too (see [website](website.md)): Personal Shopper % and minimum, forwarding & consolidation fee per
+outbound shipment, concierge and gift-packaging "from" prices, the shipping handling fee (% and minimum),
+service availability flags and whether the storage policy is confirmed. Website quote requests arrive in
+**Support** as "Shipping quote request" tickets.
+
 Supported destination countries (worldwide by default — remove any you cannot yet serve), fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
 country restriction rules, notification templates, business & legal details (legal name,
 registered address, grievance officer, jurisdiction — shown on the legal pages) and the warehouse address. Changes are

@@ -129,6 +129,11 @@ export function SignInForm({ realm }: { realm: Realm }) {
           </form>
         )}
       </div>
+      {realm === 'admin' && step === 'credentials' && (
+        <div className="mt-6 text-sm">
+          <Link href="/admin/forgot-password/" className="font-semibold text-gold-700 underline">{t('auth.forgot')}</Link>
+        </div>
+      )}
       {realm === 'customer' && step === 'credentials' && (
         <div className="mt-6 flex flex-wrap justify-between gap-2 text-sm">
           <Link href="/forgot-password/" className="font-semibold text-gold-700 underline">{t('auth.forgot')}</Link>

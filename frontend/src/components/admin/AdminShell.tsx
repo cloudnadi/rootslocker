@@ -98,7 +98,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   return (
     <AuthProvider realm="admin">
-      {pathname.startsWith('/admin/login') ? <main id="main" className="flex min-h-screen items-start justify-center bg-charcoal-950 px-4 pt-20"><div className="w-full max-w-md">{children}</div></main> : <Guarded>{children}</Guarded>}
+      {pathname.startsWith('/admin/login') || pathname.startsWith('/admin/forgot-password') ? <main id="main" className="flex min-h-screen items-start justify-center bg-charcoal-950 px-4 pt-20"><div className="w-full max-w-md">{children}</div></main> : <Guarded>{children}</Guarded>}
     </AuthProvider>
   );
 }

@@ -33,3 +33,16 @@ test('signing in on the staff login page reaches the admin area instead of bounc
   await expect(page).toHaveURL(/\/admin\/$/);
   await expect(page.getByText('Administrator role required')).toBeVisible();
 });
+
+test('staff can reach the password reset from the staff login page', async ({ page }) => {
+  await page.goto('/admin/login/');
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await expect(page).toHaveURL(/\/admin\/forgot-password\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
+  await page.getByLabel('Email').fill('ops@rootslocker.local');
+  await page.getByRole('button', { name: 'Send reset code' }).click();
+  await expect(page.getByText(/we have emailed it a reset code/)).toBeVisible();
+  await expect(page.getByLabel('Verification code')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to sign in' }).click();
+  await expect(page).toHaveURL(/\/admin\/login\/$/);
+});

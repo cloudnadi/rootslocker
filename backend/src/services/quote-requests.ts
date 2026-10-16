@@ -14,6 +14,7 @@ import { badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
 import { parse, requiredText, text } from '../lib/validation';
 import type { Deps } from './context';
+import { sendEnquiryEmails } from './enquiry-emails';
 import { newMessage } from './support';
 
 /**
@@ -104,5 +105,6 @@ export async function createQuoteRequest(deps: Deps, input: unknown) {
   };
   await deps.repos.tickets.create(ticket);
   await deps.repos.tickets.messages.add(ticket.id, newMessage(ticket.id, 'CUSTOMER', message, false, now, undefined, data.name));
-  return { reference: ticket.ticketNumber };
+  const { acknowledgementSent } = await sendEnquiryEmails(deps, { kind: 'QUOTE', reference: ticket.ticketNumber, ticketId: ticket.id, name: data.name, email: data.email, details: message });
+  return { reference: ticket.ticketNumber, acknowledgementSent };
 }

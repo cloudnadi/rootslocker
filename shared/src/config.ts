@@ -54,6 +54,10 @@ export interface PlatformConfig {
   shippingHandlingFeeMinInr: number;
   /** Website availability of each service and optional service. */
   serviceAvailability: Record<ServiceKey | OptionalServiceKey, ServiceAvailability>;
+  /** Team addresses alerted about every new website quote request and contact message. */
+  enquiryAlertEmails: string[];
+  /** E-mail an acknowledgement to people who send a quote request or contact message. */
+  enquiryAcknowledgements: boolean;
   /** Until true, the website does not advertise a free-storage period. */
   storagePolicyConfirmed: boolean;
   freeStorageDays: number;
@@ -133,6 +137,8 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     URGENT_SOURCING: 'ENQUIRE',
   },
   storagePolicyConfirmed: false,
+  enquiryAlertEmails: [],
+  enquiryAcknowledgements: true,
   freeStorageDays: 45,
   storageFeePerDayInr: 2000,
   storageReminderDaysBefore: 7,

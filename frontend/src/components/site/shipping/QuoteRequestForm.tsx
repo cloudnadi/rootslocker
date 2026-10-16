@@ -9,7 +9,7 @@ import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
 import { contactHref } from '@/lib/site';
 
-type Status = { kind: 'idle' } | { kind: 'sent'; ref: string; email: string } | { kind: 'failed' };
+type Status = { kind: 'idle' } | { kind: 'sent'; ref: string; email: string; acknowledged: boolean } | { kind: 'failed' };
 
 /**
  * "Request a Confirmed Quote". Sends the calculator's shipment details plus contact details to
@@ -56,7 +56,7 @@ export function QuoteRequestForm({ shipment, onEditShipment }: { shipment: Parti
 
     setBusy(true);
     try {
-      const res = await api<{ reference: string }>('/public/quote-requests', {
+      const res = await api<{ reference: string; acknowledgementSent?: boolean }>('/public/quote-requests', {
         realm: 'public',
         body: {
           ...shipment,
@@ -69,7 +69,7 @@ export function QuoteRequestForm({ shipment, onEditShipment }: { shipment: Parti
           website: String(f.get('website') ?? ''),
         },
       });
-      setStatus({ kind: 'sent', ref: res.reference, email });
+      setStatus({ kind: 'sent', ref: res.reference, email, acknowledged: !!res.acknowledgementSent });
       track('quote_request_submitted', { destination: shipment.destinationCountry ?? '', service: shipment.service ?? '' });
       form.reset();
       setConsent(false);
@@ -89,7 +89,7 @@ export function QuoteRequestForm({ shipment, onEditShipment }: { shipment: Parti
     return (
       <div className="space-y-4">
         <Alert tone="success">{t('site.quote.success', { ref: status.ref, email: status.email })}</Alert>
-        <p className="text-sm text-muted">{t('site.quote.successNoEmail')}</p>
+        <p className="text-sm text-muted">{status.acknowledged ? t('site.quote.successEmailed') : t('site.quote.successNoEmail')}</p>
         <Button variant="secondary" onClick={() => setStatus({ kind: 'idle' })}>{t('site.quote.another')}</Button>
       </div>
     );

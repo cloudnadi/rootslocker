@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 
 export function ContactForm() {
   const [sent, setSent] = useState<string>();
+  const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -16,11 +17,12 @@ export function ContactForm() {
     setBusy(true);
     setError(undefined);
     try {
-      const res = await api<{ ticketNumber: string }>('/public/contact', {
+      const res = await api<{ ticketNumber: string; acknowledgementSent?: boolean }>('/public/contact', {
         realm: 'public',
         body: { name: f.get('name'), email: f.get('email'), subject: f.get('subject'), message: f.get('message'), website: f.get('website') || undefined },
       });
       setSent(res.ticketNumber);
+      setAcknowledged(!!res.acknowledgementSent);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('common.errorGeneric'));
     } finally {
@@ -28,7 +30,7 @@ export function ContactForm() {
     }
   }
 
-  if (sent) return <Alert tone="success">{t('contact.sent', { ref: sent })}</Alert>;
+  if (sent) return <Alert tone="success">{t('contact.sent', { ref: sent })}{acknowledged && <> {t('contact.acknowledged')}</>}</Alert>;
   return (
     <Card>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate={false}>

@@ -58,6 +58,8 @@ export default function ConfigPage() {
       for (const [k] of MONEY_FIELDS) body[k] = Math.round(Number(f.get(k)) * 100);
       for (const [k] of NUMBER_FIELDS) body[k] = Number(f.get(k));
       body.storagePolicyConfirmed = f.get('storagePolicyConfirmed') === 'on';
+      body.enquiryAcknowledgements = f.get('enquiryAcknowledgements') === 'on';
+      body.enquiryAlertEmails = String(f.get('enquiryAlertEmails')).split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
       body.supportedCountries = String(f.get('supportedCountries')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       body.supportedCurrencies = String(f.get('supportedCurrencies')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       for (const [k, label] of JSON_FIELDS) {
@@ -90,6 +92,22 @@ export default function ConfigPage() {
             </div>
             <div className="mt-4">
               <Checkbox name="storagePolicyConfirmed" defaultChecked={data.storagePolicyConfirmed} label="Storage policy confirmed — show the free-storage period on the website and legal pages" />
+            </div>
+          </Card>
+          <Card>
+            <h2 className="mb-4 font-bold">Website enquiry e-mails</h2>
+            <div className="space-y-4">
+              <Input
+                name="enquiryAlertEmails"
+                label="Team alert recipients"
+                hint="Comma-separated. Each new shipping quote request and contact message is e-mailed here (reply goes to the customer)."
+                defaultValue={data.enquiryAlertEmails.join(', ')}
+              />
+              <Checkbox
+                name="enquiryAcknowledgements"
+                defaultChecked={data.enquiryAcknowledgements}
+                label="E-mail an acknowledgement with the reference number to the person who sent the enquiry"
+              />
             </div>
           </Card>
           <Card>

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TICKET_CATEGORIES, TICKET_STATUSES, TICKET_TRANSITIONS, assertTransition, type SupportMessage, type SupportTicket } from '@rootslocker/shared';
 import { newId, humanRef } from '../lib/ids';
 import { parse, requiredText, text } from '../lib/validation';
+import { sendEnquiryEmails } from './enquiry-emails';
 import { audit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
@@ -67,7 +68,15 @@ export async function createContactTicket(deps: Deps, input: unknown) {
   };
   await deps.repos.tickets.create(ticket);
   await deps.repos.tickets.messages.add(ticket.id, newMessage(ticket.id, 'CUSTOMER', data.message, false, now, undefined, data.name));
-  return { ticketNumber: ticket.ticketNumber };
+  const { acknowledgementSent } = await sendEnquiryEmails(deps, {
+    kind: 'CONTACT',
+    reference: ticket.ticketNumber,
+    ticketId: ticket.id,
+    name: data.name,
+    email: data.email,
+    details: `Subject: ${data.subject}\n\n${data.message}`,
+  });
+  return { ticketNumber: ticket.ticketNumber, acknowledgementSent };
 }
 
 export async function listCustomerTickets(deps: Deps, userId: string) {

@@ -100,7 +100,8 @@ Website fees and service availability shown on Plans & Pricing and the shipping 
 here too (see [website](website.md)): Personal Shopper % and minimum, forwarding & consolidation fee per
 outbound shipment, concierge and gift-packaging "from" prices, the shipping handling fee (% and minimum),
 service availability flags and whether the storage policy is confirmed. Website quote requests arrive in
-**Support** as "Shipping quote request" tickets.
+**Support** as "Shipping quote request" tickets; set **Website enquiry e-mails → Team alert recipients** so
+the team is e-mailed about each new quote request and contact message (reply goes straight to the customer).
 
 Supported destination countries (worldwide by default — remove any you cannot yet serve), fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
 country restriction rules, notification templates, business & legal details (legal name,

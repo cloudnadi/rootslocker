@@ -315,6 +315,7 @@ const siteEn = {
     missingPostcode: 'Destination postcode',
     success: 'Thank you — your request {{ref}} has been received. Our team will review it and reply to {{email}}. We have not charged you anything.',
     successNoEmail: 'Please note: we reply personally; there is no automatic confirmation email.',
+    successEmailed: 'We have also emailed a confirmation with your reference — check your spam folder if you cannot see it.',
     failure: 'We could not send your request just now. Please try again in a moment, or contact us directly.',
     contactFallback: 'Contact us',
     another: 'Request another quote',

@@ -5,6 +5,8 @@ export interface EmailMessage {
   to: string;
   subject: string;
   text: string;
+  /** Where replies go (e.g. the customer, on a team alert). */
+  replyTo?: string;
 }
 
 export interface EmailSender {
@@ -23,6 +25,7 @@ export class SesEmailSender implements EmailSender {
       new SendEmailCommand({
         FromEmailAddress: this.from,
         Destination: { ToAddresses: [msg.to] },
+        ...(msg.replyTo ? { ReplyToAddresses: [msg.replyTo] } : {}),
         ConfigurationSetName: this.configurationSet,
         Content: { Simple: { Subject: { Data: msg.subject }, Body: { Text: { Data: msg.text } } } },
       }),

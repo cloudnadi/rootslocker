@@ -317,6 +317,7 @@ const en = {
     message: 'Message',
     send: 'Send message',
     sent: 'Thank you. Your reference is {{ref}}. We will reply by email.',
+    acknowledged: 'We have also emailed a confirmation to you — check your spam folder if you cannot see it.',
   },
   shop: {
     title: 'ROOTSLOCKER Shop',
@@ -850,6 +851,7 @@ const en = {
       WAREHOUSE_ADDRESS_NOT_CONFIGURED: 'The India warehouse address is still a placeholder. Configure it before launch.',
       BUSINESS_DETAILS_NOT_CONFIGURED: 'Registered address or jurisdiction is still a placeholder. The legal pages show these — configure them before launch.',
       PAYMENT_PROVIDER_NOT_CONFIGURED: 'Razorpay is selected but its keys are still placeholders, so customers are shown manual payment instructions. Add the keys to the payment-providers secret in AWS Secrets Manager.',
+      NO_ENQUIRY_ALERT_RECIPIENTS: 'No team alert recipients set — new website quote requests and contact messages only appear in Support. Add an address under "Website enquiry e-mails".',
       NO_CARRIER_RATE_CARDS: 'No carrier rate cards configured — customers will see "quote on request".',
       NO_EXCHANGE_RATES: 'No exchange rates configured — quotations can only be issued in INR.',
     },

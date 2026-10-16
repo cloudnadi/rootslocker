@@ -91,7 +91,8 @@ No AWS keys are stored in GitHub (OIDC).
 - [ ] **Country restrictions** and product restriction flags reviewed by someone qualified in customs/import rules.
 - [ ] **Business & legal details** (legal name, registered address, grievance officer, jurisdiction) set in Admin → Configuration — they appear on the legal pages.
 - [ ] **Legal pages** (Terms, Privacy, Shipping, Refund, Cancellation, Restricted Products, Customs & Duties, Personal Shopping Terms, Locker Terms, Data Processing) reviewed by a lawyer. The site shows built-in drafts written for ROOTSLOCKER until an admin saves a reviewed version under Content.
-- [ ] **SES production access** requested (new accounts are sandboxed) and DKIM verified.
+- [ ] **SES production access** requested (new accounts are sandboxed) and DKIM verified; then `cognito_email_via_ses = true`.
+- [ ] **Team alert recipients** for website enquiries set in Admin → Configuration → Website enquiry e-mails.
 - [ ] **Payments**: Razorpay keys and webhook configured and `payment_provider = "RAZORPAY"` (see `docs/payments.md`), or MANUAL instructions agreed with finance.
 - [ ] Admin users created with least-privilege roles; MFA enrolled.
 - [ ] Alarm e-mail subscriptions confirmed.

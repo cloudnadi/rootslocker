@@ -112,7 +112,8 @@ test('quote request: requires full shipment details and consent, then stores the
   const success = page.getByRole('status').filter({ hasText: /your request Q-\w+ has been received/ });
   await expect(success).toBeVisible();
   await expect(success).toContainText('quote@example.com');
-  await expect(page.getByText('there is no automatic confirmation email')).toBeVisible();
+  // The local outbox accepts the acknowledgement, so the site says it was e-mailed.
+  await expect(page.getByText(/We have also emailed a confirmation with your reference/)).toBeVisible();
 });
 
 test('quote request failures are reported honestly', async ({ page }) => {

@@ -62,8 +62,18 @@ precedence over benchmarks and expires automatically.
 `POST /public/quote-requests` validates everything server-side (same rules as the browser, plus
 origin PIN, destination postcode — optional for the UAE — dimensions, contents description and
 privacy consent), then stores a **SHIPPING_QUOTE** ticket with the shipment details and the
-estimate shown. The team handles it in **Admin → Support**. No e-mail is sent automatically, and
-the website says so. Spam: hidden honeypot field + AWS WAF rate limits on `/public/*`.
+estimate shown. The team handles it in **Admin → Support**. Spam: hidden honeypot field + AWS WAF
+rate limits on `/public/*`.
+
+### Enquiry e-mails (quote requests and contact messages)
+
+- **Team alert** to every address in Admin → Configuration → *Website enquiry e-mails*
+  (`enquiryAlertEmails`), with the full details, a link to the ticket and **Reply-To set to the
+  customer**. Until an address is set, Configuration shows a warning.
+- **Acknowledgement** to the customer with their reference (`enquiryAcknowledgements`, on by default).
+- Both are **best-effort**: if SES refuses a message (e.g. still in sandbox mode), it is logged and the
+  request still succeeds. The API returns `acknowledgementSent`, and the website only says "we have
+  emailed a confirmation" when the acknowledgement was actually accepted by SES.
 
 ## Accessibility & SEO
 

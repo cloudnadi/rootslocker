@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CarrierConfig } from '../config';
+import { estimateInternationalShipping } from '../pricing';
 import { DHL_EXPRESS_2026_BENCHMARK, isDatasetUsable, type RateDataset } from '../shipping-rates';
 import {
   chargeableWeightKg,
@@ -7,6 +8,7 @@ import {
   shippingHandlingFee,
   validateShipmentInput,
   volumetricWeightKg,
+  zoneRateInr,
   type EstimateContext,
   type ShipmentEstimateInput,
 } from '../shipping-estimates';
@@ -129,5 +131,43 @@ describe('input validation', () => {
     expect(validateShipmentInput(parcel({ destinationCountry: 'AE' }), { requirePostcode: true })).toEqual([]);
     expect(validateShipmentInput(parcel({ originPin: '012345' }))).toEqual([{ field: 'originPin', code: 'invalidPin' }]);
     expect(validateShipmentInput(parcel({ destinationCountry: 'IN' }))[0]!.field).toBe('destinationCountry');
+  });
+});
+
+describe('weight-step rate cards', () => {
+  const steps = [
+    { upToKg: 0.5, amountInr: 300000 },
+    { upToKg: 1, amountInr: 380000 },
+    { upToKg: 1.5, amountInr: 460000 },
+    { upToKg: 2, amountInr: 540000 },
+    { upToKg: 5, amountInr: 900000 },
+  ];
+  const zone = { zone: 'Japan', countries: ['JP'], steps, estimatedDays: { min: 3, max: 5 } };
+  const fedex: CarrierConfig = { code: 'FEDEX', name: 'FedEx', enabled: true, serviceLevels: [{ code: 'IP', name: 'International Priority' }], volumetricDivisor: 5000, rateCard: [zone] };
+
+  it('uses the step at or above the chargeable weight, and nothing above the last step', () => {
+    expect(zoneRateInr(zone, 0.5)).toBe(300000);
+    expect(zoneRateInr(zone, 1.5)).toBe(460000);
+    expect(zoneRateInr(zone, 3)).toBe(900000); // between rows → the next step up, as tariff bands work
+    expect(zoneRateInr(zone, 5.5)).toBeUndefined();
+    expect(zoneRateInr({ zone: 'L', countries: ['JP'], baseInr: 100000, perKgInr: 40000, estimatedDays: { min: 1, max: 2 } }, 2.5)).toBe(200000);
+  });
+
+  it('prices the calculator from steps and asks for a quote beyond the table', () => {
+    const ctx = { ...prod, carriers: [fedex] };
+    expect(estimateShipment(parcel({ actualWeightKg: 1.2, dimensionsCm: undefined }), ctx).services[0]).toMatchObject({ estimateType: 'configured_estimate', chargeableWeightKg: 1.5, carrierAmountInr: 460000, handlingFeeInr: 46000 });
+    expect(estimateShipment(parcel({ actualWeightKg: 7, dimensionsCm: undefined }), ctx).services[0]).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED', chargeableWeightKg: 7 });
+  });
+
+  it('honours a carrier-specific weight step', () => {
+    const ctx = { ...prod, carriers: [{ ...fedex, weightStepKg: 1 }] };
+    expect(estimateShipment(parcel({ actualWeightKg: 1.2, dimensionsCm: undefined }), ctx).services[0]).toMatchObject({ chargeableWeightKg: 2, carrierAmountInr: 540000 });
+  });
+
+  it('the account shipment estimate uses the same steps and skips uncovered weights', () => {
+    expect(estimateInternationalShipping({ weightGrams: 1200, country: 'JP' }, [fedex])).toEqual([
+      expect.objectContaining({ carrierCode: 'FEDEX', chargeableWeightGrams: 1500, amountInr: 460000 }),
+    ]);
+    expect(estimateInternationalShipping({ weightGrams: 6000, country: 'JP' }, [fedex])).toEqual([]);
   });
 });

@@ -42,6 +42,9 @@ const JSON_FIELDS: [keyof PlatformConfig, string][] = [
   ['giftLocalDeliveryDays', 'Gift delivery within India: typical days { min, max }'],
 ];
 
+const CARRIER_HINT =
+  'Each zone uses EITHER weight steps — "steps": [{ "upToKg": 0.5, "amountInr": 300000 }, { "upToKg": 1, "amountInr": 380000 }, …] (price for weights up to that step; nothing is priced above the last step) — OR "baseInr" + "perKgInr". Amounts in paise (₹1 = 100). Optional per carrier: "weightStepKg" (default 0.5). INDIA_POST = economy; DHL, FEDEX, UPS = express.';
+
 export default function ConfigPage() {
   const { can } = useAdmin();
   const { data, error, loading, reload } = useAdminApi<Config>('/admin/config');
@@ -119,7 +122,14 @@ export default function ConfigPage() {
           </Card>
           {JSON_FIELDS.map(([k, label]) => (
             <Card key={k}>
-              <Textarea name={k} label={label} defaultValue={JSON.stringify(data[k], null, 2)} rows={k === 'carriers' ? 16 : 6} className="font-mono" />
+              <Textarea
+                name={k}
+                label={label}
+                hint={k === 'carriers' ? CARRIER_HINT : undefined}
+                defaultValue={JSON.stringify(data[k], null, 2)}
+                rows={k === 'carriers' ? 16 : 6}
+                className="font-mono"
+              />
             </Card>
           ))}
           {editable && <Button type="submit">{t('common.save')}</Button>}

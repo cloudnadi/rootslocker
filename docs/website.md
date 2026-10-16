@@ -57,6 +57,29 @@ exist. The handling fee is always a separate line from the carrier charge.
 To add confirmed contract rates, add a `VERIFIED_RATE` dataset with `validUntil`; it takes
 precedence over benchmarks and expires automatically.
 
+## Admin rate cards (Admin → Configuration → Carriers)
+
+Each carrier (`INDIA_POST` = economy; `DHL`, `FEDEX`, `UPS` = express) has zones of countries. A zone is
+priced in one of two ways — amounts in **paise** (₹1 = 100):
+
+```json
+{ "zone": "Japan", "countries": ["JP"], "estimatedDays": { "min": 3, "max": 5 },
+  "steps": [ { "upToKg": 0.5, "amountInr": 300000 }, { "upToKg": 1, "amountInr": 380000 },
+             { "upToKg": 1.5, "amountInr": 460000 }, { "upToKg": 2, "amountInr": 540000 } ] }
+```
+
+- **Weight steps** (recommended — copy the carrier's tariff table): the price is the first step whose
+  `upToKg` is at or above the chargeable weight. Enter every row of the carrier's table for exact
+  prices; with fewer rows, weights in between are priced at the next step up. Weights above the last
+  step are **never priced** — the customer is asked to request a quote.
+- **Straight line**: `"baseInr"` + `"perKgInr"` × chargeable weight — an approximation.
+- Chargeable weight = max(actual, L×W×H ÷ `volumetricDivisor`), rounded up to the carrier's
+  `weightStepKg` (default 0.5 kg).
+- Saving is rejected for steps out of order, ₹0 prices, zones with no prices, or transit max < min.
+
+Results appear as "Configured estimate — not a carrier quote" in the calculator and rate table, and
+in the customer's shipment estimate.
+
 ## Quote requests
 
 `POST /public/quote-requests` validates everything server-side (same rules as the browser, plus

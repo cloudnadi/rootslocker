@@ -1,4 +1,5 @@
 import type { CarrierConfig, PlatformConfig } from './config';
+import { carrierWeightRule, chargeableWeightKg, zoneRateInr } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
 import type { Dimensions, QuotationLine, QuotationLineCode } from './types';
 
@@ -193,13 +194,15 @@ export function estimateInternationalShipping(
     if (!c.enabled) continue;
     const zone = c.rateCard.find((z) => z.countries.includes(params.country.toUpperCase()));
     if (!zone) continue;
-    const cw = chargeableWeightGrams(params.weightGrams, params.dimensions, c.volumetricDivisor);
+    const cwKg = chargeableWeightKg(params.weightGrams / 1000, params.dimensions, carrierWeightRule(c));
+    const amountInr = zoneRateInr(zone, cwKg);
+    if (amountInr === undefined) continue; // weight not covered by the rate card: quote on request
     out.push({
       carrierCode: c.code,
       carrierName: c.name,
       serviceLevel: c.serviceLevels[0]?.code ?? 'STANDARD',
-      chargeableWeightGrams: cw,
-      amountInr: Math.round(zone.baseInr + (zone.perKgInr * cw) / 1000),
+      chargeableWeightGrams: Math.round(cwKg * 1000),
+      amountInr,
       estimatedDays: zone.estimatedDays,
     });
   }

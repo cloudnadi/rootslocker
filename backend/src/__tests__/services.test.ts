@@ -206,3 +206,31 @@ describe('configuration', () => {
     expect(audit[0]?.newValue).toMatchObject({ personalShoppingFeePct: 12 });
   });
 });
+
+describe('carrier rate card validation', () => {
+  const dhl = (rateCard: unknown[]) => [{ code: 'DHL', name: 'DHL Express', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'EXPRESS', name: 'Express' }], rateCard }];
+  const days = { min: 3, max: 5 };
+
+  it('accepts weight-step and straight-line zones', async () => {
+    const { deps } = testDeps();
+    const saved = await updateConfig(deps, {
+      expectedVersion: 0,
+      carriers: dhl([
+        { zone: 'Japan', countries: ['jp'], steps: [{ upToKg: 0.5, amountInr: 300000 }, { upToKg: 1, amountInr: 380000 }], estimatedDays: days },
+        { zone: 'Gulf', countries: ['AE'], baseInr: 100000, perKgInr: 40000, estimatedDays: days },
+      ]),
+    }, ADMIN);
+    expect(saved.carriers[0]!.rateCard[0]!.countries).toEqual(['JP']);
+  });
+
+  it.each([
+    ['steps out of order', [{ zone: 'J', countries: ['JP'], steps: [{ upToKg: 1, amountInr: 1 }, { upToKg: 0.5, amountInr: 2 }], estimatedDays: days }]],
+    ['a ₹0 step', [{ zone: 'J', countries: ['JP'], steps: [{ upToKg: 1, amountInr: 0 }], estimatedDays: days }]],
+    ['a ₹0 straight-line zone', [{ zone: 'J', countries: ['JP'], baseInr: 0, perKgInr: 0, estimatedDays: days }]],
+    ['no prices at all', [{ zone: 'J', countries: ['JP'], estimatedDays: days }]],
+    ['transit max below min', [{ zone: 'J', countries: ['JP'], baseInr: 1, perKgInr: 1, estimatedDays: { min: 5, max: 3 } }]],
+  ])('rejects %s', async (_label, rateCard) => {
+    const { deps } = testDeps();
+    await expect(updateConfig(deps, { expectedVersion: 0, carriers: dhl(rateCard) }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+  });
+});

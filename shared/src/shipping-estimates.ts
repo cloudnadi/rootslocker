@@ -1,4 +1,4 @@
-import type { CarrierConfig } from './config';
+import type { CarrierConfig, RateCardZone } from './config';
 import { getCountry } from './countries';
 import { isDatasetUsable, RATE_DATASETS, type RateDataset } from './shipping-rates';
 import {
@@ -148,6 +148,23 @@ export function chargeableWeightKg(actualKg: number, d: ParcelDimensionsCm | und
   return Math.ceil(Math.round((raw / rule.roundUpToKg) * 1e6) / 1e6) * rule.roundUpToKg;
 }
 
+/**
+ * Carrier price for a chargeable weight from an admin rate card zone (INR paise), or undefined
+ * when the zone does not cover that weight. Weight steps: the first step whose `upToKg` is at or
+ * above the weight. Straight line: base + per kg × weight. Never extrapolates past the last step.
+ */
+export function zoneRateInr(zone: RateCardZone, chargeableKg: number): number | undefined {
+  if (zone.steps?.length) {
+    const step = [...zone.steps].sort((a, b) => a.upToKg - b.upToKg).find((s) => chargeableKg <= s.upToKg + 1e-9);
+    return step?.amountInr;
+  }
+  if (zone.baseInr === undefined || zone.perKgInr === undefined) return undefined;
+  return Math.round(zone.baseInr + zone.perKgInr * chargeableKg);
+}
+
+/** Carrier rounding rule for admin rate cards. */
+export const carrierWeightRule = (c: Pick<CarrierConfig, 'volumetricDivisor' | 'weightStepKg'>) => ({ divisor: c.volumetricDivisor, roundUpToKg: c.weightStepKg ?? 0.5 });
+
 /** Carriers in the admin rate cards are classified by service type for the calculator. */
 export const CARRIER_SERVICE_TYPE: Record<string, ShippingServiceType> = {
   INDIA_POST: 'ECONOMY',
@@ -230,8 +247,12 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
     if (!c.enabled || CARRIER_SERVICE_TYPE[c.code] !== type) continue;
     const zone = c.rateCard.find((z) => z.countries.includes(country));
     if (!zone) continue;
-    const cw = chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, { divisor: c.volumetricDivisor, roundUpToKg: 0.5 });
-    const amount = Math.round(zone.baseInr + zone.perKgInr * cw);
+    const cw = chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, carrierWeightRule(c));
+    const amount = zoneRateInr(zone, cw);
+    if (amount === undefined) {
+      notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { chargeableWeightKg: cw, carrierName: c.name, serviceName: c.serviceLevels[0]?.name });
+      continue;
+    }
     return priced(type, 'configured_estimate', amount, ctx, {
       chargeableWeightKg: cw,
       volumetricWeightKg: input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, c.volumetricDivisor) : undefined,

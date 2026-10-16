@@ -7,22 +7,45 @@ import type { AdminActor, Deps } from './context';
 
 const inr = z.number().int().nonnegative().max(1e10);
 
+const stepSchema = z.object({
+  upToKg: z.number().positive().max(300),
+  amountInr: inr.pipe(z.number().positive('Step prices must be greater than zero')),
+});
+
+/** A zone is priced by weight steps OR by base + per kg — never neither, and never at ₹0. */
+const zoneSchema = z
+  .object({
+    zone: text(40),
+    countries: z.array(z.string().length(2).toUpperCase()).min(1),
+    steps: z.array(stepSchema).min(1).max(300).optional(),
+    baseInr: inr.optional(),
+    perKgInr: inr.optional(),
+    estimatedDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }),
+  })
+  .superRefine((z0, ctx) => {
+    if (z0.estimatedDays.max < z0.estimatedDays.min) ctx.addIssue({ code: 'custom', path: ['estimatedDays'], message: 'max must be at least min' });
+    if (z0.steps) {
+      for (let i = 1; i < z0.steps.length; i++) {
+        if (z0.steps[i]!.upToKg <= z0.steps[i - 1]!.upToKg) {
+          ctx.addIssue({ code: 'custom', path: ['steps', i, 'upToKg'], message: 'Weight steps must be in increasing order without duplicates' });
+        }
+      }
+      return;
+    }
+    if (z0.baseInr === undefined || z0.perKgInr === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['steps'], message: 'Give either weight steps or both baseInr and perKgInr' });
+    } else if (z0.baseInr + z0.perKgInr <= 0) {
+      ctx.addIssue({ code: 'custom', path: ['baseInr'], message: 'A zone cannot be priced at ₹0 — enter real rates or remove the zone' });
+    }
+  });
+
 const carrierSchema = z.object({
   code: z.string().regex(/^[A-Z0-9_]{2,20}$/),
   name: text(60).pipe(z.string().min(1)),
   enabled: z.boolean(),
   serviceLevels: z.array(z.object({ code: z.string().regex(/^[A-Z0-9_]{1,20}$/), name: text(60) })).min(1).max(10),
-  rateCard: z
-    .array(
-      z.object({
-        zone: text(40),
-        countries: z.array(z.string().length(2).toUpperCase()).min(1),
-        baseInr: inr,
-        perKgInr: inr,
-        estimatedDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }),
-      }),
-    )
-    .max(50),
+  rateCard: z.array(zoneSchema).max(50),
+  weightStepKg: z.number().positive().max(5).optional(),
   volumetricDivisor: z.number().int().min(1000).max(10000),
 });
 

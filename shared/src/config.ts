@@ -2,13 +2,31 @@ import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
 import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
 
+/**
+ * One price step of a weight-step rate card: the price for any chargeable weight up to and
+ * including `upToKg` (and above the previous step). Enter every row of the carrier's table
+ * (e.g. 0.5, 1, 1.5 … kg) for exact prices; with fewer rows a weight is priced at the next step.
+ */
+export interface RateStep {
+  upToKg: number;
+  /** INR minor units (paise). */
+  amountInr: number;
+}
+
+/**
+ * A zone is priced EITHER by weight steps (like a carrier tariff table) OR by a straight line
+ * (base + per kg). Steps take precedence. Weights above the last step are never priced —
+ * the customer is asked to request a quote.
+ */
 export interface RateCardZone {
   /** e.g. "ZONE_ASIA" */
   zone: string;
   countries: string[];
-  /** INR minor units. */
-  baseInr: number;
-  perKgInr: number;
+  /** Weight-step prices, ascending by upToKg. */
+  steps?: RateStep[];
+  /** Straight-line pricing (INR minor units), used only when there are no steps. */
+  baseInr?: number;
+  perKgInr?: number;
   estimatedDays: { min: number; max: number };
 }
 
@@ -21,6 +39,8 @@ export interface CarrierConfig {
   rateCard: RateCardZone[];
   /** Volumetric divisor (cm³/kg), typically 5000. */
   volumetricDivisor: number;
+  /** Chargeable weight is rounded up to this step (kg). Default 0.5. */
+  weightStepKg?: number;
 }
 
 export interface NotificationTemplate {

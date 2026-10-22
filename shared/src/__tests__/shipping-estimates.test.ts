@@ -171,3 +171,59 @@ describe('weight-step rate cards', () => {
     expect(estimateInternationalShipping({ weightGrams: 6000, country: 'JP' }, [fedex])).toEqual([]);
   });
 });
+
+describe('vendor rate cards', () => {
+  const us = (steps: CarrierConfig['rateCard'][number]['steps'], days = { min: 6, max: 10 }) => [{ zone: 'USA', countries: ['US'], steps, estimatedDays: days }];
+  const express: CarrierConfig = {
+    code: 'USA_EXPRESS_DP', name: 'USA Express (duty paid)', serviceType: 'EXPRESS', vendor: 'Vendor A', dutiesIncluded: true,
+    enabled: true, serviceLevels: [{ code: 'DDP', name: 'Duty paid' }], volumetricDivisor: 5000, weightStepKg: 1,
+    rateCard: us([{ upToKg: 1, amountInr: 289700 }, { upToKg: 10, amountInr: 1090300 }, { upToKg: 20, ratePerKgInr: 105000 }]),
+  };
+  const economy: CarrierConfig = {
+    code: 'USA_ECONOMY_DP', name: 'USA Economy (duty paid)', serviceType: 'ECONOMY', dutiesIncluded: true, validUntil: '2026-10-31',
+    enabled: true, serviceLevels: [{ code: 'DDP', name: 'Duty paid' }], volumetricDivisor: 5000, weightStepKg: 1,
+    extraCharges: ['₹750 per item for ghee and electronic items'],
+    rateCard: us([{ fromKg: 6, upToKg: 20, ratePerKgInr: 125000 }], { min: 8, max: 12 }),
+  };
+  const usParcel = (kg: number) => parcel({ destinationCountry: 'US', actualWeightKg: kg, dimensionsCm: undefined, service: 'COMPARE' });
+  const october = new Date('2026-10-22T10:00:00Z');
+
+  it('supports per-kg steps and a minimum weight', () => {
+    const zone = economy.rateCard[0]!;
+    expect(zoneRateInr(zone, 5)).toBeUndefined();
+    expect(zoneRateInr(zone, 6)).toBe(750000);
+    expect(zoneRateInr(express.rateCard[0]!, 11)).toBe(1155000);
+  });
+
+  it('prices custom services by their service type, with duties and extra charges shown', () => {
+    const r = estimateShipment(usParcel(10.4), { ...prod, carriers: [express, economy], today: october });
+    const exp = r.services.find((s) => s.serviceType === 'EXPRESS')!;
+    const eco = r.services.find((s) => s.serviceType === 'ECONOMY')!;
+    expect(exp).toMatchObject({ estimateType: 'configured_estimate', chargeableWeightKg: 11, carrierAmountInr: 1155000, carrierName: 'USA Express (duty paid)', dutiesIncluded: true, transit: { min: 6, max: 10 } });
+    expect(exp.included).toContain('destinationDuties');
+    expect(eco).toMatchObject({ carrierAmountInr: 1375000, extraCharges: ['₹750 per item for ghee and electronic items'], transit: { min: 8, max: 12 } });
+    expect(JSON.stringify(r)).not.toContain('Vendor A');
+  });
+
+  it('asks for a quote below the minimum weight', () => {
+    const r = estimateShipment(usParcel(3), { ...prod, carriers: [economy], today: october });
+    expect(r.services.find((s) => s.serviceType === 'ECONOMY')).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED' });
+  });
+
+  it('drops a rate card after its valid-until date', () => {
+    const r = estimateShipment(usParcel(8), { ...prod, carriers: [economy], today: new Date('2026-11-01T00:00:00Z') });
+    expect(r.services.find((s) => s.serviceType === 'ECONOMY')).toMatchObject({ estimateType: 'quote_required' });
+    expect(estimateShipment(usParcel(8), { ...prod, carriers: [economy], today: new Date('2026-10-31T23:00:00Z') }).services[0]!.carrierAmountInr).toBe(1000000);
+  });
+
+  it('shows the cheapest service of each speed', () => {
+    const dearer: CarrierConfig = { ...express, code: 'USA_EXPRESS_B', name: 'Other express', rateCard: us([{ upToKg: 20, ratePerKgInr: 400000 }]) };
+    const r = estimateShipment(parcel({ destinationCountry: 'US', actualWeightKg: 1, dimensionsCm: undefined }), { ...prod, carriers: [dearer, express] });
+    expect(r.services[0]).toMatchObject({ carrierName: 'USA Express (duty paid)', carrierAmountInr: 289700 });
+  });
+
+  it('prefers configured vendor rates over the public benchmark', () => {
+    const jp: CarrierConfig = { ...express, dutiesIncluded: undefined, rateCard: [{ zone: 'Japan', countries: ['JP'], steps: [{ upToKg: 5, amountInr: 500000 }], estimatedDays: { min: 5, max: 8 } }] };
+    expect(estimateShipment(parcel({ dimensionsCm: undefined }), { ...dev, carriers: [jp] }).services[0]).toMatchObject({ estimateType: 'configured_estimate', carrierAmountInr: 500000 });
+  });
+});

@@ -5,7 +5,7 @@ import { createShoppingRequest, adminUpdateRequest, getCustomerRequest } from '.
 import { approveQuotation, createQuotation, sendQuotation, getCustomerQuotation } from '../services/quotations';
 import { recordPayment, createRefund } from '../services/payments';
 import { requestConsolidation, adminUpdateShipment, getCustomerShipment } from '../services/shipments';
-import { updateConfig } from '../services/config';
+import { getPublicConfig, updateConfig } from '../services/config';
 import { sendStorageReminders } from '../services/jobs';
 import { ADMIN, customer, testDeps } from './helpers';
 
@@ -228,9 +228,33 @@ describe('carrier rate card validation', () => {
     ['a ₹0 step', [{ zone: 'J', countries: ['JP'], steps: [{ upToKg: 1, amountInr: 0 }], estimatedDays: days }]],
     ['a ₹0 straight-line zone', [{ zone: 'J', countries: ['JP'], baseInr: 0, perKgInr: 0, estimatedDays: days }]],
     ['no prices at all', [{ zone: 'J', countries: ['JP'], estimatedDays: days }]],
+    ['a step with both a price and a per-kg rate', [{ zone: 'J', countries: ['JP'], steps: [{ upToKg: 1, amountInr: 1, ratePerKgInr: 1 }], estimatedDays: days }]],
+    ['a minimum weight above the step', [{ zone: 'J', countries: ['JP'], steps: [{ fromKg: 5, upToKg: 1, amountInr: 1 }], estimatedDays: days }]],
     ['transit max below min', [{ zone: 'J', countries: ['JP'], baseInr: 1, perKgInr: 1, estimatedDays: { min: 5, max: 3 } }]],
   ])('rejects %s', async (_label, rateCard) => {
     const { deps } = testDeps();
     await expect(updateConfig(deps, { expectedVersion: 0, carriers: dhl(rateCard) }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('stores vendor service details but keeps the vendor name off the public config', async () => {
+    const { deps } = testDeps();
+    await updateConfig(deps, {
+      expectedVersion: 0,
+      carriers: [{
+        code: 'USA_ECONOMY_DP', name: 'USA Economy (duty paid)', serviceType: 'ECONOMY', vendor: 'Secret Vendor', dutiesIncluded: true,
+        validUntil: '2026-10-31', extraCharges: ['₹750 per item'], enabled: true, volumetricDivisor: 5000, weightStepKg: 1,
+        serviceLevels: [{ code: 'DDP', name: 'Duty paid' }],
+        rateCard: [{ zone: 'USA', countries: ['US'], steps: [{ fromKg: 6, upToKg: 20, ratePerKgInr: 125000 }], estimatedDays: days }],
+      }],
+    }, ADMIN);
+    const pub = await getPublicConfig(deps);
+    expect(pub.carriers[0]).toMatchObject({ serviceType: 'ECONOMY', dutiesIncluded: true, validUntil: '2026-10-31', extraCharges: ['₹750 per item'] });
+    expect(JSON.stringify(pub)).not.toContain('Secret Vendor');
+  });
+
+  it('rejects a malformed valid-until date', async () => {
+    const { deps } = testDeps();
+    const carriers = dhl([{ zone: 'J', countries: ['JP'], baseInr: 1, perKgInr: 1, estimatedDays: days }]).map((c) => ({ ...c, validUntil: '31/10/2026' }));
+    await expect(updateConfig(deps, { expectedVersion: 0, carriers }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
   });
 });

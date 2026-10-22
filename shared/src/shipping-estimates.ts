@@ -79,8 +79,13 @@ export interface ServiceEstimate {
   /** True when the amounts are an illustration (benchmark or configured estimate), not a quote. */
   illustrative: boolean;
   quoteRequiredReason?: QuoteRequiredReason;
+  /** Message keys (translated by the website). */
   included: string[];
   excluded: string[];
+  /** Free-text extra charges from the rate card (e.g. "₹750 per electronic item"). */
+  extraCharges?: string[];
+  /** Destination customs duty / import taxes are included in the carrier charge. */
+  dutiesIncluded?: boolean;
   transit: (typeof TRANSIT_ESTIMATES)[ShippingServiceType];
 }
 
@@ -156,7 +161,9 @@ export function chargeableWeightKg(actualKg: number, d: ParcelDimensionsCm | und
 export function zoneRateInr(zone: RateCardZone, chargeableKg: number): number | undefined {
   if (zone.steps?.length) {
     const step = [...zone.steps].sort((a, b) => a.upToKg - b.upToKg).find((s) => chargeableKg <= s.upToKg + 1e-9);
-    return step?.amountInr;
+    if (!step || (step.fromKg !== undefined && chargeableKg < step.fromKg - 1e-9)) return undefined;
+    if (step.ratePerKgInr !== undefined) return Math.round(step.ratePerKgInr * chargeableKg);
+    return step.amountInr;
   }
   if (zone.baseInr === undefined || zone.perKgInr === undefined) return undefined;
   return Math.round(zone.baseInr + zone.perKgInr * chargeableKg);
@@ -165,13 +172,21 @@ export function zoneRateInr(zone: RateCardZone, chargeableKg: number): number | 
 /** Carrier rounding rule for admin rate cards. */
 export const carrierWeightRule = (c: Pick<CarrierConfig, 'volumetricDivisor' | 'weightStepKg'>) => ({ divisor: c.volumetricDivisor, roundUpToKg: c.weightStepKg ?? 0.5 });
 
-/** Carriers in the admin rate cards are classified by service type for the calculator. */
+/** Default service type for the standard carrier codes (custom services set `serviceType`). */
 export const CARRIER_SERVICE_TYPE: Record<string, ShippingServiceType> = {
   INDIA_POST: 'ECONOMY',
   DHL: 'EXPRESS',
   FEDEX: 'EXPRESS',
   UPS: 'EXPRESS',
 };
+
+export const carrierServiceType = (c: Pick<CarrierConfig, 'code' | 'serviceType'>): ShippingServiceType | undefined => c.serviceType ?? CARRIER_SERVICE_TYPE[c.code];
+
+/** A carrier's rates can be used: enabled and not past `validUntil` (inclusive, end of day UTC). */
+export function isCarrierUsable(c: Pick<CarrierConfig, 'enabled' | 'validUntil'>, today = new Date()): boolean {
+  if (!c.enabled) return false;
+  return !c.validUntil || new Date(`${c.validUntil}T23:59:59Z`) >= today;
+}
 
 const BASE_EXCLUDED = ['dutiesTaxes', 'domesticDelivery', 'insurance', 'consolidation', 'packaging'];
 
@@ -217,19 +232,22 @@ function quoteRequired(serviceType: ShippingServiceType, reason: QuoteRequiredRe
 function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput, ctx: EstimateContext): ServiceEstimate {
   const country = input.destinationCountry.toUpperCase();
   const datasets = (ctx.datasets ?? RATE_DATASETS).filter((d) => d.serviceType === type && isDatasetUsable(d, ctx.stage, ctx.today));
-  // Verified rates first, then public benchmarks.
-  const ordered = [...datasets.filter((d) => d.kind === 'VERIFIED_RATE'), ...datasets.filter((d) => d.kind === 'PUBLIC_BENCHMARK')];
+  // Order of preference: verified rates → ROOTSLOCKER's own configured rate cards (cheapest
+  // covering service) → public tariff benchmarks. Real supplier rates beat a public reference.
+  const verified = datasets.filter((d) => d.kind === 'VERIFIED_RATE');
+  const benchmarks = datasets.filter((d) => d.kind === 'PUBLIC_BENCHMARK');
   let notCovered: ServiceEstimate | undefined;
-  for (const d of ordered) {
+
+  const fromDataset = (d: RateDataset): ServiceEstimate | undefined => {
     const lane = d.rates[country as keyof RateDataset['rates']];
-    if (!lane) continue;
+    if (!lane) return undefined;
     const cw = chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, d.volumetric);
     const volKg = input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, d.volumetric.divisor) : undefined;
     const amount = lane.byWeightKg[cw];
     const weights = { chargeableWeightKg: cw, volumetricWeightKg: volKg, volumetricDivisor: d.volumetric.divisor };
     if (amount === undefined) {
       notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { ...weights, carrierName: d.carrierName, serviceName: d.serviceName });
-      continue;
+      return undefined;
     }
     return priced(type, d.kind === 'VERIFIED_RATE' ? 'verified_quote' : 'published_tariff_benchmark', amount, ctx, {
       ...weights,
@@ -240,30 +258,53 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
       lastUpdated: d.lastUpdated,
       validUntil: d.validUntil,
     });
+  };
+
+  for (const d of verified) {
+    const r = fromDataset(d);
+    if (r) return r;
   }
 
-  // Admin-entered carrier rate cards (estimates for planning).
+  // Admin-entered carrier / vendor rate cards: the cheapest service that covers the parcel.
+  let best: ServiceEstimate | undefined;
   for (const c of ctx.carriers ?? []) {
-    if (!c.enabled || CARRIER_SERVICE_TYPE[c.code] !== type) continue;
+    if (carrierServiceType(c) !== type || !isCarrierUsable(c, ctx.today)) continue;
     const zone = c.rateCard.find((z) => z.countries.includes(country));
     if (!zone) continue;
     const cw = chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, carrierWeightRule(c));
     const amount = zoneRateInr(zone, cw);
     if (amount === undefined) {
-      notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { chargeableWeightKg: cw, carrierName: c.name, serviceName: c.serviceLevels[0]?.name });
+      notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { chargeableWeightKg: cw, carrierName: c.name });
       continue;
     }
-    return priced(type, 'configured_estimate', amount, ctx, {
+    if (best && best.carrierAmountInr! <= amount) continue;
+    const est = priced(type, 'configured_estimate', amount, ctx, {
       chargeableWeightKg: cw,
       volumetricWeightKg: input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, c.volumetricDivisor) : undefined,
       volumetricDivisor: c.volumetricDivisor,
       carrierName: c.name,
       serviceName: c.serviceLevels[0]?.name,
-      rateSource: { title: 'ROOTSLOCKER configured rate card' },
+      rateSource: { title: 'ROOTSLOCKER rate card' },
+      validUntil: c.validUntil,
+      // The rate card's own transit window is more specific than the generic planning range.
+      transit: { min: zone.estimatedDays.min, max: zone.estimatedDays.max, unit: 'businessDays', mayBeLonger: false },
     });
+    if (c.dutiesIncluded) {
+      est.dutiesIncluded = true;
+      est.included = [...est.included, 'destinationDuties'];
+      est.excluded = est.excluded.map((k) => (k === 'dutiesTaxes' ? 'gstOnly' : k));
+    }
+    if (c.extraCharges?.length) est.extraCharges = c.extraCharges;
+    best = est;
+  }
+  if (best) return best;
+
+  for (const d of benchmarks) {
+    const r = fromDataset(d);
+    if (r) return r;
   }
 
-  return notCovered ?? quoteRequired(type, ordered.length ? 'DESTINATION_NOT_COVERED' : 'NO_RATE_DATA');
+  return notCovered ?? quoteRequired(type, datasets.length ? 'DESTINATION_NOT_COVERED' : 'NO_RATE_DATA');
 }
 
 export function estimateShipment(input: ShipmentEstimateInput, ctx: EstimateContext): ShipmentEstimateResult {

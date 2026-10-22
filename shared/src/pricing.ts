@@ -1,5 +1,5 @@
 import type { CarrierConfig, PlatformConfig } from './config';
-import { carrierWeightRule, chargeableWeightKg, zoneRateInr } from './shipping-estimates';
+import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, zoneRateInr } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
 import type { Dimensions, QuotationLine, QuotationLineCode } from './types';
 
@@ -191,7 +191,7 @@ export function estimateInternationalShipping(
   const out: ShippingEstimate[] = [];
   if (!(params.weightGrams > 0)) return out;
   for (const c of carriers) {
-    if (!c.enabled) continue;
+    if (!isCarrierUsable(c)) continue;
     const zone = c.rateCard.find((z) => z.countries.includes(params.country.toUpperCase()));
     if (!zone) continue;
     const cwKg = chargeableWeightKg(params.weightGrams / 1000, params.dimensions, carrierWeightRule(c));

@@ -4,7 +4,7 @@ import type { ServiceEstimate } from '@rootslocker/shared';
 import { cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inrShort } from '@/lib/format';
-import { transitLabel } from '@/lib/transit';
+import { transitRangeLabel } from '@/lib/transit';
 
 const BADGE_STYLE: Record<ServiceEstimate['estimateType'], string> = {
   verified_quote: 'bg-forest-800 text-ivory-50',
@@ -80,7 +80,7 @@ export function ShippingResultCard({
       )}
 
       <div className="mt-5 rounded-2xl bg-ivory-100 p-4 text-sm">
-        <p className="font-semibold text-charcoal-900">{t('site.calc.transit')}: {transitLabel(s.serviceType)}</p>
+        <p className="font-semibold text-charcoal-900">{t('site.calc.transit')}: {transitRangeLabel(s.transit)}</p>
         <p className="mt-1 text-xs text-muted">{t('site.calc.transitNote')}</p>
       </div>
 
@@ -92,7 +92,10 @@ export function ShippingResultCard({
           </div>
           <div>
             <h4 className="text-xs font-bold uppercase tracking-widest text-brass-700">{t('site.calc.excluded')}</h4>
-            <ul className="mt-2 space-y-1 text-muted">{s.excluded.map((k) => <li key={k}>– {t(`site.calc.lines.${k}`)}</li>)}</ul>
+            <ul className="mt-2 space-y-1 text-muted">
+              {s.excluded.map((k) => <li key={k}>– {t(`site.calc.lines.${k}`)}</li>)}
+              {s.extraCharges?.map((x) => <li key={x}>– {x}</li>)}
+            </ul>
           </div>
         </div>
       )}

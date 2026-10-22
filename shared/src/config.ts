@@ -3,14 +3,19 @@ import type { NotificationEvent, RestrictionFlag } from './statuses';
 import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
 
 /**
- * One price step of a weight-step rate card: the price for any chargeable weight up to and
- * including `upToKg` (and above the previous step). Enter every row of the carrier's table
- * (e.g. 0.5, 1, 1.5 … kg) for exact prices; with fewer rows a weight is priced at the next step.
+ * One price step of a weight-step rate card. A step covers chargeable weights above the previous
+ * step's `upToKg` up to and including its own `upToKg` (the first step starts at `fromKg`, default 0).
+ * Give EITHER a fixed `amountInr` for the step OR `ratePerKgInr` (price = rate × chargeable weight).
+ * Enter every row of a carrier's table for exact prices; weights outside the steps are never priced.
  */
 export interface RateStep {
   upToKg: number;
-  /** INR minor units (paise). */
-  amountInr: number;
+  /** Lowest weight this step accepts (normally only on the first step, e.g. a service from 6 kg). */
+  fromKg?: number;
+  /** Fixed price for the step, INR minor units (paise). */
+  amountInr?: number;
+  /** Price per chargeable kg for the step, INR minor units (paise). */
+  ratePerKgInr?: number;
 }
 
 /**
@@ -31,8 +36,19 @@ export interface RateCardZone {
 }
 
 export interface CarrierConfig {
-  code: string; // DHL | FEDEX | UPS | INDIA_POST | custom
+  code: string; // DHL | FEDEX | UPS | INDIA_POST | custom (e.g. a vendor service)
+  /** Shown to customers — use a service name, not a supplier's brand, for vendor services. */
   name: string;
+  /** Economy or express. Defaults by code for DHL/FEDEX/UPS (express) and INDIA_POST (economy). */
+  serviceType?: 'ECONOMY' | 'EXPRESS';
+  /** Supplier this service is bought from (internal; never shown on the website). */
+  vendor?: string;
+  /** Destination customs duty and import taxes are included in this service's price. */
+  dutiesIncluded?: boolean;
+  /** Last day (YYYY-MM-DD) these rates may be used — e.g. a promotional offer. */
+  validUntil?: string;
+  /** Extra charges customers should know about, shown under "Not included". */
+  extraCharges?: string[];
   enabled: boolean;
   serviceLevels: { code: string; name: string }[];
   /** Admin-maintained rate card used for *estimates only*. Final price is always quoted. */

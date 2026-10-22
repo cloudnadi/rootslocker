@@ -43,7 +43,7 @@ const JSON_FIELDS: [keyof PlatformConfig, string][] = [
 ];
 
 const CARRIER_HINT =
-  'Each zone uses EITHER weight steps — "steps": [{ "upToKg": 0.5, "amountInr": 300000 }, { "upToKg": 1, "amountInr": 380000 }, …] (price for weights up to that step; nothing is priced above the last step) — OR "baseInr" + "perKgInr". Amounts in paise (₹1 = 100). Optional per carrier: "weightStepKg" (default 0.5). INDIA_POST = economy; DHL, FEDEX, UPS = express.';
+  'Zones use EITHER "steps" OR "baseInr" + "perKgInr" (paise; ₹1 = 100). A step covers weights up to "upToKg" with a fixed "amountInr" or a "ratePerKgInr" (rate × weight); "fromKg" on the first step sets a minimum weight; nothing outside the steps is priced. Per carrier: "serviceType" (ECONOMY | EXPRESS — needed for custom vendor services), "weightStepKg" (rounding, default 0.5), "dutiesIncluded", "validUntil" (YYYY-MM-DD), "extraCharges" (shown to customers) and "vendor" (internal only). The cheapest covering service is shown.';
 
 interface FxResult {
   status: 'UPDATED' | 'UNCHANGED' | 'DISABLED' | 'FAILED';

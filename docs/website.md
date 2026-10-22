@@ -36,7 +36,7 @@ records the estimate the customer saw on each quote request). For each requested
 | --- | --- | --- |
 | `verified_quote` | A `VERIFIED_RATE` dataset covers the destination and the exact chargeable weight, and has not passed `validUntil` | "Verified carrier rate" |
 | `published_tariff_benchmark` | A `PUBLIC_BENCHMARK` dataset covers it and may be used in this stage | "Public tariff benchmark — not a carrier quote"; handling fee and total marked illustrative |
-| `configured_estimate` | An admin rate card covers it | "Configured estimate — not a carrier quote" |
+| `configured_estimate` | An admin rate card covers it (checked **before** public benchmarks) | "Configured estimate — not a carrier quote" |
 | `quote_required` | Anything else | No amount; "Request a quote" |
 
 Rules: chargeable weight = max(actual, L×W×H ÷ divisor) rounded up to the carrier's step, using the
@@ -75,7 +75,26 @@ priced in one of two ways — amounts in **paise** (₹1 = 100):
 - **Straight line**: `"baseInr"` + `"perKgInr"` × chargeable weight — an approximation.
 - Chargeable weight = max(actual, L×W×H ÷ `volumetricDivisor`), rounded up to the carrier's
   `weightStepKg` (default 0.5 kg).
-- Saving is rejected for steps out of order, ₹0 prices, zones with no prices, or transit max < min.
+- **Per-kg steps**: a step may give `"ratePerKgInr"` instead of `"amountInr"` — price = rate ×
+  chargeable weight (e.g. "11–20 kg: ₹1,050/kg"). Use `"fromKg"` on the first step when a service has
+  a minimum weight; lighter parcels get "Request a quote".
+- Saving is rejected for steps out of order, a step with both or neither of `amountInr` /
+  `ratePerKgInr`, `fromKg` above `upToKg`, ₹0 prices, zones with no prices, or transit max < min.
+
+### Vendor / forwarder services
+
+Any carrier `code` can be added (e.g. `USA_EXPRESS_DP`) with these optional fields:
+
+| Field | Meaning |
+| --- | --- |
+| `serviceType` | `EXPRESS` or `ECONOMY` — which calculator row it prices (required for custom codes) |
+| `vendor` | Internal note of who supplies the rate. **Never sent to the website.** |
+| `dutiesIncluded` | `true` for duty-paid services: the result lists destination duty as included |
+| `validUntil` | `YYYY-MM-DD`; the card stops being used after that day (offers expire on their own) |
+| `extraCharges` | Short customer-facing notes shown under "Not included" (e.g. per-item surcharges) |
+
+The `name` is what customers see. When several services cover a destination and weight, the calculator
+shows the **cheapest** one for each speed. The RootsLocker handling fee is added on top as usual.
 
 Results appear as "Configured estimate — not a carrier quote" in the calculator and rate table, and
 in the customer's shipment estimate.

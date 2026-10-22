@@ -281,6 +281,8 @@ const siteEn = {
       insurance: 'Insurance or declared-value protection',
       consolidation: 'Consolidation fee (only if requested)',
       packaging: 'Special repacking or premium packaging',
+      destinationDuties: 'Destination customs duty and import taxes',
+      gstOnly: 'GST, where applicable',
     },
     source: 'Rate source: {{source}} · checked {{date}}',
     validUntil: 'Valid until {{date}}',

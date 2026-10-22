@@ -7,10 +7,20 @@ import type { AdminActor, Deps } from './context';
 
 const inr = z.number().int().nonnegative().max(1e10);
 
-const stepSchema = z.object({
-  upToKg: z.number().positive().max(300),
-  amountInr: inr.pipe(z.number().positive('Step prices must be greater than zero')),
-});
+const positiveInr = inr.pipe(z.number().positive('Prices must be greater than zero'));
+const stepSchema = z
+  .object({
+    upToKg: z.number().positive().max(300),
+    fromKg: z.number().nonnegative().max(300).optional(),
+    amountInr: positiveInr.optional(),
+    ratePerKgInr: positiveInr.optional(),
+  })
+  .superRefine((st, ctx) => {
+    if ((st.amountInr === undefined) === (st.ratePerKgInr === undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['amountInr'], message: 'Each step needs either amountInr or ratePerKgInr (not both)' });
+    }
+    if (st.fromKg !== undefined && st.fromKg > st.upToKg) ctx.addIssue({ code: 'custom', path: ['fromKg'], message: 'fromKg must not exceed upToKg' });
+  });
 
 /** A zone is priced by weight steps OR by base + per kg — never neither, and never at ₹0. */
 const zoneSchema = z
@@ -46,6 +56,11 @@ const carrierSchema = z.object({
   serviceLevels: z.array(z.object({ code: z.string().regex(/^[A-Z0-9_]{1,20}$/), name: text(60) })).min(1).max(10),
   rateCard: z.array(zoneSchema).max(50),
   weightStepKg: z.number().positive().max(5).optional(),
+  serviceType: z.enum(['ECONOMY', 'EXPRESS']).optional(),
+  vendor: text(80).optional(),
+  dutiesIncluded: z.boolean().optional(),
+  validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').optional(),
+  extraCharges: z.array(text(160).pipe(z.string().min(1))).max(10).optional(),
   volumetricDivisor: z.number().int().min(1000).max(10000),
 });
 
@@ -168,6 +183,13 @@ export async function getPublicConfig(deps: Deps) {
     supportedCountries: c.supportedCountries,
     supportedCurrencies: c.supportedCurrencies,
     exchangeRates: c.exchangeRates,
-    carriers: c.carriers.filter((x) => x.enabled).map((x) => ({ code: x.code, name: x.name, rateCard: x.rateCard, volumetricDivisor: x.volumetricDivisor, serviceLevels: x.serviceLevels, enabled: true })),
+    // The supplier (vendor) is internal and never sent to the website.
+    carriers: c.carriers
+      .filter((x) => x.enabled)
+      .map((x) => ({
+        code: x.code, name: x.name, rateCard: x.rateCard, volumetricDivisor: x.volumetricDivisor, weightStepKg: x.weightStepKg,
+        serviceLevels: x.serviceLevels, serviceType: x.serviceType, dutiesIncluded: x.dutiesIncluded, validUntil: x.validUntil,
+        extraCharges: x.extraCharges, enabled: true,
+      })),
   };
 }

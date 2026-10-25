@@ -1,18 +1,25 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ItemShipCheckField, ProhibitedConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { Alert, Button, Card, Input, PageHeader, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, uploadToPresignedUrl } from '@/lib/api';
 
-interface ItemDraft { key: number; referenceImageKeys: string[]; uploading: boolean }
+interface ItemDraft { key: number; referenceImageKeys: string[]; uploading: boolean; check?: ChosenShipCheck }
 
 export default function NewShoppingRequestPage() {
   const router = useRouter();
   const [items, setItems] = useState<ItemDraft[]>([{ key: 1, referenceImageKeys: [], uploading: false }]);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const destination = useShipCheckDestination();
+  const setCheck = (key: number, check?: ChosenShipCheck) => setItems((s) => s.map((it) => (it.key === key ? { ...it, check } : it)));
+  const field = (name: string) => String((formRef.current?.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '');
+  const prohibited = items.flatMap((it, idx) => (it.check?.verdict === 'PROHIBITED' ? [field(`item-${it.key}-productName`) || t('shopping.item', { n: idx + 1 })] : []));
 
   async function upload(idx: number, files: FileList | null) {
     if (!files?.length) return;
@@ -41,6 +48,7 @@ export default function NewShoppingRequestPage() {
       const res = await api<{ id: string; requestNumber: string }>('/me/shopping-requests', {
         body: {
           customerNotes: get('customerNotes'),
+          acknowledgeShipCheck: acknowledged || undefined,
           items: items.map((it) => {
             const p = `item-${it.key}-`;
             const budget = Number(get(`${p}budget`) ?? 0);
@@ -56,13 +64,19 @@ export default function NewShoppingRequestPage() {
               originRequirement: get(`${p}origin`),
               notes: get(`${p}notes`),
               referenceImageKeys: it.referenceImageKeys,
+              shipCheck: it.check ? { hsCode: it.check.hsCode, category: it.check.category, confidence: it.check.confidence } : undefined,
             };
           }),
         },
       });
       router.push(`/account/shopping-requests/view/?id=${res.id}&created=1`);
     } catch (err) {
-      setError(err instanceof ApiError ? [err.message, ...(err.details ?? []).map((d) => `${d.path}: ${d.message}`)].join(' — ') : t('common.errorGeneric'));
+      // Items the server's automatic check says are not allowed: show them and ask to confirm.
+      const flagged = flaggedFromError(err);
+      if (flagged) {
+        setItems((s) => s.map((it, idx) => (flagged.has(idx) ? { ...it, check: flagged.get(idx) } : it)));
+        setAcknowledged(false);
+      } else setError(err instanceof ApiError ? [err.message, ...(err.details ?? []).map((d) => `${d.path}: ${d.message}`)].join(' — ') : t('common.errorGeneric'));
       setBusy(false);
     }
   }
@@ -70,7 +84,7 @@ export default function NewShoppingRequestPage() {
   return (
     <>
       <PageHeader title={t('shopping.formTitle')} intro={t('shopping.formIntro')} />
-      <form onSubmit={submit} className="space-y-6">
+      <form ref={formRef} onSubmit={submit} className="space-y-6">
         {items.map((it, idx) => {
           const p = `item-${it.key}-`;
           return (
@@ -79,8 +93,17 @@ export default function NewShoppingRequestPage() {
                 <legend className="mb-4 flex w-full items-center justify-between text-lg font-bold">
                   {t('shopping.item', { n: idx + 1 })}
                 </legend>
-                <div className="sm:col-span-2"><Input name={`${p}productName`} label={t('shopping.productName')} required maxLength={200} /></div>
+                <div className="sm:col-span-2"><Input name={`${p}productName`} label={t('shopping.productName')} required maxLength={200} onChange={() => it.check && setCheck(it.key, undefined)} /></div>
                 <div className="sm:col-span-2"><Input name={`${p}productUrl`} type="url" label={t('shopping.productUrl')} optional placeholder="https://" /></div>
+                <div className="sm:col-span-2">
+                  <ItemShipCheckField
+                    context="shopping"
+                    destination={destination}
+                    getProductText={() => [field(`${p}brand`), field(`${p}productName`)].filter(Boolean).join(' ')}
+                    value={it.check}
+                    onChange={(v) => setCheck(it.key, v)}
+                  />
+                </div>
                 <Input name={`${p}preferredStore`} label={t('shopping.preferredStore')} optional />
                 <Input name={`${p}brand`} label={t('shopping.brand')} optional />
                 <Input name={`${p}quantity`} type="number" min={1} max={100} defaultValue={1} label={t('shopping.quantity')} required />
@@ -108,8 +131,9 @@ export default function NewShoppingRequestPage() {
         <Card>
           <Textarea name="customerNotes" label={t('shopping.generalNotes')} optional maxLength={2000} />
         </Card>
+        <ProhibitedConfirm items={prohibited} destination={destination} checked={acknowledged} onChange={setAcknowledged} />
         {error && <Alert tone="error">{error}</Alert>}
-        <Button type="submit" loading={busy} disabled={items.some((i) => i.uploading)} className="px-8 py-3">{t('shopping.submit')}</Button>
+        <Button type="submit" loading={busy} disabled={items.some((i) => i.uploading) || (prohibited.length > 0 && !acknowledged)} className="px-8 py-3">{t('shopping.submit')}</Button>
       </form>
     </>
   );

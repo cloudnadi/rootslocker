@@ -125,6 +125,40 @@ resource "aws_wafv2_web_acl" "this" {
     }
   }
 
+  # "Can I ship this?" — each search can call a paid AI API. The app also limits each visitor
+  # and caps AI calls per day; this stops floods before they reach the Lambda.
+  rule {
+    name     = "RateLimitShipCheck"
+    priority = 51
+    action {
+      block {}
+    }
+    statement {
+      rate_based_statement {
+        limit              = 60
+        aggregate_key_type = "IP"
+        scope_down_statement {
+          byte_match_statement {
+            search_string         = "/public/ship-check"
+            positional_constraint = "STARTS_WITH"
+            field_to_match {
+              uri_path {}
+            }
+            text_transformation {
+              priority = 0
+              type     = "LOWERCASE"
+            }
+          }
+        }
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "rate-limit-ship-check"
+      sampled_requests_enabled   = true
+    }
+  }
+
   # Optional: restrict the admin API to office/VPN IP ranges.
   dynamic "rule" {
     for_each = length(var.admin_allowed_cidrs) > 0 ? [1] : []

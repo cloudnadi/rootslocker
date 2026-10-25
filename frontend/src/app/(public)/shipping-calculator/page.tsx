@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { Eyebrow } from '@/components/site/Landing';
 import { ShippingCalculator } from '@/components/site/shipping/ShippingCalculator';
@@ -16,6 +17,10 @@ export default function ShippingCalculatorPage() {
         <p className="mt-5 max-w-2xl text-lg text-muted">{t('site.calc.intro')}</p>
         <p className="mt-5 inline-flex max-w-2xl rounded-2xl border border-accent-500 bg-accent-100 px-4 py-3 text-sm font-semibold text-charcoal-900" role="note">
           {t('site.calc.estimateNote')}
+        </p>
+        <p className="mt-4 text-sm text-muted">
+          {t('site.calc.shipCheckPrompt')}{' '}
+          <Link href="/can-i-ship-this/" className="font-semibold text-navy-800 underline">{t('site.nav.shipCheck')}</Link>
         </p>
       </section>
       <Suspense fallback={<Loading />}>

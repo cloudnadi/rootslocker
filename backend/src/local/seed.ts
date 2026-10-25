@@ -12,6 +12,7 @@ import { receivePackage, registerExpectedPackage, adminUpdateItem } from '../ser
 import { createShoppingRequest } from '../services/shopping';
 import { createProduct, upsertCategory } from '../services/catalog';
 import { updateConfig } from '../services/config';
+import { loadStarterRules } from '../services/ship-check';
 
 export const LOCAL_PERSONAS = [
   { sub: 'local-customer-1', email: 'aiko.menon@example.com', name: 'Aiko Menon', groups: [], kind: 'customer' },
@@ -96,6 +97,8 @@ const CATEGORIES = [
 
 export async function seedLocalData(deps: Deps) {
   await updateConfig(deps, { expectedVersion: 0, ...SAMPLE_CONFIG }, seedAdmin);
+  // "Can I ship this?" starter rules — all unverified drafts, exactly as in AWS after loading them.
+  await loadStarterRules(deps, seedAdmin);
 
   for (const [slug, name, kind] of CATEGORIES) await upsertCategory(deps, { slug, name, kind }, seedAdmin);
   for (const p of PRODUCTS) await createProduct(deps, p, seedAdmin);

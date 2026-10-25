@@ -3,7 +3,9 @@ import type { Repositories } from '../data/repositories';
 import type { CarrierRegistry } from '../integrations/carriers';
 import type { EmailSender } from '../integrations/email';
 import type { FxProvider } from '../integrations/fx';
+import type { HsClassifier } from '../integrations/hs-classifier';
 import type { PaymentProviderRegistry } from '../integrations/payments';
+import type { ProductPageReader } from '../integrations/product-page';
 import type { StaffDirectory } from '../integrations/staff-directory';
 import type { FileStorage } from '../integrations/storage';
 import type { Clock } from '../lib/clock';
@@ -20,6 +22,9 @@ export interface Deps {
   fx: FxProvider;
   /** Staff accounts and roles (admin user pool). */
   staff: StaffDirectory;
+  /** "Can I ship this?": HS-code suggestions and shop product pages. */
+  hsClassifier: HsClassifier;
+  productPages: ProductPageReader;
   clock: Clock;
   settings: {
     stage: string;

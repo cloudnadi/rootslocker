@@ -14,13 +14,14 @@ import {
   type PlatformConfig,
 } from '@rootslocker/shared';
 import { addDays } from '../lib/clock';
-import { badRequest, notFound } from '../lib/errors';
+import { AppError, badRequest, notFound } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { dimensions, isoDate, money, parse, requiredText, text } from '../lib/validation';
 import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
 import { audit } from './audit';
 import type { AdminActor, Actor, Deps } from './context';
 import { notify } from './notifications';
+import { checkItem, customerDestination, prohibitedItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
 
 export function lockerAddress(config: PlatformConfig, recipient: string, lockerId: string) {
   const w = config.warehouse;
@@ -114,12 +115,21 @@ export const expectedPackageInput = z.object({
   productDescription: requiredText(300),
   estimatedValue: money.optional(),
   packageCount: z.number().int().min(1).max(20).default(1),
+  /** Category the customer picked in "Can I ship this?" (the result is recomputed here). */
+  shipCheck: providedCheckInput.optional(),
+  acknowledgeShipCheck: z.boolean().optional(),
 });
 
 export async function registerExpectedPackage(deps: Deps, userId: string, input: unknown, actor: Actor) {
   const data = parse(expectedPackageInput, input);
   const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
   if (!profile.lockerId) throw badRequest('Locker not yet assigned');
+  const destination = await customerDestination(deps, userId, false);
+  const [shipCheck] = destination
+    ? await withinBudget([data], (d) => checkItem(deps, { productText: d.productDescription, destination, channel: 'EXPECTED_PACKAGE', provided: d.shipCheck }))
+    : [undefined];
+  const flagged = prohibitedItems([{ productName: data.productDescription, shipCheck }]);
+  if (flagged.length && !data.acknowledgeShipCheck) throw shipCheckConfirmError(flagged);
   const now = deps.clock.now().toISOString();
   const item: LockerItem = {
     id: newId(),
@@ -137,6 +147,7 @@ export async function registerExpectedPackage(deps: Deps, userId: string, input:
     photos: [],
     restrictionFlags: [],
     shippingEligibility: 'UNVERIFIED',
+    ...(shipCheck ? { shipCheck } : {}),
     createdAt: now,
     updatedAt: now,
     version: 1,
@@ -340,4 +351,24 @@ export async function adminCreateLocker(deps: Deps, input: unknown, actor: Admin
   await audit(deps, actor, 'locker.assigned', { type: 'LOCKER', id: lockerId, userId: user.userId }, { lockerId: user.lockerId }, { lockerId });
   await notify(deps, user.userId, 'LOCKER_ACTIVATED', { lockerId }, '/account/locker/');
   return locker;
+}
+
+/** Team: re-run the "Can I ship this?" check for a locker item. */
+export async function adminRecheckLockerItem(deps: Deps, id: string, actor: AdminActor) {
+  const item = await deps.repos.items.getOrThrow(id, 'Item');
+  const destination = await customerDestination(deps, item.userId, false);
+  if (!destination) throw badRequest('The customer’s destination is not set up in the checker');
+  const shipCheck = await checkItem(deps, { productText: item.productName, destination, channel: 'EXPECTED_PACKAGE', source: 'STAFF' });
+  if (!shipCheck) throw new AppError(503, 'CHECKER_UNAVAILABLE', 'The checker is unavailable right now. Try again later.');
+  const saved = await deps.repos.items.save({ ...item, shipCheck });
+  await audit(deps, actor, 'locker_item.checked', { type: 'LOCKER_ITEM', id, userId: item.userId }, item, saved);
+  return saved;
+}
+
+/** Team: confirm or override the checker's result for a locker item. */
+export async function adminReviewLockerItemCheck(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const item = await deps.repos.items.getOrThrow(id, 'Item');
+  const saved = await deps.repos.items.save({ ...item, shipCheck: reviewedCheck(item.shipCheck, input, actor, deps.clock.now().toISOString()) });
+  await audit(deps, actor, 'locker_item.check_reviewed', { type: 'LOCKER_ITEM', id, userId: item.userId }, item, saved);
+  return saved;
 }

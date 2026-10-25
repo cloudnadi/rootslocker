@@ -11,3 +11,5 @@ export * from './gifts';
 export * from './site';
 export * from './shipping-rates';
 export * from './shipping-estimates';
+export * from './ship-check';
+export * from './ship-check-seed';

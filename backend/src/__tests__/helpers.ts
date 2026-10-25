@@ -5,11 +5,16 @@ import { ensureProfile } from '../services/profile';
 import { encodeLocalDevToken } from '../auth/local-dev';
 import type { HttpEvent } from '../lib/http';
 import { OutboxEmailSender } from '../integrations/email';
+import { KeywordHsClassifier } from '../integrations/hs-classifier';
+import { OfflineProductPageReader } from '../integrations/product-page';
 
 export function testDeps(now = '2026-09-01T09:00:00.000Z') {
   let current = new Date(now);
   const email = new OutboxEmailSender();
-  const deps = createDeps({ store: new MemoryStore(), email, clock: { now: () => new Date(current) } });
+  const deps = createDeps({
+    store: new MemoryStore(), email, clock: { now: () => new Date(current) },
+    hsClassifier: new KeywordHsClassifier(), productPages: new OfflineProductPageReader(),
+  });
   return {
     deps,
     email,

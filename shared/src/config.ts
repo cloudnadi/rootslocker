@@ -94,6 +94,12 @@ export interface PlatformConfig {
   enquiryAlertEmails: string[];
   /** E-mail an acknowledgement to people who send a quote request or contact message. */
   enquiryAcknowledgements: boolean;
+  /**
+   * "Can I ship this?" checker. `destinations` lists the countries customers can choose (rules
+   * must exist for each). `dailyClassificationLimit` caps AI classifications per day (cached
+   * results don't count). `storeDomains` are the shops whose product pages may be read.
+   */
+  shipCheck: { destinations: string[]; whatsappNumber: string; dailyClassificationLimit: number; storeDomains: string[] };
   /** Until true, the website does not advertise a free-storage period. */
   storagePolicyConfirmed: boolean;
   freeStorageDays: number;
@@ -184,6 +190,15 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   storagePolicyConfirmed: false,
   enquiryAlertEmails: [],
   enquiryAcknowledgements: true,
+  shipCheck: {
+    destinations: ['JP'],
+    whatsappNumber: '917306813737',
+    dailyClassificationLimit: 500,
+    storeDomains: [
+      'amazon.in', 'amzn.in', 'amzn.to', 'flipkart.com', 'nykaa.com', 'myntra.com', 'ajio.com', 'meesho.com',
+      'tatacliq.com', 'bigbasket.com', 'jiomart.com', 'firstcry.com', 'snapdeal.com', 'purplle.com', 'croma.com',
+    ],
+  },
   freeStorageDays: 45,
   storageFeePerDayInr: 2000,
   storageReminderDaysBefore: 7,

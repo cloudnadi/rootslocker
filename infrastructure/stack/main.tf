@@ -61,6 +61,24 @@ resource "aws_secretsmanager_secret_version" "payments_placeholder" {
   }
 }
 
+# Anthropic API key for "Can I ship this?" HS-code suggestions. Terraform writes a PLACEHOLDER
+# once; the real key is set out-of-band (console/CLI). Until then every search shows
+# "needs review" with the WhatsApp button.
+resource "aws_secretsmanager_secret" "anthropic" {
+  name                    = "${local.prefix}/anthropic"
+  kms_key_id              = module.kms.key_arn
+  recovery_window_in_days = local.is_production ? 30 : 0
+  tags                    = local.tags
+}
+
+resource "aws_secretsmanager_secret_version" "anthropic_placeholder" {
+  secret_id     = aws_secretsmanager_secret.anthropic.id
+  secret_string = jsonencode({ apiKey = "PLACEHOLDER" })
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
+}
+
 module "dynamodb" {
   source              = "../modules/dynamodb"
   table_name          = "${local.prefix}-main"
@@ -106,6 +124,8 @@ module "lambda" {
   admin_pool_arn        = module.cognito_admin.user_pool_arn
   payment_provider      = var.payment_provider
   payment_secret_arn    = aws_secretsmanager_secret.payments.arn
+  anthropic_secret_arn  = aws_secretsmanager_secret.anthropic.arn
+  anthropic_model       = var.anthropic_model
   razorpay_currencies   = var.razorpay_currencies
   log_retention_days    = var.log_retention_days
   reserved_concurrency  = var.reserved_concurrency

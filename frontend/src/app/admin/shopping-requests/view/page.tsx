@@ -4,6 +4,7 @@ import { SHOPPING_REQUEST_STATUSES, SHOPPING_REQUEST_TRANSITIONS, type AuditLogE
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
+import { AdminShipCheck } from '@/components/admin/AdminShipCheck';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td } from '@/components/ui';
@@ -56,6 +57,7 @@ function RequestAdmin() {
                   ['Purchase', i.purchase ? `${i.purchase.supplier} · ${money(i.purchase.unitPrice)} · ${i.purchase.supplierOrderRef ?? ''}` : undefined],
                 ]} />
               </div>
+              <AdminShipCheck check={i.shipCheck} base={`/admin/shopping-requests/${r.id}/items/${i.id}/ship-check`} canEdit={can('shopping:write')} onDone={() => void reload()} />
               <div className="mt-3 flex gap-2">
                 {r.referenceImages.filter((x) => x.itemId === i.id).map((img) => (
                   // eslint-disable-next-line @next/next/no-img-element

@@ -33,6 +33,8 @@ export const PERMISSIONS = [
   'config:read',
   'config:write',
   'audit:read',
+  /** "Can I ship this?" rules and search log. */
+  'shipcheck:manage',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -53,6 +55,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'shopping:read',
     'support:read',
     'config:read',
+    'shipcheck:manage',
   ],
   SHOPPING_AGENT: [
     'dashboard:read',
@@ -75,7 +78,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'config:read',
     'audit:read',
   ],
-  CONTENT_MANAGER: ['dashboard:read', 'catalog:write', 'content:write', 'config:read'],
+  CONTENT_MANAGER: ['dashboard:read', 'catalog:write', 'content:write', 'config:read', 'shipcheck:manage'],
   SUPPORT: [
     'dashboard:read',
     'customers:read',

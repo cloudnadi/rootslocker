@@ -9,6 +9,7 @@ import * as profile from '../services/profile';
 import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
+import * as shipCheck from '../services/ship-check';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 
@@ -51,6 +52,11 @@ export function customerRouter(deps: () => Deps) {
   });
   r.post('/me/packages', active((req) => locker.registerExpectedPackage(deps(), uid(req), req.body, actor(req))), 201);
   r.post('/me/packages/{id}/cancel', active((req) => locker.cancelExpectedPackage(deps(), uid(req), req.params.id!, actor(req))));
+
+  // "Can I ship this?" for shopping-request items and expected packages (destination = the customer's).
+  r.post('/me/ship-check/classify', active(async (req) => shipCheck.classifyProduct(deps(), { ...(req.body as object), destination: await shipCheck.customerDestination(deps(), uid(req)) }, { kind: 'customer', userId: uid(req) }, shipCheck.channelOf(req.query.context))));
+  r.post('/me/ship-check/check', active(async (req) => shipCheck.checkHsCode(deps(), { ...(req.body as object), destination: await shipCheck.customerDestination(deps(), uid(req)) }, shipCheck.channelOf(req.query.context))));
+  r.get('/me/ship-check/destination', async (req) => ({ destination: await shipCheck.customerDestination(deps(), uid(req), false) ?? null }));
 
   r.post('/me/uploads/reference-image', active((req) => shopping.presignReferenceImage(deps(), uid(req), req.body)));
   r.post('/me/shopping-requests', active((req) => shopping.createShoppingRequest(deps(), uid(req), req.body, actor(req))), 201);

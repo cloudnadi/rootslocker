@@ -17,6 +17,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | Shopping requests (view) | ✓ | ✓ | ✓ | ✓ | | ✓ |
 | Shopping requests (update) | ✓ | | ✓ | | | |
 | Create/send quotations | ✓ | ✓ | ✓ | | | |
+| "Can I ship this?" rules & search log | ✓ | ✓ | | | ✓ | |
 | Shipments (view) | ✓ | ✓ | | ✓ | | ✓ |
 | Shipments (update) | ✓ | ✓ | | | | |
 | Payments (view) | ✓ | | | ✓ | | ✓ |
@@ -126,3 +127,11 @@ save your own version; while your version is unpublished, the draft stays live. 
 `{{minimumServiceFee}}`, `{{quotationValidityDays}}`, `{{supportEmail}}`, `{{grievanceOfficerName}}`,
 `{{grievanceOfficerEmail}}`, `{{legalName}}`, `{{registeredAddress}}` and `{{jurisdiction}}` are filled
 from Configuration when a page is shown, so legal pages always match current fees.
+
+## "Can I ship this?" rules
+
+**Admin → Can I Ship rules** holds the export, import and carrier rules behind the public checker and
+the per-item checks on shopping requests and expected packages. Customers see "Needs review" until a
+rule is verified. Start with **Add missing starter rules**, then work through
+[the verification checklist](ship-check-rules-to-verify.md). On a shopping request or locker item,
+use **Confirm result** or **Override…** before buying or shipping. Details: [ship-check.md](ship-check.md).

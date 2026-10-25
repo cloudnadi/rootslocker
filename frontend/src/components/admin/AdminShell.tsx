@@ -33,6 +33,7 @@ const NAV: [string, string, Permission][] = [
   ['/admin/support/', 'support', 'support:read'],
   ['/admin/products/', 'products', 'catalog:write'],
   ['/admin/content/', 'content', 'content:write'],
+  ['/admin/ship-check/', 'shipCheck', 'shipcheck:manage'],
   ['/admin/config/', 'config', 'config:read'],
   ['/admin/audit/', 'audit', 'audit:read'],
   ['/admin/staff/', 'staff', 'staff:manage'],

@@ -6,6 +6,8 @@ import type { Store } from './data/store';
 import { CarrierRegistry } from './integrations/carriers';
 import { OutboxEmailSender, SesEmailSender, type EmailSender } from './integrations/email';
 import { FrankfurterFxProvider } from './integrations/fx';
+import { AnthropicHsClassifier, KeywordHsClassifier, UnconfiguredHsClassifier, anthropicKeyLoader, type HsClassifier } from './integrations/hs-classifier';
+import { HttpProductPageReader, OfflineProductPageReader } from './integrations/product-page';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
 import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
@@ -48,6 +50,17 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
   const poolId = process.env.ADMIN_USER_POOL_ID;
   const staff: StaffDirectory = isLocal ? new MemoryStaffDirectory() : poolId ? new CognitoStaffDirectory(poolId) : new UnconfiguredStaffDirectory();
 
+  // HS classification: Anthropic when a key is configured. Local/test runs without a key (or
+  // with HS_CLASSIFIER=keyword) use the offline keyword matcher; AWS without a key sends
+  // every search to "needs review".
+  const anthropicKey = anthropicKeyLoader();
+  const useKeywords = isLocal && (process.env.HS_CLASSIFIER === 'keyword' || !anthropicKey);
+  const hsClassifier: HsClassifier = useKeywords
+    ? new KeywordHsClassifier()
+    : anthropicKey
+      ? new AnthropicHsClassifier(anthropicKey, process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5')
+      : new UnconfiguredHsClassifier();
+
   return {
     repos: createRepositories(store),
     storage: overrides.storage ?? storage,
@@ -70,6 +83,8 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     carriers: overrides.carriers ?? new CarrierRegistry(),
     staff: overrides.staff ?? staff,
     fx: overrides.fx ?? new FrankfurterFxProvider(),
+    hsClassifier: overrides.hsClassifier ?? hsClassifier,
+    productPages: overrides.productPages ?? (isLocal && process.env.PRODUCT_PAGES !== 'live' ? new OfflineProductPageReader() : new HttpProductPageReader()),
     clock: overrides.clock ?? systemClock,
     settings: overrides.settings ?? { stage, appUrl: process.env.APP_URL ?? 'http://localhost:3000' },
   };

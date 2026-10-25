@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import type { CustomerItem } from '@/components/account/types';
 import { Alert, Button, Card, DefinitionList, ErrorState, Loading, PageHeader } from '@/components/ui';
 import { NextActionPanel, RestrictionNotice } from '@/components/ui/workflow';
+import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
 import { date, dims, money, weight } from '@/lib/format';
@@ -40,6 +41,7 @@ function ItemDetail() {
             />
           </Card>
           <RestrictionNotice restrictions={i.restrictions} />
+          {i.shipCheck && <Card><h2 className="mb-3 font-bold">{t('site.nav.shipCheck')}</h2><SavedShipCheck check={i.shipCheck} /></Card>}
           <Card>
             <h2 className="mb-4 font-bold">{t(`${f}.photos`)}</h2>
             {photos.data?.items.length ? (

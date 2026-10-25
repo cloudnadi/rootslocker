@@ -18,6 +18,7 @@ import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 import * as staff from '../services/staff';
+import * as shipCheck from '../services/ship-check';
 import { updateExchangeRates } from '../services/exchange-rates';
 
 type Req = Request<AdminAuth>;
@@ -63,6 +64,8 @@ export function adminRouter(deps: () => Deps) {
   }));
   r.post('/admin/locker-items', can('lockers:write', (req) => locker.receivePackage(deps(), req.body, actor(req))), 201);
   r.patch('/admin/locker-items/{id}', can('lockers:write', (req) => locker.adminUpdateItem(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/locker-items/{id}/ship-check', can('lockers:write', (req) => locker.adminRecheckLockerItem(deps(), req.params.id!, actor(req))));
+  r.post('/admin/locker-items/{id}/ship-check/review', can('lockers:write', (req) => locker.adminReviewLockerItemCheck(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/locker-items/{id}/photos/upload-url', can('lockers:write', (req) => locker.presignItemPhoto(deps(), req.params.id!, req.body)));
   r.post('/admin/locker-items/{id}/photos', can('lockers:write', (req) => locker.confirmItemPhoto(deps(), req.params.id!, req.body, actor(req))), 201);
 
@@ -72,6 +75,8 @@ export function adminRouter(deps: () => Deps) {
   ));
   r.get('/admin/shopping-requests/{id}', can('shopping:read', (req) => shopping.adminGetRequest(deps(), req.params.id!)));
   r.patch('/admin/shopping-requests/{id}', can('shopping:write', (req) => shopping.adminUpdateRequest(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/shopping-requests/{id}/items/{itemId}/ship-check', can('shopping:write', (req) => shopping.adminRecheckItem(deps(), req.params.id!, req.params.itemId!, actor(req))));
+  r.post('/admin/shopping-requests/{id}/items/{itemId}/ship-check/review', can('shopping:write', (req) => shopping.adminReviewItemCheck(deps(), req.params.id!, req.params.itemId!, req.body, actor(req))));
 
   // Quotations
   r.get('/admin/quotations', can('quotations:write', (req) =>
@@ -148,6 +153,15 @@ export function adminRouter(deps: () => Deps) {
 
   // Configuration
   r.post('/admin/config/exchange-rates/refresh', can('config:write', (req) => updateExchangeRates(deps(), deps().fx, { actor: actor(req), manual: true })));
+  // "Can I ship this?" rules and search log
+  r.get('/admin/ship-check/rules', can('shipcheck:manage', async () => ({ items: await shipCheck.listRules(deps()) })));
+  r.post('/admin/ship-check/rules', can('shipcheck:manage', (req) => shipCheck.createRule(deps(), req.body, actor(req))), 201);
+  r.post('/admin/ship-check/rules/load-starter', can('shipcheck:manage', (req) => shipCheck.loadStarterRules(deps(), actor(req))));
+  r.put('/admin/ship-check/rules/{id}', can('shipcheck:manage', (req) => shipCheck.updateRule(deps(), req.params.id!, req.body, actor(req))));
+  r.delete('/admin/ship-check/rules/{id}', can('shipcheck:manage', (req) => shipCheck.deleteRule(deps(), req.params.id!, actor(req))));
+  r.get('/admin/ship-check/log', can('shipcheck:manage', (req) => shipCheck.searchLogSummary(deps(), Number(req.query.days ?? 30) || 30)));
+  r.post('/admin/ship-check/test', can('shipcheck:manage', (req) => shipCheck.previewHsCode(deps(), req.body)));
+
   r.get('/admin/config', can('config:read', () => configSvc.getConfig(deps())));
   r.put('/admin/config', can('config:write', (req) => configSvc.updateConfig(deps(), req.body, actor(req))));
 

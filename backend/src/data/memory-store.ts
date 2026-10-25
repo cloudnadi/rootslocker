@@ -78,8 +78,8 @@ export class MemoryStore implements Store {
     return this.filter(params).length;
   }
 
-  async increment(pk: string, sk: string, attribute: string, by = 1) {
-    const existing = this.items.get(this.key(pk, sk)) ?? { PK: pk, SK: sk };
+  async increment(pk: string, sk: string, attribute: string, by = 1, expiresAt?: number) {
+    const existing = this.items.get(this.key(pk, sk)) ?? { PK: pk, SK: sk, ...(expiresAt === undefined ? {} : { expiresAt }) };
     const value = Number(existing[attribute] ?? 0) + by;
     this.items.set(this.key(pk, sk), { ...existing, [attribute]: value });
     return value;

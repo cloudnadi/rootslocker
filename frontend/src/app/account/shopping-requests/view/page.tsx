@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import type { NextAction, Quotation, ShoppingRequest } from '@rootslocker/shared';
 import { Alert, Button, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
+import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
@@ -51,6 +52,7 @@ function RequestDetail() {
                   ))}
                 </div>
               )}
+              {i.shipCheck && <div className="mt-3 rounded-xl bg-mist-100 p-3"><SavedShipCheck check={i.shipCheck} /></div>}
               {i.purchase && <p className="mt-3 text-sm font-semibold text-earth-sage">{t('shopping.purchase', { supplier: i.purchase.supplier })}</p>}
             </Card>
           ))}

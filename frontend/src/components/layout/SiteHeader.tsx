@@ -12,6 +12,7 @@ const NAV = [
   ['/', 'site.nav.home'],
   ['/plans-pricing/', 'site.nav.plans'],
   ['/shipping-calculator/', 'site.nav.calculator'],
+  ['/can-i-ship-this/', 'site.nav.shipCheck'],
   ['/#how-it-works', 'site.nav.howItWorks'],
 ] as const;
 

@@ -25,6 +25,7 @@ import {
 import { conflict } from '../lib/errors';
 import { formatLockerId } from '../lib/ids';
 import { ChildCollection, EntityRepository, stripKeys } from './repository';
+import { HsClassificationCache, ShipCheckCounters, ShipCheckLogRepository, ShipRuleRepository } from './ship-check-repos';
 import type { Store } from './store';
 
 export class UserRepository extends EntityRepository<UserProfile> {
@@ -276,6 +277,10 @@ export interface Repositories {
   notes: CustomerNoteRepository;
   audit: AuditRepository;
   config: ConfigRepository;
+  shipRules: ShipRuleRepository;
+  shipCheckLog: ShipCheckLogRepository;
+  hsCache: HsClassificationCache;
+  shipCheckCounters: ShipCheckCounters;
 }
 
 export function createRepositories(store: Store): Repositories {
@@ -299,5 +304,9 @@ export function createRepositories(store: Store): Repositories {
     notes: new CustomerNoteRepository(store),
     audit: new AuditRepository(store),
     config: new ConfigRepository(store),
+    shipRules: new ShipRuleRepository(store),
+    shipCheckLog: new ShipCheckLogRepository(store),
+    hsCache: new HsClassificationCache(store),
+    shipCheckCounters: new ShipCheckCounters(store),
   };
 }

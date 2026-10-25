@@ -57,6 +57,7 @@ any admin role. See [docs/local-development.md](docs/local-development.md).
 - [Security](docs/security.md) — controls mapped to OWASP
 - [Deployment](docs/deployment.md) — bootstrap, CI/CD, go-live checklist
 - [Website](docs/website.md) — landing, Plans & Pricing, shipping calculator, rate data and how to validate it
+- ["Can I ship this?" checker](docs/ship-check.md) — HS-code suggestion, export/import/carrier rules, admin editing, setup ([rules to verify](docs/ship-check-rules-to-verify.md))
 - [Payments](docs/payments.md) — Razorpay checkout, webhook, keys and the manual fallback
 - [Local development](docs/local-development.md)
 - [Admin guide](docs/admin-guide.md) — roles and day-to-day operations

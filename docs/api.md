@@ -26,6 +26,8 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
 | POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
 | POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |
+| POST | `/public/ship-check/classify` | `{query, destination}` → `OK` (category, HS code, alternatives, result) · `NEED_PRODUCT_NAME` · `UNAVAILABLE`. 20 per 10 min per IP + WAF; see [ship-check](ship-check.md) |
+| POST | `/public/ship-check/check` | `{hsCode, destination, productLabel?}` → result for a picked category (rules only, no AI) |
 
 ## Customer (customer-pool JWT authorizer)
 
@@ -55,6 +57,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/me/orders` | Orders |
 | POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true}` |
 | POST | `/me/shipping-estimate` | `{itemIds, country?}` → weight, dimensions, fees, carrier estimates, restrictions |
+| GET | `/me/ship-check/destination` | The customer's checker destination (default address, else profile country), or `null` |
+| POST | `/me/ship-check/classify?context=shopping\|package` · `/me/ship-check/check` | As the public endpoints, for the customer's own destination (100 per hour) |
 | POST | `/me/consolidations` | `{itemIds, addressId, repack, notes?, acknowledgeWarnings}` → shipment (or `requiresAcknowledgement`) |
 | GET | `/me/shipments` · `/{id}` | Shipments · detail with items, events, milestone timeline, carrier tracking URL |
 | GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?}` — LOCAL returns order + payment; INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
@@ -97,6 +101,10 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET / PUT | `/admin/content` · `/admin/content/{slug}` | `content:write` |
 | GET | `/admin/config` | `config:read` |
 | PUT | `/admin/config` (`expectedVersion` required) | `config:write` |
+| GET · POST | `/admin/ship-check/rules` · PUT · DELETE `/admin/ship-check/rules/{id}` · POST `/admin/ship-check/rules/load-starter` | `shipcheck:manage` |
+| GET | `/admin/ship-check/log?days=` · POST `/admin/ship-check/test` | `shipcheck:manage` |
+| POST | `/admin/shopping-requests/{id}/items/{itemId}/ship-check` (re-run) · `…/ship-check/review` | `shopping:write` |
+| POST | `/admin/locker-items/{id}/ship-check` (re-run) · `…/ship-check/review` | `lockers:write` |
 | GET | `/admin/audit?entityType=&entityId=` | `audit:read` |
 
 Role → permission mapping: [`shared/src/rbac.ts`](../shared/src/rbac.ts) (summarised in the

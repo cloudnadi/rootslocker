@@ -101,3 +101,9 @@ variable "razorpay_currencies" {
   type        = list(string)
   default     = ["INR"]
 }
+
+variable "anthropic_model" {
+  description = "Claude model used for \"Can I ship this?\" HS-code suggestions."
+  type        = string
+  default     = "claude-sonnet-5-5"
+}

@@ -50,8 +50,11 @@ export interface Store {
   delete(pk: string, sk: string): Promise<void>;
   query(params: QueryParams): Promise<QueryResult>;
   count(params: Omit<QueryParams, 'limit' | 'cursor'>): Promise<number>;
-  /** Atomically increments a numeric attribute and returns the new value. */
-  increment(pk: string, sk: string, attribute: string, by?: number): Promise<number>;
+  /**
+   * Atomically increments a numeric attribute and returns the new value. `expiresAt` (epoch
+   * seconds) is set when the item is created, so DynamoDB TTL removes short-lived counters.
+   */
+  increment(pk: string, sk: string, attribute: string, by?: number, expiresAt?: number): Promise<number>;
   transactWrite(ops: WriteOp[]): Promise<void>;
 }
 

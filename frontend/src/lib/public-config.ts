@@ -20,7 +20,7 @@ export type PublicConfig = Pick<
   | 'storagePolicyConfirmed'
   | 'freeStorageDays'
   | 'storageFeePerDayInr'
-> & { carriers: CarrierConfig[] };
+> & { carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'destinations' | 'whatsappNumber'> };
 
 /** Launch defaults, used only until the live configuration has loaded (static export). */
 export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, carriers: [] };

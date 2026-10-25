@@ -4,6 +4,7 @@ import { ITEM_CONDITIONS, LOCKER_ITEM_STATUSES, LOCKER_ITEM_TRANSITIONS, PHOTO_K
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
+import { AdminShipCheck } from '@/components/admin/AdminShipCheck';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
@@ -84,6 +85,7 @@ function ItemAdmin() {
             ['Received', date(item.receivedAt, true)], ['Weight', weight(item.weightGrams)], ['Dimensions', dims(item.dimensions)],
             ['Storage deadline', date(item.storageDeadline)], ['Shipment', item.shipmentId ? <AdminLink key="s" href={`/admin/shipments/view/?id=${item.shipmentId}`}>View</AdminLink> : '—'],
           ]} />
+          <AdminShipCheck check={item.shipCheck} base={`/admin/locker-items/${item.id}/ship-check`} canEdit={editable} onDone={() => void reload()} />
         </Card>
         <Card>
           <h2 className="mb-3 font-bold">Photographs</h2>

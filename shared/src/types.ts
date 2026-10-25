@@ -1,4 +1,5 @@
 import type { CurrencyCode, Money } from './currency';
+import type { ItemShipCheck } from './ship-check';
 import type {
   AddressType,
   GiftDeliveryMode,
@@ -124,6 +125,8 @@ export interface LockerItem extends BaseEntity {
   shoppingRequestId?: string;
   shipmentId?: string;
   notes?: string;
+  /** "Can I ship this?" result for an expected package (indicative; staff confirm). */
+  shipCheck?: ItemShipCheck;
 }
 
 export interface ShoppingRequestItem {
@@ -139,6 +142,8 @@ export interface ShoppingRequestItem {
   originRequirement?: string;
   notes?: string;
   referenceImageKeys: string[];
+  /** "Can I ship this?" result (indicative; the shopping agent confirms before buying). */
+  shipCheck?: ItemShipCheck;
   /** Filled by the shopping agent after purchase. */
   purchase?: {
     supplier: string;

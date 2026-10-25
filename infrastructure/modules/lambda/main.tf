@@ -8,11 +8,12 @@
 
 locals {
   functions = {
-    "public-api"                = { memory = 512, timeout = 10, write = true, s3 = "read", email = true, staff = false, payments = true }
-    "customer-api"              = { memory = 1024, timeout = 15, write = true, s3 = "readwrite", email = true, staff = false, payments = true }
-    "admin-api"                 = { memory = 1024, timeout = 20, write = true, s3 = "readwrite", email = true, staff = true, payments = true }
-    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false, payments = false }
-    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false }
+    # `ai`: reads the Anthropic key ("Can I ship this?"). Timeouts allow for an AI call (API Gateway max 29 s).
+    "public-api"                = { memory = 512, timeout = 25, write = true, s3 = "read", email = true, staff = false, payments = true, ai = true }
+    "customer-api"              = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = false, payments = true, ai = true }
+    "admin-api"                 = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = true, payments = true, ai = true }
+    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
+    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
   }
   # Post-confirmation is a separate resource: Cognito needs its ARN while the API functions
   # need Cognito's issuer — keeping them apart avoids a dependency cycle.
@@ -114,6 +115,16 @@ data "aws_iam_policy_document" "fn" {
     }
   }
 
+  # Anthropic API key ("Can I ship this?") — read-only, one secret.
+  dynamic "statement" {
+    for_each = each.value.ai ? [1] : []
+    content {
+      sid       = "AnthropicSecret"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = [var.anthropic_secret_arn]
+    }
+  }
+
   # Staff management (Admin → Staff), scoped to the admin user pool.
   dynamic "statement" {
     for_each = each.value.staff ? [1] : []
@@ -179,6 +190,9 @@ resource "aws_lambda_function" "fn" {
       ADMIN_POOL_ISSUER    = var.admin_pool_issuer
       }, each.value.payments ? {
       PAYMENT_SECRET_ARN = var.payment_secret_arn
+      } : {}, each.value.ai ? {
+      ANTHROPIC_SECRET_ARN = var.anthropic_secret_arn
+      ANTHROPIC_MODEL      = var.anthropic_model
       } : {}, each.value.staff ? {
       ADMIN_USER_POOL_ID = var.admin_pool_id
     } : {})
@@ -259,6 +273,11 @@ variable "admin_pool_issuer" {
 }
 variable "admin_pool_id" { type = string }
 variable "payment_secret_arn" { type = string }
+variable "anthropic_secret_arn" { type = string }
+variable "anthropic_model" {
+  type    = string
+  default = "claude-sonnet-5-5"
+}
 variable "payment_provider" {
   type    = string
   default = "MANUAL"

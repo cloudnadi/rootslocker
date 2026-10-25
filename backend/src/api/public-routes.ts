@@ -11,6 +11,7 @@ import { createContactTicket } from '../services/support';
 import { previewGift } from '../services/gifts';
 import { handlePaymentWebhook } from '../services/payments';
 import { createQuoteRequest } from '../services/quote-requests';
+import * as shipCheck from '../services/ship-check';
 
 /** Unauthenticated endpoints. Protected by WAF rate-based rules; responses contain no PII. */
 export function publicRouter(deps: () => Deps) {
@@ -28,6 +29,9 @@ export function publicRouter(deps: () => Deps) {
   r.post('/public/webhooks/razorpay', (req) => handlePaymentWebhook(deps(), 'RAZORPAY', req.headers, req.rawBody));
   r.post('/public/contact', (req) => createContactTicket(deps(), req.body), 201);
   r.post('/public/quote-requests', (req) => createQuoteRequest(deps(), req.body), 201);
+  // "Can I ship this?" — rate-limited per IP here and by WAF; AI calls are also capped per day.
+  r.post('/public/ship-check/classify', (req) => shipCheck.classifyProduct(deps(), req.body, { kind: 'ip', ip: req.ip }));
+  r.post('/public/ship-check/check', (req) => shipCheck.checkHsCode(deps(), req.body));
   r.post('/public/shipping-estimate', async (req) => {
     const data = parse(z.object({ weightGrams: z.number().int().positive().max(100_000), country: z.string().length(2) }), req.body);
     const config = await deps().repos.config.get();

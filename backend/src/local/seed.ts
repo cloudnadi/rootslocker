@@ -32,9 +32,11 @@ const SAMPLE_CONFIG: Partial<PlatformConfig> = {
     {
       code: 'DHL', name: 'DHL Express (SAMPLE RATES)', enabled: true, volumetricDivisor: 5000,
       serviceLevels: [{ code: 'EXPRESS', name: 'Express Worldwide' }],
+      // Only destinations the DHL public benchmark does not cover: admin rate cards take precedence,
+      // so sample rates for JP/US/GB/CA/AU/AE would hide the benchmark the calculator demonstrates.
       rateCard: [
-        { zone: 'ASIA', countries: ['JP', 'SG'], baseInr: 180000, perKgInr: 90000, estimatedDays: { min: 3, max: 5 } },
-        { zone: 'WEST', countries: ['US', 'GB', 'DE', 'FR', 'NL', 'IE', 'CA'], baseInr: 250000, perKgInr: 120000, estimatedDays: { min: 4, max: 7 } },
+        { zone: 'ASIA', countries: ['SG'], baseInr: 180000, perKgInr: 90000, estimatedDays: { min: 3, max: 5 } },
+        { zone: 'EUROPE', countries: ['DE', 'FR', 'NL', 'IE'], baseInr: 250000, perKgInr: 120000, estimatedDays: { min: 4, max: 7 } },
       ],
     },
     // No economy sample rates: the website must never show a fabricated economy price.

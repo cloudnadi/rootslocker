@@ -132,6 +132,6 @@ from Configuration when a page is shown, so legal pages always match current fee
 
 **Admin → Can I Ship rules** holds the export, import and carrier rules behind the public checker and
 the per-item checks on shopping requests and expected packages. Customers see "Needs review" until a
-rule is verified. Start with **Add missing starter rules**, then work through
+rule is verified. Start with **Load latest starter rules**, then work through
 [the verification checklist](ship-check-rules-to-verify.md). On a shopping request or locker item,
 use **Confirm result** or **Override…** before buying or shipping. Details: [ship-check.md](ship-check.md).

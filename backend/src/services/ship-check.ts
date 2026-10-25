@@ -211,18 +211,32 @@ export async function deleteRule(deps: Deps, id: string, actor: AdminActor) {
   await audit(deps, actor, 'ship_rule.deleted', { type: 'SHIP_RULE', id }, current, undefined);
 }
 
-/** Adds starter rules that are not in the table yet (matched by seed key). Never overwrites edits. */
+/**
+ * Adds starter rules that are not in the table yet (matched by seed key), and refreshes starter
+ * rules nobody has touched since they were loaded (unverified and never edited) with the latest
+ * researched text. Rules a person edited or verified are never overwritten.
+ */
 export async function loadStarterRules(deps: Deps, actor: AdminActor) {
-  const existing = new Set((await deps.repos.shipRules.all()).map((r) => r.seedKey).filter(Boolean));
+  const bySeed = new Map((await deps.repos.shipRules.all()).filter((r) => r.seedKey).map((r) => [r.seedKey!, r]));
   const now = deps.clock.now().toISOString();
+  const content = (r: Pick<ShipRule, 'status' | 'label' | 'explanation' | 'internalNotes' | 'sourceUrl'>) => JSON.stringify([r.status, r.label, r.explanation, r.internalNotes ?? '', r.sourceUrl ?? '']);
   let added = 0;
+  let updated = 0;
   for (const seed of SHIP_RULE_SEED) {
-    if (existing.has(seed.seedKey)) continue;
-    await deps.repos.shipRules.create({ ...seed, id: newId(), createdAt: now, updatedAt: now, version: 1 });
-    added++;
+    const current = bySeed.get(seed.seedKey);
+    if (!current) {
+      await deps.repos.shipRules.create({ ...seed, id: newId(), createdAt: now, updatedAt: now, version: 1, seededAt: now });
+      added++;
+      continue;
+    }
+    const untouched = !current.verified && (current.seededAt ? current.seededAt === current.updatedAt : current.version === 1);
+    if (!untouched || content(current) === content(seed)) continue;
+    const next = { ...current, status: seed.status, label: seed.label, explanation: seed.explanation, internalNotes: seed.internalNotes, sourceUrl: seed.sourceUrl, seededAt: now };
+    await deps.repos.shipRules.save(next, now);
+    updated++;
   }
-  if (added) await audit(deps, actor, 'ship_rule.starter_rules_loaded', { type: 'SHIP_RULE', id: 'STARTER' }, undefined, { added });
-  return { added, skipped: SHIP_RULE_SEED.length - added };
+  if (added || updated) await audit(deps, actor, 'ship_rule.starter_rules_loaded', { type: 'SHIP_RULE', id: 'STARTER' }, undefined, { added, updated });
+  return { added, updated, skipped: SHIP_RULE_SEED.length - added - updated };
 }
 
 /** What customers ask about most, and which searches no rule covers yet. */

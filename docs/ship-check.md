@@ -66,9 +66,11 @@ Staff with **SUPER_ADMIN**, **OPERATIONS** or **CONTENT_MANAGER** roles can add,
 verify rules. Changes apply to the next search immediately (no cache), are optimistic-locked (two
 people editing the same rule cannot overwrite each other) and are recorded in the audit log.
 
-- **Add missing starter rules** loads the India → Japan starter set (never overwrites your edits).
+- **Load latest starter rules** adds the India → Japan starter set and refreshes starter rules nobody has edited or verified with the latest researched text. Rules your team edited or verified are never overwritten.
   All starter rules are **unverified drafts** — see
-  [ship-check-rules-to-verify.md](ship-check-rules-to-verify.md) for the checklist with sources.
+  [ship-check-rules-to-verify.md](ship-check-rules-to-verify.md) for the checklist with sources and evidence levels,
+  [ship-check-rules.csv](ship-check-rules.csv) for the same data as a spreadsheet, and
+  [ship-check-research.md](ship-check-research.md) for the research findings.
 - **Mark verified** (or edit → tick *Verified*, set the date) makes a rule's result visible to customers.
 - **Test an HS code** shows what customers would get with the current rules.
 - **Search log** shows the most searched products and categories and **categories with no rule yet**
@@ -112,7 +114,7 @@ under Settings → Destinations.
    ```
 
    The Lambdas pick it up within 5 minutes.
-3. In **Admin → Can I Ship rules**, click **Add missing starter rules**, then verify rules from the checklist.
+3. In **Admin → Can I Ship rules**, click **Load latest starter rules**, then verify rules from the checklist.
 
 To change the model, set `anthropic_model` in the stack (e.g. in `infrastructure/envs/<env>/main.tf`)
 and apply.

@@ -45,6 +45,8 @@ export interface ShipRule extends BaseEntity {
   verified: boolean;
   /** Set on rules loaded from the starter set, so reloading never duplicates them. */
   seedKey?: string;
+  /** When the starter set last wrote this rule; a later edit makes `updatedAt` differ. */
+  seededAt?: string;
 }
 
 export interface HsSuggestion {

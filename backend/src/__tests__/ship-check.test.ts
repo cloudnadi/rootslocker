@@ -45,11 +45,12 @@ describe('classify and check', () => {
 
     await verifyRulesFor(deps, '040590');
     const ghee = await classify(deps, 'Patanjali cow ghee 1L');
-    expect(ghee).toMatchObject({ result: { verdict: 'LIMITED' } });
+    expect(ghee).toMatchObject({ result: { verdict: 'LIMITED' } }); // import allowed (ghee is exempt), carrier: sealed container
     if (ghee.status !== 'OK') throw new Error('expected a result');
-    expect(ghee.result.parts.find((p) => p.ruleType === 'IMPORT')?.explanation).toContain('animal quarantine');
+    expect(ghee.result.parts.find((p) => p.ruleType === 'IMPORT')).toMatchObject({ verdict: 'ALLOWED', matchedPrefix: '040590' });
+    expect(ghee.result.parts.find((p) => p.ruleType === 'CARRIER')?.explanation).toContain('leak-proof');
 
-    const importRule = (await shipCheck.listRules(deps)).find((r) => r.ruleType === 'IMPORT' && r.hsPrefix === '04')!;
+    const importRule = (await shipCheck.listRules(deps)).find((r) => r.ruleType === 'IMPORT' && r.hsPrefix === '040590')!;
     await shipCheck.updateRule(deps, importRule.id, { ...importRule, status: 'PROHIBITED', expectedVersion: importRule.version }, ADMIN);
     expect(await classify(deps, 'Patanjali cow ghee 1L')).toMatchObject({ result: { verdict: 'PROHIBITED' } });
   });
@@ -219,14 +220,38 @@ describe('admin rules', () => {
     await expect(shipCheck.updateRule(deps, rule.id, { ...base, expectedVersion: 1 }, ADMIN)).rejects.toMatchObject({ statusCode: 409 });
     await shipCheck.deleteRule(deps, rule.id, ADMIN);
     expect(await shipCheck.listRules(deps)).toEqual([]);
-    expect((await deps.repos.audit.forEntity('SHIP_RULE', rule.id)).map((a) => a.action)).toEqual(['ship_rule.deleted', 'ship_rule.updated', 'ship_rule.created']);
+    // Same mocked timestamp for all three, so compare without relying on order.
+    expect((await deps.repos.audit.forEntity('SHIP_RULE', rule.id)).map((a) => a.action).sort()).toEqual(['ship_rule.created', 'ship_rule.deleted', 'ship_rule.updated']);
   });
 
   it('loads starter rules once, without overwriting edits', async () => {
     const { deps } = testDeps();
     const first = await shipCheck.loadStarterRules(deps, ADMIN);
     expect(first.added).toBeGreaterThan(50);
-    expect(await shipCheck.loadStarterRules(deps, ADMIN)).toEqual({ added: 0, skipped: first.added });
+    expect(await shipCheck.loadStarterRules(deps, ADMIN)).toEqual({ added: 0, updated: 0, skipped: first.added });
+  });
+
+  it('refreshes untouched starter rules with newer research, but never edited or verified ones', async () => {
+    const { deps, advance } = testDeps();
+    await shipCheck.loadStarterRules(deps, ADMIN);
+    const rules = await shipCheck.listRules(deps);
+    const pick = (type: string, prefix: string) => rules.find((r) => r.ruleType === type && r.hsPrefix === prefix)!;
+    // Simulate an older draft: same seed key, different text, never touched by a person.
+    const stale = pick('EXPORT', '1006');
+    await deps.repos.shipRules.save({ ...stale, status: 'LIMITED', explanation: 'old draft', seededAt: '2026-10-01T00:00:00.000Z' }, '2026-10-01T00:00:00.000Z');
+    const edited = pick('IMPORT', '1006');
+    await deps.repos.shipRules.save({ ...edited, explanation: 'old draft', seededAt: '2026-10-01T00:00:00.000Z' }, '2026-10-01T00:00:00.000Z');
+    const editedNow = (await shipCheck.listRules(deps)).find((r) => r.id === edited.id)!;
+    advance(1);
+    await shipCheck.updateRule(deps, edited.id, { ...editedNow, explanation: 'our own wording', expectedVersion: editedNow.version }, ADMIN);
+    const verified = pick('CARRIER', '8507');
+    await shipCheck.updateRule(deps, verified.id, { ...verified, explanation: 'checked', verified: true, lastVerifiedDate: '2026-10-25', expectedVersion: verified.version }, ADMIN);
+
+    expect(await shipCheck.loadStarterRules(deps, ADMIN)).toMatchObject({ added: 0, updated: 1 });
+    const after = await shipCheck.listRules(deps);
+    expect(after.find((r) => r.id === stale.id)).toMatchObject({ status: 'ALLOWED', explanation: expect.stringContaining('currently be exported') });
+    expect(after.find((r) => r.id === edited.id)?.explanation).toBe('our own wording');
+    expect(after.find((r) => r.id === verified.id)?.explanation).toBe('checked');
   });
 });
 

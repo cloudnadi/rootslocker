@@ -11,7 +11,7 @@ export default function GiftsPage() {
   const { data, error, loading, reload } = useApi<{ items: (GiftOrder & { nextAction: NextAction })[] }>('/me/gift-orders');
   return (
     <>
-      <PageHeader title={t('gifts.account.title')} actions={<LinkButton href="/account/gifts/new/" variant="gold">{t('gifts.account.new')}</LinkButton>} />
+      <PageHeader title={t('gifts.account.title')} actions={<LinkButton href="/account/gifts/new/" variant="accent">{t('gifts.account.new')}</LinkButton>} />
       {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? (
         <EmptyState title={t('gifts.account.empty')} action={<LinkButton href="/gift-hampers/">{t('gifts.homeCta')}</LinkButton>} />
       ) : (
@@ -22,7 +22,7 @@ export default function GiftsPage() {
               <Td>{g.quantity} × {g.productName}</Td>
               <Td>{g.recipient.name}<p className="text-xs text-charcoal-600">{g.recipient.city}, {g.recipient.country}</p></Td>
               <Td><StatusBadge entity="gift" status={g.status} /></Td>
-              <Td className={g.nextAction.customerMustAct ? 'font-semibold text-gold-800' : 'text-charcoal-600'}>{t(g.nextAction.key)}</Td>
+              <Td className={g.nextAction.customerMustAct ? 'font-semibold text-accent-800' : 'text-charcoal-600'}>{t(g.nextAction.key)}</Td>
               <Td>{date(g.createdAt)}</Td>
             </tr>
           ))}

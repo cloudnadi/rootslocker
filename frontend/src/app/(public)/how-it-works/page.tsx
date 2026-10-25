@@ -8,7 +8,7 @@ export default function HowItWorksPage() {
   const models = messages<{ title: string; text: string }[]>('howItWorks.models');
   return (
     <>
-      <Section title={t('howItWorks.title')} intro={t('howItWorks.intro')} tone="cream">
+      <Section title={t('howItWorks.title')} intro={t('howItWorks.intro')} tone="tint">
         <HowItWorksSteps />
       </Section>
       <Section title={t('howItWorks.modelsTitle')}>

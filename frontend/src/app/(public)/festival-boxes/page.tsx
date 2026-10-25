@@ -13,10 +13,10 @@ export default function FestivalBoxesPage() {
           ['/diwali/', 'festival.diwaliTitle', 'festival.diwaliIntro'],
           ['/onam/', 'festival.onamTitle', 'festival.onamIntro'],
         ].map(([href, title, intro]) => (
-          <li key={href} className="rounded-3xl bg-charcoal-900 p-8 text-ivory-100">
-            <h2 className="font-serif text-2xl text-gold-300">{t(title!)}</h2>
-            <p className="mt-2 text-ivory-300">{t(intro!)}</p>
-            <Link href={href!} className="mt-6 inline-block font-bold text-gold-400 hover:text-gold-300">{t('services.collections.cta')} →</Link>
+          <li key={href} className="rounded-3xl bg-navy-800 p-8 text-mist-100">
+            <h2 className="font-display text-2xl text-accent-300">{t(title!)}</h2>
+            <p className="mt-2 text-mist-300">{t(intro!)}</p>
+            <Link href={href!} className="mt-6 inline-block font-bold text-accent-400 hover:text-accent-300">{t('services.collections.cta')} →</Link>
           </li>
         ))}
       </ul>

@@ -32,7 +32,7 @@ function ShipmentView() {
                 [t('shipments.service'), s.serviceLevel],
                 [t('shipments.eta'), s.estimatedDeliveryDays ? t('shipments.etaValue', s.estimatedDeliveryDays) : undefined],
                 [t('shipments.price'), s.estimate ? `${inr(s.estimate.amountInr)} (${t('quotations.estimated')})` : undefined],
-                [t('shipments.tracking'), s.trackingNumber ? (s.trackingUrl ? <a className="font-mono text-gold-700 underline" href={s.trackingUrl} target="_blank" rel="noopener noreferrer">{s.trackingNumber}</a> : <span className="font-mono">{s.trackingNumber}</span>) : undefined],
+                [t('shipments.tracking'), s.trackingNumber ? (s.trackingUrl ? <a className="font-mono text-accent-700 underline" href={s.trackingUrl} target="_blank" rel="noopener noreferrer">{s.trackingNumber}</a> : <span className="font-mono">{s.trackingNumber}</span>) : undefined],
                 [t('shipments.destination'), `${d.name}, ${d.line1}, ${d.city} ${d.postalCode}, ${d.country}`],
                 [t('shipments.totalWeight'), weight(s.packedWeightGrams ?? s.totalWeightGrams)],
                 [t('shipments.estimatedDimensions'), dims(s.packedDimensions)],
@@ -64,8 +64,8 @@ function ShipmentView() {
         </div>
         <div className="space-y-6">
           <NextActionPanel entity="shipment" status={s.status} nextKey={s.nextAction.key} mustAct={s.nextAction.customerMustAct}>
-            {s.status === 'QUOTATION_PENDING' && s.activeQuotationId && <LinkButton variant="gold" href={`/account/quotations/view/?id=${s.activeQuotationId}`}>{t('quotations.approvePay')}</LinkButton>}
-            {s.status === 'PAYMENT_PENDING' && <LinkButton variant="gold" href="/account/payments/">{t('account.nav.payments')}</LinkButton>}
+            {s.status === 'QUOTATION_PENDING' && s.activeQuotationId && <LinkButton variant="accent" href={`/account/quotations/view/?id=${s.activeQuotationId}`}>{t('quotations.approvePay')}</LinkButton>}
+            {s.status === 'PAYMENT_PENDING' && <LinkButton variant="accent" href="/account/payments/">{t('account.nav.payments')}</LinkButton>}
           </NextActionPanel>
           <Card>
             <h2 className="mb-4 font-bold">{t('shipments.timeline')}</h2>

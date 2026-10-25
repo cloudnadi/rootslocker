@@ -30,8 +30,8 @@ export function ChoiceGroup<T extends string | number>({
           <label
             key={String(o.value)}
             className={cx(
-              'cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brass-600 motion-reduce:transition-none',
-              value === o.value ? 'border-forest-800 bg-forest-800 text-ivory-50' : 'border-line bg-white text-charcoal-900 hover:border-forest-700',
+              'cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-600 motion-reduce:transition-none',
+              value === o.value ? 'border-navy-800 bg-navy-800 text-mist-50' : 'border-line bg-white text-charcoal-900 hover:border-navy-700',
             )}
           >
             <input type="radio" name={name} value={String(o.value)} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />

@@ -15,7 +15,7 @@ export default function LockersPage() {
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string }>();
   return (
     <RequirePermission permission="lockers:read">
-      <PageHeader title={t('admin.nav.lockers')} actions={can('lockers:write') && <LinkButton href="/admin/lockers/receive/" variant="gold">{t('admin.nav.receive')}</LinkButton>} />
+      <PageHeader title={t('admin.nav.lockers')} actions={can('lockers:write') && <LinkButton href="/admin/lockers/receive/" variant="accent">{t('admin.nav.receive')}</LinkButton>} />
       <div className="mb-6 flex gap-2" role="tablist">
         {(['items', 'lockers'] as const).map((x) => (
           <Button key={x} role="tab" aria-selected={tab === x} variant={tab === x ? 'primary' : 'secondary'} onClick={() => setTab(x)}>{x === 'items' ? 'Packages & items' : 'Lockers'}</Button>

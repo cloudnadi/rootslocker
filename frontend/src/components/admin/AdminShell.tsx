@@ -56,17 +56,17 @@ function Guarded({ children }: { children: ReactNode }) {
 
   return (
     <AdminContext.Provider value={admin}>
-      <div className="flex min-h-screen bg-[#F7F5F0]">
-        <aside className="hidden w-60 shrink-0 bg-charcoal-950 text-ivory-200 md:block">
+      <div className="flex min-h-screen bg-mist-100">
+        <aside className="hidden w-60 shrink-0 bg-navy-950 text-mist-200 md:block">
           <div className="flex items-center gap-2 px-5 py-5">
             <LogoMark tone="dark" className="h-9 w-auto" />
-            <span className="text-sm font-extrabold tracking-[0.18em] text-ivory-50">ADMIN</span>
+            <span className="text-sm font-extrabold tracking-[0.18em] text-mist-50">ADMIN</span>
           </div>
           <nav aria-label="Admin">
             <ul className="space-y-0.5 px-3">
               {items.map(([href, key]) => (
                 <li key={href}>
-                  <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block rounded-lg px-3 py-2 text-sm font-medium', isActive(href) ? 'bg-gold-400 text-charcoal-950' : 'hover:bg-white/10')}>
+                  <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block rounded-lg px-3 py-2 text-sm font-medium', isActive(href) ? 'bg-accent-400 text-charcoal-950' : 'hover:bg-white/10')}>
                     {t(`admin.nav.${key}`)}
                   </Link>
                 </li>
@@ -78,12 +78,12 @@ function Guarded({ children }: { children: ReactNode }) {
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-charcoal-900/10 bg-white px-4 py-3 sm:px-6">
             <nav aria-label="Admin" className="flex max-w-full gap-1 overflow-x-auto md:hidden">
               {items.map(([href, key]) => (
-                <Link key={href} href={href} className={cx('whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold', isActive(href) ? 'bg-charcoal-900 text-white' : 'bg-charcoal-900/5')}>{t(`admin.nav.${key}`)}</Link>
+                <Link key={href} href={href} className={cx('whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold', isActive(href) ? 'bg-navy-800 text-white' : 'bg-charcoal-900/5')}>{t(`admin.nav.${key}`)}</Link>
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-3 text-sm">
               <span className="hidden text-charcoal-600 sm:inline">{admin.email}</span>
-              {admin.roles.map((r) => <Badge key={r} tone="gold">{r}</Badge>)}
+              {admin.roles.map((r) => <Badge key={r} tone="accent">{r}</Badge>)}
               <button className="font-semibold underline" onClick={async () => { await signOut(); router.replace('/admin/login/'); }}>{t('common.signOut')}</button>
             </div>
           </header>
@@ -98,7 +98,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   return (
     <AuthProvider realm="admin">
-      {pathname.startsWith('/admin/login') || pathname.startsWith('/admin/forgot-password') ? <main id="main" className="flex min-h-screen items-start justify-center bg-charcoal-950 px-4 pt-20"><div className="w-full max-w-md">{children}</div></main> : <Guarded>{children}</Guarded>}
+      {pathname.startsWith('/admin/login') || pathname.startsWith('/admin/forgot-password') ? <main id="main" className="flex min-h-screen items-start justify-center bg-navy-950 px-4 pt-20"><div className="w-full max-w-md">{children}</div></main> : <Guarded>{children}</Guarded>}
     </AuthProvider>
   );
 }

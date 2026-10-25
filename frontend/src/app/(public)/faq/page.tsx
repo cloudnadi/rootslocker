@@ -22,7 +22,7 @@ export default function FaqPage() {
             <summary className="cursor-pointer list-none font-bold text-charcoal-950 marker:hidden">
               <span className="flex items-center justify-between gap-4">
                 {i.q}
-                <span className="text-gold-700 transition group-open:rotate-45" aria-hidden="true">+</span>
+                <span className="text-accent-700 transition group-open:rotate-45" aria-hidden="true">+</span>
               </span>
             </summary>
             <p className="mt-3 text-charcoal-700">{i.a}</p>

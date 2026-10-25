@@ -43,7 +43,7 @@ export function PasswordResetForm({ realm }: { realm: Realm }) {
 
   return (
     <Card>
-      <h1 className="font-serif text-3xl font-semibold">{t('auth.resetTitle')}</h1>
+      <h1 className="font-display text-3xl font-semibold">{t('auth.resetTitle')}</h1>
       <p className="mt-2 text-charcoal-600">{step === 'code' ? t('auth.resetCodeSent', { email }) : t('auth.resetIntro')}</p>
       {step === 'done' && (
         <div className="mt-6">

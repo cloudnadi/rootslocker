@@ -22,11 +22,11 @@ function Counts({ title, href, values }: { title: string; href: string; values: 
     <Card>
       <div className="flex items-center justify-between">
         <h2 className="font-bold">{title}</h2>
-        <Link href={href} className="text-sm font-semibold text-gold-700 underline">{t('common.view')}</Link>
+        <Link href={href} className="text-sm font-semibold text-accent-700 underline">{t('common.view')}</Link>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3">
         {values.map(([k, v]) => (
-          <div key={k} className="rounded-xl bg-ivory-100 px-3 py-2">
+          <div key={k} className="rounded-xl bg-mist-100 px-3 py-2">
             <dt className="text-xs text-charcoal-600">{t(`account.cards.${k}`)}</dt>
             <dd className="text-xl font-bold">{v}</dd>
           </div>
@@ -47,10 +47,10 @@ export default function DashboardPage() {
       <PageHeader
         title={t('account.dashboardTitle', { name: profile.fullName.split(' ')[0] })}
         intro={t('account.dashboardIntro')}
-        actions={<><LinkButton href="/account/shopping-requests/new/" variant="gold">{t('services.personalShopper.cta')}</LinkButton><LinkButton href="/account/locker/" variant="secondary">{t('services.locker.cta')}</LinkButton></>}
+        actions={<><LinkButton href="/account/shopping-requests/new/" variant="accent">{t('services.personalShopper.cta')}</LinkButton><LinkButton href="/account/locker/" variant="secondary">{t('services.locker.cta')}</LinkButton></>}
       />
       {(actions.quotationsToReview.length > 0 || actions.paymentsDue.length > 0) && (
-        <Card className="mb-6 border-gold-400 bg-gold-50">
+        <Card className="mb-6 border-accent-400 bg-accent-50">
           <h2 className="font-bold">{t('common.actionRequired')}</h2>
           <ul className="mt-3 space-y-2 text-sm">
             {actions.quotationsToReview.map((q) => (
@@ -63,15 +63,15 @@ export default function DashboardPage() {
         </Card>
       )}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="bg-charcoal-900 text-ivory-100 lg:col-span-2">
+        <Card className="bg-navy-800 text-mist-100 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-gold-400">{t('account.cards.locker')}</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-ivory-50">{data.locker.lockerId}</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-accent-400">{t('account.cards.locker')}</p>
+              <p className="mt-1 font-mono text-2xl font-bold text-mist-50">{data.locker.lockerId}</p>
             </div>
-            <LinkButton href="/account/locker/" variant="gold">{t('services.consolidation.cta')}</LinkButton>
+            <LinkButton href="/account/locker/" variant="accent">{t('services.consolidation.cta')}</LinkButton>
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 [&_*]:!text-ivory-100">
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 [&_*]:!text-mist-100">
             <Stat label={t('account.cards.items')} value={data.locker.itemCount} sub={data.locker.expectedCount ? `+${data.locker.expectedCount} ${t('status.lockerItem.EXPECTED').toLowerCase()}` : undefined} />
             <Stat label={t('account.cards.weight')} value={weight(data.locker.totalWeightGrams)} />
             <Stat label={t('account.cards.storage')} value={`${data.locker.storageDays}d`} sub={t('account.cards.storageDays', { days: data.locker.storageDays, free: data.locker.freeStorageDays })} />
@@ -84,12 +84,12 @@ export default function DashboardPage() {
         <Card>
           <div className="flex items-center justify-between">
             <h2 className="font-bold">{t('account.cards.notifications')}</h2>
-            <Link href="/account/notifications/" className="text-sm font-semibold text-gold-700 underline">{t('common.view')}</Link>
+            <Link href="/account/notifications/" className="text-sm font-semibold text-accent-700 underline">{t('common.view')}</Link>
           </div>
           {data.notifications.length ? (
             <ul className="mt-4 space-y-3">
               {data.notifications.map((n) => (
-                <li key={n.id} className="border-l-2 border-gold-400 pl-3">
+                <li key={n.id} className="border-l-2 border-accent-400 pl-3">
                   <p className="text-sm font-semibold">{n.link ? <Link href={n.link} className="hover:underline">{n.title}</Link> : n.title}</p>
                   <p className="text-xs text-charcoal-600">{date(n.createdAt, true)}</p>
                 </li>

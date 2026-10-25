@@ -25,7 +25,7 @@ function AuthenticatorEnrolment({ secret, otpauthUri }: { secret: string; otpaut
       {/* eslint-disable-next-line @next/next/no-img-element -- local data: URL, no optimisation needed */}
       {qr && <img src={qr} alt={t('auth.mfaSetupQrAlt')} width={200} height={200} className="rounded-xl border border-charcoal-900/10 bg-white p-2" />}
       <p>{t('auth.mfaSetupManual')}</p>
-      <code className="block break-all rounded-lg bg-ivory-100 px-3 py-2 font-mono text-xs tracking-wider">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
+      <code className="block break-all rounded-lg bg-mist-100 px-3 py-2 font-mono text-xs tracking-wider">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
       <p>{t('auth.mfaSetupCode')}</p>
     </div>
   );
@@ -77,7 +77,7 @@ export function SignInForm({ realm }: { realm: Realm }) {
   const client = authClient(realm);
   return (
     <Card>
-      <h1 className="font-serif text-3xl font-semibold">
+      <h1 className="font-display text-3xl font-semibold">
         {step === 'mfaSetup' ? t('auth.mfaSetupTitle') : step === 'newPassword' ? t('auth.newPasswordTitle') : step === 'mfa' ? t('auth.mfaTitle') : realm === 'admin' ? t('auth.adminLoginTitle') : t('auth.loginTitle')}
       </h1>
       <p className="mt-2 text-charcoal-600">
@@ -131,13 +131,13 @@ export function SignInForm({ realm }: { realm: Realm }) {
       </div>
       {realm === 'admin' && step === 'credentials' && (
         <div className="mt-6 text-sm">
-          <Link href="/admin/forgot-password/" className="font-semibold text-gold-700 underline">{t('auth.forgot')}</Link>
+          <Link href="/admin/forgot-password/" className="font-semibold text-accent-700 underline">{t('auth.forgot')}</Link>
         </div>
       )}
       {realm === 'customer' && step === 'credentials' && (
         <div className="mt-6 flex flex-wrap justify-between gap-2 text-sm">
-          <Link href="/forgot-password/" className="font-semibold text-gold-700 underline">{t('auth.forgot')}</Link>
-          <span>{t('auth.noAccount')} <Link href="/register/" className="font-semibold text-gold-700 underline">{t('auth.createAccount')}</Link></span>
+          <Link href="/forgot-password/" className="font-semibold text-accent-700 underline">{t('auth.forgot')}</Link>
+          <span>{t('auth.noAccount')} <Link href="/register/" className="font-semibold text-accent-700 underline">{t('auth.createAccount')}</Link></span>
         </div>
       )}
     </Card>

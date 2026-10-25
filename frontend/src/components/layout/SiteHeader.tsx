@@ -35,7 +35,7 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-ivory-100/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line bg-mist-100/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <Link href="/" aria-label="ROOTSLOCKER home" className="shrink-0">
           <Logo />
@@ -48,8 +48,8 @@ export function SiteHeader() {
                   href={href}
                   aria-current={isActive(href) ? 'page' : undefined}
                   className={cx(
-                    'rounded-full px-3 py-2 text-sm font-medium hover:bg-forest-800/5',
-                    isActive(href) ? 'text-forest-800 underline decoration-brass-500 decoration-2 underline-offset-8' : 'text-charcoal-800',
+                    'rounded-full px-3 py-2 text-sm font-medium hover:bg-navy-800/5',
+                    isActive(href) ? 'text-navy-800 underline decoration-accent-500 decoration-2 underline-offset-8' : 'text-charcoal-800',
                   )}
                 >
                   {t(key)}
@@ -67,7 +67,7 @@ export function SiteHeader() {
         <button
           ref={toggle}
           type="button"
-          className="rounded-full p-2 text-forest-900 lg:hidden"
+          className="rounded-full p-2 text-navy-900 lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           onClick={() => setOpen((o) => !o)}
@@ -79,7 +79,7 @@ export function SiteHeader() {
         </button>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="Main" className="border-t border-line bg-ivory-100 px-4 pb-5 lg:hidden">
+        <nav id="mobile-nav" aria-label="Main" className="border-t border-line bg-mist-100 px-4 pb-5 lg:hidden">
           <ul className="flex flex-col py-2">
             {NAV.map(([href, key]) => (
               <li key={href}>
@@ -87,7 +87,7 @@ export function SiteHeader() {
                   href={href}
                   onClick={() => setOpen(false)}
                   aria-current={isActive(href) ? 'page' : undefined}
-                  className="block rounded-lg px-3 py-3 font-medium text-charcoal-900 hover:bg-forest-800/5"
+                  className="block rounded-lg px-3 py-3 font-medium text-charcoal-900 hover:bg-navy-800/5"
                 >
                   {t(key)}
                 </Link>

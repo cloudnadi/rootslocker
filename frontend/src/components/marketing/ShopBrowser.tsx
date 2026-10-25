@@ -21,13 +21,13 @@ export function ShopBrowser() {
               key={c.slug ?? 'all'}
               onClick={() => setCategory(c.slug)}
               aria-pressed={category === c.slug}
-              className={cx('rounded-full border px-4 py-1.5 text-sm font-semibold', category === c.slug ? 'border-charcoal-900 bg-charcoal-900 text-ivory-50' : 'border-charcoal-900/20 bg-white')}
+              className={cx('rounded-full border px-4 py-1.5 text-sm font-semibold', category === c.slug ? 'border-charcoal-900 bg-navy-800 text-mist-50' : 'border-charcoal-900/20 bg-white')}
             >
               {c.name}
             </button>
           ))}
         </nav>
-        <Link href="/shop/cart/" className="rounded-full bg-gold-400 px-4 py-2 text-sm font-bold text-charcoal-950">
+        <Link href="/shop/cart/" className="rounded-full bg-accent-400 px-4 py-2 text-sm font-bold text-charcoal-950">
           {t('shop.cart')} ({count})
         </Link>
       </div>

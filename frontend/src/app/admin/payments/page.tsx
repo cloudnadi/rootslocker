@@ -38,7 +38,7 @@ export default function AdminPayments() {
       <PageHeader title={t('admin.nav.payments')} intro="MVP uses the MANUAL provider: verify funds received (bank transfer / payment link) before recording a payment as Paid." />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       {active && (
-        <Card className="mb-6 border-gold-400">
+        <Card className="mb-6 border-accent-400">
           <h2 className="mb-3 font-bold">{active.mode === 'record' ? 'Record payment' : 'Refund'} {active.p.paymentId} · {money(active.p.amount)}</h2>
           <form onSubmit={act} className="grid gap-3 md:grid-cols-4 md:items-end">
             {active.mode === 'record' ? (

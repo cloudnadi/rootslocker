@@ -75,7 +75,7 @@ export function RegisterFlow() {
   if (step === 'verify') {
     return (
       <Card>
-        <h1 className="font-serif text-3xl font-semibold">{t('auth.verifyTitle')}</h1>
+        <h1 className="font-display text-3xl font-semibold">{t('auth.verifyTitle')}</h1>
         <p className="mt-2 text-charcoal-600">{t('auth.verifyIntro', { email: form.email })}</p>
         {isLocalDevAuth && <div className="mt-4"><Alert tone="warning">{t('auth.localRegisterNote')}</Alert></div>}
         <form onSubmit={submitCode} className="mt-6 space-y-4">
@@ -83,7 +83,7 @@ export function RegisterFlow() {
           {error && <Alert tone="error">{error}</Alert>}
           {info && <Alert tone="success">{info}</Alert>}
           <Button type="submit" loading={busy} className="w-full">{t('auth.verify')}</Button>
-          <button type="button" className="text-sm font-semibold text-gold-700 underline" onClick={async () => { await client.resendCode(form.email); setInfo(t('auth.resent')); }}>
+          <button type="button" className="text-sm font-semibold text-accent-700 underline" onClick={async () => { await client.resendCode(form.email); setInfo(t('auth.resent')); }}>
             {t('auth.resend')}
           </button>
         </form>
@@ -93,7 +93,7 @@ export function RegisterFlow() {
 
   return (
     <Card>
-      <h1 className="font-serif text-3xl font-semibold">{t('auth.registerTitle')}</h1>
+      <h1 className="font-display text-3xl font-semibold">{t('auth.registerTitle')}</h1>
       <p className="mt-2 text-charcoal-600">{t('auth.registerIntro')}</p>
       {isLocalDevAuth && <div className="mt-4"><Alert tone="warning">{t('auth.localRegisterNote')}</Alert></div>}
       <form onSubmit={submitDetails} className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -112,7 +112,7 @@ export function RegisterFlow() {
         {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
         <div className="sm:col-span-2">
           <Button type="submit" loading={busy} className="w-full">{t('auth.createAccount')}</Button>
-          <p className="mt-4 text-center text-sm">{t('auth.haveAccount')} <Link href="/login/" className="font-semibold text-gold-700 underline">{t('auth.signIn')}</Link></p>
+          <p className="mt-4 text-center text-sm">{t('auth.haveAccount')} <Link href="/login/" className="font-semibold text-accent-700 underline">{t('auth.signIn')}</Link></p>
         </div>
       </form>
     </Card>

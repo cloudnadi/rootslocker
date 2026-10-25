@@ -52,7 +52,7 @@ export async function openRazorpayCheckout(
       name: 'ROOTSLOCKER',
       description: details.description,
       prefill: { email: details.email, name: details.name },
-      theme: { color: '#C9A24A' },
+      theme: { color: '#1A245A' },
       handler: (resp: RazorpaySuccess) => resolve(resp),
       modal: { ondismiss: () => resolve(null) },
     });

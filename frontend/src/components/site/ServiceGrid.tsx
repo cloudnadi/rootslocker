@@ -7,7 +7,7 @@ import { messages, t } from '@/i18n';
 import { usePublicConfig } from '@/lib/public-config';
 import { SiteSection } from './Landing';
 
-const TONE: Record<ServiceAvailability, 'green' | 'gold' | 'neutral'> = { AVAILABLE: 'green', ENQUIRE: 'gold', COMING_SOON: 'neutral', DISABLED: 'neutral' };
+const TONE: Record<ServiceAvailability, 'green' | 'accent' | 'neutral'> = { AVAILABLE: 'green', ENQUIRE: 'accent', COMING_SOON: 'neutral', DISABLED: 'neutral' };
 
 const HREF: Record<ServiceKey, string> = {
   PERSONAL_SHOPPING: '/plans-pricing/#personal-shopper',
@@ -38,24 +38,24 @@ export function ServiceGrid() {
           return (
             <li key={key} className="flex flex-col rounded-3xl border border-line bg-white p-6 sm:p-7">
               <div className="flex items-start justify-between gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-50 text-forest-800">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-50 text-navy-800">
                   <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
                     <path d={ICON[key]} />
                   </svg>
                 </span>
                 <Badge tone={TONE[status]}>{t(`site.status.${status}`)}</Badge>
               </div>
-              <h3 className="mt-5 text-lg font-bold text-forest-900">{t(`site.home.services.${key}.title`)}</h3>
+              <h3 className="mt-5 text-lg font-bold text-navy-900">{t(`site.home.services.${key}.title`)}</h3>
               <ul className="mt-3 flex-1 space-y-2 text-sm leading-relaxed text-muted">
                 {points.map((p) => (
                   <li key={p} className="flex gap-2">
-                    <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brass-500" />
+                    <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-500" />
                     {p}
                   </li>
                 ))}
               </ul>
               {status !== 'DISABLED' && (
-                <Link href={HREF[key]} className="mt-6 inline-flex items-center gap-1 text-sm font-bold text-forest-800 hover:underline">
+                <Link href={HREF[key]} className="mt-6 inline-flex items-center gap-1 text-sm font-bold text-navy-800 hover:underline">
                   {t(`site.home.serviceCta.${status}`)} <span aria-hidden="true">→</span>
                 </Link>
               )}

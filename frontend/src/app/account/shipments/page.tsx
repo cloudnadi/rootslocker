@@ -11,7 +11,7 @@ export default function ShipmentsPage() {
   const { data, error, loading, reload } = useApi<{ items: (Shipment & { nextAction: NextAction })[] }>('/me/shipments');
   return (
     <>
-      <PageHeader title={t('shipments.title')} actions={<LinkButton href="/account/locker/" variant="gold">{t('locker.requestShipping')}</LinkButton>} />
+      <PageHeader title={t('shipments.title')} actions={<LinkButton href="/account/locker/" variant="accent">{t('locker.requestShipping')}</LinkButton>} />
       {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? <EmptyState title={t('shipments.empty')} /> : (
         <DataTable head={[t('shipments.number'), t('shipments.destination'), t('shipments.totalWeight'), t('common.status'), t('common.whatNext'), t('common.date')]}>
           {data.items.map((s) => (
@@ -20,7 +20,7 @@ export default function ShipmentsPage() {
               <Td>{s.destinationAddress.city}, {s.destinationAddress.country}</Td>
               <Td>{weight(s.packedWeightGrams ?? s.totalWeightGrams)}</Td>
               <Td><StatusBadge entity="shipment" status={s.status} /></Td>
-              <Td className={s.nextAction.customerMustAct ? 'font-semibold text-gold-800' : 'text-charcoal-600'}>{t(s.nextAction.key)}</Td>
+              <Td className={s.nextAction.customerMustAct ? 'font-semibold text-accent-800' : 'text-charcoal-600'}>{t(s.nextAction.key)}</Td>
               <Td>{date(s.createdAt)}</Td>
             </tr>
           ))}

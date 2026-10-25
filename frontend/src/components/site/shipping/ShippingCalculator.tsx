@@ -139,12 +139,12 @@ export function ShippingCalculator() {
     <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
       {/* ---- Inputs ---- */}
       <section className="rounded-3xl border border-line bg-white p-5 sm:p-8" aria-labelledby="calc-form-title">
-        <h2 id="calc-form-title" ref={formTop} tabIndex={-1} className="scroll-mt-24 font-serif text-2xl font-semibold text-forest-900 focus:outline-none">
+        <h2 id="calc-form-title" ref={formTop} tabIndex={-1} className="scroll-mt-24 font-display text-2xl font-semibold text-navy-900 focus:outline-none">
           {t('site.calc.formTitle')}
         </h2>
         <form onSubmit={onSubmit} noValidate className="mt-6 space-y-8">
           <fieldset className="space-y-4">
-            <legend className="text-xs font-bold uppercase tracking-widest text-brass-700">{t('site.calc.origin')}</legend>
+            <legend className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.calc.origin')}</legend>
             <div className="grid gap-4 sm:grid-cols-3">
               <Input label={t('site.calc.originCountryLabel')} value={t('site.calc.originCountry')} readOnly aria-readonly="true" />
               <Input label={t('site.calc.originRegion')} value={ORIGIN_DEFAULTS.region} readOnly aria-readonly="true" />
@@ -163,7 +163,7 @@ export function ShippingCalculator() {
           </fieldset>
 
           <fieldset className="space-y-4">
-            <legend className="text-xs font-bold uppercase tracking-widest text-brass-700">{t('site.calc.destination')}</legend>
+            <legend className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.calc.destination')}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Select label={t('site.calc.destinationCountry')} value={state.country} onChange={(e) => set('country', e.target.value)} required error={show('destinationCountry')}>
                 <option value="">{t('site.calc.choose')}</option>
@@ -231,7 +231,7 @@ export function ShippingCalculator() {
             <Select label={t('site.calc.contents')} value={state.contents} onChange={(e) => set('contents', e.target.value as ParcelContents)}>
               {PARCEL_CONTENTS.map((c) => <option key={c} value={c}>{t(`site.calc.contentsOptions.${c}`)}</option>)}
             </Select>
-            <p className="rounded-xl border-l-4 border-brass-500 bg-ivory-100 p-3 text-xs text-charcoal-800" role="note">{t('site.calc.contentsCaution')}</p>
+            <p className="rounded-xl border-l-4 border-accent-500 bg-mist-100 p-3 text-xs text-charcoal-800" role="note">{t('site.calc.contentsCaution')}</p>
           </div>
 
           <fieldset className="space-y-3">
@@ -257,27 +257,27 @@ export function ShippingCalculator() {
       <div className="space-y-6">
         <section ref={resultsRef} tabIndex={-1} aria-labelledby="calc-results-title" aria-live="polite" className="space-y-4 focus:outline-none" data-testid="calc-results">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="calc-results-title" className="font-serif text-2xl font-semibold text-forest-900">{t('site.calc.resultsTitle')}</h2>
+            <h2 id="calc-results-title" className="font-display text-2xl font-semibold text-navy-900">{t('site.calc.resultsTitle')}</h2>
             {submitted && result && (
-              <button type="button" onClick={editShipment} className="text-sm font-semibold text-forest-800 underline underline-offset-2">{t('site.calc.change')}</button>
+              <button type="button" onClick={editShipment} className="text-sm font-semibold text-navy-800 underline underline-offset-2">{t('site.calc.change')}</button>
             )}
           </div>
           {!submitted || !result ? (
-            <p className="rounded-3xl border border-dashed border-line bg-ivory-50 p-6 text-muted">{t('site.calc.resultsEmpty')}</p>
+            <p className="rounded-3xl border border-dashed border-line bg-mist-50 p-6 text-muted">{t('site.calc.resultsEmpty')}</p>
           ) : (
             <>
-              <dl className="grid grid-cols-2 gap-3 rounded-3xl bg-forest-900 p-5 text-ivory-100 sm:grid-cols-3">
+              <dl className="grid grid-cols-2 gap-3 rounded-3xl bg-navy-900 p-5 text-mist-100 sm:grid-cols-3">
                 <div className="col-span-2 sm:col-span-3">
                   <dt className="sr-only">{t('site.calc.destination')}</dt>
-                  <dd className="font-semibold text-ivory-50">{t('site.calc.summary', { weight: result.actualWeightKg, country: country?.name ?? '' })}</dd>
+                  <dd className="font-semibold text-mist-50">{t('site.calc.summary', { weight: result.actualWeightKg, country: country?.name ?? '' })}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-ivory-300">{t('site.calc.actualWeight')}</dt>
+                  <dt className="text-xs text-mist-300">{t('site.calc.actualWeight')}</dt>
                   <dd className="font-semibold">{result.actualWeightKg} kg</dd>
                 </div>
                 {result.volumeCm3 !== undefined && (
                   <div>
-                    <dt className="text-xs text-ivory-300">{t('site.calc.volume')}</dt>
+                    <dt className="text-xs text-mist-300">{t('site.calc.volume')}</dt>
                     <dd className="font-semibold">{result.volumeCm3.toLocaleString('en-IN')} cm³</dd>
                   </div>
                 )}
@@ -285,12 +285,12 @@ export function ShippingCalculator() {
                   const s = result.services.find((x) => x.volumetricWeightKg !== undefined)!;
                   return (
                     <div>
-                      <dt className="text-xs text-ivory-300">{t('site.calc.volumetricWeight', { divisor: s.volumetricDivisor ?? '' })}</dt>
+                      <dt className="text-xs text-mist-300">{t('site.calc.volumetricWeight', { divisor: s.volumetricDivisor ?? '' })}</dt>
                       <dd className="font-semibold">{s.volumetricWeightKg} kg</dd>
                     </div>
                   );
                 })()}
-                <p className="col-span-2 text-xs text-ivory-300 sm:col-span-3">{t('site.calc.chargeableUnconfirmed')}</p>
+                <p className="col-span-2 text-xs text-mist-300 sm:col-span-3">{t('site.calc.chargeableUnconfirmed')}</p>
               </dl>
               {result.reviewReasons.map((r) => (
                 <Alert key={r} tone="warning">{t(`site.calc.review.${r.replace('.', '_')}`)}</Alert>
@@ -303,7 +303,7 @@ export function ShippingCalculator() {
         </section>
 
         <section aria-labelledby="quote-title" className="rounded-3xl border border-line bg-white p-5 sm:p-8">
-          <h2 id="quote-title" ref={quoteRef} tabIndex={-1} className="scroll-mt-24 font-serif text-2xl font-semibold text-forest-900 focus:outline-none">
+          <h2 id="quote-title" ref={quoteRef} tabIndex={-1} className="scroll-mt-24 font-display text-2xl font-semibold text-navy-900 focus:outline-none">
             {t('site.quote.title')}
           </h2>
           <div className="mt-4">

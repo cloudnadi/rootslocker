@@ -59,7 +59,7 @@ export function StatusFilteredList<T extends { id: string }>({
 }
 
 export function AdminLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className="font-semibold text-charcoal-900 underline decoration-gold-500 underline-offset-2">{children}</Link>;
+  return <Link href={href} className="font-semibold text-charcoal-900 underline decoration-accent-500 underline-offset-2">{children}</Link>;
 }
 
 export function JsonDiff({ value }: { value: unknown }) {

@@ -10,7 +10,7 @@ import { inr } from '@/lib/format';
 export default function AdminProducts() {
   return (
     <RequirePermission permission="catalog:write">
-      <PageHeader title={t('admin.nav.products')} actions={<LinkButton href="/admin/products/edit/" variant="gold">New product</LinkButton>} />
+      <PageHeader title={t('admin.nav.products')} actions={<LinkButton href="/admin/products/edit/" variant="accent">New product</LinkButton>} />
       <StatusFilteredList<Product>
         basePath="/admin/products"
         statuses={PRODUCT_STATUSES}

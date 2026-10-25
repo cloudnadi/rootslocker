@@ -56,12 +56,12 @@ function Guarded({ children }: { children: ReactNode }) {
   const isActive = (href: string) => (href === '/account/' ? pathname === '/account/' : pathname.startsWith(href));
 
   return (
-    <div className="min-h-screen bg-ivory-50">
+    <div className="min-h-screen bg-mist-50">
       <header className="border-b border-charcoal-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link href="/account/" aria-label="ROOTSLOCKER dashboard"><Logo /></Link>
           <div className="flex items-center gap-3 text-sm">
-            {profile?.lockerId && <span className="hidden rounded-full bg-charcoal-900 px-3 py-1 font-mono text-xs font-bold text-gold-300 sm:inline">{profile.lockerId}</span>}
+            {profile?.lockerId && <span className="hidden rounded-full bg-navy-800 px-3 py-1 font-mono text-xs font-bold text-accent-300 sm:inline">{profile.lockerId}</span>}
             <Link href="/shop/" className="hidden font-semibold text-charcoal-700 hover:text-charcoal-950 sm:inline">{t('account.nav.shop')}</Link>
             <button className="font-semibold text-charcoal-700 underline-offset-4 hover:underline" onClick={async () => { await signOut(); router.replace('/'); }}>
               {t('common.signOut')}
@@ -72,7 +72,7 @@ function Guarded({ children }: { children: ReactNode }) {
           <ul className="flex gap-1 pb-2">
             {NAV.map(([href, key]) => (
               <li key={href}>
-                <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold', isActive(href) ? 'bg-charcoal-900 text-ivory-50' : 'text-charcoal-700')}>
+                <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold', isActive(href) ? 'bg-navy-800 text-mist-50' : 'text-charcoal-700')}>
                   {t(`account.nav.${key}`)}
                 </Link>
               </li>
@@ -85,7 +85,7 @@ function Guarded({ children }: { children: ReactNode }) {
           <ul className="sticky top-8 space-y-1">
             {NAV.map(([href, key]) => (
               <li key={href}>
-                <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block rounded-xl px-4 py-2.5 text-sm font-semibold', isActive(href) ? 'bg-charcoal-900 text-ivory-50' : 'text-charcoal-700 hover:bg-charcoal-900/5')}>
+                <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block rounded-xl px-4 py-2.5 text-sm font-semibold', isActive(href) ? 'bg-navy-800 text-mist-50' : 'text-charcoal-700 hover:bg-charcoal-900/5')}>
                   {t(`account.nav.${key}`)}
                 </Link>
               </li>

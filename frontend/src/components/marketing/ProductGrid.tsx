@@ -37,12 +37,12 @@ export function ProductGrid({ collection, category, kind }: { collection?: strin
     <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {data.items.map((p) => (
         <li key={p.id} className="flex flex-col overflow-hidden rounded-3xl border border-charcoal-900/10 bg-white shadow-card">
-          <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-ivory-200 to-gold-100">
+          <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-mist-200 to-accent-100">
             {p.images[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={p.images[0]} alt="" className="h-full w-full object-cover" />
             ) : (
-              <span className="font-serif text-2xl text-gold-700" aria-hidden="true">{p.name.slice(0, 1)}</span>
+              <span className="font-display text-2xl text-accent-700" aria-hidden="true">{p.name.slice(0, 1)}</span>
             )}
           </div>
           <div className="flex flex-1 flex-col p-5">
@@ -53,7 +53,7 @@ export function ProductGrid({ collection, category, kind }: { collection?: strin
             <div className="mt-4 flex flex-wrap gap-2">
               <Badge tone={p.availability === 'OUT_OF_STOCK' ? 'red' : 'green'}>{t(`shop.availabilityValue.${p.availability}`)}</Badge>
               {!p.restrictions.canProceed && <Badge tone="red">{t('restriction.blocked')}</Badge>}
-              {p.restrictions.canProceed && p.restrictions.warningKeys.length > 0 && <Badge tone="gold">{t('shop.restrictions')}</Badge>}
+              {p.restrictions.canProceed && p.restrictions.warningKeys.length > 0 && <Badge tone="accent">{t('shop.restrictions')}</Badge>}
             </div>
             {p.kind === 'HAMPER' && p.hamperContents?.length ? (
               <ul className="mt-3 space-y-0.5 text-xs text-charcoal-700">
@@ -64,7 +64,7 @@ export function ProductGrid({ collection, category, kind }: { collection?: strin
             <div className="mt-auto flex items-center justify-between gap-3 pt-4">
               <p className="text-xl font-bold">{inr(p.priceInr)}</p>
               {p.kind === 'HAMPER' && p.availability !== 'OUT_OF_STOCK' && (
-                <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="rounded-full bg-charcoal-900 px-4 py-2 text-xs font-bold text-ivory-50 hover:bg-charcoal-700">
+                <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="rounded-full bg-navy-800 px-4 py-2 text-xs font-bold text-mist-50 hover:bg-charcoal-700">
                   {t('gifts.sendAsGift')}
                 </Link>
               )}

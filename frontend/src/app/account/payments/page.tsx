@@ -50,7 +50,7 @@ function PayNow({ p, onDone }: { p: Row; onDone: (msg: Msg) => void }) {
       {p.failureReason && !msg && <Alert tone="warning">{t('payments.attemptFailed', { reason: p.failureReason })}</Alert>}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="gold" onClick={pay} loading={state !== 'idle'} disabled={state !== 'idle'}>
+        <Button variant="accent" onClick={pay} loading={state !== 'idle'} disabled={state !== 'idle'}>
           {state === 'paying' ? t('payments.paying') : state === 'confirming' ? t('payments.confirming') : `${t('payments.payNow')} · ${money(p.amount)}`}
         </Button>
       </div>
@@ -84,7 +84,7 @@ export default function PaymentsPage() {
                 )}
                 {p.status === 'PENDING' && p.nextAction?.type === 'CHECKOUT' && <PayNow p={p} onDone={(m) => { setNotice(m); void reload(); }} />}
                 {p.status === 'PENDING' && p.nextAction?.type === 'REDIRECT' && p.nextAction.url?.startsWith('https://') && (
-                  <a href={p.nextAction.url} className="mt-4 inline-block rounded-full bg-gold-400 px-5 py-2 font-semibold">{t('quotations.approvePay')}</a>
+                  <a href={p.nextAction.url} className="mt-4 inline-block rounded-full bg-accent-400 px-5 py-2 font-semibold">{t('quotations.approvePay')}</a>
                 )}
                 {p.status === 'FAILED' && p.order && (
                   <div className="mt-4 flex items-center gap-3">

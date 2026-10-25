@@ -11,7 +11,7 @@ export default function ShoppingRequestsPage() {
   const { data, error, loading, reload } = useApi<{ items: (ShoppingRequest & { nextAction: NextAction })[] }>('/me/shopping-requests');
   return (
     <>
-      <PageHeader title={t('shopping.title')} actions={<LinkButton href="/account/shopping-requests/new/" variant="gold">{t('shopping.new')}</LinkButton>} />
+      <PageHeader title={t('shopping.title')} actions={<LinkButton href="/account/shopping-requests/new/" variant="accent">{t('shopping.new')}</LinkButton>} />
       {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? (
         <EmptyState title={t('shopping.empty')} action={<LinkButton href="/account/shopping-requests/new/">{t('services.personalShopper.cta')}</LinkButton>} />
       ) : (
@@ -21,7 +21,7 @@ export default function ShoppingRequestsPage() {
               <Td><Link className="font-semibold underline" href={`/account/shopping-requests/view/?id=${r.id}`}>{r.requestNumber}</Link></Td>
               <Td>{r.items.map((i) => i.productName).join(', ')}</Td>
               <Td><StatusBadge entity="shopping" status={r.status} /></Td>
-              <Td className={r.nextAction.customerMustAct ? 'font-semibold text-gold-800' : 'text-charcoal-600'}>{t(r.nextAction.key)}</Td>
+              <Td className={r.nextAction.customerMustAct ? 'font-semibold text-accent-800' : 'text-charcoal-600'}>{t(r.nextAction.key)}</Td>
               <Td>{date(r.createdAt)}</Td>
             </tr>
           ))}

@@ -143,7 +143,7 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
         <div className="md:col-span-2"><Textarea label="Notes to customer" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} optional /></div>
       </div>
       {preview && (
-        <div className="mt-5 rounded-xl bg-ivory-100 p-4 text-sm">
+        <div className="mt-5 rounded-xl bg-mist-100 p-4 text-sm">
           <ul className="space-y-1">{preview.lines.map((l, i) => <li key={i} className="flex justify-between"><span>{l.label}</span><span>{inr(l.amount)}</span></li>)}</ul>
           <p className="mt-2 flex justify-between border-t border-charcoal-900/10 pt-2 font-bold"><span>Total (INR)</span><span>{inr(preview.totalInr)}</span></p>
         </div>

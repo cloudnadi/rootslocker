@@ -21,19 +21,19 @@ const MORE = [
   ['/faq/', 'nav.faq'],
 ] as const;
 
-const linkCls = 'text-ivory-200 hover:text-white hover:underline';
-const headingCls = 'text-xs font-bold uppercase tracking-widest text-brass-300';
+const linkCls = 'text-mist-200 hover:text-white hover:underline';
+const headingCls = 'text-xs font-bold uppercase tracking-widest text-accent-300';
 
 export function SiteFooter() {
   return (
-    <footer className="bg-forest-900 text-ivory-200">
+    <footer className="bg-navy-900 text-mist-200">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-5">
         <div className="lg:col-span-2">
           <Logo light />
-          <p className="mt-5 font-serif text-lg italic text-brass-300">{BRAND.tagline}</p>
-          <p className="mt-2 text-sm text-ivory-200">{BRAND.descriptor}</p>
+          <p className="mt-5 font-display text-lg italic text-accent-300">{BRAND.tagline}</p>
+          <p className="mt-2 text-sm text-mist-200">{BRAND.descriptor}</p>
           <p className="mt-6 text-sm">
-            <span className="font-semibold text-ivory-50">{t('site.footer.contact')}: </span>
+            <span className="font-semibold text-mist-50">{t('site.footer.contact')}: </span>
             <a className={linkCls} href={contactHref()}>{t('site.quote.contactFallback')}</a>
           </p>
         </div>
@@ -62,7 +62,7 @@ export function SiteFooter() {
           </ul>
         </nav>
       </div>
-      <div className="border-t border-white/10 px-4 py-6 text-center text-xs text-ivory-300">
+      <div className="border-t border-white/10 px-4 py-6 text-center text-xs text-mist-300">
         {t('site.footer.rights', { year: new Date().getFullYear(), legalName: BRAND.legalName })}
       </div>
     </footer>

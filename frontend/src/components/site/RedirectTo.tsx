@@ -10,7 +10,7 @@ export function RedirectTo({ href }: { href: string }) {
   useEffect(() => router.replace(href), [router, href]);
   return (
     <p className="mx-auto max-w-xl px-4 py-24 text-center">
-      This page has moved to <Link className="font-semibold text-forest-800 underline" href={href}>{href}</Link>.
+      This page has moved to <Link className="font-semibold text-navy-800 underline" href={href}>{href}</Link>.
     </p>
   );
 }

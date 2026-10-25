@@ -25,23 +25,23 @@ export default function LockerPage() {
   return (
     <>
       <PageHeader title={t('locker.title')} actions={<LinkButton href="/account/packages/new/" variant="secondary">{t('locker.expectPackage')}</LinkButton>} />
-      <Card className="bg-charcoal-900 text-ivory-100">
+      <Card className="bg-navy-800 text-mist-100">
         <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-start">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-gold-400">{t('locker.lockerId')}</p>
-            <p className="font-mono text-3xl font-bold text-ivory-50" data-testid="locker-id">{a.lockerId}</p>
-            <h2 className="mt-6 text-xs font-bold uppercase tracking-widest text-gold-400">{t('locker.address')}</h2>
+            <p className="text-xs font-bold uppercase tracking-widest text-accent-400">{t('locker.lockerId')}</p>
+            <p className="font-mono text-3xl font-bold text-mist-50" data-testid="locker-id">{a.lockerId}</p>
+            <h2 className="mt-6 text-xs font-bold uppercase tracking-widest text-accent-400">{t('locker.address')}</h2>
             <dl className="mt-2 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-              <div><dt className="text-ivory-300">{t('locker.recipient')}</dt><dd className="font-semibold">{a.recipient}</dd></div>
-              <div><dt className="text-ivory-300">{t('profile.addressFields.line1')}</dt><dd className="font-semibold">{a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}</dd></div>
-              <div><dt className="text-ivory-300">{t('locker.pin')}</dt><dd className="font-semibold">{a.pin}</dd></div>
-              <div><dt className="text-ivory-300">{t('locker.state')}</dt><dd className="font-semibold">{a.state}</dd></div>
-              <div><dt className="text-ivory-300">{t('locker.country')}</dt><dd className="font-semibold">{a.country}</dd></div>
-              <div><dt className="text-ivory-300">{t('locker.phone')}</dt><dd className="font-semibold">{a.phone}</dd></div>
+              <div><dt className="text-mist-300">{t('locker.recipient')}</dt><dd className="font-semibold">{a.recipient}</dd></div>
+              <div><dt className="text-mist-300">{t('profile.addressFields.line1')}</dt><dd className="font-semibold">{a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}</dd></div>
+              <div><dt className="text-mist-300">{t('locker.pin')}</dt><dd className="font-semibold">{a.pin}</dd></div>
+              <div><dt className="text-mist-300">{t('locker.state')}</dt><dd className="font-semibold">{a.state}</dd></div>
+              <div><dt className="text-mist-300">{t('locker.country')}</dt><dd className="font-semibold">{a.country}</dd></div>
+              <div><dt className="text-mist-300">{t('locker.phone')}</dt><dd className="font-semibold">{a.phone}</dd></div>
             </dl>
-            <p className="mt-4 text-xs text-ivory-300">{t('locker.addressHint')}</p>
+            <p className="mt-4 text-xs text-mist-300">{t('locker.addressHint')}</p>
           </div>
-          <div className="flex flex-col gap-2 [&_button]:bg-ivory-50">
+          <div className="flex flex-col gap-2 [&_button]:bg-mist-50">
             <CopyButton value={addressText} label={t('locker.copyAddress')} />
             <CopyButton value={a.lockerId} label={t('locker.copyLockerId')} />
           </div>
@@ -61,7 +61,7 @@ export default function LockerPage() {
               const selectable = i.status === 'STORED' && i.restrictions.canProceed;
               const checked = selected.includes(i.id);
               return (
-                <li key={i.id} className={cx('rounded-2xl border bg-white p-5 shadow-card', checked ? 'border-gold-500 ring-2 ring-gold-300' : 'border-charcoal-900/10')}>
+                <li key={i.id} className={cx('rounded-2xl border bg-white p-5 shadow-card', checked ? 'border-accent-500 ring-2 ring-accent-300' : 'border-charcoal-900/10')}>
                   <div className="flex items-start gap-3">
                     {selectable && (
                       <input type="checkbox" className="mt-1 h-5 w-5 accent-charcoal-900" checked={checked} onChange={() => toggle(i.id)} aria-label={`${t('locker.selectForShipping')}: ${i.productName}`} />
@@ -69,8 +69,8 @@ export default function LockerPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge entity="lockerItem" status={i.status} />
-                        {i.customerActionRequired && <Badge tone="gold">{t('common.actionRequired')}</Badge>}
-                        {i.restrictions.warningKeys.length > 0 && <Badge tone={i.restrictions.canProceed ? 'gold' : 'red'}>{t('shop.restrictions')}</Badge>}
+                        {i.customerActionRequired && <Badge tone="accent">{t('common.actionRequired')}</Badge>}
+                        {i.restrictions.warningKeys.length > 0 && <Badge tone={i.restrictions.canProceed ? 'accent' : 'red'}>{t('shop.restrictions')}</Badge>}
                       </div>
                       <h3 className="mt-2 font-bold">
                         <Link href={`/account/locker/item/?id=${i.id}`} className="hover:underline">{i.productName}</Link>
@@ -87,9 +87,9 @@ export default function LockerPage() {
         )}
       </div>
       {selected.length > 0 && (
-        <div className="sticky bottom-4 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-charcoal-900 px-5 py-4 text-ivory-50 shadow-card">
+        <div className="sticky bottom-4 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-navy-800 px-5 py-4 text-mist-50 shadow-card">
           <span className="font-semibold">{t('locker.selected', { count: selected.length })} · {weight(selectedWeight)}</span>
-          <Button variant="gold" onClick={() => router.push(`/account/shipments/new/?items=${selected.join(',')}`)}>{t('locker.requestShipping')}</Button>
+          <Button variant="accent" onClick={() => router.push(`/account/shipments/new/?items=${selected.join(',')}`)}>{t('locker.requestShipping')}</Button>
         </div>
       )}
     </>

@@ -9,12 +9,12 @@ export const metadata = pageMetadata({ title: t('site.calc.metaTitle'), descript
 
 export default function ShippingCalculatorPage() {
   return (
-    <div className="bg-ivory-100">
+    <div className="bg-mist-100">
       <section className="mx-auto max-w-7xl px-4 pb-10 pt-12 sm:px-6 lg:pb-14 lg:pt-16">
         <Eyebrow>{t('site.nav.calculator')}</Eyebrow>
-        <h1 className="mt-4 max-w-3xl font-serif text-4xl font-semibold leading-tight text-forest-900 sm:text-5xl">{t('site.calc.title')}</h1>
+        <h1 className="mt-4 max-w-3xl font-display text-4xl font-semibold leading-tight text-navy-900 sm:text-5xl">{t('site.calc.title')}</h1>
         <p className="mt-5 max-w-2xl text-lg text-muted">{t('site.calc.intro')}</p>
-        <p className="mt-5 inline-flex max-w-2xl rounded-2xl border border-brass-500 bg-brass-100 px-4 py-3 text-sm font-semibold text-charcoal-900" role="note">
+        <p className="mt-5 inline-flex max-w-2xl rounded-2xl border border-accent-500 bg-accent-100 px-4 py-3 text-sm font-semibold text-charcoal-900" role="note">
           {t('site.calc.estimateNote')}
         </p>
       </section>

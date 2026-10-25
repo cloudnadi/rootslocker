@@ -32,7 +32,7 @@ function RequestDetail() {
               <div className="mt-3">
                 <DefinitionList
                   rows={[
-                    [t('shopping.productUrl'), i.productUrl ? <a className="break-all text-gold-700 underline" href={i.productUrl} target="_blank" rel="noopener noreferrer nofollow">{i.productUrl}</a> : undefined],
+                    [t('shopping.productUrl'), i.productUrl ? <a className="break-all text-accent-700 underline" href={i.productUrl} target="_blank" rel="noopener noreferrer nofollow">{i.productUrl}</a> : undefined],
                     [t('shopping.preferredStore'), i.preferredStore],
                     [t('shopping.quantity'), i.quantity],
                     [t('shopping.size'), i.size],
@@ -70,8 +70,8 @@ function RequestDetail() {
         </div>
         <div>
           <NextActionPanel entity="shopping" status={r.status} nextKey={r.nextAction.key} mustAct={r.nextAction.customerMustAct}>
-            {openQuote && <LinkButton href={`/account/quotations/view/?id=${openQuote.id}`} variant="gold">{t('quotations.approvePay')}</LinkButton>}
-            {r.status === 'APPROVED' && <LinkButton href="/account/payments/" variant="gold">{t('account.nav.payments')}</LinkButton>}
+            {openQuote && <LinkButton href={`/account/quotations/view/?id=${openQuote.id}`} variant="accent">{t('quotations.approvePay')}</LinkButton>}
+            {r.status === 'APPROVED' && <LinkButton href="/account/payments/" variant="accent">{t('account.nav.payments')}</LinkButton>}
             {cancellable && (
               <Button variant="ghost" onClick={async () => { if (confirm(t('shopping.cancelConfirm'))) { await api(`/me/shopping-requests/${r.id}/cancel`, { body: {} }); void reload(); } }}>
                 {t('shopping.cancel')}

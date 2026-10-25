@@ -11,7 +11,7 @@ export default function SupportPage() {
   const { data, error, loading, reload } = useApi<{ items: SupportTicket[] }>('/me/support/tickets');
   return (
     <>
-      <PageHeader title={t('support.title')} actions={<LinkButton href="/account/support/new/" variant="gold">{t('support.new')}</LinkButton>} />
+      <PageHeader title={t('support.title')} actions={<LinkButton href="/account/support/new/" variant="accent">{t('support.new')}</LinkButton>} />
       {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? <EmptyState title={t('support.empty')} /> : (
         <DataTable head={[t('support.ticket'), t('support.subject'), t('support.category'), t('common.status'), t('common.date')]}>
           {data.items.map((tk) => (

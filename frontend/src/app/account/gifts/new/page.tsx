@@ -108,7 +108,7 @@ function GiftForm() {
   }
 
   const modeButton = (m: 'LOCAL' | 'INTERNATIONAL', title: string, hint: string, disabled: boolean) => (
-    <label className={cx('flex cursor-pointer flex-col rounded-2xl border-2 p-4', mode === m ? 'border-charcoal-900 bg-ivory-100' : 'border-charcoal-900/15 bg-white', disabled && 'cursor-not-allowed opacity-50')}>
+    <label className={cx('flex cursor-pointer flex-col rounded-2xl border-2 p-4', mode === m ? 'border-charcoal-900 bg-mist-100' : 'border-charcoal-900/15 bg-white', disabled && 'cursor-not-allowed opacity-50')}>
       <span className="flex items-center gap-2 font-bold">
         <input type="radio" name="mode" value={m} checked={mode === m} disabled={disabled} onChange={() => setMode(m)} className="accent-charcoal-900" />
         {title}

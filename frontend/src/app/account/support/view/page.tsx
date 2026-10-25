@@ -20,7 +20,7 @@ function TicketView() {
       <PageHeader title={data.subject} intro={`${t('support.ticket')} ${data.ticketNumber} · ${t(`support.categories.${data.category}`)}`} actions={<StatusBadge entity="ticket" status={data.status} />} />
       <ol className="space-y-4">
         {data.messages.map((m) => (
-          <li key={m.id} className={cx('max-w-2xl rounded-2xl p-4', m.authorType === 'CUSTOMER' ? 'ml-auto bg-charcoal-900 text-ivory-50' : 'bg-white shadow-card')}>
+          <li key={m.id} className={cx('max-w-2xl rounded-2xl p-4', m.authorType === 'CUSTOMER' ? 'ml-auto bg-navy-800 text-mist-50' : 'bg-white shadow-card')}>
             <p className="text-xs font-semibold opacity-80">{m.authorType === 'CUSTOMER' ? t('support.you') : t('support.team')} · {date(m.createdAt, true)}</p>
             <p className="mt-2 whitespace-pre-line text-sm">{m.body}</p>
           </li>

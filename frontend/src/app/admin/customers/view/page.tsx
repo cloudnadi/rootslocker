@@ -58,7 +58,7 @@ function Customer() {
         <Card>
           <h2 className="mb-3 font-bold">Internal notes</h2>
           <ul className="mb-4 max-h-60 space-y-2 overflow-y-auto text-sm">
-            {data.notes.map((n) => <li key={n.id} className="rounded-lg bg-ivory-100 p-2"><p>{n.body}</p><p className="text-xs text-charcoal-600">{n.authorEmail} · {date(n.createdAt, true)}</p></li>)}
+            {data.notes.map((n) => <li key={n.id} className="rounded-lg bg-mist-100 p-2"><p>{n.body}</p><p className="text-xs text-charcoal-600">{n.authorEmail} · {date(n.createdAt, true)}</p></li>)}
           </ul>
           {can('customers:write') && (
             <form onSubmit={async (e) => { e.preventDefault(); await adminApi(`/admin/customers/${p.userId}/notes`, { body: { body: note } }); setNote(''); void reload(); }}>

@@ -17,7 +17,7 @@ function inline(text: string, keyBase: string): ReactNode[] {
     else if (m[4] && m[5]) {
       const external = m[5].startsWith('http');
       out.push(
-        <a key={`${keyBase}-a${i++}`} href={m[5]} className="font-semibold text-gold-700 underline" {...(external ? { rel: 'noopener noreferrer', target: '_blank' } : {})}>
+        <a key={`${keyBase}-a${i++}`} href={m[5]} className="font-semibold text-accent-700 underline" {...(external ? { rel: 'noopener noreferrer', target: '_blank' } : {})}>
           {m[4]}
         </a>,
       );
@@ -67,7 +67,7 @@ export function Markdown({ source }: { source: string }) {
         const heading = /^(#{1,3})\s+(.*)$/.exec(lines[0] ?? '');
         if (heading && lines.length === 1) {
           const level = heading[1]!.length;
-          const cls = level === 1 ? 'font-serif text-2xl font-semibold' : level === 2 ? 'font-serif text-xl font-semibold' : 'text-lg font-semibold';
+          const cls = level === 1 ? 'font-display text-2xl font-semibold' : level === 2 ? 'font-display text-xl font-semibold' : 'text-lg font-semibold';
           const Tag = (`h${level + 1}`) as 'h2' | 'h3' | 'h4';
           return <Tag key={key} className={cls}>{inline(heading[2]!, key)}</Tag>;
         }

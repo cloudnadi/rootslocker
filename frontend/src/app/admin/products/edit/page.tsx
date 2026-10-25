@@ -110,7 +110,7 @@ function ProductEditor() {
             {SHIPPING_ELIGIBILITY.map((s) => <option key={s} value={s}>{t(`status.eligibility.${s}`)}</option>)}
           </Select>
           <div className="md:col-span-2"><Input name="allowedCountries" label="Verified destination countries (comma-separated ISO codes)" defaultValue={p?.allowedCountries.join(', ')} optional /></div>
-          <fieldset className="rounded-2xl bg-ivory-100 p-4 md:col-span-3">
+          <fieldset className="rounded-2xl bg-mist-100 p-4 md:col-span-3">
             <legend className="px-1 text-sm font-semibold">Gift hamper</legend>
             <div className="grid gap-4 md:grid-cols-3">
               <Select name="kind" label="Type" defaultValue={p?.kind ?? 'PRODUCT'}>

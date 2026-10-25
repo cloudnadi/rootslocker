@@ -23,7 +23,7 @@ export default function AdminContent() {
             <tr key={slug}>
               <Td><AdminLink href={`/admin/content/edit/?slug=${slug}`}>{c?.title ?? slug}</AdminLink></Td>
               <Td>{c?.kind ?? '—'}</Td>
-              <Td>{c ? <Badge tone={c.published ? 'green' : 'gold'}>{c.published ? 'Published' : 'Draft'}</Badge> : defaults.has(slug) ? <Badge tone="gold">Built-in draft</Badge> : <Badge>Not created</Badge>}</Td>
+              <Td>{c ? <Badge tone={c.published ? 'green' : 'accent'}>{c.published ? 'Published' : 'Draft'}</Badge> : defaults.has(slug) ? <Badge tone="accent">Built-in draft</Badge> : <Badge>Not created</Badge>}</Td>
               <Td>{date(c?.updatedAt)}</Td>
             </tr>
           );

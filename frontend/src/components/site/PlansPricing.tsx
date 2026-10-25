@@ -19,12 +19,12 @@ import { usePublicConfig, type PublicConfig } from '@/lib/public-config';
 import { transitLabel } from '@/lib/transit';
 import { SiteSection } from './Landing';
 
-function Bullets({ items, tone = 'brass' }: { items: string[]; tone?: 'brass' | 'muted' }) {
+function Bullets({ items, tone = 'accent' }: { items: string[]; tone?: 'accent' | 'muted' }) {
   return (
     <ul className="space-y-2 text-sm leading-relaxed text-charcoal-800">
       {items.map((i) => (
         <li key={i} className="flex gap-2.5">
-          <span aria-hidden="true" className={cx('mt-2 h-1.5 w-1.5 shrink-0 rounded-full', tone === 'brass' ? 'bg-brass-500' : 'bg-charcoal-500')} />
+          <span aria-hidden="true" className={cx('mt-2 h-1.5 w-1.5 shrink-0 rounded-full', tone === 'accent' ? 'bg-accent-500' : 'bg-charcoal-500')} />
           {i}
         </li>
       ))}
@@ -34,11 +34,11 @@ function Bullets({ items, tone = 'brass' }: { items: string[]; tone?: 'brass' | 
 
 function PlanCard({ id, name, summary, price, unit, featured, children }: { id: string; name: string; summary: string; price: string; unit: string; featured?: boolean; children: ReactNode }) {
   return (
-    <article id={id} aria-labelledby={`${id}-name`} className={cx('flex scroll-mt-24 flex-col rounded-3xl border p-6 sm:p-8', featured ? 'border-forest-800 bg-white shadow-card' : 'border-line bg-white')}>
-      <h3 id={`${id}-name`} className="font-serif text-2xl font-semibold text-forest-900">{name}</h3>
+    <article id={id} aria-labelledby={`${id}-name`} className={cx('flex scroll-mt-24 flex-col rounded-3xl border p-6 sm:p-8', featured ? 'border-navy-800 bg-white shadow-card' : 'border-line bg-white')}>
+      <h3 id={`${id}-name`} className="font-display text-2xl font-semibold text-navy-900">{name}</h3>
       <p className="mt-2 text-sm text-muted">{summary}</p>
       <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-serif text-4xl font-semibold text-forest-900">{price}</span>
+        <span className="font-display text-4xl font-semibold text-navy-900">{price}</span>
         <span className="text-sm text-muted">{unit}</span>
       </p>
       <div className="mt-6 flex-1 space-y-6">{children}</div>
@@ -47,7 +47,7 @@ function PlanCard({ id, name, summary, price, unit, featured, children }: { id: 
 }
 
 function Label({ children }: { children: ReactNode }) {
-  return <h4 className="mb-3 text-xs font-bold uppercase tracking-widest text-brass-700">{children}</h4>;
+  return <h4 className="mb-3 text-xs font-bold uppercase tracking-widest text-accent-700">{children}</h4>;
 }
 
 function Plans({ c }: { c: PublicConfig }) {
@@ -65,7 +65,7 @@ function Plans({ c }: { c: PublicConfig }) {
           <Label>{t('site.plans.separateLabel')}</Label>
           <Bullets items={messages<string[]>('site.plans.forwarding.separate')} tone="muted" />
         </div>
-        <p className="rounded-2xl bg-ivory-100 p-4 text-sm text-charcoal-800">
+        <p className="rounded-2xl bg-mist-100 p-4 text-sm text-charcoal-800">
           {c.storagePolicyConfirmed
             ? t('site.plans.forwarding.storageConfirmed', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr) })
             : t('site.plans.forwarding.storagePending')}
@@ -80,12 +80,12 @@ function Plans({ c }: { c: PublicConfig }) {
         unit={t('site.plans.perOrderPct', { min: inrShort(c.minimumServiceFeeInr) })}
       >
         <Bullets items={messages<string[]>('site.plans.shopper.steps')} />
-        <figure className="rounded-2xl border border-dashed border-brass-500 bg-ivory-100 p-4">
-          <figcaption className="text-xs font-bold uppercase tracking-widest text-brass-700">{t('site.plans.shopper.exampleTitle')}</figcaption>
+        <figure className="rounded-2xl border border-dashed border-accent-500 bg-mist-100 p-4">
+          <figcaption className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.plans.shopper.exampleTitle')}</figcaption>
           <dl className="mt-3 space-y-1.5 text-sm" data-testid="shopper-example">
             <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleProducts')}</dt><dd className="font-semibold">{inrShort(exampleProducts)}</dd></div>
             <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleFee', { pct: c.personalShoppingFeePct })}</dt><dd className="font-semibold">{inrShort(exampleFee)}</dd></div>
-            <div className="flex justify-between gap-4 border-t border-line pt-1.5"><dt>{t('site.plans.shopper.exampleTotal')}</dt><dd className="font-bold text-forest-900">{inrShort(example.totalInr)}</dd></div>
+            <div className="flex justify-between gap-4 border-t border-line pt-1.5"><dt>{t('site.plans.shopper.exampleTotal')}</dt><dd className="font-bold text-navy-900">{inrShort(example.totalInr)}</dd></div>
           </dl>
           <p className="mt-3 text-xs text-muted">{t('site.plans.shopper.exampleNote')}</p>
         </figure>
@@ -94,7 +94,7 @@ function Plans({ c }: { c: PublicConfig }) {
 
       <PlanCard id="concierge" name={t('site.plans.concierge.name')} summary={t('site.plans.concierge.summary')} price={inrShort(c.conciergeFeeFromInr)} unit={t('site.plans.fromPerRequest')}>
         <Bullets items={messages<string[]>('site.plans.concierge.points')} />
-        <Badge tone={c.serviceAvailability.CONCIERGE === 'AVAILABLE' ? 'green' : 'gold'}>{t(`site.status.${c.serviceAvailability.CONCIERGE}`)}</Badge>
+        <Badge tone={c.serviceAvailability.CONCIERGE === 'AVAILABLE' ? 'green' : 'accent'}>{t(`site.status.${c.serviceAvailability.CONCIERGE}`)}</Badge>
       </PlanCard>
     </div>
   );
@@ -113,7 +113,7 @@ function OptionalServices({ c }: { c: PublicConfig }) {
         <li key={k} className="grid gap-2 px-6 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-6">
           <span className="font-semibold text-charcoal-900">{t(`site.plans.optional.${k}.name`)}</span>
           <span className="text-sm text-muted">{price(k)}</span>
-          <Badge tone={c.serviceAvailability[k] === 'AVAILABLE' ? 'green' : 'gold'}>{t(`site.status.${c.serviceAvailability[k]}`)}</Badge>
+          <Badge tone={c.serviceAvailability[k] === 'AVAILABLE' ? 'green' : 'accent'}>{t(`site.status.${c.serviceAvailability[k]}`)}</Badge>
         </li>
       ))}
     </ul>
@@ -126,15 +126,15 @@ function SpeedComparison() {
       <div className="grid gap-6 md:grid-cols-2">
         {(['ECONOMY', 'EXPRESS'] as const).map((type) => (
           <article key={type} className="rounded-3xl border border-line bg-white p-6 sm:p-8">
-            <h3 className="font-serif text-2xl font-semibold text-forest-900">{t(`site.plans.${type.toLowerCase()}.name`)}</h3>
+            <h3 className="font-display text-2xl font-semibold text-navy-900">{t(`site.plans.${type.toLowerCase()}.name`)}</h3>
             <div className="mt-4">
               <Bullets items={messages<string[]>(`site.plans.${type.toLowerCase()}.points`)} />
             </div>
-            <p className="mt-5 text-sm font-semibold text-forest-800">{t('site.plans.planningWindow', { range: transitLabel(type) })}</p>
+            <p className="mt-5 text-sm font-semibold text-navy-800">{t('site.plans.planningWindow', { range: transitLabel(type) })}</p>
           </article>
         ))}
       </div>
-      <p className="mt-5 rounded-2xl border-l-4 border-brass-500 bg-ivory-50 p-4 text-sm text-charcoal-800" role="note">{t('site.plans.planningNote')}</p>
+      <p className="mt-5 rounded-2xl border-l-4 border-accent-500 bg-mist-50 p-4 text-sm text-charcoal-800" role="note">{t('site.plans.planningNote')}</p>
     </div>
   );
 }
@@ -142,7 +142,7 @@ function SpeedComparison() {
 function RateCell({ s }: { s: ServiceEstimate }) {
   if (s.estimateType === 'quote_required' || s.carrierAmountInr === undefined) {
     return (
-      <Link href="/shipping-calculator/" className="text-sm font-semibold text-forest-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
+      <Link href="/shipping-calculator/" className="text-sm font-semibold text-navy-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
         {t('site.plans.rateRequest')}
       </Link>
     );
@@ -150,7 +150,7 @@ function RateCell({ s }: { s: ServiceEstimate }) {
   return (
     <span className="flex flex-col gap-1">
       <span className="font-semibold text-charcoal-900">{inrShort(s.carrierAmountInr)}</span>
-      <span className="text-[11px] leading-tight text-brass-700">
+      <span className="text-[11px] leading-tight text-accent-700">
         {s.estimateType === 'verified_quote' ? t('site.plans.rateVerifiedLabel') : t(`site.calc.badge.${s.estimateType}`)}
       </span>
     </span>
@@ -172,7 +172,7 @@ function RateTable({ c }: { c: PublicConfig }) {
         <legend className="mb-3 text-sm font-semibold text-charcoal-900">{t('site.plans.rateWeight')}</legend>
         <div className="flex flex-wrap gap-2">
           {WEIGHT_PRESETS_KG.map((w) => (
-            <label key={w} className={cx('cursor-pointer rounded-full border px-5 py-2 text-sm font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-brass-600', kg === w ? 'border-forest-800 bg-forest-800 text-ivory-50' : 'border-line bg-white text-charcoal-900')}>
+            <label key={w} className={cx('cursor-pointer rounded-full border px-5 py-2 text-sm font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-accent-600', kg === w ? 'border-navy-800 bg-navy-800 text-mist-50' : 'border-line bg-white text-charcoal-900')}>
               <input type="radio" name="rate-weight" value={w} checked={kg === w} onChange={() => setKg(w)} className="sr-only" />
               {w} kg
             </label>
@@ -182,7 +182,7 @@ function RateTable({ c }: { c: PublicConfig }) {
       <div className="mt-6 overflow-x-auto rounded-3xl border border-line bg-white">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <caption className="sr-only">{t('site.plans.rateTitle')} — {kg} kg</caption>
-          <thead className="bg-ivory-100 text-xs uppercase tracking-wider text-muted">
+          <thead className="bg-mist-100 text-xs uppercase tracking-wider text-muted">
             <tr>
               <th scope="col" className="px-5 py-3">{t('site.plans.rateDestination')}</th>
               <th scope="col" className="px-5 py-3">{t('site.plans.rateEconomy')}</th>
@@ -223,7 +223,7 @@ function PolicyLinks() {
     <p className="mt-6 text-sm text-muted">
       {parts.map((part, i) => {
         const link = i % 2 ? links[part as keyof typeof links] : undefined;
-        return link ? <Link key={part} href={link[0]} className="font-semibold text-forest-800 underline underline-offset-2">{link[1]}</Link> : part;
+        return link ? <Link key={part} href={link[0]} className="font-semibold text-navy-800 underline underline-offset-2">{link[1]}</Link> : part;
       })}
     </p>
   );
@@ -233,19 +233,19 @@ export function PlansPricing() {
   const { config: c } = usePublicConfig();
   return (
     <>
-      <section className="bg-ivory-100">
+      <section className="bg-mist-100">
         <div className="mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 lg:pb-20 lg:pt-20">
-          <h1 className="max-w-3xl font-serif text-4xl font-semibold leading-tight text-forest-900 sm:text-5xl">{t('site.plans.title')}</h1>
+          <h1 className="max-w-3xl font-display text-4xl font-semibold leading-tight text-navy-900 sm:text-5xl">{t('site.plans.title')}</h1>
           <p className="mt-5 max-w-2xl text-lg text-muted">{t('site.plans.intro')}</p>
           <LinkButton href="/shipping-calculator/" className="mt-8 px-7 py-3.5 text-base">{t('site.plans.cta')}</LinkButton>
         </div>
       </section>
 
-      <SiteSection id="cost-components" title={t('site.plans.componentsTitle')} intro={t('site.plans.componentsIntro')} tone="cream">
+      <SiteSection id="cost-components" title={t('site.plans.componentsTitle')} intro={t('site.plans.componentsIntro')} tone="tint">
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {messages<{ title: string; text: string }[]>('site.plans.components').map((x, i) => (
-            <li key={x.title} className="flex gap-4 rounded-2xl border border-line bg-ivory-50 p-5">
-              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest-800 text-sm font-bold text-ivory-50">{i + 1}</span>
+            <li key={x.title} className="flex gap-4 rounded-2xl border border-line bg-mist-50 p-5">
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-800 text-sm font-bold text-mist-50">{i + 1}</span>
               <span>
                 <span className="block font-semibold text-charcoal-900">{x.title}</span>
                 <span className="mt-1 block text-sm text-muted">{x.text}</span>
@@ -259,7 +259,7 @@ export function PlansPricing() {
         <Plans c={c} />
       </SiteSection>
 
-      <SiteSection id="optional" title={t('site.plans.optionalTitle')} intro={t('site.plans.optionalIntro')} tone="cream">
+      <SiteSection id="optional" title={t('site.plans.optionalTitle')} intro={t('site.plans.optionalIntro')} tone="tint">
         <OptionalServices c={c} />
       </SiteSection>
 
@@ -267,7 +267,7 @@ export function PlansPricing() {
         <SpeedComparison />
       </SiteSection>
 
-      <SiteSection id="rates" title={t('site.plans.rateTitle')} intro={t('site.plans.rateIntro')} tone="cream">
+      <SiteSection id="rates" title={t('site.plans.rateTitle')} intro={t('site.plans.rateIntro')} tone="tint">
         <RateTable c={c} />
       </SiteSection>
 

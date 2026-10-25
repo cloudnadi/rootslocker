@@ -56,8 +56,8 @@ function GiftView() {
         </div>
         <div className="space-y-4">
           <NextActionPanel entity="gift" status={g.status} nextKey={g.nextAction.key} mustAct={g.nextAction.customerMustAct}>
-            {openQuote && <LinkButton variant="gold" href={`/account/quotations/view/?id=${openQuote.id}`}>{t('quotations.approvePay')}</LinkButton>}
-            {g.status === 'PENDING_PAYMENT' && <LinkButton variant="gold" href="/account/payments/">{t('account.nav.payments')}</LinkButton>}
+            {openQuote && <LinkButton variant="accent" href={`/account/quotations/view/?id=${openQuote.id}`}>{t('quotations.approvePay')}</LinkButton>}
+            {g.status === 'PENDING_PAYMENT' && <LinkButton variant="accent" href="/account/payments/">{t('account.nav.payments')}</LinkButton>}
             {cancellable && (
               <Button variant="ghost" onClick={async () => { if (confirm(t('gifts.account.cancelConfirm'))) { await api(`/me/gift-orders/${g.id}/cancel`, { body: {} }); void reload(); } }}>
                 {t('gifts.account.cancel')}

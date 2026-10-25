@@ -75,7 +75,7 @@ function QuotationDetail() {
               </tr>
             </tbody>
           </table>
-          <div className="mt-6 flex items-end justify-between rounded-xl bg-charcoal-900 px-5 py-4 text-ivory-50">
+          <div className="mt-6 flex items-end justify-between rounded-xl bg-navy-800 px-5 py-4 text-mist-50">
             <span className="text-sm">{t('quotations.total')}</span>
             <span className="text-2xl font-bold" data-testid="quotation-total">{total}</span>
           </div>
@@ -85,7 +85,7 @@ function QuotationDetail() {
         </Card>
         <div className="space-y-4">
           {q.status === 'SENT' && mode === 'idle' && (
-            <Card className="border-gold-400 bg-gold-50">
+            <Card className="border-accent-400 bg-accent-50">
               <p className="font-semibold">{t('next.shopping.CUSTOMER_APPROVAL_REQUIRED')}</p>
               <div className="mt-4 flex flex-col gap-2">
                 <Button variant="primary" onClick={() => setMode('confirm')}>{t('quotations.approvePay')}</Button>
@@ -94,7 +94,7 @@ function QuotationDetail() {
             </Card>
           )}
           {mode === 'confirm' && (
-            <Card className="border-gold-400">
+            <Card className="border-accent-400">
               <h2 className="font-bold">{t('quotations.confirmTitle')}</h2>
               <p className="mt-2 text-sm">{t('quotations.confirmText', { total })}</p>
               <div className="mt-4"><Checkbox label={t('quotations.acceptTerms')} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /></div>
@@ -115,7 +115,7 @@ function QuotationDetail() {
               </div>
             </Card>
           )}
-          {q.status === 'APPROVED' && <LinkButton href="/account/payments/" variant="gold">{t('account.nav.payments')}</LinkButton>}
+          {q.status === 'APPROVED' && <LinkButton href="/account/payments/" variant="accent">{t('account.nav.payments')}</LinkButton>}
         </div>
       </div>
     </>

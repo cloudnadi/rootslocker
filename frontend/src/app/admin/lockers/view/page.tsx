@@ -19,7 +19,7 @@ function LockerView() {
       <PageHeader
         title={data.locker.lockerId}
         intro={data.customer ? `${data.customer.fullName} · ${data.customer.email}` : undefined}
-        actions={<><StatusBadge entity="locker" status={data.locker.status} /><LinkButton variant="gold" href={`/admin/lockers/receive/?locker=${data.locker.lockerId}`}>{t('admin.nav.receive')}</LinkButton></>}
+        actions={<><StatusBadge entity="locker" status={data.locker.status} /><LinkButton variant="accent" href={`/admin/lockers/receive/?locker=${data.locker.lockerId}`}>{t('admin.nav.receive')}</LinkButton></>}
       />
       {data.customer && <p className="mb-4"><AdminLink href={`/admin/customers/view/?id=${data.customer.userId}`}>Customer profile →</AdminLink></p>}
       <DataTable head={['Item', t('common.status'), 'Weight', 'Location', 'Received', 'Deadline']}>

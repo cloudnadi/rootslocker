@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource-variable/manrope';
-import '@fontsource/playfair-display/500.css';
-import '@fontsource/playfair-display/600.css';
+import '@fontsource-variable/inter';
 import './globals.css';
 import { LocalModeBanner } from '@/components/layout/LocalModeBanner';
 import { env } from '@/lib/env';
@@ -17,13 +15,13 @@ export const metadata: Metadata = {
   robots: env.stage === 'production' ? { index: true, follow: true } : { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: '#1A1916', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#1A245A', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body className="min-h-screen font-sans">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-charcoal-900 focus:px-4 focus:py-2 focus:text-ivory-50">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-navy-800 focus:px-4 focus:py-2 focus:text-mist-50">
           {t('common.skipToContent')}
         </a>
         <LocalModeBanner />

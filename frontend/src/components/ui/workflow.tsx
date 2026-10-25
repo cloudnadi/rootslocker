@@ -11,10 +11,10 @@ import { Alert, StatusBadge, cx } from './index';
  */
 export function NextActionPanel({ entity, status, nextKey, mustAct, children }: { entity: string; status: string; nextKey: string; mustAct: boolean; children?: ReactNode }) {
   return (
-    <div className={cx('rounded-2xl border p-5', mustAct ? 'border-gold-400 bg-gold-50' : 'border-charcoal-900/10 bg-ivory-100')}>
+    <div className={cx('rounded-2xl border p-5', mustAct ? 'border-accent-400 bg-accent-50' : 'border-charcoal-900/10 bg-mist-100')}>
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge entity={entity} status={status} />
-        {mustAct && <span className="text-xs font-bold uppercase tracking-wider text-gold-800">{t('common.actionRequired')}</span>}
+        {mustAct && <span className="text-xs font-bold uppercase tracking-wider text-accent-800">{t('common.actionRequired')}</span>}
       </div>
       <p className="mt-3 text-sm text-charcoal-600">{t('common.whatNext')}</p>
       <p className="text-base font-semibold text-charcoal-900">{t(nextKey)}</p>
@@ -33,7 +33,7 @@ export function MilestoneTimeline({ timeline }: { timeline: { milestone: string;
             <span
               className={cx(
                 'absolute -left-[9px] mt-1 h-4 w-4 rounded-full border-2',
-                m.current ? 'border-gold-600 bg-gold-400' : done ? 'border-charcoal-900 bg-charcoal-900' : 'border-charcoal-900/20 bg-white',
+                m.current ? 'border-accent-600 bg-accent-400' : done ? 'border-charcoal-900 bg-navy-800' : 'border-charcoal-900/20 bg-white',
               )}
               aria-hidden="true"
             />

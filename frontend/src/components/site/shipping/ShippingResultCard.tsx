@@ -7,10 +7,10 @@ import { date, inrShort } from '@/lib/format';
 import { transitRangeLabel } from '@/lib/transit';
 
 const BADGE_STYLE: Record<ServiceEstimate['estimateType'], string> = {
-  verified_quote: 'bg-forest-800 text-ivory-50',
-  published_tariff_benchmark: 'border border-brass-600 bg-brass-100 text-brass-700',
-  configured_estimate: 'border border-brass-600 bg-brass-100 text-brass-700',
-  quote_required: 'bg-ivory-200 text-charcoal-800',
+  verified_quote: 'bg-navy-800 text-mist-50',
+  published_tariff_benchmark: 'border border-accent-600 bg-accent-100 text-accent-700',
+  configured_estimate: 'border border-accent-600 bg-accent-100 text-accent-700',
+  quote_required: 'bg-mist-200 text-charcoal-800',
 };
 
 export function EstimateBadge({ type }: { type: ServiceEstimate['estimateType'] }) {
@@ -28,7 +28,7 @@ function Row({ label, value, strong, sub }: { label: string; value: string; stro
         {label}
         {sub && <span className="block text-xs font-normal text-muted">{sub}</span>}
       </dt>
-      <dd className={cx('shrink-0 text-right', strong ? 'text-xl font-bold text-forest-900' : 'font-semibold text-charcoal-900')}>{value}</dd>
+      <dd className={cx('shrink-0 text-right', strong ? 'text-xl font-bold text-navy-900' : 'font-semibold text-charcoal-900')}>{value}</dd>
     </div>
   );
 }
@@ -47,7 +47,7 @@ export function ShippingResultCard({
     <article className="rounded-3xl border border-line bg-white p-6" aria-labelledby={`result-${s.serviceType}`} data-testid={`result-${s.serviceType}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id={`result-${s.serviceType}`} className="font-serif text-2xl font-semibold text-forest-900">{t(`site.plans.${s.serviceType.toLowerCase()}.name`)}</h3>
+          <h3 id={`result-${s.serviceType}`} className="font-display text-2xl font-semibold text-navy-900">{t(`site.plans.${s.serviceType.toLowerCase()}.name`)}</h3>
           {s.carrierName && <p className="text-sm text-muted">{[s.carrierName, s.serviceName].filter(Boolean).join(' · ')}</p>}
         </div>
         <EstimateBadge type={s.estimateType} />
@@ -61,7 +61,7 @@ export function ShippingResultCard({
             <Row label={t('site.calc.totalBeforeTaxes')} value={inrShort(s.totalBeforeTaxesInr)} strong />
           </dl>
           {s.illustrative && (
-            <p className="mt-3 rounded-xl bg-brass-100 p-3 text-xs text-charcoal-800" role="note">
+            <p className="mt-3 rounded-xl bg-accent-100 p-3 text-xs text-charcoal-800" role="note">
               {t('site.calc.illustrativeNote', { kind: t(`site.calc.illustrativeKind.${s.estimateType}`) })}
             </p>
           )}
@@ -79,7 +79,7 @@ export function ShippingResultCard({
         </div>
       )}
 
-      <div className="mt-5 rounded-2xl bg-ivory-100 p-4 text-sm">
+      <div className="mt-5 rounded-2xl bg-mist-100 p-4 text-sm">
         <p className="font-semibold text-charcoal-900">{t('site.calc.transit')}: {transitRangeLabel(s.transit)}</p>
         <p className="mt-1 text-xs text-muted">{t('site.calc.transitNote')}</p>
       </div>
@@ -87,11 +87,11 @@ export function ShippingResultCard({
       {priced && (
         <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-widest text-forest-800">{t('site.calc.included')}</h4>
+            <h4 className="text-xs font-bold uppercase tracking-widest text-navy-800">{t('site.calc.included')}</h4>
             <ul className="mt-2 space-y-1 text-charcoal-800">{s.included.map((k) => <li key={k}>✓ {t(`site.calc.lines.${k}`)}</li>)}</ul>
           </div>
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-widest text-brass-700">{t('site.calc.excluded')}</h4>
+            <h4 className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.calc.excluded')}</h4>
             <ul className="mt-2 space-y-1 text-muted">
               {s.excluded.map((k) => <li key={k}>– {t(`site.calc.lines.${k}`)}</li>)}
               {s.extraCharges?.map((x) => <li key={x}>– {x}</li>)}
@@ -107,7 +107,7 @@ export function ShippingResultCard({
         </p>
       )}
 
-      <button type="button" onClick={onRequestQuote} className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-forest-800 px-5 py-3 text-sm font-semibold text-ivory-50 hover:bg-forest-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass-600 sm:w-auto">
+      <button type="button" onClick={onRequestQuote} className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-navy-800 px-5 py-3 text-sm font-semibold text-mist-50 hover:bg-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:w-auto">
         {t('site.calc.requestCta')}
       </button>
     </article>

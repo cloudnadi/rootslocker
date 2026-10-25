@@ -74,7 +74,7 @@ export default function ProfilePage() {
             {!editing && <Button variant="secondary" onClick={() => setEditing('new')}>{t('profile.addAddress')}</Button>}
           </div>
           {editing && (
-            <div className="mb-6 rounded-2xl bg-ivory-100 p-4">
+            <div className="mb-6 rounded-2xl bg-mist-100 p-4">
               <AddressForm
                 defaultCountry={profile.country}
                 initial={editing === 'new' ? undefined : editing}
@@ -89,7 +89,7 @@ export default function ProfilePage() {
                 <li key={a.id} className="rounded-2xl border border-charcoal-900/10 p-4 text-sm">
                   <div className="mb-2 flex flex-wrap gap-2">
                     <Badge>{t(`profile.addressTypes.${a.type}`)}</Badge>
-                    {a.isDefault && <Badge tone="gold">{t('profile.default')}</Badge>}
+                    {a.isDefault && <Badge tone="accent">{t('profile.default')}</Badge>}
                     {a.label && <Badge tone="blue">{a.label}</Badge>}
                   </div>
                   <address className="not-italic">

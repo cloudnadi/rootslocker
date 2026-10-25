@@ -29,7 +29,7 @@ export function DevLogin() {
 
   return (
     <Card>
-      <h1 className="font-serif text-3xl font-semibold">{t('auth.devLogin')}</h1>
+      <h1 className="font-display text-3xl font-semibold">{t('auth.devLogin')}</h1>
       <div className="mt-4"><Alert tone="warning">{t('common.localModeBanner')}</Alert></div>
       {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}
       <ul className="mt-6 space-y-2">
@@ -38,7 +38,7 @@ export function DevLogin() {
           .map((p) => (
             <li key={p.sub}>
               <button
-                className="flex w-full items-center justify-between rounded-xl border border-charcoal-900/10 bg-white px-4 py-3 text-left hover:border-gold-500"
+                className="flex w-full items-center justify-between rounded-xl border border-charcoal-900/10 bg-white px-4 py-3 text-left hover:border-accent-500"
                 onClick={() => {
                   const client = authClient(p.kind) as LocalDevAuthClient;
                   client.saveSession(makeLocalSession(p.kind, { sub: p.sub, email: p.email, name: p.name, groups: p.groups }));
@@ -49,7 +49,7 @@ export function DevLogin() {
                   <span className="block font-semibold">{p.name}</span>
                   <span className="text-xs text-charcoal-600">{p.email}</span>
                 </span>
-                <Badge tone={p.kind === 'admin' ? 'gold' : 'neutral'}>{p.groups[0] ?? 'CUSTOMER'}</Badge>
+                <Badge tone={p.kind === 'admin' ? 'accent' : 'neutral'}>{p.groups[0] ?? 'CUSTOMER'}</Badge>
               </button>
             </li>
           ))}

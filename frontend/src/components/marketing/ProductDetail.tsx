@@ -50,17 +50,17 @@ export function ProductDetail() {
           offers: { '@type': 'Offer', priceCurrency: 'INR', price: (p.priceInr / 100).toFixed(2), availability: p.availability === 'OUT_OF_STOCK' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `${env.siteUrl}/shop/item/?slug=${p.slug}` },
         }}
       />
-      <div className="flex aspect-square items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-ivory-200 to-gold-100">
+      <div className="flex aspect-square items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-mist-200 to-accent-100">
         {p.images[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={p.images[0]} alt={p.name} className="h-full w-full object-cover" />
         ) : (
-          <span className="font-serif text-6xl text-gold-700" aria-hidden="true">{p.name.slice(0, 1)}</span>
+          <span className="font-display text-6xl text-accent-700" aria-hidden="true">{p.name.slice(0, 1)}</span>
         )}
       </div>
       <div>
-        <Link href="/shop/" className="text-sm font-semibold text-gold-700">← {t('shop.title')}</Link>
-        <h1 className="mt-3 font-serif text-3xl font-semibold sm:text-4xl">{p.name}</h1>
+        <Link href="/shop/" className="text-sm font-semibold text-accent-700">← {t('shop.title')}</Link>
+        <h1 className="mt-3 font-display text-3xl font-semibold sm:text-4xl">{p.name}</h1>
         <p className="mt-4 text-2xl font-bold">{inr(p.priceInr)}</p>
         <div className="mt-3"><Badge tone={p.availability === 'OUT_OF_STOCK' ? 'red' : 'green'}>{t(`shop.availabilityValue.${p.availability}`)}</Badge></div>
         <p className="mt-6 whitespace-pre-line text-charcoal-700">{p.description}</p>
@@ -75,13 +75,13 @@ export function ProductDetail() {
           />
         </div>
         {p.kind === 'HAMPER' && !!p.hamperContents?.length && (
-          <section className="mt-6 rounded-2xl bg-charcoal-900 p-5 text-ivory-100" aria-labelledby="inside">
-            <h2 id="inside" className="font-serif text-xl text-gold-300">{t('gifts.whatsInside')}</h2>
+          <section className="mt-6 rounded-2xl bg-navy-800 p-5 text-mist-100" aria-labelledby="inside">
+            <h2 id="inside" className="font-display text-xl text-accent-300">{t('gifts.whatsInside')}</h2>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {p.hamperContents.map((c) => (
                 <li key={c.name} className="flex justify-between gap-3 border-b border-white/10 pb-1 text-sm">
                   <span>{c.name}</span>
-                  <span className="text-ivory-300">{c.quantity}</span>
+                  <span className="text-mist-300">{c.quantity}</span>
                 </li>
               ))}
             </ul>
@@ -90,7 +90,7 @@ export function ProductDetail() {
         <div className="mt-6"><RestrictionNotice restrictions={p.restrictions} /></div>
         <p className="mt-4 text-sm text-charcoal-600">{t('shop.storeNote')}</p>
         {p.kind === 'HAMPER' && p.availability !== 'OUT_OF_STOCK' && (
-          <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="mr-3 mt-6 inline-flex rounded-full bg-gold-400 px-8 py-3 text-sm font-bold text-charcoal-950 hover:bg-gold-300">
+          <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="mr-3 mt-6 inline-flex rounded-full bg-accent-400 px-8 py-3 text-sm font-bold text-charcoal-950 hover:bg-accent-300">
             {t('gifts.sendAsGift')}
           </Link>
         )}
@@ -104,7 +104,7 @@ export function ProductDetail() {
         >
           {added ? t('shop.added') : t('shop.addToCart')}
         </Button>
-        {added && <Link href="/shop/cart/" className="ml-4 font-semibold text-gold-700 underline">{t('shop.cart')} ({cart.count})</Link>}
+        {added && <Link href="/shop/cart/" className="ml-4 font-semibold text-accent-700 underline">{t('shop.cart')} ({cart.count})</Link>}
       </div>
     </article>
   );

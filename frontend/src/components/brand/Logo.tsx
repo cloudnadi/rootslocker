@@ -3,7 +3,10 @@
  * a gold key forming an "L" (Locker) with a white "R" (Roots) whose stem grows into roots.
  *
  * - tone="dark"  → for dark surfaces (white R, brand gold) — the approved master artwork
- * - tone="light" → for ivory/white surfaces (charcoal R, deeper gold for contrast)
+ * - tone="light" → for light surfaces (charcoal R, deeper gold for contrast)
+ *
+ * The logo keeps its own fixed colours (not the site theme tokens) until the new logo is
+ * trademarked — see docs/brand.md.
  */
 const COLORS = {
   dark: { gold: '#E5B866', ink: '#FFFFFF' },
@@ -36,8 +39,8 @@ export function Logo({ className = '', light = false }: { className?: string; li
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <LogoMark tone={light ? 'dark' : 'light'} className="h-11 w-auto" />
-      <span className={`text-lg font-extrabold tracking-[0.18em] ${light ? 'text-ivory-100' : 'text-charcoal-900'}`}>
-        ROOTS<span className={light ? 'text-gold-400' : 'text-gold-700'}>LOCKER</span>
+      <span className={`text-lg font-extrabold tracking-[0.18em] ${light ? 'text-[#FAF7F0]' : 'text-[#1A1916]'}`}>
+        ROOTS<span className={light ? 'text-[#E5B866]' : 'text-[#7A5C27]'}>LOCKER</span>
       </span>
     </span>
   );

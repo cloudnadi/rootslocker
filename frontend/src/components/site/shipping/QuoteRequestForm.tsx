@@ -124,7 +124,7 @@ export function QuoteRequestForm({ shipment, onEditShipment }: { shipment: Parti
           label={
             <>
               {consentParts[0]}
-              <Link href="/legal/privacy/" className="font-semibold text-forest-800 underline" target="_blank" rel="noopener">{t('site.quote.privacyPolicy')}</Link>
+              <Link href="/legal/privacy/" className="font-semibold text-navy-800 underline" target="_blank" rel="noopener">{t('site.quote.privacyPolicy')}</Link>
               {consentParts[1]}
             </>
           }

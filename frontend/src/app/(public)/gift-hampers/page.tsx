@@ -13,11 +13,11 @@ export default function GiftHampersPage() {
   return (
     <>
       <JsonLd data={{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: t('gifts.pageTitle'), description: t('gifts.pageIntro'), url: `${env.siteUrl}/gift-hampers/` }} />
-      <section className="bg-ivory-100">
+      <section className="bg-mist-100">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:py-20">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-gold-700">{t('nav.giftHampers')}</p>
-            <h1 className="mt-4 font-serif text-4xl font-semibold leading-tight text-charcoal-950 sm:text-5xl">{t('gifts.pageTitle')}</h1>
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-accent-700">{t('nav.giftHampers')}</p>
+            <h1 className="mt-4 font-display text-4xl font-semibold leading-tight text-charcoal-950 sm:text-5xl">{t('gifts.pageTitle')}</h1>
             <p className="mt-5 max-w-xl text-lg text-charcoal-700">{t('gifts.pageIntro')}</p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-charcoal-900/10 bg-white p-5">
@@ -36,7 +36,7 @@ export default function GiftHampersPage() {
           </figure>
         </div>
       </section>
-      <Section title={t('gifts.stepsTitle')} tone="cream">
+      <Section title={t('gifts.stepsTitle')} tone="tint">
         <CheckList items={messages<string[]>('gifts.steps')} />
       </Section>
       <Section title={t('gifts.hampersTitle')}>

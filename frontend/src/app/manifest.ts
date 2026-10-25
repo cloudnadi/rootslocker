@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Your personal shopping and shipping partner in India.',
     start_url: '/account/',
     display: 'standalone',
-    background_color: '#FFFDF8',
-    theme_color: '#1A1916',
+    background_color: '#FFFFFF',
+    theme_color: '#1A245A',
     icons: [
       { src: '/logo-mark.svg', sizes: 'any', type: 'image/svg+xml' },
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

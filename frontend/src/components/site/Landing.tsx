@@ -16,28 +16,28 @@ export function SiteSection({
   id,
   title,
   intro,
-  tone = 'ivory',
+  tone = 'light',
   children,
   headingLevel = 2,
 }: {
   id?: string;
   title?: string;
   intro?: string;
-  tone?: 'ivory' | 'cream' | 'forest';
+  tone?: 'light' | 'tint' | 'dark';
   children: ReactNode;
   headingLevel?: 1 | 2;
 }) {
   const H = headingLevel === 1 ? 'h1' : 'h2';
-  const dark = tone === 'forest';
+  const dark = tone === 'dark';
   return (
-    <section id={id} aria-labelledby={id && title ? `${id}-title` : undefined} className={cx(tone === 'forest' ? 'bg-forest-900 text-ivory-100' : tone === 'cream' ? 'bg-ivory-200' : 'bg-ivory-100', 'scroll-mt-20')}>
+    <section id={id} aria-labelledby={id && title ? `${id}-title` : undefined} className={cx(tone === 'dark' ? 'bg-navy-900 text-mist-100' : tone === 'tint' ? 'bg-mist-200' : 'bg-mist-100', 'scroll-mt-20')}>
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
         {title && (
-          <H id={id ? `${id}-title` : undefined} className={cx('max-w-3xl font-serif text-3xl font-semibold leading-tight sm:text-4xl', dark ? 'text-ivory-50' : 'text-forest-900')}>
+          <H id={id ? `${id}-title` : undefined} className={cx('max-w-3xl font-display text-3xl font-semibold leading-tight sm:text-4xl', dark ? 'text-mist-50' : 'text-navy-900')}>
             {title}
           </H>
         )}
-        {intro && <p className={cx('mt-4 max-w-2xl text-lg', dark ? 'text-ivory-200' : 'text-muted')}>{intro}</p>}
+        {intro && <p className={cx('mt-4 max-w-2xl text-lg', dark ? 'text-mist-200' : 'text-muted')}>{intro}</p>}
         <div className={title || intro ? 'mt-10 lg:mt-12' : ''}>{children}</div>
       </div>
     </section>
@@ -45,18 +45,18 @@ export function SiteSection({
 }
 
 export function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
-  return <p className={cx('text-xs font-bold uppercase tracking-[0.22em]', dark ? 'text-brass-300' : 'text-brass-700')}>{children}</p>;
+  return <p className={cx('text-xs font-bold uppercase tracking-[0.22em]', dark ? 'text-accent-300' : 'text-accent-700')}>{children}</p>;
 }
 
 /** A. Hero */
 export function HeroSection() {
   const reassurance = messages<string[]>('site.home.reassurance');
   return (
-    <section className="bg-ivory-100">
+    <section className="bg-mist-100">
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-24 lg:pt-20">
         <div>
           <Eyebrow>{t('site.home.eyebrow')}</Eyebrow>
-          <h1 className="mt-5 font-serif text-4xl font-semibold leading-[1.1] text-forest-900 sm:text-5xl lg:text-[3.4rem]">{t('site.home.heroTitle')}</h1>
+          <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.1] text-navy-900 sm:text-5xl lg:text-[3.4rem]">{t('site.home.heroTitle')}</h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{t('site.home.heroText')}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <LinkButton href="/shipping-calculator/" className="px-7 py-3.5 text-base">{t('site.home.heroPrimary')}</LinkButton>
@@ -65,7 +65,7 @@ export function HeroSection() {
           <p className="mt-6 text-sm text-muted">
             {reassurance.map((r, i) => (
               <span key={r}>
-                {i > 0 && <span aria-hidden="true" className="mx-2 text-brass-500">·</span>}
+                {i > 0 && <span aria-hidden="true" className="mx-2 text-accent-500">·</span>}
                 {r}
               </span>
             ))}
@@ -87,13 +87,13 @@ export function HeroSection() {
 export function ProblemSection() {
   const items = messages<{ problem: string; help: string }[]>('site.home.problems');
   return (
-    <SiteSection id="problem" title={t('site.home.problemTitle')} tone="cream">
+    <SiteSection id="problem" title={t('site.home.problemTitle')} tone="tint">
       <ul className="grid gap-5 md:grid-cols-2">
         {items.map((i) => (
-          <li key={i.problem} className="rounded-3xl border border-line bg-ivory-50 p-6 sm:p-7">
+          <li key={i.problem} className="rounded-3xl border border-line bg-mist-50 p-6 sm:p-7">
             <h3 className="text-lg font-bold text-charcoal-900">{i.problem}</h3>
             <p className="mt-3 flex gap-3 text-muted">
-              <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brass-500" />
+              <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent-500" />
               {i.help}
             </p>
           </li>
@@ -111,7 +111,7 @@ export function HowItWorksSection() {
       <ol className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
         {steps.map((s, i) => (
           <li key={s.title} className="relative rounded-3xl border border-line bg-white p-6">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-forest-800 font-serif text-lg font-semibold text-ivory-50" aria-hidden="true">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-navy-800 font-display text-lg font-semibold text-mist-50" aria-hidden="true">
               {i + 1}
             </span>
             <h3 className="mt-5 font-bold text-charcoal-900">
@@ -133,12 +133,12 @@ export function HowItWorksSection() {
 export function WhySection() {
   const items = messages<{ title: string; text: string }[]>('site.home.why');
   return (
-    <SiteSection id="why" title={t('site.home.whyTitle')} tone="forest">
+    <SiteSection id="why" title={t('site.home.whyTitle')} tone="dark">
       <ul className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((i) => (
-          <li key={i.title} className="border-t border-brass-500/60 pt-5">
-            <h3 className="font-bold text-ivory-50">{i.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ivory-200">{i.text}</p>
+          <li key={i.title} className="border-t border-accent-500/60 pt-5">
+            <h3 className="font-bold text-mist-50">{i.title}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-mist-200">{i.text}</p>
           </li>
         ))}
       </ul>
@@ -149,7 +149,7 @@ export function WhySection() {
 /** F. Shipping destinations (driven by the shared destinations configuration). */
 export function DestinationsSection() {
   return (
-    <SiteSection id="destinations" title={t('site.home.destinationsTitle')} intro={t('site.home.destinationsIntro')} tone="cream">
+    <SiteSection id="destinations" title={t('site.home.destinationsTitle')} intro={t('site.home.destinationsIntro')} tone="tint">
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {FEATURED_DESTINATIONS.map((code) => {
           const name = getCountry(code)?.name ?? code;
@@ -157,12 +157,12 @@ export function DestinationsSection() {
             <li key={code}>
               <Link
                 href={`/shipping-calculator/?country=${code}`}
-                className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-ivory-50 p-5 transition hover:border-forest-700"
+                className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-mist-50 p-5 transition hover:border-navy-700"
                 aria-label={t('site.home.destinationsCta', { country: name })}
               >
-                <span className="text-xs font-bold tracking-widest text-brass-700">{code}</span>
-                <span className="mt-6 font-semibold text-forest-900">{name}</span>
-                <span className="mt-1 text-xs text-muted group-hover:text-forest-800" aria-hidden="true">→</span>
+                <span className="text-xs font-bold tracking-widest text-accent-700">{code}</span>
+                <span className="mt-6 font-semibold text-navy-900">{name}</span>
+                <span className="mt-1 text-xs text-muted group-hover:text-navy-800" aria-hidden="true">→</span>
               </Link>
             </li>
           );
@@ -190,7 +190,7 @@ export function FaqSection() {
             <summary className="cursor-pointer list-none font-semibold text-charcoal-900 marker:hidden [&::-webkit-details-marker]:hidden">
               <span className="flex items-center justify-between gap-4">
                 {i.q}
-                <span className="text-xl text-brass-700 transition group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true">+</span>
+                <span className="text-xl text-accent-700 transition group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true">+</span>
               </span>
             </summary>
             <p className="mt-3 leading-relaxed text-muted">{i.a}</p>
@@ -204,15 +204,15 @@ export function FaqSection() {
 /** H. Final conversion section */
 export function FinalCtaSection() {
   return (
-    <section className="bg-forest-800">
+    <section className="bg-navy-800">
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-20">
         <div className="max-w-2xl">
-          <h2 className="font-serif text-3xl font-semibold text-ivory-50 sm:text-4xl">{t('site.home.finalTitle')}</h2>
-          <p className="mt-4 text-lg text-ivory-200">{t('site.home.finalText')}</p>
+          <h2 className="font-display text-3xl font-semibold text-mist-50 sm:text-4xl">{t('site.home.finalTitle')}</h2>
+          <p className="mt-4 text-lg text-mist-200">{t('site.home.finalText')}</p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <LinkButton href="/shipping-calculator/" variant="gold" className="px-7 py-3.5 text-base">{t('site.home.finalPrimary')}</LinkButton>
-          <Link href="/plans-pricing/" className="px-2 py-3 text-center font-semibold text-ivory-50 underline decoration-brass-400 underline-offset-4 hover:text-white">
+          <LinkButton href="/shipping-calculator/" variant="accent" className="px-7 py-3.5 text-base">{t('site.home.finalPrimary')}</LinkButton>
+          <Link href="/plans-pricing/" className="px-2 py-3 text-center font-semibold text-mist-50 underline decoration-accent-400 underline-offset-4 hover:text-white">
             {t('site.home.finalSecondary')}
           </Link>
         </div>

@@ -80,7 +80,7 @@ function InviteForm({ onDone }: { onDone: (msg: Message) => void }) {
 
 function StatusCell({ m }: { m: StaffMember }) {
   if (!m.enabled) return <Badge tone="red">{t('admin.staff.statusValue.DISABLED')}</Badge>;
-  const tone = m.status === 'ACTIVE' ? 'green' : 'gold';
+  const tone = m.status === 'ACTIVE' ? 'green' : 'accent';
   return <Badge tone={tone}>{t(`admin.staff.statusValue.${m.status}`)}</Badge>;
 }
 
@@ -113,7 +113,7 @@ function StaffRow({ m, isSelf, onDone }: { m: StaffMember; isSelf: boolean; onDo
         </Td>
         <Td>
           <div className="flex flex-wrap gap-1">
-            {m.roles.length ? m.roles.map((r) => <Badge key={r} tone={r === 'SUPER_ADMIN' ? 'gold' : 'neutral'}>{t(`admin.staff.roleNames.${r}`)}</Badge>) : <span className="text-xs text-red-700">{t('admin.staff.noRoles')}</span>}
+            {m.roles.length ? m.roles.map((r) => <Badge key={r} tone={r === 'SUPER_ADMIN' ? 'accent' : 'neutral'}>{t(`admin.staff.roleNames.${r}`)}</Badge>) : <span className="text-xs text-red-700">{t('admin.staff.noRoles')}</span>}
           </div>
         </Td>
         <Td><StatusCell m={m} /></Td>
@@ -142,7 +142,7 @@ function StaffRow({ m, isSelf, onDone }: { m: StaffMember; isSelf: boolean; onDo
       </tr>
       {editing && (
         <tr>
-          <td colSpan={5} className="bg-ivory-100 px-4 py-4">
+          <td colSpan={5} className="bg-mist-100 px-4 py-4">
             <RoleCheckboxes selected={roles} onChange={setRoles} />
             <div className="mt-4 flex gap-2">
               <Button disabled={busy || !roles.length} onClick={() => act('roles', { roles }, t('admin.staff.rolesSaved', { email: m.email }))}>{t('admin.staff.saveRoles')}</Button>

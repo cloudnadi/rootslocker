@@ -30,7 +30,7 @@ function TicketAdmin() {
         <div>
           <ol className="space-y-3">
             {tk.messages.map((m) => (
-              <li key={m.id} className={cx('rounded-2xl p-4 text-sm', m.internal ? 'border border-dashed border-gold-500 bg-gold-50' : m.authorType === 'CUSTOMER' ? 'bg-white shadow-card' : 'bg-charcoal-900 text-ivory-50')}>
+              <li key={m.id} className={cx('rounded-2xl p-4 text-sm', m.internal ? 'border border-dashed border-accent-500 bg-accent-50' : m.authorType === 'CUSTOMER' ? 'bg-white shadow-card' : 'bg-navy-800 text-mist-50')}>
                 <p className="text-xs font-semibold opacity-80">{m.internal ? 'INTERNAL NOTE · ' : ''}{m.authorType} {m.authorName ?? ''} · {date(m.createdAt, true)}</p>
                 <p className="mt-2 whitespace-pre-line">{m.body}</p>
               </li>

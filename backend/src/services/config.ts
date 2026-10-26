@@ -76,7 +76,7 @@ export const configUpdateInput = z
     giftPackagingFromInr: inr,
     shippingHandlingFeePct: z.number().min(0).max(100),
     shippingHandlingFeeMinInr: inr,
-    serviceAvailability: z.record(z.enum([...SERVICE_KEYS, ...OPTIONAL_SERVICE_KEYS]), z.enum(SERVICE_AVAILABILITY)),
+    serviceAvailability: z.partialRecord(z.enum([...SERVICE_KEYS, ...OPTIONAL_SERVICE_KEYS]), z.enum(SERVICE_AVAILABILITY)),
     storagePolicyConfirmed: z.boolean(),
     enquiryAlertEmails: z.array(z.string().trim().toLowerCase().email().max(200)).max(10),
     enquiryAcknowledgements: z.boolean(),
@@ -98,7 +98,7 @@ export const configUpdateInput = z
     giftMessageMaxLength: z.number().int().min(50).max(1000),
     supportedCountries: z.array(z.string().length(2).toUpperCase()).min(1),
     supportedCurrencies: z.array(z.enum(CURRENCIES)).min(1),
-    exchangeRates: z.record(z.enum(CURRENCIES), z.number().positive().max(100_000)),
+    exchangeRates: z.partialRecord(z.enum(CURRENCIES), z.number().positive().max(100_000)),
     fxAutoUpdate: z.object({
       enabled: z.boolean(),
       marginPct: z.number().min(0).max(20),
@@ -106,7 +106,7 @@ export const configUpdateInput = z
     }),
     carriers: z.array(carrierSchema).max(20),
     countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
-    notificationTemplates: z.record(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
+    notificationTemplates: z.partialRecord(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
     business: z.object({
       legalName: text(200),
       registeredAddress: text(400),

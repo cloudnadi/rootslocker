@@ -38,7 +38,7 @@ export const quoteRequestInput = z.object({
   service: z.enum(['ECONOMY', 'EXPRESS', 'COMPARE']),
   shipmentValue: z.object({ amount: z.number().finite().nonnegative().max(1e8), currency: z.string().length(3).toUpperCase() }).optional(),
   notes: text(2000).optional(),
-  consent: z.literal(true, { errorMap: () => ({ message: 'Please accept the privacy policy' }) }),
+  consent: z.literal(true, { error: 'Please accept the privacy policy' }),
   website: z.string().max(0).optional(),
 });
 

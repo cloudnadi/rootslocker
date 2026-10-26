@@ -4,6 +4,8 @@ import { redact } from '../lib/logger';
 import { MemoryStore } from '../data/memory-store';
 import { Router } from '../lib/http';
 import { formatLockerId, newId } from '../lib/ids';
+import { partialUpdate } from '../lib/validation';
+import { z } from 'zod';
 import { event } from './helpers';
 
 describe('auth context', () => {
@@ -101,5 +103,19 @@ describe('origin verification', () => {
     } finally {
       delete process.env.ORIGIN_VERIFY_SECRET;
     }
+  });
+});
+
+describe('partialUpdate', () => {
+  const schema = z.object({ name: z.string(), status: z.enum(['DRAFT', 'ACTIVE']).default('DRAFT'), stock: z.number().default(0) });
+
+  it('leaves out fields an update does not send (zod 4 would otherwise fill in defaults)', () => {
+    expect(partialUpdate(schema).parse({ name: 'Ghee' })).toEqual({ name: 'Ghee' });
+    expect(schema.partial().parse({ name: 'Ghee' })).toEqual({ name: 'Ghee', status: 'DRAFT', stock: 0 }); // the behaviour avoided
+  });
+
+  it('still validates the fields that are sent', () => {
+    expect(partialUpdate(schema).parse({ status: 'ACTIVE', stock: 3 })).toEqual({ status: 'ACTIVE', stock: 3 });
+    expect(partialUpdate(schema).safeParse({ status: 'GONE' }).success).toBe(false);
   });
 });

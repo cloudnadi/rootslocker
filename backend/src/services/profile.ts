@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { getCountry, type Address, type Locker, type UserProfile } from '@rootslocker/shared';
 import { badRequest, forbidden } from '../lib/errors';
 import { newId } from '../lib/ids';
-import { countryCode, currency, parse, phone, requiredText, text } from '../lib/validation';
+import { countryCode, currency, parse, partialUpdate, phone, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import { SYSTEM_ACTOR, type Actor, type Deps } from './context';
 import { notify } from './notifications';
@@ -155,7 +155,7 @@ export async function createAddress(deps: Deps, userId: string, input: unknown) 
 
 export async function updateAddress(deps: Deps, userId: string, id: string, input: unknown) {
   const current = await deps.repos.addresses.getOwned(id, userId, 'Address');
-  const data = parse(addressInput.partial(), input);
+  const data = parse(partialUpdate(addressInput), input);
   const next = { ...current, ...data };
   validatePostal(next.country, next.postalCode);
   const saved = await deps.repos.addresses.save(next);

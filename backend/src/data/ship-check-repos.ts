@@ -1,13 +1,14 @@
-import type { HsClassification, ShipCheckLogEntry, ShipRule } from '@rootslocker/shared';
+import type { HsClassification, ShipCategory, ShipCheckLogEntry, ShipDestination, ShipNotice, ShipRule, ShipSource, ShoppingListItem } from '@rootslocker/shared';
 import { EntityRepository, stripKeys } from './repository';
 import type { Store } from './store';
 
 const DAY_S = 86_400;
 const epoch = (d: Date) => Math.floor(d.getTime() / 1000);
 
+/** Rules (one per rule type + country + category; the id encodes that key, e.g. "import.JP.spices"). */
 export class ShipRuleRepository extends EntityRepository<ShipRule> {
   constructor(store: Store) {
-    super(store, { type: 'SHIP_RULE', prefix: 'SHIPRULE', status: (r) => r.ruleType });
+    super(store, { type: 'SHIPCHECK_RULE', prefix: 'SCRULE', status: (r) => r.ruleType });
   }
 
   /** Every rule. Read on each check — no cache — so admin edits apply immediately. */
@@ -20,6 +21,95 @@ export class ShipRuleRepository extends EntityRepository<ShipRule> {
       cursor = page.nextCursor;
     } while (cursor);
     return out;
+  }
+}
+
+/** Small keyed records (categories, destinations, sources, notices) stored one item each. */
+export class ShipCheckCollection<T extends object> {
+  constructor(
+    private readonly store: Store,
+    private readonly type: string,
+    private readonly keyOf: (t: T) => string,
+  ) {}
+
+  private pk = (key: string) => `SHIPCHECK#${this.type}#${key}`;
+
+  async all(): Promise<T[]> {
+    const out: T[] = [];
+    let cursor: string | undefined;
+    do {
+      const res = await this.store.query({ index: 'GSI3', pk: `TYPE#SHIPCHECK_${this.type}`, limit: 500, cursor });
+      out.push(...res.items.map((i) => stripKeys<T>(i)));
+      cursor = res.cursor;
+    } while (cursor);
+    return out;
+  }
+
+  async get(key: string): Promise<T | undefined> {
+    const item = await this.store.get(this.pk(key), 'META');
+    return item ? stripKeys<T>(item) : undefined;
+  }
+
+  async put(value: T) {
+    const key = this.keyOf(value);
+    await this.store.put({ ...(value as Record<string, unknown>), PK: this.pk(key), SK: 'META', _type: `SHIPCHECK_${this.type}`, GSI3PK: `TYPE#SHIPCHECK_${this.type}`, GSI3SK: key });
+  }
+
+  async delete(key: string) {
+    await this.store.delete(this.pk(key), 'META');
+  }
+}
+
+/** Settings stored with the rules: the EU member states that inherit "EU" rules. */
+export class ShipCheckMetaRepository {
+  constructor(private readonly store: Store) {}
+
+  async getEuMembers(): Promise<string[] | undefined> {
+    const item = await this.store.get('SHIPCHECK#META', 'EU_MEMBERS');
+    return item ? (item.members as string[]) : undefined;
+  }
+
+  async setEuMembers(members: string[]) {
+    await this.store.put({ PK: 'SHIPCHECK#META', SK: 'EU_MEMBERS', _type: 'SHIPCHECK_META', members });
+  }
+}
+
+/** The customer's shopping list (one record per product). */
+export class ShoppingListRepository extends EntityRepository<ShoppingListItem> {
+  constructor(store: Store) {
+    super(store, { type: 'SHOPPING_LIST_ITEM', prefix: 'SLITEM', owner: (i) => i.userId, status: (i) => i.check?.result.status ?? i.checkState });
+  }
+
+  /** Every list item across customers (admin views and stale re-checks). */
+  async everything(): Promise<ShoppingListItem[]> {
+    const out: ShoppingListItem[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.listAll({ limit: 500, cursor });
+      out.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return out;
+  }
+}
+
+/** Rules from the first (Japan-only) checker, kept only so they can be backed up and retired. */
+export class LegacyShipRuleRepository {
+  constructor(private readonly store: Store) {}
+
+  async all(): Promise<Array<Record<string, unknown> & { id: string }>> {
+    const out: Array<Record<string, unknown> & { id: string }> = [];
+    let cursor: string | undefined;
+    do {
+      const res = await this.store.query({ index: 'GSI3', pk: 'TYPE#SHIP_RULE', limit: 500, cursor });
+      out.push(...res.items.map((i) => stripKeys<Record<string, unknown> & { id: string }>(i)));
+      cursor = res.cursor;
+    } while (cursor);
+    return out;
+  }
+
+  async delete(id: string) {
+    await this.store.delete(`SHIPRULE#${id}`, 'META');
   }
 }
 
@@ -81,10 +171,34 @@ export class ShipCheckCounters {
     const window = Math.floor(epoch(now) / windowSeconds);
     return this.store.increment(`SHIPCHECK#${key}#${window}`, 'COUNTER', 'value', 1, (window + 1) * windowSeconds + DAY_S);
   }
+}
 
-  async peek(key: string, windowSeconds: number, now: Date) {
-    const window = Math.floor(epoch(now) / windowSeconds);
-    const item = await this.store.get(`SHIPCHECK#${key}#${window}`, 'COUNTER');
-    return Number(item?.value ?? 0);
-  }
+export interface ShipCheckRepos {
+  shipRules: ShipRuleRepository;
+  shipCategories: ShipCheckCollection<ShipCategory>;
+  shipDestinations: ShipCheckCollection<ShipDestination>;
+  shipSources: ShipCheckCollection<ShipSource>;
+  shipNotices: ShipCheckCollection<ShipNotice>;
+  shipMeta: ShipCheckMetaRepository;
+  shoppingList: ShoppingListRepository;
+  legacyShipRules: LegacyShipRuleRepository;
+  shipCheckLog: ShipCheckLogRepository;
+  hsCache: HsClassificationCache;
+  shipCheckCounters: ShipCheckCounters;
+}
+
+export function createShipCheckRepos(store: Store): ShipCheckRepos {
+  return {
+    shipRules: new ShipRuleRepository(store),
+    shipCategories: new ShipCheckCollection<ShipCategory>(store, 'CATEGORY', (c) => c.id),
+    shipDestinations: new ShipCheckCollection<ShipDestination>(store, 'DESTINATION', (d) => d.code),
+    shipSources: new ShipCheckCollection<ShipSource>(store, 'SOURCE', (s) => s.key),
+    shipNotices: new ShipCheckCollection<ShipNotice>(store, 'NOTICE', (n) => n.id),
+    shipMeta: new ShipCheckMetaRepository(store),
+    shoppingList: new ShoppingListRepository(store),
+    legacyShipRules: new LegacyShipRuleRepository(store),
+    shipCheckLog: new ShipCheckLogRepository(store),
+    hsCache: new HsClassificationCache(store),
+    shipCheckCounters: new ShipCheckCounters(store),
+  };
 }

@@ -30,8 +30,9 @@ export function publicRouter(deps: () => Deps) {
   r.post('/public/contact', (req) => createContactTicket(deps(), req.body), 201);
   r.post('/public/quote-requests', (req) => createQuoteRequest(deps(), req.body), 201);
   // "Can I ship this?" — rate-limited per IP here and by WAF; AI calls are also capped per day.
-  r.post('/public/ship-check/classify', (req) => shipCheck.classifyProduct(deps(), req.body, { kind: 'ip', ip: req.ip }));
-  r.post('/public/ship-check/check', (req) => shipCheck.checkHsCode(deps(), req.body));
+  r.get('/public/ship-check/options', () => shipCheck.publicOptions(deps()));
+  r.post('/public/ship-check/classify', (req) => shipCheck.classifyProduct(deps(), req.body, [{ kind: 'ip', ip: req.ip }]));
+  r.post('/public/ship-check/check', (req) => shipCheck.checkSelection(deps(), req.body));
   r.post('/public/shipping-estimate', async (req) => {
     const data = parse(z.object({ weightGrams: z.number().int().positive().max(100_000), country: z.string().length(2) }), req.body);
     const config = await deps().repos.config.get();

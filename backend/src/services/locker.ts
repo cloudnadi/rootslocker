@@ -21,7 +21,7 @@ import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
 import { audit } from './audit';
 import type { AdminActor, Actor, Deps } from './context';
 import { notify } from './notifications';
-import { checkItem, customerDestination, prohibitedItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
+import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
 
 export function lockerAddress(config: PlatformConfig, recipient: string, lockerId: string) {
   const w = config.warehouse;
@@ -124,11 +124,12 @@ export async function registerExpectedPackage(deps: Deps, userId: string, input:
   const data = parse(expectedPackageInput, input);
   const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
   if (!profile.lockerId) throw badRequest('Locker not yet assigned');
-  const destination = await customerDestination(deps, userId, false);
+  const dest = await customerDestination(deps, userId);
+  const destination = dest.destination ?? dest.suggested;
   const [shipCheck] = destination
     ? await withinBudget([data], (d) => checkItem(deps, { productText: d.productDescription, destination, channel: 'EXPECTED_PACKAGE', provided: d.shipCheck }))
     : [undefined];
-  const flagged = prohibitedItems([{ productName: data.productDescription, shipCheck }]);
+  const flagged = notShippableItems([{ productName: data.productDescription, shipCheck }]);
   if (flagged.length && !data.acknowledgeShipCheck) throw shipCheckConfirmError(flagged);
   const now = deps.clock.now().toISOString();
   const item: LockerItem = {
@@ -356,8 +357,9 @@ export async function adminCreateLocker(deps: Deps, input: unknown, actor: Admin
 /** Team: re-run the "Can I ship this?" check for a locker item. */
 export async function adminRecheckLockerItem(deps: Deps, id: string, actor: AdminActor) {
   const item = await deps.repos.items.getOrThrow(id, 'Item');
-  const destination = await customerDestination(deps, item.userId, false);
-  if (!destination) throw badRequest('The customer’s destination is not set up in the checker');
+  const dest = await customerDestination(deps, item.userId);
+  const destination = dest.destination ?? dest.suggested;
+  if (!destination) throw badRequest('The customer has not chosen a destination for the checker yet');
   const shipCheck = await checkItem(deps, { productText: item.productName, destination, channel: 'EXPECTED_PACKAGE', source: 'STAFF' });
   if (!shipCheck) throw new AppError(503, 'CHECKER_UNAVAILABLE', 'The checker is unavailable right now. Try again later.');
   const saved = await deps.repos.items.save({ ...item, shipCheck });

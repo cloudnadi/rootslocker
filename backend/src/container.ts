@@ -8,6 +8,8 @@ import { OutboxEmailSender, SesEmailSender, type EmailSender } from './integrati
 import { FrankfurterFxProvider } from './integrations/fx';
 import { AnthropicHsClassifier, KeywordHsClassifier, UnconfiguredHsClassifier, anthropicKeyLoader, type HsClassifier } from './integrations/hs-classifier';
 import { HttpProductPageReader, OfflineProductPageReader } from './integrations/product-page';
+import { InlineJobQueue, SqsJobQueue } from './integrations/job-queue';
+import { processShipCheckJob } from './services/shopping-list';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
 import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
@@ -61,7 +63,13 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
       ? new AnthropicHsClassifier(anthropicKey, process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5')
       : new UnconfiguredHsClassifier();
 
-  return {
+  // Background checks: SQS in AWS (SHIP_CHECK_QUEUE_URL), in-process locally and in tests.
+  // eslint-disable-next-line prefer-const -- assigned below; the inline queue needs the finished deps
+  let deps: Deps;
+  const queueUrl = process.env.SHIP_CHECK_QUEUE_URL;
+  const jobs = overrides.jobs ?? (!isLocal && queueUrl ? new SqsJobQueue(queueUrl) : new InlineJobQueue((job) => processShipCheckJob(deps, job)));
+
+  deps = {
     repos: createRepositories(store),
     storage: overrides.storage ?? storage,
     email: overrides.email ?? email,
@@ -87,7 +95,9 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     productPages: overrides.productPages ?? (isLocal && process.env.PRODUCT_PAGES !== 'live' ? new OfflineProductPageReader() : new HttpProductPageReader()),
     clock: overrides.clock ?? systemClock,
     settings: overrides.settings ?? { stage, appUrl: process.env.APP_URL ?? 'http://localhost:3000' },
+    jobs,
   };
+  return deps;
 }
 
 let cached: Deps | undefined;

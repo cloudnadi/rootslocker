@@ -20,7 +20,7 @@
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration --workspace tests",
     "test:e2e": "npm run test:e2e --workspace tests",
-    "ship-check:checklist": "tsx scripts/ship-check-checklist.ts",
+    "ship-check:seed": "tsx backend/src/scripts/ship-check-seed.ts",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

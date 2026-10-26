@@ -1,0 +1,1922 @@
+{
+  "meta": {
+    "generated": "2026-10-26",
+    "note": "Starter data from official sources. Every rule is verified=false until the owner checks it. research_confidence describes how directly the source supports the rule, not legal certainty. Statuses: allowed, limited (customer can comply: quantity/condition), restricted (needs permit/certificate RootsLocker can't provide; treat as not shippable), prohibited, needs_review.",
+    "destinations": {
+      "JP": "Japan",
+      "US": "United States",
+      "CA": "Canada",
+      "GB": "United Kingdom (Great Britain)",
+      "AU": "Australia",
+      "AE": "United Arab Emirates",
+      "EU": "European Union (applies to all 27 member states unless a country override exists)"
+    },
+    "eu_members": [
+      "AT",
+      "BE",
+      "BG",
+      "HR",
+      "CY",
+      "CZ",
+      "DK",
+      "EE",
+      "FI",
+      "FR",
+      "DE",
+      "GR",
+      "HU",
+      "IE",
+      "IT",
+      "LV",
+      "LT",
+      "LU",
+      "MT",
+      "NL",
+      "PL",
+      "PT",
+      "RO",
+      "SK",
+      "SI",
+      "ES",
+      "SE"
+    ]
+  },
+  "sources": {
+    "JP_AQS": "https://www.maff.go.jp/aqs/english/product/import.html",
+    "JP_AQS_FAQ": "https://www.maff.go.jp/e/policies/ap_health/animal/240904.html",
+    "JP_PPS": "https://www.maff.go.jp/pps/j/information/shomeisho/attach/pdf/shomeisho2-46.pdf",
+    "JP_MHLW": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iyakuhin/kojinyunyu/topics/tp010401-1_00001.html",
+    "JP_CUSTOMS": "https://www.customs.go.jp/english/c-answer_e/imtsukan/1806_e.htm",
+    "US_APHIS_MAIL": "https://www.aphis.usda.gov/publications/plant_health/PPQ-packages-thru-mail.pdf",
+    "US_APHIS_DAIRY": "https://www.aphis.usda.gov/es/print/pdf/node/2213",
+    "US_APHIS_MEAT": "https://www.aphis.usda.gov/print/pdf/node/2212",
+    "US_FDA_PN": "https://www.fda.gov/industry/prior-notice-imported-foods/prior-notice-policy-sending-gifts-your-friends-and-family",
+    "US_FDA_PERSONAL": "https://www.fda.gov/industry/import-basics/personal-importation",
+    "CA_CFIA_FOOD": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+    "CA_AIRS": "https://inspection.canada.ca/en/importing-food-plants-animals/airs",
+    "CA_CBSA": "https://www.cbsa-asfc.gc.ca/import/personal-personnel/menu-eng.html",
+    "GB_FOOD": "https://www.gov.uk/bringing-food-into-great-britain",
+    "EU_POAO": "https://food.ec.europa.eu/animals/animal-products-movements/personal-imports_en",
+    "EU_PLANT": "https://food.ec.europa.eu/plants/plant-health-and-biosecurity/trade-plants-plant-products-non-eu-countries_en",
+    "AU_MAIL": "https://www.agriculture.gov.au/biosecurity-trade/travelling/bringing-mailing-goods/mail",
+    "AU_SELLERS": "https://agriculture.gov.au/sites/default/files/documents/online-sellers-guide-english.pdf",
+    "AU_DIWALI": "https://www.agriculture.gov.au/sites/default/files/sitecollectiondocuments/diwali-fact-sheet-english.pdf",
+    "AU_TGA": "https://www.tga.gov.au/products/personal-importation-scheme",
+    "AE_INDEMB": "https://www.indembassyuae.gov.in/page/public-advisory/",
+    "AE_ADC": "https://www.adcustoms.gov.ae/Restricted-Banned-Commodities",
+    "AE_EMB_MED": "https://www.uae-embassy.org/permitted-prescriptionsdrugs-while-entering-uae",
+    "IN_DGFT": "http://dgft.gov.in"
+  },
+  "categories": [
+    {
+      "id": "dairy_ghee",
+      "name": "Ghee, butter, milk, milk powder, paneer, cheese",
+      "hs_prefixes": [
+        "0401",
+        "0402",
+        "0403",
+        "0404",
+        "0405",
+        "0406"
+      ]
+    },
+    {
+      "id": "milk_sweets",
+      "name": "Milk-based sweets (mithai, peda, barfi, rasgulla)",
+      "hs_prefixes": [
+        "1704",
+        "2106"
+      ]
+    },
+    {
+      "id": "snacks_veg",
+      "name": "Packaged snacks, namkeen, biscuits (no meat, no dairy)",
+      "hs_prefixes": [
+        "1905",
+        "2008",
+        "2106"
+      ]
+    },
+    {
+      "id": "spices",
+      "name": "Spices and masalas (whole or ground)",
+      "hs_prefixes": [
+        "0904",
+        "0905",
+        "0906",
+        "0907",
+        "0908",
+        "0909",
+        "0910"
+      ]
+    },
+    {
+      "id": "poppy_seeds",
+      "name": "Poppy seeds (khus khus)",
+      "hs_prefixes": [
+        "120791"
+      ]
+    },
+    {
+      "id": "betel_gutkha",
+      "name": "Betel nut/supari, betel leaves, gutkha, paan masala",
+      "hs_prefixes": [
+        "080280",
+        "1404",
+        "2403"
+      ]
+    },
+    {
+      "id": "pickles_veg",
+      "name": "Vegetable/fruit pickles and chutneys",
+      "hs_prefixes": [
+        "2001",
+        "2005",
+        "2103"
+      ]
+    },
+    {
+      "id": "tea",
+      "name": "Tea",
+      "hs_prefixes": [
+        "0902"
+      ]
+    },
+    {
+      "id": "rice_grains_pulses",
+      "name": "Rice, flour-free grains, dals and pulses",
+      "hs_prefixes": [
+        "1006",
+        "1001",
+        "1005",
+        "1008",
+        "0713"
+      ]
+    },
+    {
+      "id": "seeds_plants_fresh",
+      "name": "Seeds for planting, live plants, fresh fruit and vegetables",
+      "hs_prefixes": [
+        "06",
+        "07",
+        "08",
+        "1209"
+      ]
+    },
+    {
+      "id": "meat_egg",
+      "name": "Meat, meat pickles, egg products",
+      "hs_prefixes": [
+        "02",
+        "0407",
+        "0408",
+        "1601",
+        "1602"
+      ]
+    },
+    {
+      "id": "fish_dried",
+      "name": "Dried fish and fish products",
+      "hs_prefixes": [
+        "03",
+        "1604"
+      ]
+    },
+    {
+      "id": "ayurvedic_herbal",
+      "name": "Ayurvedic and herbal medicines, churna, supplements",
+      "hs_prefixes": [
+        "3003",
+        "3004",
+        "1211",
+        "2106"
+      ]
+    },
+    {
+      "id": "prescription_meds",
+      "name": "Prescription and other modern medicines",
+      "hs_prefixes": [
+        "3004"
+      ]
+    },
+    {
+      "id": "cosmetics",
+      "name": "Cosmetics, skincare, hair oil, soaps",
+      "hs_prefixes": [
+        "3304",
+        "3305",
+        "3401"
+      ]
+    },
+    {
+      "id": "perfume_attar",
+      "name": "Perfume, attar, deodorant",
+      "hs_prefixes": [
+        "3303",
+        "3307"
+      ]
+    },
+    {
+      "id": "clothing",
+      "name": "Clothing and textiles (sarees, kurtas)",
+      "hs_prefixes": [
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "59",
+        "60",
+        "61",
+        "62",
+        "63"
+      ]
+    },
+    {
+      "id": "books",
+      "name": "Books and printed matter",
+      "hs_prefixes": [
+        "49"
+      ]
+    },
+    {
+      "id": "jewellery",
+      "name": "Jewellery (gold, silver, imitation)",
+      "hs_prefixes": [
+        "7113",
+        "7117"
+      ]
+    },
+    {
+      "id": "electronics_battery",
+      "name": "Electronics with lithium batteries, power banks",
+      "hs_prefixes": [
+        "8507",
+        "8504",
+        "8517",
+        "8471"
+      ]
+    },
+    {
+      "id": "religious_metal",
+      "name": "Idols, brassware, incense, pooja items without seeds/grains",
+      "hs_prefixes": [
+        "8306",
+        "3307",
+        "7419"
+      ]
+    },
+    {
+      "id": "religious_seed",
+      "name": "Rudraksha, seed rakhis, pooja items with grains or seeds",
+      "hs_prefixes": [
+        "1209",
+        "1404",
+        "9601",
+        "9602"
+      ]
+    },
+    {
+      "id": "sandalwood",
+      "name": "Sandalwood (wood, chips, powder)",
+      "hs_prefixes": [
+        "121190",
+        "4403",
+        "4409"
+      ]
+    },
+    {
+      "id": "antiques",
+      "name": "Antiques and items over 100 years old",
+      "hs_prefixes": [
+        "97"
+      ]
+    }
+  ],
+  "country_notices": [
+    {
+      "country": "US",
+      "severity": "warning",
+      "text": "US duty-free de minimis treatment is suspended, so duties apply to every shipment regardless of value. Rates have changed several times; confirm the current rate before quoting.",
+      "source_url": null,
+      "verified": false,
+      "internal_notes": "EO 14324 (Jul 2025) and EO 14388 (Feb 2026) per secondary sources. Find the CBP page."
+    },
+    {
+      "country": "GB",
+      "severity": "info",
+      "text": "Rules here are for Great Britain. Northern Ireland follows different rules.",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "verified": false,
+      "internal_notes": ""
+    }
+  ],
+  "rules": [
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "dairy_ghee",
+      "status": "restricted",
+      "customer_explanation": "Dairy products sent by parcel are subject to Japan's animal quarantine and need an export inspection certificate, so we can't ship them as personal parcels.",
+      "internal_notes": "AQS list includes 'dairy products (excluding passenger baggage)'. Confirm with AQS whether ghee from India qualifies for any exemption.",
+      "source_url": "https://www.maff.go.jp/aqs/english/product/import.html",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "milk_sweets",
+      "status": "restricted",
+      "customer_explanation": "Milk-based sweets are treated like dairy products and are subject to animal quarantine in parcels.",
+      "internal_notes": "",
+      "source_url": "https://www.maff.go.jp/aqs/english/product/import.html",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "meat_egg",
+      "status": "prohibited",
+      "customer_explanation": "Meat and egg products, including cooked, dried or packaged ones like sausages and jerky, can't be sent to Japan.",
+      "internal_notes": "",
+      "source_url": "https://www.maff.go.jp/e/policies/ap_health/animal/240904.html",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "fish_dried",
+      "status": "limited",
+      "customer_explanation": "Dried fish without meat or egg is not subject to animal quarantine. Normal customs checks still apply.",
+      "internal_notes": "",
+      "source_url": "https://www.maff.go.jp/aqs/english/product/import.html",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "rice_grains_pulses",
+      "status": "restricted",
+      "customer_explanation": "Japan requires a phytosanitary certificate for rice, grains and beans even when dried, so we can't ship these.",
+      "internal_notes": "",
+      "source_url": "https://www.maff.go.jp/pps/j/information/shomeisho/attach/pdf/shomeisho2-46.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "spices",
+      "status": "needs_review",
+      "customer_explanation": "Some dried spices (for example coriander and sesame) need a phytosanitary certificate in Japan. We'll check your specific spice.",
+      "internal_notes": "PPS leaflet names sesame, coriander, 'some herbal medicines and spices'. Build a per-spice list.",
+      "source_url": "https://www.maff.go.jp/pps/j/information/shomeisho/attach/pdf/shomeisho2-46.pdf",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "seeds_plants_fresh",
+      "status": "restricted",
+      "customer_explanation": "Seeds, plants and fresh produce need a phytosanitary certificate and plant inspection in Japan.",
+      "internal_notes": "",
+      "source_url": "https://www.maff.go.jp/pps/j/information/shomeisho/attach/pdf/shomeisho2-46.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "religious_seed",
+      "status": "restricted",
+      "customer_explanation": "Items made from seeds or grains fall under plant quarantine in Japan and may need a phytosanitary certificate.",
+      "internal_notes": "",
+      "source_url": "https://www.maff.go.jp/pps/j/information/shomeisho/attach/pdf/shomeisho2-46.pdf",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "cosmetics",
+      "status": "limited",
+      "customer_explanation": "Personal imports are limited to 24 pieces per item.",
+      "internal_notes": "",
+      "source_url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iyakuhin/kojinyunyu/topics/tp010401-1_00001.html",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 24,
+        "unit": "pieces per item"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "perfume_attar",
+      "status": "limited",
+      "customer_explanation": "Perfume counts as a cosmetic in Japan: up to 24 pieces per item. Carrier rules for flammable liquids also apply.",
+      "internal_notes": "",
+      "source_url": "https://www.customs.go.jp/english/c-answer_e/imtsukan/1806_e.htm",
+      "research_confidence": "medium",
+      "max_quantity": {
+        "value": 24,
+        "unit": "pieces per item"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "ayurvedic_herbal",
+      "status": "limited",
+      "customer_explanation": "Personal imports are limited to a 2-month supply (24 pieces per item for external-use products). Raw herbs may also need plant quarantine.",
+      "internal_notes": "",
+      "source_url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iyakuhin/kojinyunyu/topics/tp010401-1_00001.html",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 2,
+        "unit": "months supply"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "prescription_meds",
+      "status": "limited",
+      "customer_explanation": "Prescription medicines are limited to a 1-month supply without an Import Confirmation from the health ministry.",
+      "internal_notes": "",
+      "source_url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iyakuhin/kojinyunyu/topics/tp010401-1_00001.html",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 1,
+        "unit": "months supply"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "dairy_ghee",
+      "status": "prohibited",
+      "customer_explanation": "The US doesn't allow most dairy products from countries with foot-and-mouth disease, which includes India.",
+      "internal_notes": "Check APHIS ACIR / VS Permitting Assistant for shelf-stable ghee before finalising.",
+      "source_url": "https://www.aphis.usda.gov/es/print/pdf/node/2213",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "milk_sweets",
+      "status": "prohibited",
+      "customer_explanation": "Milk-based sweets fall under the US dairy restrictions for India.",
+      "internal_notes": "",
+      "source_url": "https://www.aphis.usda.gov/es/print/pdf/node/2213",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "meat_egg",
+      "status": "prohibited",
+      "customer_explanation": "Meat and most egg products from India can't be sent to the US. Parcels are treated as commercial imports.",
+      "internal_notes": "",
+      "source_url": "https://www.aphis.usda.gov/print/pdf/node/2212",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "snacks_veg",
+      "status": "limited",
+      "customer_explanation": "Packaged vegetarian snacks are generally possible. US FDA prior notice may be needed because RootsLocker ships on your behalf.",
+      "internal_notes": "FDA's gift exemption covers individual-to-individual shipments; a store or business shipper usually needs prior notice. Decide our prior-notice process.",
+      "source_url": "https://www.fda.gov/industry/prior-notice-imported-foods/prior-notice-policy-sending-gifts-your-friends-and-family",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "spices",
+      "status": "needs_review",
+      "customer_explanation": "Spices must be checked against USDA's import requirements, and FDA food rules apply. We'll confirm before you buy.",
+      "internal_notes": "",
+      "source_url": "https://www.aphis.usda.gov/publications/plant_health/PPQ-packages-thru-mail.pdf",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "pickles_veg",
+      "status": "limited",
+      "customer_explanation": "Vegetable pickles without meat are generally possible. FDA food rules and prior notice apply.",
+      "internal_notes": "",
+      "source_url": "https://www.fda.gov/industry/prior-notice-imported-foods/prior-notice-policy-sending-gifts-your-friends-and-family",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "tea",
+      "status": "limited",
+      "customer_explanation": "Tea is generally possible. FDA food rules and prior notice apply.",
+      "internal_notes": "",
+      "source_url": "https://www.fda.gov/industry/prior-notice-imported-foods/prior-notice-policy-sending-gifts-your-friends-and-family",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "rice_grains_pulses",
+      "status": "needs_review",
+      "customer_explanation": "Grains and pulses must be checked in USDA's import requirements database before shipping.",
+      "internal_notes": "",
+      "source_url": "https://www.aphis.usda.gov/publications/plant_health/PPQ-packages-thru-mail.pdf",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "seeds_plants_fresh",
+      "status": "restricted",
+      "customer_explanation": "Seeds, plants and fresh produce generally need a USDA import permit.",
+      "internal_notes": "",
+      "source_url": "https://www.aphis.usda.gov/publications/plant_health/PPQ-packages-thru-mail.pdf",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "fish_dried",
+      "status": "limited",
+      "customer_explanation": "USDA doesn't regulate most seafood, but FDA food rules apply.",
+      "internal_notes": "",
+      "source_url": "https://www.aphis.usda.gov/print/pdf/node/2212",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "ayurvedic_herbal",
+      "status": "limited",
+      "customer_explanation": "FDA may allow up to a 90-day personal supply but can refuse unapproved medicines.",
+      "internal_notes": "",
+      "source_url": "https://www.fda.gov/industry/import-basics/personal-importation",
+      "research_confidence": "medium",
+      "max_quantity": {
+        "value": 90,
+        "unit": "days supply"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "prescription_meds",
+      "status": "limited",
+      "customer_explanation": "Generally up to a 90-day personal supply, subject to FDA discretion.",
+      "internal_notes": "",
+      "source_url": "https://www.fda.gov/industry/import-basics/personal-importation",
+      "research_confidence": "medium",
+      "max_quantity": {
+        "value": 90,
+        "unit": "days supply"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "dairy_ghee",
+      "status": "prohibited",
+      "customer_explanation": "From India, Canada only allows ice cream, yogurt, kashk and pasteurized cheese. Ghee, butter and milk powder aren't allowed.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "milk_sweets",
+      "status": "needs_review",
+      "customer_explanation": "Dairy rules apply to milk sweets. We'll check whether your item qualifies.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "meat_egg",
+      "status": "prohibited",
+      "customer_explanation": "Meat can't be sent to Canada by mail or courier, and egg products from India aren't allowed.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "snacks_veg",
+      "status": "limited",
+      "customer_explanation": "Allowed for personal use up to 20 kg, as long as they contain no meat.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 20,
+        "unit": "kg"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "spices",
+      "status": "limited",
+      "customer_explanation": "Spices, tea and coffee are allowed for personal use up to 20 kg.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 20,
+        "unit": "kg"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "tea",
+      "status": "limited",
+      "customer_explanation": "Allowed for personal use up to 20 kg.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 20,
+        "unit": "kg"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "pickles_veg",
+      "status": "limited",
+      "customer_explanation": "Condiments and processed vegetables are allowed for personal use up to 20 kg or 20 L.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 20,
+        "unit": "kg"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "rice_grains_pulses",
+      "status": "needs_review",
+      "customer_explanation": "Nuts, grains and seeds may be restricted depending on origin. We'll check Canada's import system for your item.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/importing-food-plants-animals/airs",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "seeds_plants_fresh",
+      "status": "restricted",
+      "customer_explanation": "Fresh produce, plants and seeds are restricted or prohibited depending on origin.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/importing-food-plants-animals/airs",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "fish_dried",
+      "status": "limited",
+      "customer_explanation": "Dried fish is allowed up to 10 kg for personal use.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 10,
+        "unit": "kg"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "dairy_ghee",
+      "status": "prohibited",
+      "customer_explanation": "Great Britain doesn't allow milk or dairy products from outside the EU.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "milk_sweets",
+      "status": "prohibited",
+      "customer_explanation": "Sweets made with a lot of dairy fall under the British dairy ban.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "meat_egg",
+      "status": "prohibited",
+      "customer_explanation": "Meat and meat products from outside the EU aren't allowed into Great Britain.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "snacks_veg",
+      "status": "allowed",
+      "customer_explanation": "Bread, confectionery, pasta and similar snacks without meat or much dairy are allowed.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "seeds_plants_fresh",
+      "status": "restricted",
+      "customer_explanation": "Fruit, vegetables, nuts and seeds from outside the EU are restricted and may need a plant health certificate.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "spices",
+      "status": "needs_review",
+      "customer_explanation": "British rules on plant products need checking for your specific spice.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "dairy_ghee",
+      "status": "prohibited",
+      "customer_explanation": "The EU doesn't allow personal parcels of milk or dairy products from India.",
+      "internal_notes": "",
+      "source_url": "https://food.ec.europa.eu/animals/animal-products-movements/personal-imports_en",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "milk_sweets",
+      "status": "prohibited",
+      "customer_explanation": "Milk-based sweets fall under the EU ban on dairy in personal parcels.",
+      "internal_notes": "",
+      "source_url": "https://food.ec.europa.eu/animals/animal-products-movements/personal-imports_en",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "meat_egg",
+      "status": "prohibited",
+      "customer_explanation": "Meat and meat products can't be sent to the EU in personal parcels from India.",
+      "internal_notes": "",
+      "source_url": "https://food.ec.europa.eu/animals/animal-products-movements/personal-imports_en",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "seeds_plants_fresh",
+      "status": "restricted",
+      "customer_explanation": "Plants, seeds and fresh fruit and vegetables need a phytosanitary certificate. Only banana, coconut, dates, durian and pineapple are exempt.",
+      "internal_notes": "",
+      "source_url": "https://food.ec.europa.eu/plants/plant-health-and-biosecurity/trade-plants-plant-products-non-eu-countries_en",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "spices",
+      "status": "allowed",
+      "customer_explanation": "Dried and processed plant products are generally exempt from plant health certificates.",
+      "internal_notes": "Exemption for processed products is from a member-state source; verify Annex XI of Reg. (EU) 2019/2072.",
+      "source_url": "https://food.ec.europa.eu/plants/plant-health-and-biosecurity/trade-plants-plant-products-non-eu-countries_en",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "religious_seed",
+      "status": "needs_review",
+      "customer_explanation": "Items with seeds or plant material may need a plant health certificate in the EU.",
+      "internal_notes": "",
+      "source_url": "https://food.ec.europa.eu/plants/plant-health-and-biosecurity/trade-plants-plant-products-non-eu-countries_en",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "dairy_ghee",
+      "status": "prohibited",
+      "customer_explanation": "Australia doesn't allow dairy products to be mailed from India.",
+      "internal_notes": "",
+      "source_url": "https://agriculture.gov.au/sites/default/files/documents/online-sellers-guide-english.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "milk_sweets",
+      "status": "prohibited",
+      "customer_explanation": "Milk-based sweets aren't allowed into Australia by mail.",
+      "internal_notes": "",
+      "source_url": "https://www.agriculture.gov.au/sites/default/files/sitecollectiondocuments/diwali-fact-sheet-english.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "meat_egg",
+      "status": "prohibited",
+      "customer_explanation": "Meat and egg products can't be mailed to Australia.",
+      "internal_notes": "",
+      "source_url": "https://agriculture.gov.au/sites/default/files/documents/online-sellers-guide-english.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "spices",
+      "status": "restricted",
+      "customer_explanation": "Australia treats herbs and spices as high biosecurity risk and generally refuses them in mail unless all import conditions are met.",
+      "internal_notes": "",
+      "source_url": "https://agriculture.gov.au/sites/default/files/documents/online-sellers-guide-english.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "tea",
+      "status": "restricted",
+      "customer_explanation": "Tea is a biosecurity-risk item in Australian mail and may be refused.",
+      "internal_notes": "",
+      "source_url": "https://www.agriculture.gov.au/sites/default/files/sitecollectiondocuments/diwali-fact-sheet-english.pdf",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "rice_grains_pulses",
+      "status": "prohibited",
+      "customer_explanation": "Rice, grains and seeds aren't allowed into Australia by mail.",
+      "internal_notes": "",
+      "source_url": "https://www.agriculture.gov.au/sites/default/files/sitecollectiondocuments/diwali-fact-sheet-english.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "seeds_plants_fresh",
+      "status": "prohibited",
+      "customer_explanation": "Seeds, plants and fresh produce can't be mailed to Australia.",
+      "internal_notes": "",
+      "source_url": "https://agriculture.gov.au/sites/default/files/documents/online-sellers-guide-english.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "religious_seed",
+      "status": "prohibited",
+      "customer_explanation": "Rakhis, jewellery or crafts made with seeds aren't allowed into Australia.",
+      "internal_notes": "",
+      "source_url": "https://agriculture.gov.au/sites/default/files/documents/online-sellers-guide-english.pdf",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "snacks_veg",
+      "status": "limited",
+      "customer_explanation": "Commercially packaged snacks without seeds, nuts, dairy or meat may be allowed after inspection.",
+      "internal_notes": "",
+      "source_url": "https://www.agriculture.gov.au/biosecurity-trade/travelling/bringing-mailing-goods/mail",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "pickles_veg",
+      "status": "needs_review",
+      "customer_explanation": "Pickles are inspected and may be refused. We'll check your item.",
+      "internal_notes": "",
+      "source_url": "https://www.agriculture.gov.au/biosecurity-trade/travelling/bringing-mailing-goods/mail",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "ayurvedic_herbal",
+      "status": "limited",
+      "customer_explanation": "Up to a 3-month supply per order. Medicines with animal material or raw herbs are generally not allowed.",
+      "internal_notes": "",
+      "source_url": "https://www.tga.gov.au/products/personal-importation-scheme",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 3,
+        "unit": "months supply"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "prescription_meds",
+      "status": "limited",
+      "customer_explanation": "Up to a 3-month supply per order. Prescription-only medicines need an Australian prescription.",
+      "internal_notes": "",
+      "source_url": "https://www.tga.gov.au/products/personal-importation-scheme",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 3,
+        "unit": "months supply"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "poppy_seeds",
+      "status": "prohibited",
+      "customer_explanation": "Poppy seeds (khus khus) are prohibited in the UAE.",
+      "internal_notes": "",
+      "source_url": "https://www.indembassyuae.gov.in/page/public-advisory/",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "betel_gutkha",
+      "status": "prohibited",
+      "customer_explanation": "Betel nuts, betel leaves, gutkha and similar products are prohibited in the UAE.",
+      "internal_notes": "",
+      "source_url": "https://www.indembassyuae.gov.in/page/public-advisory/",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "prescription_meds",
+      "status": "limited",
+      "customer_explanation": "Personal medicines up to a 3-month supply with a prescription. Controlled medicines need a UAE permit.",
+      "internal_notes": "",
+      "source_url": "https://www.indembassyuae.gov.in/page/public-advisory/",
+      "research_confidence": "medium",
+      "max_quantity": {
+        "value": 3,
+        "unit": "months supply"
+      },
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "ayurvedic_herbal",
+      "status": "restricted",
+      "customer_explanation": "Herbal and unregistered medicines may need UAE health ministry approval.",
+      "internal_notes": "",
+      "source_url": "https://www.uae-embassy.org/permitted-prescriptionsdrugs-while-entering-uae",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "meat_egg",
+      "status": "restricted",
+      "customer_explanation": "Meat and animal products need a UAE import permit.",
+      "internal_notes": "",
+      "source_url": "https://www.adcustoms.gov.ae/Restricted-Banned-Commodities",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "seeds_plants_fresh",
+      "status": "restricted",
+      "customer_explanation": "Plants and seeds need a UAE import permit.",
+      "internal_notes": "",
+      "source_url": "https://www.adcustoms.gov.ae/Restricted-Banned-Commodities",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "books",
+      "status": "allowed",
+      "customer_explanation": "Books are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "religious_metal",
+      "status": "allowed",
+      "customer_explanation": "Metal idols, brassware and incense are generally allowed. Clean items only, with no seeds or plant material.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "jewellery",
+      "status": "allowed",
+      "customer_explanation": "Jewellery is generally allowed. Duties may apply on value.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "electronics_battery",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for batteries.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "books",
+      "status": "allowed",
+      "customer_explanation": "Books are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "religious_metal",
+      "status": "allowed",
+      "customer_explanation": "Metal idols, brassware and incense are generally allowed. Clean items only, with no seeds or plant material.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "jewellery",
+      "status": "allowed",
+      "customer_explanation": "Jewellery is generally allowed. Duties may apply on value.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "electronics_battery",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for batteries.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "cosmetics",
+      "status": "allowed",
+      "customer_explanation": "Cosmetics for personal use are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "US",
+      "category": "perfume_attar",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for flammable liquids.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "books",
+      "status": "allowed",
+      "customer_explanation": "Books are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "religious_metal",
+      "status": "allowed",
+      "customer_explanation": "Metal idols, brassware and incense are generally allowed. Clean items only, with no seeds or plant material.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "jewellery",
+      "status": "allowed",
+      "customer_explanation": "Jewellery is generally allowed. Duties may apply on value.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "electronics_battery",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for batteries.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "cosmetics",
+      "status": "allowed",
+      "customer_explanation": "Cosmetics for personal use are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "perfume_attar",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for flammable liquids.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "books",
+      "status": "allowed",
+      "customer_explanation": "Books are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "religious_metal",
+      "status": "allowed",
+      "customer_explanation": "Metal idols, brassware and incense are generally allowed. Clean items only, with no seeds or plant material.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "jewellery",
+      "status": "allowed",
+      "customer_explanation": "Jewellery is generally allowed. Duties may apply on value.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "electronics_battery",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for batteries.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "cosmetics",
+      "status": "allowed",
+      "customer_explanation": "Cosmetics for personal use are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "perfume_attar",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for flammable liquids.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "books",
+      "status": "allowed",
+      "customer_explanation": "Books are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "religious_metal",
+      "status": "allowed",
+      "customer_explanation": "Metal idols, brassware and incense are generally allowed. Clean items only, with no seeds or plant material.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "jewellery",
+      "status": "allowed",
+      "customer_explanation": "Jewellery is generally allowed. Duties may apply on value.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "electronics_battery",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for batteries.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "cosmetics",
+      "status": "allowed",
+      "customer_explanation": "Cosmetics for personal use are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "perfume_attar",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for flammable liquids.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "books",
+      "status": "allowed",
+      "customer_explanation": "Books are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "religious_metal",
+      "status": "allowed",
+      "customer_explanation": "Metal idols, brassware and incense are generally allowed. Clean items only, with no seeds or plant material.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "jewellery",
+      "status": "allowed",
+      "customer_explanation": "Jewellery is generally allowed. Duties may apply on value.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "electronics_battery",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for batteries.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "cosmetics",
+      "status": "allowed",
+      "customer_explanation": "Cosmetics for personal use are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AU",
+      "category": "perfume_attar",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for flammable liquids.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "books",
+      "status": "allowed",
+      "customer_explanation": "Books are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "religious_metal",
+      "status": "allowed",
+      "customer_explanation": "Metal idols, brassware and incense are generally allowed. Clean items only, with no seeds or plant material.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "jewellery",
+      "status": "allowed",
+      "customer_explanation": "Jewellery is generally allowed. Duties may apply on value.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "electronics_battery",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for batteries.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "cosmetics",
+      "status": "allowed",
+      "customer_explanation": "Cosmetics for personal use are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "import",
+      "country": "AE",
+      "category": "perfume_attar",
+      "status": "allowed",
+      "customer_explanation": "Generally allowed by customs. See the carrier rules for flammable liquids.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "export",
+      "country": "IN",
+      "category": "sandalwood",
+      "status": "prohibited",
+      "customer_explanation": "India doesn't allow sandalwood wood, chips or powder to be exported. Finished handicrafts, machine-finished products and sandalwood oil are exempt.",
+      "internal_notes": "Confirm against current ITC(HS) Schedule 2, Chapter 44 / 1211 entries.",
+      "source_url": "http://dgft.gov.in",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "export",
+      "country": "IN",
+      "category": "antiques",
+      "status": "prohibited",
+      "customer_explanation": "Antiques over 100 years old can't be exported from India without permission.",
+      "internal_notes": "Antiquities and Art Treasures Act 1972. Find the ASI source link.",
+      "source_url": null,
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "export",
+      "country": "IN",
+      "category": "wildlife_products",
+      "status": "prohibited",
+      "customer_explanation": "Products from protected wild animals and plants (for example ivory, shahtoosh or coral) can't be exported from India.",
+      "internal_notes": "DGFT Schedule 2: wild animals and articles under Wild Life (Protection) Act 1972 prohibited; CITES species need permits.",
+      "source_url": "http://dgft.gov.in",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "export",
+      "country": "IN",
+      "category": "jewellery",
+      "status": "needs_review",
+      "customer_explanation": "Gold and precious jewellery exports by courier may have value limits and paperwork. We'll confirm before you buy.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "carrier",
+      "country": "ALL",
+      "category": "electronics_battery",
+      "status": "restricted",
+      "customer_explanation": "Devices with built-in lithium batteries may need special packing. Loose batteries and power banks usually can't be shipped by air.",
+      "internal_notes": "Replace with the exact rules from each carrier we use (Express/Standard).",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "carrier",
+      "country": "ALL",
+      "category": "perfume_attar",
+      "status": "restricted",
+      "customer_explanation": "Perfumes and attars are flammable liquids and many carriers restrict them by air.",
+      "internal_notes": "Get the carrier's dangerous goods rules.",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "carrier",
+      "country": "ALL",
+      "category": "pickles_veg",
+      "status": "limited",
+      "customer_explanation": "Oily or liquid items need leak-proof packing.",
+      "internal_notes": "Packing rule, not a ban.",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "carrier",
+      "country": "ALL",
+      "category": "dairy_ghee",
+      "status": "limited",
+      "customer_explanation": "Liquids and oils need leak-proof packing.",
+      "internal_notes": "Only relevant where the destination allows it.",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    },
+    {
+      "rule_type": "carrier",
+      "country": "ALL",
+      "category": "prescription_meds",
+      "status": "needs_review",
+      "customer_explanation": "Some carriers don't accept medicines. We'll confirm with the carrier.",
+      "internal_notes": "Check each carrier.",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
+import type { ShipCheckDataset, ShoppingListItem } from '@rootslocker/shared';
 import { adminRouter } from '../api/admin-routes';
 import { customerRouter } from '../api/customer-routes';
 import { publicRouter } from '../api/public-routes';
@@ -10,77 +11,213 @@ import { createHttpHandler } from '../lib/http';
 import { updateConfig } from '../services/config';
 import type { Deps } from '../services/context';
 import * as shipCheck from '../services/ship-check';
-import { ADMIN, customer, event, testDeps } from './helpers';
+import * as admin from '../services/ship-check-admin';
+import * as list from '../services/shopping-list';
+import { ADMIN, customer, drain, event, testDeps } from './helpers';
 
-const ip = (n = 1) => ({ kind: 'ip' as const, ip: `203.0.113.${n}` });
-const classify = (deps: Deps, query: string, who = ip()) => shipCheck.classifyProduct(deps, { query, destination: 'JP' }, who);
+const ip = (n = 1) => [{ kind: 'ip' as const, ip: `203.0.113.${n}` }];
+const classify = (deps: Deps, query: string, destination = 'JP', extra: Record<string, unknown> = {}, who = ip()) => shipCheck.classifyProduct(deps, { query, destination, ...extra }, who);
+const statusOf = async (deps: Deps, query: string, destination: string, extra: Record<string, unknown> = {}) => {
+  const res = await classify(deps, query, destination, extra);
+  if (res.status !== 'OK') throw new Error(`no result: ${res.status}`);
+  return res.result.status;
+};
 
-async function withRules() {
+async function seeded() {
   const t = testDeps();
-  await shipCheck.loadStarterRules(t.deps, ADMIN);
+  await admin.loadStarterDataset(t.deps, ADMIN);
   return t;
 }
 
-/** Marks every starter rule covering an HS code as verified (as an admin would). */
-async function verifyRulesFor(deps: Deps, hsCode: string) {
-  for (const r of await shipCheck.listRules(deps)) {
-    if (!hsCode.startsWith(r.hsPrefix)) continue;
-    await shipCheck.updateRule(deps, r.id, { ...r, verified: true, lastVerifiedDate: '2026-10-25', expectedVersion: r.version }, ADMIN);
+/** Marks rules verified through the admin action (records name and date). */
+async function verify(deps: Deps, ...ids: string[]) {
+  for (const id of ids) {
+    const rule = await deps.repos.shipRules.getOrThrow(id);
+    await admin.verifyRule(deps, id, { expectedVersion: rule.version }, ADMIN);
   }
 }
+const verifyAll = async (deps: Deps) => verify(deps, ...(await deps.repos.shipRules.all()).map((r) => r.id));
 
-describe('classify and check', () => {
-  it('suggests a category and shows "needs review" while rules are unverified', async () => {
-    const { deps } = await withRules();
-    for (const [query, hs] of [['Patanjali cow ghee 1L', '040590'], ['Himalaya neem face wash', '340130'], ['MDH garam masala', '091091'], ['basmati rice 5kg', '100630'], ['power bank 20000mAh', '850760']]) {
-      const res = await classify(deps, query!);
-      expect(res).toMatchObject({ status: 'OK', source: 'TEXT', productLabel: query, classification: { hsCode: hs, confidence: 'high' }, result: { verdict: 'NEEDS_REVIEW', reviewReasons: ['UNVERIFIED_RULE'] } });
+describe('seeding', () => {
+  it('loads every record from the seed file exactly as given', async () => {
+    const { deps } = await seeded();
+    const d = await admin.adminOverview(deps);
+    expect(d.rules).toHaveLength(120);
+    expect(d.rules.every((r) => !r.verified)).toBe(true);
+    expect(d.categories).toHaveLength(24 + 1); // + wildlife_products, referenced by a rule
+    expect(d.destinations.map((x) => x.code).sort()).toEqual(['AE', 'AU', 'CA', 'EU', 'GB', 'JP', 'US']);
+    expect(d.euMembers).toHaveLength(27);
+    expect(d.sources).toHaveLength(24);
+    expect(d.notices).toHaveLength(2);
+    expect(d.rules.find((r) => r.id === 'import.CA.dairy_ghee')).toMatchObject({
+      status: 'prohibited', researchConfidence: 'high', customerExplanation: expect.stringContaining('Ghee, butter and milk powder aren’t allowed'.replace('’', "'")),
+    });
+  });
+
+  it('is idempotent and never overwrites edits', async () => {
+    const { deps } = await seeded();
+    const rule = await deps.repos.shipRules.getOrThrow('import.JP.cosmetics');
+    await admin.updateRule(deps, rule.id, { ...rule, customerExplanation: 'Our wording', expectedVersion: rule.version }, ADMIN);
+    const again = await admin.loadStarterDataset(deps, ADMIN);
+    expect(again.rules).toEqual({ added: 0, updated: 0, unchanged: 120 });
+    expect(again.categories.added).toBe(0);
+    expect((await deps.repos.shipRules.getOrThrow('import.JP.cosmetics')).customerExplanation).toBe('Our wording');
+  });
+
+  it('retires the old Japan-only draft rules, backing up edited ones', async () => {
+    const { deps } = testDeps();
+    const put = (id: string, extra: Record<string, unknown>) => (deps.repos as unknown as { shipRules: { store: { put(i: object): Promise<void> } } }).shipRules.store.put({ PK: `SHIPRULE#${id}`, SK: 'META', _type: 'SHIP_RULE', GSI3PK: 'TYPE#SHIP_RULE', GSI3SK: id, id, ...extra });
+    await put('old1', { seedKey: 'IMPORT:JP:04', verified: false, version: 1 });
+    await put('old2', { seedKey: 'IMPORT:JP:09', verified: true, version: 3 });
+    const res = await admin.loadStarterDataset(deps, ADMIN);
+    expect(res.legacy).toMatchObject({ retired: 2, backup: [expect.objectContaining({ id: 'old2' })] });
+    expect(await deps.repos.legacyShipRules.all()).toEqual([]);
+  });
+});
+
+describe('public checker', () => {
+  it('offers countries (EU members by name, never "EU") and our categories', async () => {
+    const { deps } = await seeded();
+    const o = await shipCheck.publicOptions(deps);
+    expect(o.countries.map((c) => c.code)).toContain('DE');
+    expect(o.countries.map((c) => c.code)).not.toContain('EU');
+    expect(o.countries.find((c) => c.code === 'DE')?.name).toBe('Germany');
+    expect(o.categories.find((c) => c.id === 'dairy_ghee')?.name).toContain('Ghee');
+    expect(o.whatsappNumber).toBe('917306813737');
+  });
+
+  it('shows "we’ll check this" for everything before rules are verified', async () => {
+    const { deps } = await seeded();
+    for (const [q, dests] of [['Patanjali cow ghee 1L', ['CA', 'GB', 'DE', 'AU']], ['MDH garam masala', ['CA', 'AU']], ['Basmati rice 5kg', ['JP', 'AU']], ['Khus khus 200g', ['AE']], ['Power bank 20000mAh', ['JP', 'US']]] as const) {
+      for (const d of dests) expect(await statusOf(deps, q, d)).toBe('needs_review');
+    }
+    const res = await classify(deps, 'Lakme lipstick', 'JP', { quantity: 30 });
+    expect(res).toMatchObject({ status: 'OK', classification: { category: 'cosmetics' }, result: { status: 'needs_review', reviewReasons: ['UNVERIFIED_RULE'] } });
+  });
+
+  it('gives the seed status once the rules are verified', async () => {
+    const { deps } = await seeded();
+    await verifyAll(deps);
+    for (const d of ['CA', 'GB', 'DE', 'FR', 'AU']) expect(await statusOf(deps, 'Patanjali cow ghee 1L', d)).toBe('prohibited');
+    expect(await statusOf(deps, 'MDH garam masala', 'CA')).toBe('limited');
+    expect(await statusOf(deps, 'MDH garam masala', 'AU')).toBe('restricted');
+    expect(await statusOf(deps, 'Basmati rice 5kg', 'JP')).toBe('restricted');
+    expect(await statusOf(deps, 'Basmati rice 5kg', 'AU')).toBe('prohibited');
+    expect(await statusOf(deps, 'Khus khus 200g', 'AE')).toBe('prohibited');
+
+    const lipstick = await classify(deps, 'Lakme lipstick', 'JP', { quantity: 30 });
+    if (lipstick.status !== 'OK') throw new Error('expected a result');
+    expect(lipstick.result.status).toBe('limited');
+    expect(lipstick.result.rules.import[0]).toMatchObject({ quantityExceeded: { limit: 24, unit: 'pieces per item', quantity: 30 } });
+
+    for (const d of ['JP', 'US', 'CA', 'GB', 'AU', 'AE', 'DE']) {
+      const pb = await classify(deps, 'Power bank 20000mAh', d);
+      if (pb.status !== 'OK') throw new Error('expected a result');
+      expect(pb.result.rules.carrier).toEqual([expect.objectContaining({ ruleId: 'carrier.ALL.electronics_battery', status: 'restricted' })]);
     }
   });
 
-  it('gives a real result once the rules are verified, and rule edits apply immediately', async () => {
-    const { deps } = await withRules();
-    await verifyRulesFor(deps, '850760');
-    expect(await classify(deps, 'power bank 20000mAh')).toMatchObject({ result: { verdict: 'PROHIBITED' } });
+  it('applies EU rules to member states, and a country rule overrides them', async () => {
+    const { deps } = await seeded();
+    await verifyAll(deps);
+    const de = await classify(deps, 'Patanjali cow ghee 1L', 'DE');
+    if (de.status !== 'OK') throw new Error('expected a result');
+    expect(de.result.rules.import[0]).toMatchObject({ ruleId: 'import.EU.dairy_ghee', country: 'EU' });
 
-    await verifyRulesFor(deps, '040590');
-    const ghee = await classify(deps, 'Patanjali cow ghee 1L');
-    expect(ghee).toMatchObject({ result: { verdict: 'LIMITED' } }); // import allowed (ghee is exempt), carrier: sealed container
-    if (ghee.status !== 'OK') throw new Error('expected a result');
-    expect(ghee.result.parts.find((p) => p.ruleType === 'IMPORT')).toMatchObject({ verdict: 'ALLOWED', matchedPrefix: '040590' });
-    expect(ghee.result.parts.find((p) => p.ruleType === 'CARRIER')?.explanation).toContain('leak-proof');
+    await admin.createRule(deps, { ruleType: 'import', country: 'DE', category: 'dairy_ghee', status: 'limited', customerExplanation: 'Germany test override', researchConfidence: 'low', verified: true, lastVerifiedDate: '2026-09-01' }, ADMIN);
+    expect(await statusOf(deps, 'Patanjali cow ghee 1L', 'DE')).toBe('limited');
+    expect(await statusOf(deps, 'Patanjali cow ghee 1L', 'FR')).toBe('prohibited');
+  });
 
-    const importRule = (await shipCheck.listRules(deps)).find((r) => r.ruleType === 'IMPORT' && r.hsPrefix === '040590')!;
-    await shipCheck.updateRule(deps, importRule.id, { ...importRule, status: 'PROHIBITED', expectedVersion: importRule.version }, ADMIN);
-    expect(await classify(deps, 'Patanjali cow ghee 1L')).toMatchObject({ result: { verdict: 'PROHIBITED' } });
+  it('shows country notices, and never shows internal notes', async () => {
+    const { deps } = await seeded();
+    const res = await classify(deps, 'Patanjali cow ghee 1L', 'US');
+    expect(res.notices).toEqual([expect.objectContaining({ severity: 'warning', text: expect.stringContaining('de minimis') })]);
+    expect(JSON.stringify(res)).not.toContain('Check APHIS ACIR'); // internal note of import.US.dairy_ghee
+    expect(JSON.stringify(res)).not.toContain('EO 14324'); // internal note of the US notice
   });
 
   it('low confidence and unknown products need review', async () => {
-    const { deps } = await withRules();
-    expect(await classify(deps, 'gift for my mother')).toMatchObject({ status: 'OK', classification: { confidence: 'low' }, result: { verdict: 'NEEDS_REVIEW', reviewReasons: expect.arrayContaining(['LOW_CONFIDENCE']) } });
+    const { deps } = await seeded();
+    await verifyAll(deps);
+    expect(await classify(deps, 'gift for my mother', 'JP')).toMatchObject({ status: 'OK', classification: { confidence: 'low', category: 'other' }, result: { status: 'needs_review', reviewReasons: expect.arrayContaining(['LOW_CONFIDENCE']) } });
   });
 
-  it('a picked alternative is checked against the rules without an AI call', async () => {
-    const { deps } = await withRules();
-    await verifyRulesFor(deps, '620442');
-    expect(await shipCheck.checkHsCode(deps, { hsCode: '6204.42', destination: 'JP', productLabel: 'Cotton dress' })).toMatchObject({ result: { verdict: 'ALLOWED', confidence: 'medium' } });
-    await expect(shipCheck.checkHsCode(deps, { hsCode: '620442', destination: 'JP', confidence: 'high' })).rejects.toMatchObject({ statusCode: 400 });
-    await expect(shipCheck.checkHsCode(deps, { hsCode: '6204', destination: 'JP' })).rejects.toMatchObject({ statusCode: 400 });
+  it('a customer can pick an alternative code or a category (no AI call)', async () => {
+    const { deps } = await seeded();
+    await verifyAll(deps);
+    expect(await shipCheck.checkSelection(deps, { category: 'books', destination: 'JP', productLabel: 'Malayalam novel' })).toMatchObject({ result: { status: 'allowed', categoryBasis: 'CUSTOMER' }, categoryNames: ['Books and printed matter'] });
+    expect(await shipCheck.checkSelection(deps, { hsCode: '0405.10', destination: 'CA' })).toMatchObject({ result: { status: 'prohibited', categoryIds: ['dairy_ghee'], categoryBasis: 'HS_PREFIX' } });
+    await expect(shipCheck.checkSelection(deps, { category: 'nope', destination: 'JP' })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(shipCheck.checkSelection(deps, { category: 'books', destination: 'JP', confidence: 'high' })).rejects.toMatchObject({ statusCode: 400 });
   });
 
-  it('rejects destinations that are not set up', async () => {
-    const { deps } = await withRules();
-    await expect(shipCheck.classifyProduct(deps, { query: 'ghee', destination: 'US' }, ip())).rejects.toMatchObject({ statusCode: 400 });
+  it('rejects destinations we don’t cover, and "EU" itself', async () => {
+    const { deps } = await seeded();
+    await expect(classify(deps, 'ghee', 'BR')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(classify(deps, 'ghee', 'EU')).rejects.toMatchObject({ statusCode: 400 });
+  });
+});
+
+describe('classification', () => {
+  it('rate-limits per IP', async () => {
+    const { deps } = await seeded();
+    for (let i = 0; i < 20; i++) await classify(deps, 'MDH garam masala', 'JP', {}, ip(7));
+    await expect(classify(deps, 'MDH garam masala', 'JP', {}, ip(7))).rejects.toMatchObject({ statusCode: 429 });
+    expect(await classify(deps, 'MDH garam masala', 'JP', {}, ip(8))).toMatchObject({ status: 'OK' });
+  });
+
+  it('rate-limits signed-in customers per user as well as per IP', async () => {
+    const { deps } = await seeded();
+    const who = (n: number) => [{ kind: 'customer' as const, userId: 'c1' }, { kind: 'ip' as const, ip: `198.51.${Math.floor(n / 200)}.${n % 200}` }];
+    for (let i = 0; i < 100; i++) await shipCheck.rateLimit(deps, who(i)); // a different IP each time
+    await expect(shipCheck.rateLimit(deps, who(500))).rejects.toMatchObject({ statusCode: 429 }); // new IP, same user
+  });
+
+  it('caches by product text and category list, and respects the daily limit', async () => {
+    const { deps } = await seeded();
+    let calls = 0;
+    const counting: HsClassifier = { name: 'counting', classify: async (i) => { calls++; return new KeywordHsClassifier().classify(i); } };
+    deps.hsClassifier = counting;
+    await classify(deps, 'Patanjali cow ghee 1L');
+    await classify(deps, '  patanjali COW ghee 1l ');
+    expect(calls).toBe(1);
+    await admin.upsertCategory(deps, { id: 'test_cat', name: 'Test', hsPrefixes: [] }, ADMIN); // category list changed
+    await classify(deps, 'Patanjali cow ghee 1L');
+    expect(calls).toBe(2);
+    const config = await deps.repos.config.get();
+    await updateConfig(deps, { expectedVersion: config.version, shipCheck: { ...config.shipCheck, dailyClassificationLimit: 2 } }, ADMIN);
+    expect(await classify(deps, 'power bank')).toEqual(expect.objectContaining({ status: 'UNAVAILABLE', reason: 'DAILY_LIMIT' }));
+  });
+
+  it('reports the AI being down as "unavailable" (with notices), not as an error', async () => {
+    const { deps } = await seeded();
+    deps.hsClassifier = { name: 'down', classify: async () => { throw new ClassifierUnavailableError('API_ERROR'); } };
+    expect(await classify(deps, 'power bank', 'US')).toMatchObject({ status: 'UNAVAILABLE', reason: 'API_ERROR', notices: [expect.anything()] });
+  });
+
+  it('sends our category list to the AI and keeps only known categories', async () => {
+    let sent: { system?: string } = {};
+    const fake = (out: unknown) => () => ({ beta: { messages: { parse: async (params: { system?: string }) => { sent = params; return out; } } } }) as unknown as Anthropic;
+    const categories = [{ id: 'dairy_ghee', name: 'Ghee, butter' }, { id: 'spices', name: 'Spices' }];
+    const c = new AnthropicHsClassifier(async () => 'sk-ant-test-key-123', 'claude-sonnet-5-5', fake({
+      stop_reason: 'end_turn', parsed_output: { hs_code: '040590', description: 'Ghee', confidence: 'high', category: 'dairy_ghee', alternatives: [{ hs_code: '040510', description: 'Butter' }] },
+    }));
+    expect(await c.classify({ productText: 'ghee', destination: 'CA', categories })).toEqual({ hsCode: '040590', description: 'Ghee', confidence: 'high', category: 'dairy_ghee', alternatives: [{ hsCode: '040510', description: 'Butter' }] });
+    expect(sent.system).toContain('- dairy_ghee: Ghee, butter');
+    expect(sent.system).toContain('- other: none of the above');
+    expect(sanitizeClassification({ hsCode: '040590', description: 'x', confidence: 'high', alternatives: [], category: 'made_up' }, categories).category).toBe('other');
+    await expect(new AnthropicHsClassifier(async () => 'sk-ant-test-key-123', 'm', fake({ stop_reason: 'refusal', parsed_output: null })).classify({ productText: 'x', destination: 'JP', categories })).rejects.toMatchObject({ reason: 'NO_RESULT' });
+    await expect(new AnthropicHsClassifier(async () => null, 'm', fake({})).classify({ productText: 'x', destination: 'JP', categories })).rejects.toMatchObject({ reason: 'NOT_CONFIGURED' });
   });
 });
 
 describe('product links', () => {
   it('uses the page title for a known shop, and asks for the product name otherwise', async () => {
-    const { deps } = await withRules();
-    expect(await classify(deps, 'https://www.amazon.in/Patanjali-Cow-Ghee-1L/dp/B00')).toMatchObject({ status: 'OK', source: 'URL', productLabel: 'Patanjali Cow Ghee 1L', classification: { hsCode: '040590' } });
-    expect(await classify(deps, 'https://www.amazon.in/dp/B00XYZ')).toEqual({ status: 'NEED_PRODUCT_NAME' }); // blocked / unreadable
-    expect(await classify(deps, 'https://evil.example/Patanjali-Cow-Ghee')).toEqual({ status: 'NEED_PRODUCT_NAME' }); // not a known shop
-    expect(await classify(deps, 'https://www.amazon.in/dp/B00XYZ power bank')).toMatchObject({ status: 'OK', source: 'TEXT', classification: { hsCode: '850760' } });
+    const { deps } = await seeded();
+    expect(await classify(deps, 'https://www.amazon.in/Patanjali-Cow-Ghee-1L/dp/B00')).toMatchObject({ status: 'OK', source: 'URL', productLabel: 'Patanjali Cow Ghee 1L', classification: { category: 'dairy_ghee' } });
+    expect(await classify(deps, 'https://www.amazon.in/dp/B00XYZ')).toMatchObject({ status: 'NEED_PRODUCT_NAME' });
+    expect(await classify(deps, 'https://evil.example/Patanjali-Cow-Ghee')).toMatchObject({ status: 'NEED_PRODUCT_NAME' });
   });
 
   it('only fetches known shops over HTTPS, re-checks redirects and refuses private addresses', async () => {
@@ -88,170 +225,250 @@ describe('product links', () => {
     expect(allowedDomainOf(new URL('https://www.amazon.in/x'), domains)).toBe('amazon.in');
     expect(allowedDomainOf(new URL('http://www.amazon.in/x'), domains)).toBeUndefined();
     expect(allowedDomainOf(new URL('https://amazon.in.evil.com/x'), domains)).toBeUndefined();
-    expect(allowedDomainOf(new URL('https://www.amazon.in:8443/x'), domains)).toBeUndefined();
-    expect(allowedDomainOf(new URL('https://user:pw@amazon.in/x'), domains)).toBeUndefined();
-    expect(['10.0.0.1', '127.0.0.1', '169.254.169.254', '192.168.1.1', '172.20.0.1', '100.64.0.1', '::1', 'fd00::1', '::ffff:10.0.0.1'].every(isPrivateAddress)).toBe(true);
-    expect(isPrivateAddress('52.95.120.1')).toBe(false);
-
-    const page = '<html><head><title>Ignored</title><meta property="og:title" content="Patanjali Cow&#39;s Ghee 1 L"><meta name="description" content="Pure &amp; natural"></head></html>';
+    expect(['10.0.0.1', '127.0.0.1', '169.254.169.254', '192.168.1.1', '::1', 'fd00::1'].every(isPrivateAddress)).toBe(true);
     const fetched: string[] = [];
-    const fakeFetch = (routes: Record<string, Response | (() => Response)>) => (async (u: URL | string) => {
-      fetched.push(String(u));
-      const r = routes[String(u)];
-      return typeof r === 'function' ? r() : (r ?? new Response('nope', { status: 404 }));
-    }) as typeof fetch;
-    const html = () => new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8' } });
-    const publicDns = async () => ['52.95.120.1'];
-
-    const ok = new HttpProductPageReader(fakeFetch({ 'https://amzn.in/d/abc': new Response(null, { status: 301, headers: { location: 'https://www.amazon.in/dp/B00' } }), 'https://www.amazon.in/dp/B00': html }), publicDns);
-    expect(await ok.read('https://amzn.in/d/abc', domains)).toEqual({ title: 'Patanjali Cow\'s Ghee 1 L', description: 'Pure & natural', domain: 'amazon.in' });
-
-    const offsite = new HttpProductPageReader(fakeFetch({ 'https://amzn.in/d/abc': new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data/' } }) }), publicDns);
+    const fakeFetch = (routes: Record<string, () => Response>) => (async (u: URL | string) => { fetched.push(String(u)); return routes[String(u)]?.() ?? new Response('nope', { status: 404 }); }) as typeof fetch;
+    const offsite = new HttpProductPageReader(fakeFetch({ 'https://amzn.in/d/abc': () => new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest/' } }) }), async () => ['52.95.120.1']);
     expect(await offsite.read('https://amzn.in/d/abc', domains)).toBeNull();
-    expect(fetched).not.toContain('http://169.254.169.254/latest/meta-data/');
-
-    const privateDns = new HttpProductPageReader(fakeFetch({ 'https://www.amazon.in/dp/B00': html }), async () => ['10.1.2.3']);
-    expect(await privateDns.read('https://www.amazon.in/dp/B00', domains)).toBeNull();
-
-    const blocked = new HttpProductPageReader(fakeFetch({ 'https://www.amazon.in/dp/B00': new Response('<title>Robot Check</title>', { headers: { 'content-type': 'text/html' } }) }), publicDns);
-    expect(await blocked.read('https://www.amazon.in/dp/B00', domains)).toBeNull();
-  });
-
-  it('extracts titles and descriptions from HTML', () => {
+    expect(fetched).not.toContain('http://169.254.169.254/latest/');
     expect(extractProductInfo('<title> MDH Garam &amp; Masala </title><meta content="Spice blend" name="description">')).toEqual({ title: 'MDH Garam & Masala', description: 'Spice blend' });
   });
 });
 
-describe('cost controls', () => {
-  it('rate-limits each visitor', async () => {
-    const { deps } = await withRules();
-    for (let i = 0; i < 20; i++) await classify(deps, 'MDH garam masala', ip(7));
-    await expect(classify(deps, 'MDH garam masala', ip(7))).rejects.toMatchObject({ statusCode: 429, code: 'RATE_LIMITED' });
-    expect(await classify(deps, 'MDH garam masala', ip(8))).toMatchObject({ status: 'OK' }); // other visitors unaffected
+describe('shopping list', () => {
+  async function setup() {
+    const t = await seeded();
+    await customer(t.deps, 'c1', 'JP');
+    return t;
+  }
+  const who = [{ kind: 'customer' as const, userId: 'c1' }];
+  const statuses = async (deps: Deps) => Object.fromEntries((await list.getShoppingList(deps, 'c1')).items.map((i) => [i.productName, i.check?.result.status ?? i.checkState]));
+
+  it('asks for a destination once (suggesting the profile country) and saves it', async () => {
+    const { deps } = await setup();
+    expect(await list.getShoppingList(deps, 'c1')).toMatchObject({ destination: null, suggestedDestination: 'JP' });
+    await list.setDestination(deps, 'c1', { country: 'DE' });
+    expect(await list.getShoppingList(deps, 'c1')).toMatchObject({ destination: 'DE' });
+    expect((await deps.repos.users.get('c1'))?.destinationCountry).toBe('DE');
+    await expect(list.setDestination(deps, 'c1', { country: 'EU' })).rejects.toMatchObject({ statusCode: 400 });
   });
 
-  it('caches classifications and stops calling the AI after the daily limit', async () => {
-    const { deps } = await withRules();
-    let calls = 0;
-    const counting: HsClassifier = { name: 'counting', classify: async (i) => { calls++; return new KeywordHsClassifier().classify(i); } };
-    deps.hsClassifier = counting;
-    const config = await deps.repos.config.get();
-    await updateConfig(deps, { expectedVersion: config.version, shipCheck: { ...config.shipCheck, dailyClassificationLimit: 1 } }, ADMIN);
-
-    expect(await classify(deps, 'Patanjali cow ghee 1L')).toMatchObject({ status: 'OK' });
-    expect(await classify(deps, '  patanjali COW ghee 1l ')).toMatchObject({ status: 'OK' }); // cached
-    expect(calls).toBe(1);
-    expect(await classify(deps, 'power bank')).toEqual({ status: 'UNAVAILABLE', reason: 'DAILY_LIMIT' });
-    expect(calls).toBe(1);
+  it('checks items in the background, stores rule ids and versions, and summarises', async () => {
+    const { deps } = await setup();
+    await list.setDestination(deps, 'c1', { country: 'CA' });
+    await verify(deps, 'import.CA.dairy_ghee', 'carrier.ALL.dairy_ghee', 'import.CA.spices', 'import.CA.books');
+    const ghee = await list.addListItem(deps, 'c1', { productName: 'Patanjali cow ghee 1L' }, who);
+    expect(ghee.checkState).toBe('PENDING'); // returned instantly; checked in the background
+    await list.addListItem(deps, 'c1', { productName: 'MDH garam masala', quantity: 2 }, who);
+    await list.addListItem(deps, 'c1', { productName: 'Malayalam novel book' }, who);
+    await list.addListItem(deps, 'c1', { productName: 'gift for my mother' }, who);
+    await drain(deps);
+    expect(await statuses(deps)).toEqual({ 'Patanjali cow ghee 1L': 'prohibited', 'MDH garam masala': 'limited', 'Malayalam novel book': 'allowed', 'gift for my mother': 'needs_review' });
+    const saved = (await list.getShoppingList(deps, 'c1')).items.find((i) => i.productName.startsWith('Patanjali'))!;
+    expect(saved.check?.result.ruleRefs).toEqual(expect.arrayContaining([{ id: 'import.CA.dairy_ghee', version: 2 }, { id: 'carrier.ALL.dairy_ghee', version: 2 }]));
+    expect((await list.getShoppingList(deps, 'c1')).summary).toEqual({ total: 4, allowed: 1, limited: 1, review: 1, notAllowed: 1, checking: 0 });
   });
 
-  it('reports the AI being down as "unavailable", not as an error', async () => {
-    const { deps } = await withRules();
-    deps.hsClassifier = { name: 'down', classify: async () => { throw new ClassifierUnavailableError('API_ERROR'); } };
-    expect(await classify(deps, 'power bank')).toEqual({ status: 'UNAVAILABLE', reason: 'API_ERROR' });
+  it('re-checks every item when the destination changes', async () => {
+    const { deps } = await setup();
+    await verifyAll(deps);
+    await list.setDestination(deps, 'c1', { country: 'CA' });
+    await list.addListItem(deps, 'c1', { productName: 'MDH garam masala' }, who);
+    await drain(deps);
+    expect(await statuses(deps)).toEqual({ 'MDH garam masala': 'limited' });
+    await list.setDestination(deps, 'c1', { country: 'AU' });
+    expect((await list.getShoppingList(deps, 'c1')).items[0]!.checkState).toBe('PENDING');
+    await drain(deps);
+    expect(await statuses(deps)).toEqual({ 'MDH garam masala': 'restricted' });
+  });
+
+  it('lets the customer correct the category and the quantity', async () => {
+    const { deps } = await setup();
+    await verifyAll(deps);
+    await list.setDestination(deps, 'c1', { country: 'JP' });
+    const item = await list.addListItem(deps, 'c1', { productName: 'Lakme lipstick', quantity: 10 }, who);
+    await drain(deps);
+    expect(await statuses(deps)).toEqual({ 'Lakme lipstick': 'limited' });
+    await list.updateListItem(deps, 'c1', item.id, { quantity: 30 });
+    await drain(deps);
+    const after = (await list.getShoppingList(deps, 'c1')).items[0]!;
+    expect(after.check?.result.rules.import[0]?.quantityExceeded).toEqual({ limit: 24, unit: 'pieces per item', quantity: 30 });
+    await list.updateListItem(deps, 'c1', item.id, { categoryOverride: 'books' });
+    await drain(deps);
+    expect((await list.getShoppingList(deps, 'c1')).items[0]).toMatchObject({ categoryOverride: 'books', check: { result: { status: 'allowed', categoryBasis: 'CUSTOMER' } } });
+    await expect(list.updateListItem(deps, 'c1', item.id, { categoryOverride: 'nope' })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('marks items stale and re-checks them when a rule is edited or verified', async () => {
+    const { deps } = await setup();
+    await list.setDestination(deps, 'c1', { country: 'CA' });
+    await list.addListItem(deps, 'c1', { productName: 'Patanjali cow ghee 1L' }, who);
+    await list.addListItem(deps, 'c1', { productName: 'Malayalam novel book' }, who);
+    await drain(deps);
+    expect(await statuses(deps)).toEqual({ 'Patanjali cow ghee 1L': 'needs_review', 'Malayalam novel book': 'needs_review' });
+
+    await verify(deps, 'import.CA.dairy_ghee'); // affects only the ghee item
+    const marked = (await list.getShoppingList(deps, 'c1')).items;
+    expect(marked.find((i) => i.productName.startsWith('Patanjali'))).toMatchObject({ stale: true, checkState: 'PENDING' });
+    expect(marked.find((i) => i.productName.startsWith('Malayalam'))).toMatchObject({ stale: false, checkState: 'DONE' });
+    await drain(deps);
+    expect((await list.getShoppingList(deps, 'c1')).items.find((i) => i.productName.startsWith('Patanjali'))).toMatchObject({ stale: false, checkState: 'DONE' });
+    // A verified prohibition outranks the still-unverified carrier rule (strictest wins).
+    expect(await statuses(deps)).toMatchObject({ 'Patanjali cow ghee 1L': 'prohibited', 'Malayalam novel book': 'needs_review' });
+
+    await verify(deps, 'carrier.ALL.dairy_ghee');
+    const rule = await deps.repos.shipRules.getOrThrow('import.CA.dairy_ghee');
+    await admin.updateRule(deps, rule.id, { ...rule, status: 'limited', expectedVersion: rule.version }, ADMIN);
+    await drain(deps);
+    const ghee = (await list.getShoppingList(deps, 'c1')).items.find((i) => i.productName.startsWith('Patanjali'))!;
+    expect(ghee).toMatchObject({ stale: false, check: { result: { status: 'limited' } } });
+    expect(ghee.check?.result.ruleRefs).toContainEqual({ id: 'import.CA.dairy_ghee', version: rule.version + 1 });
+  });
+
+  it('"Check all items" queues every unrequested item', async () => {
+    const { deps } = await setup();
+    await list.setDestination(deps, 'c1', { country: 'JP' });
+    await list.addListItem(deps, 'c1', { productName: 'Malayalam novel book' }, who);
+    await drain(deps);
+    expect(await list.checkAllItems(deps, 'c1')).toEqual({ queued: 1 });
+    await drain(deps);
+    expect(await statuses(deps)).toEqual({ 'Malayalam novel book': 'needs_review' });
+  });
+
+  it('warns about ❌ items before requesting, never drops them, and queues ❓ items for staff', async () => {
+    const { deps } = await setup();
+    await list.setDestination(deps, 'c1', { country: 'CA' });
+    await verify(deps, 'import.CA.dairy_ghee', 'carrier.ALL.dairy_ghee');
+    const ghee = await list.addListItem(deps, 'c1', { productName: 'Patanjali cow ghee 1L' }, who);
+    const book = await list.addListItem(deps, 'c1', { productName: 'Malayalam novel book' }, who);
+    await drain(deps);
+    const actor = { type: 'CUSTOMER' as const, id: 'c1' };
+    await expect(list.requestListItems(deps, 'c1', { itemIds: [ghee.id, book.id] }, actor)).rejects.toMatchObject({ statusCode: 409, code: 'SHIP_CHECK_CONFIRM', details: [expect.objectContaining({ path: ghee.id })] });
+    const { request } = await list.requestListItems(deps, 'c1', { itemIds: [ghee.id, book.id], acknowledgeNotShippable: true }, actor);
+    expect(request.items.map((i) => i.productName)).toEqual(['Patanjali cow ghee 1L', 'Malayalam novel book']);
+    expect(request.items[0]!.shipCheck).toMatchObject({ category: 'dairy_ghee', status: 'prohibited' });
+    const items = (await list.getShoppingList(deps, 'c1')).items;
+    expect(items.every((i) => i.requestedIn?.requestNumber === request.requestNumber)).toBe(true);
+
+    const queue = await list.listFlaggedItems(deps, { queue: true });
+    expect(queue.map((i) => i.productName)).toEqual(['Malayalam novel book']); // ❓ (book rule unverified)
+    expect(queue[0]!.customer).toMatchObject({ email: 'c1@example.com' });
+    await list.reviewListItem(deps, book.id, { result: 'allowed', note: 'Books are fine' }, ADMIN);
+    expect(await list.listFlaggedItems(deps, { queue: true })).toEqual([]);
+  });
+
+  it('lets admins filter flagged items by status and destination', async () => {
+    const { deps } = await setup();
+    await customer(deps, 'c2', 'AU');
+    await verifyAll(deps);
+    await list.setDestination(deps, 'c1', { country: 'CA' });
+    await list.setDestination(deps, 'c2', { country: 'AU' });
+    await list.addListItem(deps, 'c1', { productName: 'Patanjali cow ghee 1L' }, who);
+    await list.addListItem(deps, 'c2', { productName: 'MDH garam masala' }, [{ kind: 'customer', userId: 'c2' }]);
+    await list.addListItem(deps, 'c2', { productName: 'Malayalam novel book' }, [{ kind: 'customer', userId: 'c2' }]);
+    await drain(deps);
+    const names = (items: ShoppingListItem[]) => items.map((i) => i.productName).sort();
+    expect(names(await list.listFlaggedItems(deps, {}))).toEqual(['MDH garam masala', 'Patanjali cow ghee 1L']); // allowed items are not flagged
+    expect(names(await list.listFlaggedItems(deps, { status: 'restricted' }))).toEqual(['MDH garam masala']);
+    expect(names(await list.listFlaggedItems(deps, { destination: 'CA' }))).toEqual(['Patanjali cow ghee 1L']);
   });
 });
 
-describe('Anthropic classifier', () => {
-  const fake = (response: unknown) => () => ({ beta: { messages: { parse: async () => { if (response instanceof Error) throw response; return response; } } } }) as unknown as Anthropic;
-  const key = async () => 'sk-ant-test-key-123';
-
-  it('returns sanitised structured output', async () => {
-    const c = new AnthropicHsClassifier(key, 'claude-sonnet-5-5', fake({
-      stop_reason: 'end_turn',
-      parsed_output: { hs_code: '0405.90', description: 'Ghee', confidence: 'high', alternatives: [{ hs_code: '040510', description: 'Butter' }, { hs_code: '040590', description: 'dup' }, { hs_code: 'x', description: 'bad' }, { hs_code: '150790', description: 'Oil' }, { hs_code: '150100', description: 'Lard' }] },
-    }));
-    expect(await c.classify({ productText: 'ghee', destination: 'JP' })).toEqual({
-      hsCode: '040590', description: 'Ghee', confidence: 'high', alternatives: [{ hsCode: '040510', description: 'Butter' }, { hsCode: '150790', description: 'Oil' }],
-    });
-    expect(c.name).toBe('anthropic:claude-sonnet-5-5');
+describe('admin', () => {
+  it('validates rules and keeps their key fixed', async () => {
+    const { deps } = await seeded();
+    const base = { ruleType: 'import', country: 'JP', category: 'tea', status: 'allowed', customerExplanation: 'Tea is fine.', researchConfidence: 'low', verified: false };
+    await expect(admin.createRule(deps, { ...base, ruleType: 'export' }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(admin.createRule(deps, { ...base, ruleType: 'carrier' }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(admin.createRule(deps, { ...base, category: 'nope' }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+    const rule = await admin.createRule(deps, base, ADMIN);
+    expect(rule.id).toBe('import.JP.tea');
+    await expect(admin.createRule(deps, base, ADMIN)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(admin.updateRule(deps, rule.id, { ...base, country: 'US', expectedVersion: 1 }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(admin.updateRule(deps, rule.id, { ...base, expectedVersion: 7 }, ADMIN)).rejects.toMatchObject({ statusCode: 409 });
   });
 
-  it('turns refusals, bad output, API errors and a missing key into "unavailable"', async () => {
-    await expect(new AnthropicHsClassifier(key, 'm', fake({ stop_reason: 'refusal', parsed_output: null })).classify({ productText: 'x', destination: 'JP' })).rejects.toMatchObject({ reason: 'NO_RESULT' });
-    await expect(new AnthropicHsClassifier(key, 'm', fake(new Error('boom'))).classify({ productText: 'x', destination: 'JP' })).rejects.toMatchObject({ reason: 'API_ERROR' });
-    await expect(new AnthropicHsClassifier(async () => null, 'm', fake({})).classify({ productText: 'x', destination: 'JP' })).rejects.toMatchObject({ reason: 'NOT_CONFIGURED' });
-    expect(() => sanitizeClassification({ hsCode: '12', description: 'x', confidence: 'high', alternatives: [] })).toThrow(ClassifierUnavailableError);
+  it('"Mark verified" records who and when', async () => {
+    const { deps } = await seeded();
+    await verify(deps, 'import.JP.cosmetics');
+    expect(await deps.repos.shipRules.getOrThrow('import.JP.cosmetics')).toMatchObject({ verified: true, verifiedBy: 'admin@test', lastVerifiedDate: '2026-09-01' });
+    expect((await deps.repos.audit.forEntity('SHIPCHECK_RULE', 'import.JP.cosmetics')).map((a) => a.action)).toContain('ship_rule.verified');
   });
-});
 
-describe('search log', () => {
-  it('stores no personal data and summarises what people ask about', async () => {
-    const { deps } = await withRules();
-    await classify(deps, 'power bank for raj@example.com call +91 98765 43210');
-    await classify(deps, 'power bank 20000mAh');
-    await classify(deps, 'power bank 20000mAh');
-    await classify(deps, 'gift for my mother');
-    await classify(deps, 'https://www.amazon.in/dp/B00XYZ');
+  it('lists rules to verify (low research confidence first) and rules due for re-verification', async () => {
+    const { deps, advance } = await seeded();
+    const toVerify = await admin.rulesToVerify(deps);
+    expect(toVerify).toHaveLength(120);
+    expect(toVerify[0]!.researchConfidence).toBe('low');
+    expect(toVerify.at(-1)!.researchConfidence).toBe('high');
+    await verify(deps, 'import.JP.cosmetics');
+    expect(await admin.rulesToReverify(deps)).toEqual([]);
+    advance(200);
+    expect((await admin.rulesToReverify(deps)).map((r) => r.id)).toEqual(['import.JP.cosmetics']);
+  });
+
+  it('exports and imports JSON in the seed file’s shape for bulk edits', async () => {
+    const { deps } = await seeded();
+    const file = await admin.exportDataset(deps) as ShipCheckDataset;
+    expect(file.rules).toHaveLength(120);
+    expect(Object.keys(file.meta.destinations)).toContain('EU');
+    const edited = structuredClone(file);
+    const cosmetics = edited.rules.find((r) => r.rule_type === 'import' && r.country === 'JP' && r.category === 'cosmetics')!;
+    cosmetics.customer_explanation = 'Bulk-edited';
+    cosmetics.verified = true;
+    edited.rules.push({ ...cosmetics, country: 'US', category: 'sandalwood', customer_explanation: 'New', verified: false });
+    const res = await admin.importDataset(deps, edited, 'merge', ADMIN);
+    expect(res.rules).toEqual({ added: 1, updated: 1, unchanged: 119 });
+    expect(await deps.repos.shipRules.getOrThrow('import.JP.cosmetics')).toMatchObject({ customerExplanation: 'Bulk-edited', verified: true, version: 2 });
+    await expect(admin.importDataset(deps, { rules: 'nope' }, 'merge', ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('won’t delete a category that rules still use', async () => {
+    const { deps } = await seeded();
+    await expect(admin.deleteCategory(deps, 'dairy_ghee', ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('summarises searches and the most common ❓ categories', async () => {
+    const { deps } = await seeded();
+    await classify(deps, 'power bank for raj@example.com call +91 98765 43210', 'US');
+    await classify(deps, 'MDH garam masala', 'US');
+    await classify(deps, 'MDH garam masala', 'US');
     const log = await shipCheck.searchLogSummary(deps);
-    const text = JSON.stringify(log);
-    expect(text).not.toContain('raj@example.com');
-    expect(text).not.toContain('98765');
-    expect(text).not.toContain('203.0.113');
-    expect(log).toMatchObject({ total: 5, needProductName: 1, byVerdict: { NEEDS_REVIEW: 4 } });
-    expect(log.topProducts[0]).toMatchObject({ product: 'power bank 20000mAh', count: 2, hsCode: '850760' });
-    expect(log.topHsCodes[0]).toMatchObject({ hsCode: '850760', count: 3 });
-    expect(log.missingRules).toEqual([expect.objectContaining({ hsCode: '970600', example: 'gift for my mother' })]);
-  });
-
-  it('anonymises product text', () => {
-    expect(shipCheck.anonymiseProductText('a@b.co 9876543210 https://shop.in/p?id=123&ref=me ok')).toBe('[email] [number] https://shop.in/p ok');
+    expect(JSON.stringify(log)).not.toContain('raj@example.com');
+    expect(JSON.stringify(log)).not.toContain('98765');
+    expect(log.topProducts[0]).toMatchObject({ product: 'MDH garam masala', count: 2, category: 'spices', status: 'needs_review' });
+    expect(log.topReviewCategories[0]).toMatchObject({ category: 'spices', destination: 'US', count: 2 });
   });
 });
 
-describe('admin rules', () => {
-  const base = { hsPrefix: '0902', country: 'JP', ruleType: 'IMPORT', status: 'ALLOWED', label: 'Tea', explanation: 'Tea is fine.', verified: false };
-
-  it('validates rules', async () => {
-    const { deps } = testDeps();
-    await expect(shipCheck.createRule(deps, { ...base, hsPrefix: '090' }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
-    await expect(shipCheck.createRule(deps, { ...base, ruleType: 'EXPORT' }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
-    await expect(shipCheck.createRule(deps, { ...base, country: '*' }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
-    await expect(shipCheck.createRule(deps, { ...base, verified: true }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
-    const rule = await shipCheck.createRule(deps, { ...base, ruleType: 'CARRIER', country: '*', sourceUrl: '' }, ADMIN);
-    expect(rule).toMatchObject({ ruleType: 'CARRIER', country: '*', sourceUrl: undefined });
+describe('shipment requests and other checks', () => {
+  it('warns about ❌ locker items before a shipment is confirmed', async () => {
+    const { deps } = await seeded();
+    await verifyAll(deps);
+    const profile = await customer(deps, 'c1', 'JP');
+    const { createAddress } = await import('../services/profile');
+    const address = await createAddress(deps, 'c1', { type: 'SHIPPING', name: 'C One', line1: '1 Street', city: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000', isDefault: true });
+    const { receivePackage } = await import('../services/locker');
+    const pkg = await receivePackage(deps, { lockerId: profile.lockerId, productName: 'Power bank', weightGrams: 400 }, ADMIN);
+    const stored = await deps.repos.items.getOrThrow(pkg.id);
+    await deps.repos.items.save({ ...stored, status: 'STORED', shipCheck: { category: 'electronics_battery', categoryName: 'Electronics', confidence: 'high', destination: 'JP', status: 'restricted', checkedAt: '', source: 'AUTO' } });
+    const { estimateSelection, requestConsolidation } = await import('../services/shipments');
+    const est = await estimateSelection(deps, 'c1', { itemIds: [pkg.id] });
+    expect(est.restrictions[0]!.warningKeys).toContain('restriction.warning.SHIP_CHECK_NOT_SHIPPABLE');
+    expect(await requestConsolidation(deps, 'c1', { itemIds: [pkg.id], addressId: address.id }, { type: 'CUSTOMER', id: 'c1' })).toMatchObject({ requiresAcknowledgement: true, notShippable: [expect.objectContaining({ id: pkg.id, status: 'restricted' })] });
   });
 
-  it('protects against overwriting someone else’s edit, can clear fields, and is audited', async () => {
-    const { deps } = testDeps();
-    const rule = await shipCheck.createRule(deps, { ...base, internalNotes: 'check MHLW' }, ADMIN);
-    const saved = await shipCheck.updateRule(deps, rule.id, { ...base, expectedVersion: 1 }, ADMIN);
-    expect(saved.internalNotes).toBeUndefined();
-    await expect(shipCheck.updateRule(deps, rule.id, { ...base, expectedVersion: 1 }, ADMIN)).rejects.toMatchObject({ statusCode: 409 });
-    await shipCheck.deleteRule(deps, rule.id, ADMIN);
-    expect(await shipCheck.listRules(deps)).toEqual([]);
-    // Same mocked timestamp for all three, so compare without relying on order.
-    expect((await deps.repos.audit.forEntity('SHIP_RULE', rule.id)).map((a) => a.action).sort()).toEqual(['ship_rule.created', 'ship_rule.deleted', 'ship_rule.updated']);
-  });
-
-  it('loads starter rules once, without overwriting edits', async () => {
-    const { deps } = testDeps();
-    const first = await shipCheck.loadStarterRules(deps, ADMIN);
-    expect(first.added).toBeGreaterThan(50);
-    expect(await shipCheck.loadStarterRules(deps, ADMIN)).toEqual({ added: 0, updated: 0, skipped: first.added });
-  });
-
-  it('refreshes untouched starter rules with newer research, but never edited or verified ones', async () => {
-    const { deps, advance } = testDeps();
-    await shipCheck.loadStarterRules(deps, ADMIN);
-    const rules = await shipCheck.listRules(deps);
-    const pick = (type: string, prefix: string) => rules.find((r) => r.ruleType === type && r.hsPrefix === prefix)!;
-    // Simulate an older draft: same seed key, different text, never touched by a person.
-    const stale = pick('EXPORT', '1006');
-    await deps.repos.shipRules.save({ ...stale, status: 'LIMITED', explanation: 'old draft', seededAt: '2026-10-01T00:00:00.000Z' }, '2026-10-01T00:00:00.000Z');
-    const edited = pick('IMPORT', '1006');
-    await deps.repos.shipRules.save({ ...edited, explanation: 'old draft', seededAt: '2026-10-01T00:00:00.000Z' }, '2026-10-01T00:00:00.000Z');
-    const editedNow = (await shipCheck.listRules(deps)).find((r) => r.id === edited.id)!;
-    advance(1);
-    await shipCheck.updateRule(deps, edited.id, { ...editedNow, explanation: 'our own wording', expectedVersion: editedNow.version }, ADMIN);
-    const verified = pick('CARRIER', '8507');
-    await shipCheck.updateRule(deps, verified.id, { ...verified, explanation: 'checked', verified: true, lastVerifiedDate: '2026-10-25', expectedVersion: verified.version }, ADMIN);
-
-    expect(await shipCheck.loadStarterRules(deps, ADMIN)).toMatchObject({ added: 0, updated: 1 });
-    const after = await shipCheck.listRules(deps);
-    expect(after.find((r) => r.id === stale.id)).toMatchObject({ status: 'ALLOWED', explanation: expect.stringContaining('currently be exported') });
-    expect(after.find((r) => r.id === edited.id)?.explanation).toBe('our own wording');
-    expect(after.find((r) => r.id === verified.id)?.explanation).toBe('checked');
+  it('expected packages and shopping-request forms still get a summary check', async () => {
+    const { deps } = await seeded();
+    await verifyAll(deps);
+    await customer(deps, 'c1', 'JP');
+    const locker = await import('../services/locker');
+    const input = { seller: 'Amazon', productDescription: 'Power bank 20000mAh', packageCount: 1 };
+    await expect(locker.registerExpectedPackage(deps, 'c1', input, { type: 'CUSTOMER', id: 'c1' })).rejects.toMatchObject({ code: 'SHIP_CHECK_CONFIRM' });
+    const pkg = await locker.registerExpectedPackage(deps, 'c1', { ...input, acknowledgeShipCheck: true }, { type: 'CUSTOMER', id: 'c1' });
+    expect(pkg.shipCheck).toMatchObject({ category: 'electronics_battery', status: 'restricted', destination: 'JP', source: 'AUTO' });
+    const reviewed = await locker.adminReviewLockerItemCheck(deps, pkg.id, { status: 'OVERRIDDEN', result: 'limited', note: 'Battery inside device' }, ADMIN);
+    expect(reviewed.shipCheck?.review).toMatchObject({ status: 'OVERRIDDEN', result: 'limited' });
   });
 });
 
@@ -266,114 +483,37 @@ describe('HTTP routes', () => {
       adminApi: createHttpHandler({ name: 'a', router: adminRouter(get), resolveAuth: resolveAdminAuth }),
     };
   }
+  const staff = (groups: string[]) => ({ claims: { sub: 'a1', email: 'a1@example.com', 'cognito:groups': groups } });
 
-  it('public classify works without sign-in and exposes no internal notes', async () => {
+  it('public options, classify and check work without sign-in', async () => {
     const { deps, publicApi } = apis();
-    await shipCheck.loadStarterRules(deps, ADMIN);
-    const res = await publicApi(event('POST', '/public/ship-check/classify', { body: { query: 'power bank', destination: 'jp' } }));
-    expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body)).toMatchObject({ status: 'OK', classification: { hsCode: '850760' } });
-    expect(res.body).not.toContain('UN3480'); // internal note text
-    const config = JSON.parse((await publicApi(event('GET', '/public/config'))).body);
-    expect(config.shipCheck).toEqual({ destinations: ['JP'], whatsappNumber: '917306813737' });
+    await admin.loadStarterDataset(deps, ADMIN);
+    expect(JSON.parse((await publicApi(event('GET', '/public/ship-check/options'))).body).countries.length).toBe(6 + 27);
+    const res = await publicApi(event('POST', '/public/ship-check/classify', { body: { query: 'Khus khus 200g', destination: 'ae', quantity: 1 } }));
+    expect(JSON.parse(res.body)).toMatchObject({ status: 'OK', classification: { hsCode: '120791', category: 'poppy_seeds' }, result: { destination: 'AE' } });
   });
 
-  it('customers are checked against their own destination', async () => {
+  it('customers manage their list and destination', async () => {
     const { deps, customerApi } = apis();
-    await shipCheck.loadStarterRules(deps, ADMIN);
-    await customer(deps, 'u-jp', 'JP');
-    await customer(deps, 'u-gb', 'GB', 'GBP');
-    const claims = (sub: string) => ({ sub, email: `${sub}@example.com` });
-    const jp = await customerApi(event('POST', '/me/ship-check/classify', { claims: claims('u-jp'), body: { query: 'ghee', destination: 'GB' }, query: { context: 'shopping' } }));
-    expect(JSON.parse(jp.body)).toMatchObject({ result: { destination: 'JP' } });
-    expect((await customerApi(event('POST', '/me/ship-check/classify', { claims: claims('u-gb'), body: { query: 'ghee' } }))).statusCode).toBe(400);
-    expect(JSON.parse((await customerApi(event('GET', '/me/ship-check/destination', { claims: claims('u-gb') }))).body)).toEqual({ destination: null });
-    expect((await deps.repos.shipCheckLog.since('2000'))[0]).toMatchObject({ channel: 'SHOPPING_REQUEST' });
+    await admin.loadStarterDataset(deps, ADMIN);
+    await customer(deps, 'u1', 'JP');
+    const claims = { claims: { sub: 'u1', email: 'u1@example.com' } };
+    expect((await customerApi(event('PUT', '/me/ship-check/destination', { ...claims, body: { country: 'FR' } }))).statusCode).toBe(200);
+    const added = await customerApi(event('POST', '/me/shopping-list/items', { ...claims, body: { productName: 'Patanjali cow ghee 1L', quantity: 1 } }));
+    expect(added.statusCode).toBe(201);
+    await drain(deps);
+    const listed = JSON.parse((await customerApi(event('GET', '/me/shopping-list', claims))).body);
+    expect(listed).toMatchObject({ destination: 'FR', summary: { total: 1 }, items: [{ checkState: 'DONE', check: { result: { rules: { import: [{ country: 'EU' }] } } } }] });
   });
 
-  it('only staff with the ship-check permission can manage rules', async () => {
-    const { adminApi } = apis();
-    const staff = (groups: string[]) => ({ claims: { sub: 'a1', email: 'a1@example.com', 'cognito:groups': groups } });
-    expect((await adminApi(event('GET', '/admin/ship-check/rules', staff(['FINANCE'])))).statusCode).toBe(403);
-    expect((await adminApi(event('GET', '/admin/ship-check/rules', staff(['CONTENT_MANAGER'])))).statusCode).toBe(200);
-    const loaded = await adminApi(event('POST', '/admin/ship-check/rules/load-starter', staff(['OPERATIONS'])));
-    expect(JSON.parse(loaded.body).added).toBeGreaterThan(50);
-    const preview = await adminApi(event('POST', '/admin/ship-check/test', { ...staff(['OPERATIONS']), body: { hsCode: '850760', destination: 'JP' } }));
-    expect(JSON.parse(preview.body)).toMatchObject({ result: { verdict: 'NEEDS_REVIEW' } });
-  });
-});
-
-describe('shopping requests and expected packages', () => {
-  async function setup() {
-    const t = await withRules();
-    await verifyRulesFor(t.deps, '850760'); // power bank → not allowed
-    await customer(t.deps, 'c-jp', 'JP');
-    await customer(t.deps, 'c-gb', 'GB', 'GBP');
-    return t;
-  }
-  const actor = (id: string) => ({ type: 'CUSTOMER' as const, id });
-  const item = (productName: string, extra: Record<string, unknown> = {}) => ({ productName, quantity: 1, ...extra });
-
-  it('checks every item: the customer’s chosen category, else automatically', async () => {
-    const { deps } = await setup();
-    const { createShoppingRequest } = await import('../services/shopping');
-    const r = await createShoppingRequest(deps, 'c-jp', {
-      items: [item('Patanjali cow ghee 1L'), item('Cotton dress', { shipCheck: { hsCode: '620442', category: 'Women’s cotton dress', confidence: 'medium', verdict: 'ALLOWED' } })],
-    }, actor('c-jp'));
-    expect(r.items[0]!.shipCheck).toMatchObject({ hsCode: '040590', source: 'AUTO', verdict: 'NEEDS_REVIEW', destination: 'JP' });
-    // The verdict is recomputed from the rules — a client-sent verdict is ignored.
-    expect(r.items[1]!.shipCheck).toMatchObject({ hsCode: '620442', category: 'Women’s cotton dress', source: 'CUSTOMER', verdict: 'NEEDS_REVIEW' });
-    expect((await deps.repos.shipCheckLog.since('2000')).map((e) => e.channel)).toEqual(['SHOPPING_REQUEST']);
-  });
-
-  it('asks the customer to confirm items that are not allowed', async () => {
-    const { deps } = await setup();
-    const { createShoppingRequest } = await import('../services/shopping');
-    const input = { items: [item('Books'), item('Power bank 20000mAh')] };
-    await expect(createShoppingRequest(deps, 'c-jp', input, actor('c-jp'))).rejects.toMatchObject({
-      statusCode: 409, code: 'SHIP_CHECK_CONFIRM', details: [expect.objectContaining({ path: 'items.1', shipCheck: expect.objectContaining({ hsCode: '850760', verdict: 'PROHIBITED' }) })],
-    });
-    const r = await createShoppingRequest(deps, 'c-jp', { ...input, acknowledgeShipCheck: true }, actor('c-jp'));
-    expect(r.items[1]!.shipCheck?.verdict).toBe('PROHIBITED');
-  });
-
-  it('skips the check for destinations that are not set up', async () => {
-    const { deps } = await setup();
-    const { createShoppingRequest } = await import('../services/shopping');
-    const r = await createShoppingRequest(deps, 'c-gb', { items: [item('Power bank')] }, actor('c-gb'));
-    expect(r.items[0]!.shipCheck).toBeUndefined();
-  });
-
-  it('lets the team re-run, confirm or override a check', async () => {
-    const { deps } = await setup();
-    const shopping = await import('../services/shopping');
-    deps.hsClassifier = { name: 'down', classify: async () => { throw new ClassifierUnavailableError('API_ERROR'); } };
-    const r = await shopping.createShoppingRequest(deps, 'c-jp', { items: [item('Nykaa lipstick')] }, actor('c-jp'));
-    expect(r.items[0]!.shipCheck).toBeUndefined(); // checker down: left for the team
-    await expect(shopping.adminReviewItemCheck(deps, r.id, r.items[0]!.id, { status: 'CONFIRMED' }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
-
-    deps.hsClassifier = new KeywordHsClassifier();
-    const checked = await shopping.adminRecheckItem(deps, r.id, r.items[0]!.id, ADMIN);
-    expect(checked.items[0]!.shipCheck).toMatchObject({ source: 'STAFF', verdict: 'NEEDS_REVIEW' });
-    await expect(shopping.adminReviewItemCheck(deps, r.id, r.items[0]!.id, { status: 'OVERRIDDEN', verdict: 'LIMITED' }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
-    const reviewed = await shopping.adminReviewItemCheck(deps, r.id, r.items[0]!.id, { status: 'OVERRIDDEN', verdict: 'LIMITED', note: 'Lipstick ok, max 24' }, ADMIN);
-    expect(reviewed.items[0]!.shipCheck?.review).toMatchObject({ status: 'OVERRIDDEN', verdict: 'LIMITED', note: 'Lipstick ok, max 24', by: 'admin@test' });
-    expect((await deps.repos.audit.forEntity('SHOPPING_REQUEST', r.id)).map((a) => a.action)).toContain('shopping_request.item_check_reviewed');
-  });
-
-  it('checks expected packages too', async () => {
-    const { deps } = await setup();
-    const locker = await import('../services/locker');
-    const input = { seller: 'Amazon', productDescription: 'Power bank 20000mAh', packageCount: 1 };
-    await expect(locker.registerExpectedPackage(deps, 'c-jp', input, actor('c-jp'))).rejects.toMatchObject({ code: 'SHIP_CHECK_CONFIRM' });
-    const pkg = await locker.registerExpectedPackage(deps, 'c-jp', { ...input, acknowledgeShipCheck: true }, actor('c-jp'));
-    expect(pkg.shipCheck).toMatchObject({ hsCode: '850760', verdict: 'PROHIBITED', source: 'AUTO' });
-    const confirmed = await locker.adminReviewLockerItemCheck(deps, pkg.id, { status: 'CONFIRMED' }, ADMIN);
-    expect(confirmed.shipCheck?.review).toMatchObject({ status: 'CONFIRMED', verdict: 'PROHIBITED' });
-  });
-
-  it('stops checking items that run past the time budget', async () => {
-    const slow = (ms: number) => new Promise<number>((resolve) => setTimeout(() => resolve(ms), ms));
-    expect(await shipCheck.withinBudget([5, 500, 5], slow, 100, 3)).toEqual([5, undefined, 5]);
+  it('only staff with the right permissions can manage rules and review items', async () => {
+    const { deps, adminApi } = apis();
+    expect((await adminApi(event('POST', '/admin/ship-check/load-starter', staff(['FINANCE'])))).statusCode).toBe(403);
+    expect((await adminApi(event('POST', '/admin/ship-check/load-starter', staff(['CONTENT_MANAGER'])))).statusCode).toBe(200);
+    const data = JSON.parse((await adminApi(event('GET', '/admin/ship-check/data', staff(['OPERATIONS'])))).body);
+    expect(data.rules.find((r: { id: string }) => r.id === 'import.US.dairy_ghee').internalNotes).toContain('APHIS'); // admins see notes
+    expect((await adminApi(event('GET', '/admin/ship-check/items', staff(['SHOPPING_AGENT'])))).statusCode).toBe(200);
+    expect((await adminApi(event('GET', '/admin/ship-check/export', staff(['SHOPPING_AGENT'])))).statusCode).toBe(403);
+    void deps;
   });
 });

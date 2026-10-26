@@ -26,8 +26,9 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
 | POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
 | POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |
-| POST | `/public/ship-check/classify` | `{query, destination}` → `OK` (category, HS code, alternatives, result) · `NEED_PRODUCT_NAME` · `UNAVAILABLE`. 20 per 10 min per IP + WAF; see [ship-check](ship-check.md) |
-| POST | `/public/ship-check/check` | `{hsCode, destination, productLabel?}` → result for a picked category (rules only, no AI) |
+| GET | `/public/ship-check/options` | Countries (EU members by name), categories, WhatsApp number |
+| POST | `/public/ship-check/classify` | `{query, destination, quantity?}` → `OK` (category, HS code, alternatives, result) · `NEED_PRODUCT_NAME` · `UNAVAILABLE`. 20 per 10 min per IP + WAF; see [ship-check](ship-check.md) |
+| POST | `/public/ship-check/check` | `{hsCode?, category?, destination, quantity?, productLabel?}` → result for a picked code or category (rules only, no AI) |
 
 ## Customer (customer-pool JWT authorizer)
 
@@ -57,8 +58,11 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/me/orders` | Orders |
 | POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true}` |
 | POST | `/me/shipping-estimate` | `{itemIds, country?}` → weight, dimensions, fees, carrier estimates, restrictions |
-| GET | `/me/ship-check/destination` | The customer's checker destination (default address, else profile country), or `null` |
+| GET · PUT | `/me/ship-check/destination` | `{destination?, suggested?}` · PUT `{country}` saves it and re-checks the shopping list |
 | POST | `/me/ship-check/classify?context=shopping\|package` · `/me/ship-check/check` | As the public endpoints, for the customer's own destination (100 per hour) |
+| GET | `/me/shopping-list` | Destination, countries, categories, notices, items (with results) and summary |
+| POST · PATCH · DELETE | `/me/shopping-list/items` · `/me/shopping-list/items/{id}` | Add (checked in the background) · change quantity, notes or `categoryOverride` · remove |
+| POST | `/me/shopping-list/check-all` · `/me/shopping-list/request` | Re-check every item · `{itemIds, acknowledgeNotShippable?, customerNotes?}` → shopping request (409 `SHIP_CHECK_CONFIRM` for ❌ items not acknowledged) |
 | POST | `/me/consolidations` | `{itemIds, addressId, repack, notes?, acknowledgeWarnings}` → shipment (or `requiresAcknowledgement`) |
 | GET | `/me/shipments` · `/{id}` | Shipments · detail with items, events, milestone timeline, carrier tracking URL |
 | GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?}` — LOCAL returns order + payment; INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
@@ -101,8 +105,12 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET / PUT | `/admin/content` · `/admin/content/{slug}` | `content:write` |
 | GET | `/admin/config` | `config:read` |
 | PUT | `/admin/config` (`expectedVersion` required) | `config:write` |
-| GET · POST | `/admin/ship-check/rules` · PUT · DELETE `/admin/ship-check/rules/{id}` · POST `/admin/ship-check/rules/load-starter` | `shipcheck:manage` |
+| GET | `/admin/ship-check/data` · `/to-verify` · `/to-reverify` | Everything (rules with internal notes) · unverified rules · verified > 6 months ago — `shipcheck:manage` |
+| POST · PUT · DELETE | `/admin/ship-check/rules` · `/rules/{id}` · POST `/rules/{id}/verify` `{expectedVersion}` | `shipcheck:manage` |
+| PUT · DELETE | `/admin/ship-check/categories` · `/destinations` · `/notices` · `/sources` (`…/{id}`) · PUT `/eu-members` | `shipcheck:manage` |
+| GET · POST | `/admin/ship-check/export` · `/import` `{dataset, mode: merge\|add-missing}` · `/load-starter` | Seed-format JSON — `shipcheck:manage` |
 | GET | `/admin/ship-check/log?days=` · POST `/admin/ship-check/test` | `shipcheck:manage` |
+| GET · POST | `/admin/ship-check/items?status&destination&queue=1` · `/items/{id}/review` `{result, note?}` | Shopping-list items not ✅ / review queue — `shopping:read` · `shopping:write` |
 | POST | `/admin/shopping-requests/{id}/items/{itemId}/ship-check` (re-run) · `…/ship-check/review` | `shopping:write` |
 | POST | `/admin/locker-items/{id}/ship-check` (re-run) · `…/ship-check/review` | `lockers:write` |
 | GET | `/admin/audit?entityType=&entityId=` | `audit:read` |

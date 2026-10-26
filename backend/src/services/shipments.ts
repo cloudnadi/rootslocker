@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  effectiveStatus,
+  isNotShippable,
   SHIPMENT_NEXT_ACTION,
   SHIPMENT_STATUSES,
   SHIPMENT_STATUS_MILESTONE,
@@ -9,6 +11,7 @@ import {
   checkRestrictions,
   estimateConsolidatedDimensions,
   estimateInternationalShipping,
+  type LockerItem,
   type LockerItemStatus,
   type Shipment,
   type ShipmentStatus,
@@ -42,7 +45,7 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
   const restrictions = items.map((i) => ({
     itemId: i.id,
     productName: i.productName,
-    ...checkRestrictions({ flags: i.restrictionFlags, eligibility: i.shippingEligibility, destinationCountry: country, countryRestrictions: config.countryRestrictions }),
+    ...withShipCheck(checkRestrictions({ flags: i.restrictionFlags, eligibility: i.shippingEligibility, destinationCountry: country, countryRestrictions: config.countryRestrictions }), i.shipCheck),
   }));
   return {
     country,
@@ -55,6 +58,11 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
     restrictions,
     disclaimerKey: 'shipping.estimate.disclaimer',
   };
+}
+
+/** Adds the "Can I ship this?" ❌ warning to an item's restriction check. */
+function withShipCheck<T extends { warningKeys: string[] }>(check: T, shipCheck: LockerItem['shipCheck']): T {
+  return isNotShippable(effectiveStatus(shipCheck)) ? { ...check, warningKeys: [...check.warningKeys, 'restriction.warning.SHIP_CHECK_NOT_SHIPPABLE'] } : check;
 }
 
 export async function requestConsolidation(deps: Deps, userId: string, input: unknown, actor: Actor) {
@@ -76,7 +84,10 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
     check.warningKeys.forEach((w) => warnings.add(w));
     check.flags.forEach((f) => flagged.add(f));
   }
-  if (warnings.size && !data.acknowledgeWarnings) return { requiresAcknowledgement: true, warningKeys: [...warnings] };
+  // "Can I ship this?" says ❌ for some items: warn before confirming (never removed silently).
+  const notShippable = items.filter((i) => isNotShippable(effectiveStatus(i.shipCheck))).map((i) => ({ id: i.id, productName: i.productName, status: effectiveStatus(i.shipCheck)! }));
+  if (notShippable.length) warnings.add('restriction.warning.SHIP_CHECK_NOT_SHIPPABLE');
+  if (warnings.size && !data.acknowledgeWarnings) return { requiresAcknowledgement: true, warningKeys: [...warnings], notShippable };
 
   const weight = items.reduce((s, i) => s + (i.weightGrams ?? 0), 0);
   const dims = estimateConsolidatedDimensions(items.flatMap((i) => (i.dimensions ? [i.dimensions] : [])));

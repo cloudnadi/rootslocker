@@ -4,6 +4,7 @@ import type { CarrierRegistry } from '../integrations/carriers';
 import type { EmailSender } from '../integrations/email';
 import type { FxProvider } from '../integrations/fx';
 import type { HsClassifier } from '../integrations/hs-classifier';
+import type { JobQueue } from '../integrations/job-queue';
 import type { PaymentProviderRegistry } from '../integrations/payments';
 import type { ProductPageReader } from '../integrations/product-page';
 import type { StaffDirectory } from '../integrations/staff-directory';
@@ -25,6 +26,8 @@ export interface Deps {
   /** "Can I ship this?": HS-code suggestions and shop product pages. */
   hsClassifier: HsClassifier;
   productPages: ProductPageReader;
+  /** Background "Can I ship this?" checks (SQS in AWS, in-process locally). */
+  jobs: JobQueue;
   clock: Clock;
   settings: {
     stage: string;

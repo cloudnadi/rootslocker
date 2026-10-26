@@ -7,6 +7,7 @@ const entries = {
   'public-api': 'src/handlers/public-api.ts',
   'cognito-post-confirmation': 'src/handlers/cognito-post-confirmation.ts',
   'scheduled-jobs': 'src/handlers/scheduled-jobs.ts',
+  'ship-check-worker': 'src/handlers/ship-check-worker.ts',
 };
 
 await Promise.all(

@@ -7,6 +7,7 @@ import type { HttpEvent } from '../lib/http';
 import { OutboxEmailSender } from '../integrations/email';
 import { KeywordHsClassifier } from '../integrations/hs-classifier';
 import { OfflineProductPageReader } from '../integrations/product-page';
+import type { InlineJobQueue } from '../integrations/job-queue';
 
 export function testDeps(now = '2026-09-01T09:00:00.000Z') {
   let current = new Date(now);
@@ -21,6 +22,9 @@ export function testDeps(now = '2026-09-01T09:00:00.000Z') {
     advance: (days: number) => { current = new Date(current.getTime() + days * 86_400_000); },
   };
 }
+
+/** Waits for background "Can I ship this?" jobs queued so far (and any they queue). */
+export const drain = (deps: Deps) => (deps.jobs as InlineJobQueue).drain();
 
 export const ADMIN: AdminActor = { type: 'ADMIN', id: 'admin-1', email: 'admin@test' };
 

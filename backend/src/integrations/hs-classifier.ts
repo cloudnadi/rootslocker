@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import * as z from 'zod/v4';
-import { normalizeHsCode, type HsClassification, type HsSuggestion } from '@rootslocker/shared';
+import { OTHER_CATEGORY, normalizeHsCode, type HsClassification, type HsSuggestion } from '@rootslocker/shared';
 import { logger } from '../lib/logger';
 
 /**
@@ -9,9 +9,21 @@ import { logger } from '../lib/logger';
  * this interface, so a paid classification service (Zonos, Avalara, Easyship…) can replace the
  * Anthropic implementation by adding another class and wiring it in `container.ts`.
  */
+/** Our categories, sent to the classifier so it can map the product to one of them. */
+export interface CategoryOption {
+  id: string;
+  name: string;
+}
+
+export interface ClassifyInput {
+  productText: string;
+  destination: string;
+  categories: readonly CategoryOption[];
+}
+
 export interface HsClassifier {
   readonly name: string;
-  classify(input: { productText: string; destination: string }): Promise<HsClassification>;
+  classify(input: ClassifyInput): Promise<HsClassification>;
 }
 
 /** The classifier could not give a result (not configured, API down, refused, bad output). */
@@ -22,8 +34,11 @@ export class ClassifierUnavailableError extends Error {
   }
 }
 
-/** Keeps a valid primary code and up to two distinct, valid alternatives. */
-export function sanitizeClassification(raw: { hsCode: string; description: string; confidence: HsClassification['confidence']; alternatives: HsSuggestion[] }): HsClassification {
+/** Keeps a valid primary code, up to two distinct, valid alternatives, and a known category (else "other"). */
+export function sanitizeClassification(
+  raw: { hsCode: string; description: string; confidence: HsClassification['confidence']; alternatives: HsSuggestion[]; category?: string },
+  categories: readonly CategoryOption[] = [],
+): HsClassification {
   const hsCode = normalizeHsCode(raw.hsCode);
   const description = raw.description.trim().slice(0, 160);
   if (!hsCode || !description) throw new ClassifierUnavailableError('NO_RESULT');
@@ -37,7 +52,8 @@ export function sanitizeClassification(raw: { hsCode: string; description: strin
     alternatives.push({ hsCode: code, description: desc });
     if (alternatives.length === 2) break;
   }
-  return { hsCode, description, confidence: raw.confidence, alternatives };
+  const category = raw.category && categories.some((c) => c.id === raw.category) ? raw.category : OTHER_CATEGORY;
+  return { hsCode, description, confidence: raw.confidence, alternatives, category };
 }
 
 const Suggestion = z.object({
@@ -49,6 +65,7 @@ const Output = z.object({
   description: Suggestion.shape.description,
   confidence: z.enum(['high', 'medium', 'low']),
   alternatives: z.array(Suggestion).describe('Up to 2 other plausible codes, most likely first; empty if none'),
+  category: z.string().describe('The id of the best-fitting category from the list, or "other"'),
 });
 
 const SYSTEM = `You classify consumer products bought in India into Harmonized System (HS) codes at the 6-digit subheading level (HS 2022), for a parcel-forwarding service that ships them abroad.
@@ -63,8 +80,11 @@ Return:
   - medium: the heading is clear but the subheading depends on details not given (material, composition, use).
   - low: the text is vague, names several unrelated things, is not a physical product, or you are guessing.
 - alternatives: up to 2 other plausible codes with descriptions, for the customer to pick if the first looks wrong.
+- category: the id of the category below that best fits the product, or "other" if none fits. Choose by what the product is (e.g. ghee → dairy, khus khus → poppy seeds, a power bank → electronics with batteries), not only by HS code.
 
 Do not judge whether the product can be shipped; only classify it.`;
+
+const categoryList = (categories: readonly CategoryOption[]) => categories.map((c) => `- ${c.id}: ${c.name}`).join('\n');
 
 export class AnthropicHsClassifier implements HsClassifier {
   readonly name: string;
@@ -77,7 +97,7 @@ export class AnthropicHsClassifier implements HsClassifier {
     this.name = `anthropic:${model}`;
   }
 
-  async classify(input: { productText: string; destination: string }): Promise<HsClassification> {
+  async classify(input: ClassifyInput): Promise<HsClassification> {
     const key = await this.apiKey();
     if (!key) throw new ClassifierUnavailableError('NOT_CONFIGURED');
     let res;
@@ -90,7 +110,7 @@ export class AnthropicHsClassifier implements HsClassifier {
         // If a safety classifier declines, the API retries on a suitable fallback model.
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
-        system: SYSTEM,
+        system: `${SYSTEM}\n\nCategories:\n${categoryList(input.categories)}\n- other: none of the above`,
         messages: [{ role: 'user', content: `Destination country: ${input.destination}\n\n<product>\n${input.productText}\n</product>` }],
       });
     } catch (err) {
@@ -105,7 +125,8 @@ export class AnthropicHsClassifier implements HsClassifier {
       description: out.description,
       confidence: out.confidence,
       alternatives: out.alternatives.map((a) => ({ hsCode: a.hs_code, description: a.description })),
-    });
+      category: out.category,
+    }, input.categories);
   }
 }
 
@@ -123,22 +144,27 @@ export class UnconfiguredHsClassifier implements HsClassifier {
  * ============================================================================
  * Deterministic keyword matching so the checker works offline and E2E tests are stable.
  */
+const k = (hsCode: string, description: string, category: string, confidence: HsClassification['confidence'] = 'high', alternatives: HsSuggestion[] = []): HsClassification =>
+  ({ hsCode, description, category, confidence, alternatives });
 const KEYWORDS: Array<[RegExp, HsClassification]> = [
-  [/power ?bank/i, { hsCode: '850760', description: 'Lithium-ion power bank (battery)', confidence: 'high', alternatives: [{ hsCode: '850440', description: 'Charger or power adapter' }] }],
-  [/\bghee\b/i, { hsCode: '040590', description: 'Ghee (clarified butter)', confidence: 'high', alternatives: [{ hsCode: '040510', description: 'Butter' }] }],
-  [/face ?wash|cleanser/i, { hsCode: '340130', description: 'Face wash (skin cleanser)', confidence: 'high', alternatives: [{ hsCode: '330499', description: 'Skincare preparation' }] }],
-  [/garam masala|masala|spice mix/i, { hsCode: '091091', description: 'Mixed spices (masala)', confidence: 'high', alternatives: [{ hsCode: '091030', description: 'Turmeric' }] }],
-  [/basmati|\brice\b/i, { hsCode: '100630', description: 'Rice (milled, e.g. basmati)', confidence: 'high', alternatives: [{ hsCode: '100640', description: 'Broken rice' }] }],
-  [/saree|sari|kurta/i, { hsCode: '621142', description: 'Women’s cotton garment (saree, kurta)', confidence: 'medium', alternatives: [{ hsCode: '500720', description: 'Silk fabric' }] }],
-  [/\bbook\b/i, { hsCode: '490199', description: 'Printed book', confidence: 'high', alternatives: [] }],
-  [/perfume|attar|itr/i, { hsCode: '330300', description: 'Perfume or attar', confidence: 'high', alternatives: [] }],
+  [/power ?bank/i, k('850760', 'Lithium-ion power bank (battery)', 'electronics_battery', 'high', [{ hsCode: '850440', description: 'Charger or power adapter' }])],
+  [/\bghee\b/i, k('040590', 'Ghee (clarified butter)', 'dairy_ghee', 'high', [{ hsCode: '040510', description: 'Butter' }])],
+  [/lipstick|lip ?balm|kajal|face ?wash|cleanser|moisturi[sz]er/i, k('330410', 'Lip and eye make-up', 'cosmetics', 'high', [{ hsCode: '340130', description: 'Face wash (skin cleanser)' }])],
+  [/garam masala|masala|spice mix|turmeric|haldi/i, k('091091', 'Mixed spices (masala)', 'spices', 'high', [{ hsCode: '091030', description: 'Turmeric' }])],
+  [/khus ?khus|poppy seed/i, k('120791', 'Poppy seeds', 'poppy_seeds')],
+  [/basmati|\brice\b/i, k('100630', 'Rice (milled, e.g. basmati)', 'rice_grains_pulses', 'high', [{ hsCode: '100640', description: 'Broken rice' }])],
+  [/saree|sari|kurta/i, k('621142', 'Women’s cotton garment (saree, kurta)', 'clothing', 'medium', [{ hsCode: '500720', description: 'Silk fabric' }])],
+  [/\bbook\b|novel/i, k('490199', 'Printed book', 'books')],
+  [/perfume|attar|\bitr\b/i, k('330300', 'Perfume or attar', 'perfume_attar')],
+  [/pickle|achar/i, k('200190', 'Vegetable pickle', 'pickles_veg')],
 ];
 
 export class KeywordHsClassifier implements HsClassifier {
   readonly name = 'keyword (local only)';
-  async classify(input: { productText: string }): Promise<HsClassification> {
+  async classify(input: ClassifyInput): Promise<HsClassification> {
     const hit = KEYWORDS.find(([re]) => re.test(input.productText));
-    return hit ? structuredClone(hit[1]) : { hsCode: '970600', description: 'Unclear product', confidence: 'low', alternatives: [] };
+    const out = hit ? structuredClone(hit[1]) : k('970600', 'Unclear product', 'other', 'low');
+    return { ...out, category: input.categories.some((c) => c.id === out.category) ? out.category : 'other' };
   }
 }
 

@@ -54,6 +54,8 @@ export interface UserProfile extends BaseEntity {
   fullName: string;
   phone?: string;
   country: string;
+  /** Where the customer ships to — used by "Can I ship this?" (asked once on the shopping list). */
+  destinationCountry?: string;
   preferredCurrency: CurrencyCode;
   preferredLanguage: string;
   lockerId?: string;

@@ -22,6 +22,7 @@ export function useProfile() {
 const NAV = [
   ['/account/', 'dashboard'],
   ['/account/locker/', 'locker'],
+  ['/account/shopping-list/', 'shoppingList'],
   ['/account/shopping-requests/', 'shopping'],
   ['/account/quotations/', 'quotations'],
   ['/account/shipments/', 'shipments'],

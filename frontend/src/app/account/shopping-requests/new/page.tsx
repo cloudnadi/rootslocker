@@ -1,8 +1,9 @@
 'use client';
 
+import { isNotShippable } from '@rootslocker/shared';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { ItemShipCheckField, ProhibitedConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
+import { ItemShipCheckField, NotShippableConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { Alert, Button, Card, Input, PageHeader, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, uploadToPresignedUrl } from '@/lib/api';
@@ -19,7 +20,7 @@ export default function NewShoppingRequestPage() {
   const destination = useShipCheckDestination();
   const setCheck = (key: number, check?: ChosenShipCheck) => setItems((s) => s.map((it) => (it.key === key ? { ...it, check } : it)));
   const field = (name: string) => String((formRef.current?.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '');
-  const prohibited = items.flatMap((it, idx) => (it.check?.verdict === 'PROHIBITED' ? [field(`item-${it.key}-productName`) || t('shopping.item', { n: idx + 1 })] : []));
+  const prohibited = items.flatMap((it, idx) => (isNotShippable(it.check?.status) ? [field(`item-${it.key}-productName`) || t('shopping.item', { n: idx + 1 })] : []));
 
   async function upload(idx: number, files: FileList | null) {
     if (!files?.length) return;
@@ -100,6 +101,7 @@ export default function NewShoppingRequestPage() {
                     context="shopping"
                     destination={destination}
                     getProductText={() => [field(`${p}brand`), field(`${p}productName`)].filter(Boolean).join(' ')}
+                    getQuantity={() => Number(field(`${p}quantity`)) || undefined}
                     value={it.check}
                     onChange={(v) => setCheck(it.key, v)}
                   />
@@ -131,7 +133,7 @@ export default function NewShoppingRequestPage() {
         <Card>
           <Textarea name="customerNotes" label={t('shopping.generalNotes')} optional maxLength={2000} />
         </Card>
-        <ProhibitedConfirm items={prohibited} destination={destination} checked={acknowledged} onChange={setAcknowledged} />
+        <NotShippableConfirm items={prohibited} destination={destination} checked={acknowledged} onChange={setAcknowledged} />
         {error && <Alert tone="error">{error}</Alert>}
         <Button type="submit" loading={busy} disabled={items.some((i) => i.uploading) || (prohibited.length > 0 && !acknowledged)} className="px-8 py-3">{t('shopping.submit')}</Button>
       </form>

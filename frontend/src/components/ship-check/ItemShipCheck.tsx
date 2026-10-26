@@ -1,32 +1,36 @@
 'use client';
 
 import { useState } from 'react';
-import { effectiveVerdict, type HsClassification, type HsConfidence, type ItemShipCheck, type ShipCheckResult, type ShipVerdict } from '@rootslocker/shared';
+import { effectiveStatus, type HsClassification, type HsConfidence, type ItemShipCheck, type ShipCheckResult, type ShipStatus } from '@rootslocker/shared';
 import { Checkbox, Spinner } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, useApi } from '@/lib/api';
-import { countryName, VerdictBadge } from './ShipCheckResult';
+import { countryName, StatusBadge } from './ShipCheckResult';
 
-/** The category a customer chose for an item; the server recomputes the verdict on submit. */
+/** The category chosen for an item in a form; the server recomputes the status on submit. */
 export interface ChosenShipCheck {
-  hsCode: string;
-  category: string;
+  hsCode?: string;
+  /** The classifier's category. */
+  category?: string;
+  categoryName: string;
   confidence: HsConfidence;
-  verdict: ShipVerdict;
+  status: ShipStatus;
 }
 
-type Classify = { status: 'OK'; classification: HsClassification; result: ShipCheckResult } | { status: 'NEED_PRODUCT_NAME' } | { status: 'UNAVAILABLE' };
+type Classify = { status: 'OK'; classification: HsClassification; categoryNames: string[]; result: ShipCheckResult } | { status: 'NEED_PRODUCT_NAME' } | { status: 'UNAVAILABLE' };
 
-/** The signed-in customer's destination, or null when the checker does not cover it. */
+/** The signed-in customer's checker destination (saved, else suggested), or null. */
 export function useShipCheckDestination() {
-  return useApi<{ destination: string | null }>('/me/ship-check/destination').data?.destination ?? null;
+  const d = useApi<{ destination?: string; suggested?: string }>('/me/ship-check/destination').data;
+  return d ? d.destination ?? d.suggested ?? null : null;
 }
 
-/** "Can this ship to …?" for one item in a customer form. */
-export function ItemShipCheckField({ context, destination, getProductText, value, onChange }: {
+/** "Can this ship to …?" for one item in a shopping-request or expected-package form. */
+export function ItemShipCheckField({ context, destination, getProductText, getQuantity, value, onChange }: {
   context: 'shopping' | 'package';
   destination: string | null;
   getProductText: () => string;
+  getQuantity?: () => number | undefined;
   value?: ChosenShipCheck;
   onChange: (v?: ChosenShipCheck) => void;
 }) {
@@ -41,10 +45,10 @@ export function ItemShipCheckField({ context, destination, getProductText, value
     setBusy(true);
     setMessage(undefined);
     try {
-      const out = await api<Classify>(`/me/ship-check/classify?context=${context}`, { body: { query: text } });
+      const out = await api<Classify>(`/me/ship-check/classify?context=${context}`, { body: { query: text, quantity: getQuantity?.() } });
       if (out.status === 'OK') {
         setClassification(out.classification);
-        onChange({ hsCode: out.classification.hsCode, category: out.classification.description, confidence: out.classification.confidence, verdict: out.result.verdict });
+        onChange({ hsCode: out.classification.hsCode, category: out.classification.category, categoryName: out.categoryNames.join(' / ') || out.classification.description, confidence: out.classification.confidence, status: out.result.status });
       } else {
         onChange(undefined);
         setMessage(out.status === 'NEED_PRODUCT_NAME' ? t('site.shipCheck.needProductName') : t('site.shipCheck.item.notChecked'));
@@ -61,9 +65,11 @@ export function ItemShipCheckField({ context, destination, getProductText, value
     if (!option) return;
     setBusy(true);
     try {
-      const confidence = option.hsCode === classification!.hsCode ? classification!.confidence : 'medium';
-      const { result } = await api<{ result: ShipCheckResult }>(`/me/ship-check/check?context=${context}`, { body: { hsCode, productLabel: getProductText().slice(0, 300), confidence: confidence === 'high' ? 'medium' : confidence } });
-      onChange({ hsCode, category: option.description, confidence, verdict: result.verdict });
+      const top = option.hsCode === classification!.hsCode;
+      const { result, categoryNames } = await api<{ result: ShipCheckResult; categoryNames: string[] }>(`/me/ship-check/check?context=${context}`, {
+        body: { hsCode, quantity: getQuantity?.(), productLabel: getProductText().slice(0, 300), ...(top && classification!.category !== 'other' ? { category: classification!.category } : {}) },
+      });
+      onChange({ hsCode, category: top ? classification!.category : undefined, categoryName: categoryNames.join(' / ') || option.description, confidence: top ? classification!.confidence : 'medium', status: result.status });
     } catch {
       setMessage(t('site.shipCheck.item.notChecked'));
     } finally {
@@ -78,7 +84,7 @@ export function ItemShipCheckField({ context, destination, getProductText, value
           {busy && <Spinner small />}
           {busy ? t('site.shipCheck.item.checking') : value ? t('site.shipCheck.item.recheck') : t('site.shipCheck.item.check', { country: countryName(destination) })}
         </button>
-        {value && <VerdictBadge verdict={value.verdict} />}
+        {value && <StatusBadge status={value.status} />}
       </div>
       {value && (
         <div className="mt-2 text-sm text-charcoal-800">
@@ -90,9 +96,9 @@ export function ItemShipCheckField({ context, destination, getProductText, value
               </select>
             </label>
           ) : (
-            <p><span className="text-muted">{t('site.shipCheck.categoryTitle')}:</span> {value.category} ({value.hsCode})</p>
+            <p><span className="text-muted">{t('site.shipCheck.categoryTitle')}:</span> {value.categoryName}{value.hsCode ? ` (${value.hsCode})` : ''}</p>
           )}
-          <p className="mt-1 text-xs text-muted">{t(`site.shipCheck.verdictIntro.${value.verdict}`)} {t('site.shipCheck.disclaimer')}</p>
+          <p className="mt-1 text-xs text-muted">{t(`site.shipCheck.statusIntro.${value.status}`)} {t('site.shipCheck.disclaimer')}</p>
         </div>
       )}
       {message && <p className="mt-2 text-sm text-charcoal-800" role="status">{message}</p>}
@@ -100,8 +106,8 @@ export function ItemShipCheckField({ context, destination, getProductText, value
   );
 }
 
-/** Shown before submitting when an item is "not allowed": the customer must tick to continue. */
-export function ProhibitedConfirm({ items, destination, checked, onChange }: { items: string[]; destination: string | null; checked: boolean; onChange: (v: boolean) => void }) {
+/** Shown before submitting when an item is ❌: the customer must tick to continue. */
+export function NotShippableConfirm({ items, destination, checked, onChange }: { items: string[]; destination: string | null; checked: boolean; onChange: (v: boolean) => void }) {
   if (!items.length) return null;
   return (
     <div className="rounded-xl border-l-4 border-earth-clay bg-[#F6E1DA] px-4 py-3 text-sm text-charcoal-900" role="alert" data-testid="ship-check-confirm">
@@ -115,12 +121,11 @@ export function ProhibitedConfirm({ items, destination, checked, onChange }: { i
 /** Read-only summary on request and package pages (customer and staff). */
 export function SavedShipCheck({ check }: { check?: ItemShipCheck }) {
   if (!check) return <p className="text-sm text-muted">{t('site.shipCheck.item.notChecked')}</p>;
-  const verdict = effectiveVerdict(check)!;
   return (
     <div className="text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <VerdictBadge verdict={verdict} />
-        <span className="text-charcoal-800">{check.category} ({check.hsCode})</span>
+        <StatusBadge status={effectiveStatus(check)!} />
+        <span className="text-charcoal-800">{check.categoryName}{check.hsCode ? ` (${check.hsCode})` : ''} · {countryName(check.destination)}</span>
       </div>
       <p className="mt-1 text-xs text-muted">{check.review ? t('site.shipCheck.item.reviewed') : t(`site.shipCheck.item.checkedBy.${check.source}`)}</p>
       {check.review?.note && <p className="mt-1 text-xs text-charcoal-800">{t('site.shipCheck.item.teamNote', { note: check.review.note })}</p>}

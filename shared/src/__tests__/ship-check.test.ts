@@ -1,166 +1,243 @@
 import { describe, expect, it } from 'vitest';
+import seed from '../../../rootslocker_seed_rules.json';
 import {
-  combineShipCheck,
   evaluateShipCheck,
-  findApplicableRule,
+  findRules,
   normalizeHsCode,
+  noticesFor,
+  resolveCategories,
+  selectableCountries,
   shipCheckWhatsAppUrl,
-  type ShipCheckPart,
+  stricter,
+  type ShipCategory,
+  type ShipCheckDataset,
   type ShipRule,
 } from '../ship-check';
-import { SHIP_RULE_SEED } from '../ship-check-seed';
+import { parseDataset, toDataset } from '../ship-check-dataset';
+
+const dataset = parseDataset(seed as ShipCheckDataset);
+const asRules = (verified?: boolean): ShipRule[] =>
+  dataset.rules.map((r) => ({ ...r, verified: verified ?? r.verified, createdAt: '', updatedAt: '', version: 1 }));
+const EU = dataset.euMembers;
+
+const cats: ShipCategory[] = [
+  { id: 'spices', name: 'Spices', hsPrefixes: ['0904', '0910'] },
+  { id: 'seeds', name: 'Seeds', hsPrefixes: ['12', '1209'] },
+  { id: 'poppy', name: 'Poppy', hsPrefixes: ['120791'] },
+  { id: 'sweets', name: 'Sweets', hsPrefixes: ['2106'] },
+  { id: 'snacks', name: 'Snacks', hsPrefixes: ['2106', '1905'] },
+];
 
 let n = 0;
-const r = (o: Partial<ShipRule> & Pick<ShipRule, 'hsPrefix' | 'ruleType' | 'status'>): ShipRule => ({
-  id: `r${++n}`, country: o.ruleType === 'EXPORT' ? 'IN' : 'JP', label: 'x', explanation: `${o.ruleType} ${o.hsPrefix} ${o.status}`,
-  verified: true, createdAt: '', updatedAt: '', version: 1, ...o,
+const rule = (o: Partial<ShipRule> & Pick<ShipRule, 'ruleType' | 'country' | 'category' | 'status'>): ShipRule => ({
+  id: `r${++n}`, customerExplanation: `${o.ruleType} ${o.country} ${o.category} ${o.status}`, researchConfidence: 'high', verified: true,
+  createdAt: '', updatedAt: '', version: 1, ...o,
 });
+const check = (p: Partial<Parameters<typeof evaluateShipCheck>[0]> & { rules: ShipRule[] }) =>
+  evaluateShipCheck({ destination: 'JP', confidence: 'high', categories: cats, euMembers: EU, ...p });
 
 describe('HS prefix matching', () => {
-  const rules = [
-    r({ ruleType: 'IMPORT', hsPrefix: '04', status: 'LIMITED' }),
-    r({ ruleType: 'IMPORT', hsPrefix: '0405', status: 'PROHIBITED' }),
-    r({ ruleType: 'IMPORT', hsPrefix: '040590', status: 'ALLOWED' }),
-    r({ ruleType: 'IMPORT', hsPrefix: '09', status: 'ALLOWED', country: 'GB' }),
-    r({ ruleType: 'EXPORT', hsPrefix: '04', status: 'ALLOWED' }),
-  ];
-
-  it('picks the most specific prefix: 6 digits, then 4, then 2', () => {
-    expect(findApplicableRule(rules, '040590', 'IMPORT', 'JP')?.hsPrefix).toBe('040590');
-    expect(findApplicableRule(rules, '040510', 'IMPORT', 'JP')?.hsPrefix).toBe('0405');
-    expect(findApplicableRule(rules, '040221', 'IMPORT', 'JP')?.hsPrefix).toBe('04');
+  it('uses the most specific prefix: 6, then 4, then 2 digits', () => {
+    expect(resolveCategories({ hsCode: '120791', categories: cats })).toEqual({ categoryIds: ['poppy'], basis: 'HS_PREFIX' });
+    expect(resolveCategories({ hsCode: '120910', categories: cats })).toEqual({ categoryIds: ['seeds'], basis: 'HS_PREFIX' });
+    expect(resolveCategories({ hsCode: '120400', categories: cats })).toEqual({ categoryIds: ['seeds'], basis: 'HS_PREFIX' });
+    expect(resolveCategories({ hsCode: '091091', categories: cats })).toEqual({ categoryIds: ['spices'], basis: 'HS_PREFIX' });
   });
 
-  it('only matches the rule type and country asked for', () => {
-    expect(findApplicableRule(rules, '091091', 'IMPORT', 'JP')).toBeUndefined();
-    expect(findApplicableRule(rules, '091091', 'IMPORT', 'GB')?.status).toBe('ALLOWED');
-    expect(findApplicableRule(rules, '040590', 'EXPORT', 'IN')?.hsPrefix).toBe('04');
+  it('only matches prefixes from the start of the code', () => {
+    expect(resolveCategories({ hsCode: '330904', categories: cats })).toEqual({ categoryIds: [], basis: 'NONE' });
   });
 
-  it('matches whole prefixes from the start of the code only', () => {
-    expect(findApplicableRule([r({ ruleType: 'IMPORT', hsPrefix: '0590', status: 'ALLOWED' })], '040590', 'IMPORT', 'JP')).toBeUndefined();
+  it('returns every category tied on the same prefix, so the strictest rule wins', () => {
+    expect(resolveCategories({ hsCode: '210690', categories: cats }).categoryIds.sort()).toEqual(['snacks', 'sweets']);
+    const rules = [rule({ ruleType: 'import', country: 'JP', category: 'sweets', status: 'restricted' }), rule({ ruleType: 'import', country: 'JP', category: 'snacks', status: 'allowed' })];
+    expect(check({ hsCode: '210690', rules }).status).toBe('restricted');
   });
 
-  it('applies "*" carrier rules everywhere, but a destination-specific one beats it', () => {
-    const carrier = [r({ ruleType: 'CARRIER', hsPrefix: '8507', status: 'PROHIBITED', country: '*' })];
-    expect(findApplicableRule(carrier, '850760', 'CARRIER', 'JP')?.status).toBe('PROHIBITED');
-    expect(findApplicableRule(carrier, '850760', 'CARRIER', 'US')?.status).toBe('PROHIBITED');
-    const both = [...carrier, r({ ruleType: 'CARRIER', hsPrefix: '8507', status: 'LIMITED', country: 'JP' })];
-    expect(findApplicableRule(both, '850760', 'CARRIER', 'JP')?.status).toBe('LIMITED');
-    expect(findApplicableRule([r({ ruleType: 'IMPORT', hsPrefix: '85', status: 'ALLOWED', country: '*' })], '850760', 'IMPORT', 'JP')).toBeUndefined();
-  });
-
-  it('on a tie, the stricter and then the unverified rule wins', () => {
-    const tie = [r({ ruleType: 'IMPORT', hsPrefix: '09', status: 'ALLOWED' }), r({ ruleType: 'IMPORT', hsPrefix: '09', status: 'LIMITED' })];
-    expect(findApplicableRule(tie, '090230', 'IMPORT', 'JP')?.status).toBe('LIMITED');
-    const verified = [r({ ruleType: 'IMPORT', hsPrefix: '09', status: 'ALLOWED' }), r({ ruleType: 'IMPORT', hsPrefix: '09', status: 'ALLOWED', verified: false })];
-    expect(findApplicableRule(verified, '090230', 'IMPORT', 'JP')?.verified).toBe(false);
+  it('prefers the customer’s category, then the classifier’s, over HS prefixes', () => {
+    expect(resolveCategories({ hsCode: '210690', classifierCategory: 'snacks', categories: cats })).toEqual({ categoryIds: ['snacks'], basis: 'CLASSIFIER' });
+    expect(resolveCategories({ hsCode: '210690', classifierCategory: 'snacks', override: 'sweets', categories: cats })).toEqual({ categoryIds: ['sweets'], basis: 'CUSTOMER' });
+    expect(resolveCategories({ hsCode: '091091', classifierCategory: 'other', categories: cats }).categoryIds).toEqual(['spices']);
+    expect(resolveCategories({ hsCode: '091091', classifierCategory: 'made_up', categories: cats }).categoryIds).toEqual(['spices']);
   });
 
   it('normalises HS codes', () => {
     expect(normalizeHsCode('0405.90')).toBe('040590');
     expect(normalizeHsCode('4059')).toBeUndefined();
-    expect(normalizeHsCode('04059012')).toBeUndefined();
   });
 });
 
-describe('strictest rule wins', () => {
-  const part = (verdict: ShipCheckPart['verdict'], basis: ShipCheckPart['basis'] = 'RULE', ruleType: ShipCheckPart['ruleType'] = 'IMPORT'): ShipCheckPart => ({ ruleType, verdict, basis });
-
-  it('prohibited beats limited and allowed', () => {
-    expect(combineShipCheck([part('ALLOWED'), part('LIMITED'), part('PROHIBITED')], 'high').verdict).toBe('PROHIBITED');
-  });
-
-  it('limited beats allowed', () => {
-    expect(combineShipCheck([part('ALLOWED'), part('LIMITED'), part('ALLOWED', 'NO_CARRIER_OBJECTION')], 'high').verdict).toBe('LIMITED');
-  });
-
-  it('is allowed only when every part is allowed', () => {
-    expect(combineShipCheck([part('ALLOWED'), part('ALLOWED'), part('ALLOWED', 'NO_CARRIER_OBJECTION')], 'medium')).toEqual({ verdict: 'ALLOWED', reviewReasons: [] });
-  });
-
-  it('a missing export or import rule never reads as allowed', () => {
-    expect(combineShipCheck([part('NEEDS_REVIEW', 'NO_RULE'), part('ALLOWED'), part('ALLOWED', 'NO_CARRIER_OBJECTION')], 'high')).toEqual({ verdict: 'NEEDS_REVIEW', reviewReasons: ['NO_RULE'] });
-  });
-
-  it('an unverified rule reads as needs review, even an unverified prohibition', () => {
-    expect(combineShipCheck([part('ALLOWED'), part('NEEDS_REVIEW', 'UNVERIFIED_RULE')], 'high')).toEqual({ verdict: 'NEEDS_REVIEW', reviewReasons: ['UNVERIFIED_RULE'] });
-  });
-
-  it('a verified prohibition beats missing or unverified rules', () => {
-    expect(combineShipCheck([part('NEEDS_REVIEW', 'NO_RULE'), part('PROHIBITED', 'RULE', 'CARRIER')], 'high').verdict).toBe('PROHIBITED');
-  });
-
-  it('low classification confidence always needs review', () => {
-    expect(combineShipCheck([part('ALLOWED'), part('ALLOWED')], 'low')).toEqual({ verdict: 'NEEDS_REVIEW', reviewReasons: ['LOW_CONFIDENCE'] });
-    expect(combineShipCheck([part('PROHIBITED')], 'low').verdict).toBe('NEEDS_REVIEW');
-  });
-});
-
-describe('evaluateShipCheck', () => {
+describe('EU inheritance', () => {
   const rules = [
-    r({ ruleType: 'EXPORT', hsPrefix: '85', status: 'ALLOWED' }),
-    r({ ruleType: 'IMPORT', hsPrefix: '85', status: 'ALLOWED' }),
-    r({ ruleType: 'CARRIER', hsPrefix: '8507', status: 'PROHIBITED', country: '*', explanation: 'No power banks', sourceUrl: 'https://example.com', internalNotes: 'secret' }),
-    r({ ruleType: 'IMPORT', hsPrefix: '8517', status: 'LIMITED', verified: false, explanation: 'draft text' }),
+    rule({ ruleType: 'import', country: 'EU', category: 'spices', status: 'allowed' }),
+    rule({ ruleType: 'import', country: 'DE', category: 'spices', status: 'prohibited' }),
   ];
 
-  it('combines export, import and carrier rules', () => {
-    const res = evaluateShipCheck({ hsCode: '850760', destination: 'JP', confidence: 'high', rules });
-    expect(res.verdict).toBe('PROHIBITED');
-    expect(res.parts.map((p) => [p.ruleType, p.verdict])).toEqual([['EXPORT', 'ALLOWED'], ['IMPORT', 'ALLOWED'], ['CARRIER', 'PROHIBITED']]);
-    expect(res.parts[2]).toMatchObject({ explanation: 'No power banks', sourceUrl: 'https://example.com', matchedPrefix: '8507' });
-    expect(JSON.stringify(res)).not.toContain('secret');
+  it('EU member states use EU rules', () => {
+    expect(findRules(rules, 'import', 'spices', 'FR', EU).map((r) => r.country)).toEqual(['EU']);
+    expect(check({ destination: 'FR', classifierCategory: 'spices', rules }).status).toBe('allowed');
   });
 
-  it('no carrier rule is no carrier objection', () => {
-    expect(evaluateShipCheck({ hsCode: '852872', destination: 'JP', confidence: 'medium', rules })).toMatchObject({ verdict: 'ALLOWED' });
+  it('a country rule overrides the EU rule for that country only', () => {
+    expect(findRules(rules, 'import', 'spices', 'DE', EU).map((r) => r.country)).toEqual(['DE']);
+    expect(check({ destination: 'DE', classifierCategory: 'spices', rules }).status).toBe('prohibited');
+    expect(check({ destination: 'IT', classifierCategory: 'spices', rules }).status).toBe('allowed');
   });
 
-  it('never shows the text of an unverified rule', () => {
-    const res = evaluateShipCheck({ hsCode: '851713', destination: 'JP', confidence: 'high', rules });
-    expect(res.verdict).toBe('NEEDS_REVIEW');
-    expect(JSON.stringify(res)).not.toContain('draft text');
+  it('non-EU countries never use EU rules', () => {
+    expect(findRules(rules, 'import', 'spices', 'GB', EU)).toEqual([]);
+    expect(check({ destination: 'GB', classifierCategory: 'spices', rules })).toMatchObject({ status: 'needs_review', reviewReasons: ['NO_IMPORT_RULE'] });
   });
 
-  it('a destination without rules needs review', () => {
-    expect(evaluateShipCheck({ hsCode: '850760', destination: 'US', confidence: 'high', rules: rules.filter((x) => x.ruleType !== 'CARRIER') }).reviewReasons).toEqual(['NO_RULE']);
+  it('customers pick countries, never "EU"', () => {
+    const countries = selectableCountries(dataset.destinations, EU);
+    expect(countries).toContain('DE');
+    expect(countries).toContain('JP');
+    expect(countries).not.toContain('EU');
+    expect(countries).toHaveLength(6 + 27);
   });
 });
 
-describe('starter rules', () => {
-  it('are all unverified drafts with valid prefixes and unique keys', () => {
-    expect(SHIP_RULE_SEED.length).toBeGreaterThan(50);
-    expect(SHIP_RULE_SEED.every((s) => s.verified === false)).toBe(true);
-    expect(SHIP_RULE_SEED.every((s) => /^\d{2}(\d{2}){0,2}$/.test(s.hsPrefix))).toBe(true);
-    expect(new Set(SHIP_RULE_SEED.map((s) => s.seedKey)).size).toBe(SHIP_RULE_SEED.length);
+describe('strictest wins', () => {
+  it('orders prohibited > restricted > needs_review > limited > allowed', () => {
+    expect(['allowed', 'limited', 'needs_review', 'restricted', 'prohibited'].reduce((a, b) => stricter(a as never, b as never))).toBe('prohibited');
+    expect(stricter('restricted', 'needs_review')).toBe('restricted');
+    expect(stricter('limited', 'needs_review')).toBe('needs_review');
   });
 
-  it('show "needs review" for the example products until verified', () => {
-    const rules = SHIP_RULE_SEED.map((s, i) => ({ ...s, id: `s${i}`, createdAt: '', updatedAt: '', version: 1 }));
-    for (const hs of ['040590', '340130', '091091', '100630', '850760']) {
-      expect(evaluateShipCheck({ hsCode: hs, destination: 'JP', confidence: 'high', rules }).verdict).toBe('NEEDS_REVIEW');
+  it('combines export, import and carrier rules', () => {
+    const rules = [
+      rule({ ruleType: 'export', country: 'IN', category: 'spices', status: 'allowed' }),
+      rule({ ruleType: 'import', country: 'JP', category: 'spices', status: 'limited' }),
+      rule({ ruleType: 'carrier', country: 'ALL', category: 'spices', status: 'restricted' }),
+    ];
+    const res = check({ classifierCategory: 'spices', rules });
+    expect(res.status).toBe('restricted');
+    expect([res.rules.export.length, res.rules.import.length, res.rules.carrier.length]).toEqual([1, 1, 1]);
+    expect(res.ruleRefs).toHaveLength(3);
+  });
+
+  it('never says allowed when no import rule matches', () => {
+    expect(check({ classifierCategory: 'spices', rules: [rule({ ruleType: 'carrier', country: 'ALL', category: 'spices', status: 'allowed' })] }).status).toBe('needs_review');
+    expect(check({ hsCode: '330904', rules: [] })).toMatchObject({ status: 'needs_review', reviewReasons: ['NO_CATEGORY'] });
+  });
+
+  it('a verified export ban still wins when there is no import rule', () => {
+    expect(check({ classifierCategory: 'spices', rules: [rule({ ruleType: 'export', country: 'IN', category: 'spices', status: 'prohibited' })] }).status).toBe('prohibited');
+  });
+
+  it('low confidence is "needs review", unless the customer chose the category', () => {
+    const rules = [rule({ ruleType: 'import', country: 'JP', category: 'spices', status: 'allowed' })];
+    expect(check({ classifierCategory: 'spices', confidence: 'low', rules })).toMatchObject({ status: 'needs_review', reviewReasons: ['LOW_CONFIDENCE'] });
+    expect(check({ categoryOverride: 'spices', confidence: 'low', rules }).status).toBe('allowed');
+  });
+});
+
+describe('unverified rules', () => {
+  it('count as "needs review" whatever their status', () => {
+    for (const status of ['allowed', 'limited', 'restricted', 'prohibited'] as const) {
+      const res = check({ classifierCategory: 'spices', rules: [rule({ ruleType: 'import', country: 'JP', category: 'spices', status, verified: false })] });
+      expect(res).toMatchObject({ status: 'needs_review', reviewReasons: ['UNVERIFIED_RULE'] });
+      expect(res.rules.import[0]).toMatchObject({ status, effectiveStatus: 'needs_review', verified: false });
     }
-    const verified = rules.map((x) => ({ ...x, verified: true }));
-    const verdict = (hs: string) => evaluateShipCheck({ hsCode: hs, destination: 'JP', confidence: 'high', rules: verified }).verdict;
-    expect(verdict('040590')).toBe('LIMITED'); // ghee
-    expect(verdict('340130')).toBe('LIMITED'); // face wash
-    expect(verdict('091091')).toBe('LIMITED'); // garam masala
-    expect(verdict('100630')).toBe('LIMITED'); // basmati rice
-    expect(verdict('850760')).toBe('PROHIBITED'); // power bank
-    expect(verdict('620442')).toBe('ALLOWED'); // cotton dress
-    expect(verdict('711719')).toBe('LIMITED'); // imitation jewellery, not caught by the chapter-71 ban
+  });
+
+  it('a verified stricter rule still wins over an unverified one', () => {
+    const rules = [
+      rule({ ruleType: 'import', country: 'JP', category: 'spices', status: 'allowed', verified: false }),
+      rule({ ruleType: 'carrier', country: 'ALL', category: 'spices', status: 'prohibited' }),
+    ];
+    expect(check({ classifierCategory: 'spices', rules }).status).toBe('prohibited');
+  });
+});
+
+describe('quantity limits', () => {
+  const limited = rule({ ruleType: 'import', country: 'JP', category: 'spices', status: 'limited', maxQuantity: { value: 24, unit: 'pieces per item' } });
+
+  it('warns with the limit when the quantity is over it, without blocking', () => {
+    const res = check({ classifierCategory: 'spices', quantity: 30, rules: [limited] });
+    expect(res.status).toBe('limited');
+    expect(res.rules.import[0]!.quantityExceeded).toEqual({ limit: 24, unit: 'pieces per item', quantity: 30 });
+    expect(check({ classifierCategory: 'spices', quantity: 24, rules: [limited] }).rules.import[0]!.quantityExceeded).toBeUndefined();
+  });
+
+  it('turns an "allowed" result into "limited" when over a per-item limit', () => {
+    const allowedWithCap = { ...limited, status: 'allowed' as const };
+    expect(check({ classifierCategory: 'spices', quantity: 30, rules: [allowedWithCap] }).status).toBe('limited');
+  });
+
+  it('does not compare kg or months against the quantity', () => {
+    const kg = rule({ ruleType: 'import', country: 'JP', category: 'spices', status: 'limited', maxQuantity: { value: 20, unit: 'kg' } });
+    expect(check({ classifierCategory: 'spices', quantity: 50, rules: [kg] }).rules.import[0]!.quantityExceeded).toBeUndefined();
+  });
+});
+
+describe('seed dataset', () => {
+  it('loads every record exactly as given', () => {
+    expect(dataset.rules).toHaveLength(120);
+    expect(dataset.rules.every((r) => r.verified === false)).toBe(true);
+    expect(new Set(dataset.rules.map((r) => r.id)).size).toBe(120);
+    expect(dataset.destinations.map((d) => d.code)).toEqual(['JP', 'US', 'CA', 'GB', 'AU', 'AE', 'EU']);
+    expect(EU).toHaveLength(27);
+    expect(dataset.sources).toHaveLength(24);
+    expect(dataset.notices).toHaveLength(2);
+    expect(dataset.categories.find((c) => c.id === 'wildlife_products')).toEqual({ id: 'wildlife_products', name: 'Wildlife products (ivory, shahtoosh, coral)', hsPrefixes: [] });
+    const jpCosmetics = dataset.rules.find((r) => r.id === 'import.JP.cosmetics')!;
+    expect(jpCosmetics).toMatchObject({ status: 'limited', maxQuantity: { value: 24, unit: 'pieces per item' }, researchConfidence: 'high' });
+  });
+
+  it('round-trips through export', () => {
+    const rules = asRules();
+    const again = parseDataset(toDataset({ ...dataset, rules, generated: '2026-10-26' }));
+    expect(again.rules).toEqual(dataset.rules);
+    expect(again.notices).toEqual(dataset.notices);
+    expect(again.categories).toEqual(dataset.categories);
+  });
+
+  // The "done when" list, with the classifier's expected categories.
+  const cases = [
+    { product: 'Patanjali cow ghee 1L', hs: '040590', category: 'dairy_ghee', expect: { CA: 'prohibited', GB: 'prohibited', DE: 'prohibited', FR: 'prohibited', AU: 'prohibited' } },
+    { product: 'MDH garam masala', hs: '091091', category: 'spices', expect: { CA: 'limited', AU: 'restricted' } },
+    { product: 'Basmati rice 5kg', hs: '100630', category: 'rice_grains_pulses', expect: { JP: 'restricted', AU: 'prohibited' } },
+    { product: 'Khus khus 200g', hs: '120791', category: 'poppy_seeds', expect: { AE: 'prohibited' } },
+  ];
+
+  it('shows "we’ll check this" for everything before rules are verified', () => {
+    for (const c of cases) for (const dest of Object.keys(c.expect)) {
+      expect(evaluateShipCheck({ hsCode: c.hs, classifierCategory: c.category, destination: dest, confidence: 'high', rules: asRules(), categories: dataset.categories, euMembers: EU }).status).toBe('needs_review');
+    }
+  });
+
+  it('gives the seed status once rules are verified', () => {
+    const rules = asRules(true);
+    for (const c of cases) for (const [dest, status] of Object.entries(c.expect)) {
+      expect({ product: c.product, dest, status: evaluateShipCheck({ hsCode: c.hs, classifierCategory: c.category, destination: dest, confidence: 'high', rules, categories: dataset.categories, euMembers: EU }).status })
+        .toEqual({ product: c.product, dest, status });
+    }
+    const lipstick = evaluateShipCheck({ hsCode: '330410', classifierCategory: 'cosmetics', destination: 'JP', quantity: 30, confidence: 'high', rules, categories: dataset.categories, euMembers: EU });
+    expect(lipstick.status).toBe('limited');
+    expect(lipstick.rules.import[0]!.quantityExceeded).toEqual({ limit: 24, unit: 'pieces per item', quantity: 30 });
+    for (const dest of ['JP', 'US', 'CA', 'GB', 'AU', 'AE', 'DE']) {
+      const pb = evaluateShipCheck({ hsCode: '850760', classifierCategory: 'electronics_battery', destination: dest, confidence: 'high', rules, categories: dataset.categories, euMembers: EU });
+      expect(pb.rules.carrier[0]).toMatchObject({ status: 'restricted', ruleId: 'carrier.ALL.electronics_battery' });
+      expect(pb.status).toBe('restricted');
+    }
+  });
+
+  it('shows the destination’s notices, including EU-wide ones for members', () => {
+    expect(noticesFor(dataset.notices, 'US', EU).map((x) => x.severity)).toEqual(['warning']);
+    expect(noticesFor(dataset.notices, 'GB', EU)).toHaveLength(1);
+    expect(noticesFor([{ ...dataset.notices[0]!, country: 'EU' }], 'DE', EU)).toHaveLength(1);
   });
 });
 
 describe('WhatsApp link', () => {
-  it('prefills product, HS code, destination and result', () => {
-    const url = shipCheckWhatsAppUrl('+91 73068 13737', { product: 'Power bank 20000mAh', hsCode: '850760', category: 'Lithium-ion batteries', destination: 'Japan', verdict: 'PROHIBITED' });
+  it('prefills product, quantity, HS code, destination and result', () => {
+    const url = shipCheckWhatsAppUrl('+91 73068 13737', { product: 'Lakme lipstick', quantity: 30, hsCode: '330410', category: 'Cosmetics', destination: 'Japan', status: 'limited' });
     expect(url.startsWith('https://wa.me/917306813737?text=')).toBe(true);
     const text = decodeURIComponent(url.split('text=')[1]!);
-    expect(text).toContain('Product: Power bank 20000mAh');
-    expect(text).toContain('HS 850760');
-    expect(text).toContain('Destination: Japan');
-    expect(text).toContain('❌ Not allowed');
+    expect(text).toContain('Product: Lakme lipstick × 30');
+    expect(text).toContain('HS 330410');
+    expect(text).toContain('⚠️ Allowed with limits');
   });
 });

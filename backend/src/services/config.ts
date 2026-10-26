@@ -81,7 +81,6 @@ export const configUpdateInput = z
     enquiryAlertEmails: z.array(z.string().trim().toLowerCase().email().max(200)).max(10),
     enquiryAcknowledgements: z.boolean(),
     shipCheck: z.object({
-      destinations: z.array(z.string().length(2).toUpperCase()).min(1).max(30),
       whatsappNumber: z.string().trim().regex(/^\d{8,15}$/, 'Digits only, with country code (e.g. 917306813737)'),
       dailyClassificationLimit: z.number().int().min(0).max(100_000),
       storeDomains: z
@@ -153,7 +152,6 @@ export async function updateConfig(deps: Deps, input: unknown, actor: AdminActor
   const current = await deps.repos.config.get();
   if (current.version !== data.expectedVersion) throw badRequest('Configuration was changed by someone else. Reload and retry.');
   if (data.supportedCountries?.some((c) => !getCountry(c))) throw badRequest('Unknown country in supported countries');
-  if (data.shipCheck?.destinations.some((c) => !getCountry(c))) throw badRequest('Unknown country in ship-check destinations');
   const { expectedVersion: _v, ...changes } = data;
   const ratesEdited = changes.exchangeRates !== undefined && JSON.stringify(changes.exchangeRates) !== JSON.stringify(current.exchangeRates);
   const next: PlatformConfig = {
@@ -192,7 +190,7 @@ export async function getPublicConfig(deps: Deps) {
     supportedCountries: c.supportedCountries,
     supportedCurrencies: c.supportedCurrencies,
     exchangeRates: c.exchangeRates,
-    shipCheck: { destinations: c.shipCheck.destinations, whatsappNumber: c.shipCheck.whatsappNumber },
+    shipCheck: { whatsappNumber: c.shipCheck.whatsappNumber },
     // The supplier (vendor) is internal and never sent to the website.
     carriers: c.carriers
       .filter((x) => x.enabled)

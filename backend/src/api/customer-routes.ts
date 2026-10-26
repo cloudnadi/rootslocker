@@ -10,6 +10,8 @@ import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
 import * as shipCheck from '../services/ship-check';
+import * as shoppingList from '../services/shopping-list';
+import { badRequest } from '../lib/errors';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 
@@ -53,10 +55,24 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/packages', active((req) => locker.registerExpectedPackage(deps(), uid(req), req.body, actor(req))), 201);
   r.post('/me/packages/{id}/cancel', active((req) => locker.cancelExpectedPackage(deps(), uid(req), req.params.id!, actor(req))));
 
-  // "Can I ship this?" for shopping-request items and expected packages (destination = the customer's).
-  r.post('/me/ship-check/classify', active(async (req) => shipCheck.classifyProduct(deps(), { ...(req.body as object), destination: await shipCheck.customerDestination(deps(), uid(req)) }, { kind: 'customer', userId: uid(req) }, shipCheck.channelOf(req.query.context))));
-  r.post('/me/ship-check/check', active(async (req) => shipCheck.checkHsCode(deps(), { ...(req.body as object), destination: await shipCheck.customerDestination(deps(), uid(req)) }, shipCheck.channelOf(req.query.context))));
-  r.get('/me/ship-check/destination', async (req) => ({ destination: await shipCheck.customerDestination(deps(), uid(req), false) ?? null }));
+  // "Can I ship this?": the shopping list (checked in the background) and one-off checks for
+  // shopping-request forms and expected packages. Classification is limited per customer and per IP.
+  const who = (req: Req) => [{ kind: 'customer' as const, userId: uid(req) }, { kind: 'ip' as const, ip: req.ip }];
+  const destinationFor = async (req: Req) => {
+    const d = await shipCheck.customerDestination(deps(), uid(req));
+    if (!d.destination && !d.suggested) throw badRequest('Choose where you ship to first');
+    return d.destination ?? d.suggested;
+  };
+  r.get('/me/ship-check/destination', async (req) => shipCheck.customerDestination(deps(), uid(req)));
+  r.put('/me/ship-check/destination', active((req) => shoppingList.setDestination(deps(), uid(req), req.body)));
+  r.post('/me/ship-check/classify', active(async (req) => shipCheck.classifyProduct(deps(), { ...(req.body as object), destination: await destinationFor(req) }, who(req), shipCheck.channelOf(req.query.context))));
+  r.post('/me/ship-check/check', active(async (req) => shipCheck.checkSelection(deps(), { ...(req.body as object), destination: await destinationFor(req) }, shipCheck.channelOf(req.query.context))));
+  r.get('/me/shopping-list', (req) => shoppingList.getShoppingList(deps(), uid(req)));
+  r.post('/me/shopping-list/items', active((req) => shoppingList.addListItem(deps(), uid(req), req.body, who(req))), 201);
+  r.patch('/me/shopping-list/items/{id}', active((req) => shoppingList.updateListItem(deps(), uid(req), req.params.id!, req.body)));
+  r.delete('/me/shopping-list/items/{id}', active((req) => shoppingList.deleteListItem(deps(), uid(req), req.params.id!)));
+  r.post('/me/shopping-list/check-all', active(async (req) => { await shipCheck.rateLimit(deps(), who(req)); return shoppingList.checkAllItems(deps(), uid(req)); }));
+  r.post('/me/shopping-list/request', active((req) => shoppingList.requestListItems(deps(), uid(req), req.body, actor(req))), 201);
 
   r.post('/me/uploads/reference-image', active((req) => shopping.presignReferenceImage(deps(), uid(req), req.body)));
   r.post('/me/shopping-requests', active((req) => shopping.createShoppingRequest(deps(), uid(req), req.body, actor(req))), 201);

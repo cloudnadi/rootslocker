@@ -4,8 +4,8 @@ Researched **25 October 2026** by web search of official sources. The research e
 not open the Japanese government sites (`maff.go.jp`, `mhlw.go.jp`) directly, so findings come from
 search-engine extracts of those pages and, where marked, secondary sources. **Nothing here is
 verified.** Use it to speed up verification: open each source, confirm, then mark the rule verified
-in **Admin → Can I Ship rules**. The full rule list is in [ship-check-rules-to-verify.md](ship-check-rules-to-verify.md)
-and [ship-check-rules.csv](ship-check-rules.csv).
+in **Admin → Can I Ship rules**. These were the first Japan drafts; the live rules now come from `rootslocker_seed_rules.json`,
+and conflicts with it are listed in [RULES_TO_REVIEW.md](../RULES_TO_REVIEW.md).
 
 ## Key findings that changed the drafts
 

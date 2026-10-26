@@ -130,8 +130,9 @@ from Configuration when a page is shown, so legal pages always match current fee
 
 ## "Can I ship this?" rules
 
-**Admin → Can I Ship rules** holds the export, import and carrier rules behind the public checker and
-the per-item checks on shopping requests and expected packages. Customers see "Needs review" until a
-rule is verified. Start with **Load latest starter rules**, then work through
-[the verification checklist](ship-check-rules-to-verify.md). On a shopping request or locker item,
-use **Confirm result** or **Override…** before buying or shipping. Details: [ship-check.md](ship-check.md).
+**Admin → Can I Ship rules** holds the export, import and carrier rules, categories, destinations,
+EU members, notices and sources behind the public checker, the customer shopping list and the per-item
+checks. Customers see ❓ "We'll check this for you" until a rule is verified. Work through the
+**To verify** tab (low confidence first) and [RULES_TO_REVIEW.md](../RULES_TO_REVIEW.md); use the
+**Review queue** for ❓ shopping-list items customers have asked us to buy. On a shopping request or
+locker item, use **Confirm result** or **Override…** before buying or shipping. Details: [ship-check.md](ship-check.md).

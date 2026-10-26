@@ -14,7 +14,11 @@ locals {
     "admin-api"                 = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = true, payments = true, ai = true }
     "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
     "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
+    # Background "Can I ship this?" checks (shopping list), fed by the ship-check SQS queue.
+    "ship-check-worker" = { memory = 512, timeout = 60, write = true, s3 = "none", email = false, staff = false, payments = false, ai = true }
   }
+  # Functions that queue background checks.
+  queue_senders = ["customer-api", "admin-api"]
   # Post-confirmation is a separate resource: Cognito needs its ARN while the API functions
   # need Cognito's issuer — keeping them apart avoids a dependency cycle.
   api_functions = { for k, v in local.functions : k => v if k != "cognito-post-confirmation" }
@@ -125,6 +129,26 @@ data "aws_iam_policy_document" "fn" {
     }
   }
 
+  # Queue background "Can I ship this?" checks.
+  dynamic "statement" {
+    for_each = contains(local.queue_senders, each.key) ? [1] : []
+    content {
+      sid       = "ShipCheckQueueSend"
+      actions   = ["sqs:SendMessage"]
+      resources = [aws_sqs_queue.ship_check.arn]
+    }
+  }
+
+  # The worker consumes the queue.
+  dynamic "statement" {
+    for_each = each.key == "ship-check-worker" ? [1] : []
+    content {
+      sid       = "ShipCheckQueueConsume"
+      actions   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ChangeMessageVisibility"]
+      resources = [aws_sqs_queue.ship_check.arn]
+    }
+  }
+
   # Staff management (Admin → Staff), scoped to the admin user pool.
   dynamic "statement" {
     for_each = each.value.staff ? [1] : []
@@ -184,7 +208,7 @@ resource "aws_lambda_function" "fn" {
 
   # The API functions only accept requests carrying CloudFront's origin-verify secret.
   environment {
-    variables = merge(local.common_env, each.key == "scheduled-jobs" ? {} : {
+    variables = merge(local.common_env, contains(["scheduled-jobs", "ship-check-worker"], each.key) ? {} : {
       ORIGIN_VERIFY_SECRET = var.origin_verify_secret
       CUSTOMER_POOL_ISSUER = var.customer_pool_issuer
       ADMIN_POOL_ISSUER    = var.admin_pool_issuer
@@ -195,6 +219,8 @@ resource "aws_lambda_function" "fn" {
       ANTHROPIC_MODEL      = var.anthropic_model
       } : {}, each.value.staff ? {
       ADMIN_USER_POOL_ID = var.admin_pool_id
+      } : {}, contains(local.queue_senders, each.key) ? {
+      SHIP_CHECK_QUEUE_URL = aws_sqs_queue.ship_check.url
     } : {})
   }
 
@@ -227,6 +253,36 @@ resource "aws_lambda_function" "post_confirmation" {
   }
   depends_on = [aws_cloudwatch_log_group.fn, aws_iam_role_policy.fn]
   tags       = var.tags
+}
+
+# "Can I ship this?" background checks: customer-api/admin-api queue jobs; the worker runs them.
+resource "aws_sqs_queue" "ship_check_dlq" {
+  name                      = "${var.name_prefix}-ship-check-dlq"
+  message_retention_seconds = 1209600 # 14 days
+  sqs_managed_sse_enabled   = true
+  tags                      = var.tags
+}
+
+resource "aws_sqs_queue" "ship_check" {
+  name                       = "${var.name_prefix}-ship-check"
+  visibility_timeout_seconds = 360 # 6 × the worker timeout
+  message_retention_seconds  = 86400
+  sqs_managed_sse_enabled    = true
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.ship_check_dlq.arn
+    maxReceiveCount     = 3
+  })
+  tags = var.tags
+}
+
+resource "aws_lambda_event_source_mapping" "ship_check" {
+  event_source_arn        = aws_sqs_queue.ship_check.arn
+  function_name           = aws_lambda_function.fn["ship-check-worker"].arn
+  batch_size              = 5
+  function_response_types = ["ReportBatchItemFailures"]
+  scaling_config {
+    maximum_concurrency = 5 # keeps AI calls and DynamoDB writes gentle
+  }
 }
 
 # Daily storage-period reminders.
@@ -307,4 +363,5 @@ variable "tags" {
 output "post_confirmation_arn" { value = aws_lambda_function.post_confirmation.arn }
 output "function_arns" { value = { for k, f in aws_lambda_function.fn : k => f.arn } }
 output "function_names" { value = merge({ for k, f in aws_lambda_function.fn : k => f.function_name }, { "cognito-post-confirmation" = aws_lambda_function.post_confirmation.function_name }) }
+output "ship_check_dlq_name" { value = aws_sqs_queue.ship_check_dlq.name }
 output "invoke_arns" { value = { for k, f in aws_lambda_function.fn : k => f.invoke_arn } }

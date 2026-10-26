@@ -1,13 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import type { ItemShipCheck, ShipVerdict } from '@rootslocker/shared';
+import { SHIP_STATUSES, type ItemShipCheck } from '@rootslocker/shared';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { Alert, Button, Input, Select } from '@/components/ui';
 import { t } from '@/i18n';
 import { adminApi, errorText } from './common';
-
-const VERDICTS: ShipVerdict[] = ['ALLOWED', 'LIMITED', 'PROHIBITED', 'NEEDS_REVIEW'];
 
 /**
  * "Can I ship this?" on an item for the team: the saved result, re-run the check, confirm it or
@@ -48,10 +46,10 @@ export function AdminShipCheck({ check, base, canEdit, onDone }: { check?: ItemS
         <form className="mt-3 grid gap-2 sm:grid-cols-[auto_1fr_auto] sm:items-end" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          void run(`${base}/review`, { status: 'OVERRIDDEN', verdict: f.get('verdict'), note: f.get('note') });
+          void run(`${base}/review`, { status: 'OVERRIDDEN', result: f.get('result'), note: f.get('note') });
         }}>
-          <Select name="verdict" label={t('admin.shipCheck.correctResult')} defaultValue={check?.verdict}>
-            {VERDICTS.map((v) => <option key={v} value={v}>{t(`site.shipCheck.verdict.${v}`)}</option>)}
+          <Select name="result" label={t('admin.shipCheck.correctResult')} defaultValue={check?.status}>
+            {SHIP_STATUSES.map((v) => <option key={v} value={v}>{t(`site.shipCheck.status.${v}`)}</option>)}
           </Select>
           <Input name="note" label={t('admin.shipCheck.note')} required maxLength={500} placeholder={t('admin.shipCheck.notePlaceholder')} />
           <Button type="submit" loading={busy}>{t('admin.shipCheck.saveOverride')}</Button>

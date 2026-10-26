@@ -1,7 +1,8 @@
 'use client';
 
+import { isNotShippable } from '@rootslocker/shared';
 import { useRef, useState } from 'react';
-import { ItemShipCheckField, ProhibitedConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
+import { ItemShipCheckField, NotShippableConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { Alert, Button, Card, Input, LinkButton, PageHeader, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
@@ -16,7 +17,7 @@ export default function ExpectedPackagePage() {
   const formRef = useRef<HTMLFormElement>(null);
   const destination = useShipCheckDestination();
   const description = () => String((formRef.current?.elements.namedItem('productDescription') as HTMLTextAreaElement | null)?.value ?? '');
-  const prohibited = check?.verdict === 'PROHIBITED' ? [description() || t(`${f}.productDescription`)] : [];
+  const prohibited = isNotShippable(check?.status) ? [description() || t(`${f}.productDescription`)] : [];
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -64,7 +65,7 @@ export default function ExpectedPackagePage() {
           <div className="sm:col-span-2"><ItemShipCheckField context="package" destination={destination} getProductText={description} value={check} onChange={setCheck} /></div>
           <Input name="value" type="number" min="0" step="1" label={`${t(`${f}.declaredValue`)} (INR)`} optional />
           <Input name="packageCount" type="number" min="1" max="20" defaultValue="1" label={t(`${f}.packageCount`)} />
-          <div className="sm:col-span-2"><ProhibitedConfirm items={prohibited} destination={destination} checked={acknowledged} onChange={setAcknowledged} /></div>
+          <div className="sm:col-span-2"><NotShippableConfirm items={prohibited} destination={destination} checked={acknowledged} onChange={setAcknowledged} /></div>
           {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
           <div className="sm:col-span-2"><Button type="submit" loading={busy} disabled={prohibited.length > 0 && !acknowledged}>{t('common.submit')}</Button></div>
         </form>

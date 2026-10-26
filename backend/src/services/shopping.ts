@@ -13,7 +13,7 @@ import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
 import { audit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { getActiveProfile } from './profile';
-import { checkItem, customerDestination, prohibitedItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
+import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
 
 const itemInput = z.object({
   productName: requiredText(200),
@@ -62,12 +62,13 @@ export async function createShoppingRequest(deps: Deps, userId: string, input: u
   }
   // "Can I ship this?" for every item: the customer's chosen category, else an automatic check
   // (within a time budget — items not checked in time are left for the team to check).
-  const destination = await customerDestination(deps, userId, false);
+  const dest = await customerDestination(deps, userId);
+  const destination = dest.destination ?? dest.suggested;
   const checks = destination
-    ? await withinBudget(data.items, (i) => checkItem(deps, { productText: [i.brand, i.productName].filter(Boolean).join(' '), destination, channel: 'SHOPPING_REQUEST', provided: i.shipCheck }))
+    ? await withinBudget(data.items, (i) => checkItem(deps, { productText: [i.brand, i.productName].filter(Boolean).join(' '), destination, quantity: i.quantity, channel: 'SHOPPING_REQUEST', provided: i.shipCheck }))
     : [];
   const items = data.items.map(({ shipCheck: _chosen, ...i }, idx) => ({ ...i, id: newId(), ...(checks[idx] ? { shipCheck: checks[idx] } : {}) }));
-  const flagged = prohibitedItems(items);
+  const flagged = notShippableItems(items);
   if (flagged.length && !data.acknowledgeShipCheck) throw shipCheckConfirmError(flagged);
 
   const now = deps.clock.now().toISOString();
@@ -193,9 +194,10 @@ export async function adminRecheckItem(deps: Deps, id: string, itemId: string, a
   const r = await deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request');
   const item = r.items.find((i) => i.id === itemId);
   if (!item) throw badRequest('Unknown item');
-  const destination = await customerDestination(deps, r.userId, false);
-  if (!destination) throw badRequest('The customer’s destination is not set up in the checker');
-  const shipCheck = await checkItem(deps, { productText: [item.brand, item.productName].filter(Boolean).join(' '), destination, channel: 'SHOPPING_REQUEST', source: 'STAFF' });
+  const dest = await customerDestination(deps, r.userId);
+  const destination = dest.destination ?? dest.suggested;
+  if (!destination) throw badRequest('The customer has not chosen a destination for the checker yet');
+  const shipCheck = await checkItem(deps, { productText: [item.brand, item.productName].filter(Boolean).join(' '), destination, quantity: item.quantity, channel: 'SHOPPING_REQUEST', source: 'STAFF' });
   if (!shipCheck) throw new AppError(503, 'CHECKER_UNAVAILABLE', 'The checker is unavailable right now. Try again later.');
   return saveItemCheck(deps, r, itemId, shipCheck, actor, 'shopping_request.item_checked');
 }

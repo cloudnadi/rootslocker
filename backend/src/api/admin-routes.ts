@@ -19,6 +19,8 @@ import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 import * as staff from '../services/staff';
 import * as shipCheck from '../services/ship-check';
+import * as shipAdmin from '../services/ship-check-admin';
+import * as shoppingList from '../services/shopping-list';
 import { updateExchangeRates } from '../services/exchange-rates';
 
 type Req = Request<AdminAuth>;
@@ -153,14 +155,35 @@ export function adminRouter(deps: () => Deps) {
 
   // Configuration
   r.post('/admin/config/exchange-rates/refresh', can('config:write', (req) => updateExchangeRates(deps(), deps().fx, { actor: actor(req), manual: true })));
-  // "Can I ship this?" rules and search log
-  r.get('/admin/ship-check/rules', can('shipcheck:manage', async () => ({ items: await shipCheck.listRules(deps()) })));
-  r.post('/admin/ship-check/rules', can('shipcheck:manage', (req) => shipCheck.createRule(deps(), req.body, actor(req))), 201);
-  r.post('/admin/ship-check/rules/load-starter', can('shipcheck:manage', (req) => shipCheck.loadStarterRules(deps(), actor(req))));
-  r.put('/admin/ship-check/rules/{id}', can('shipcheck:manage', (req) => shipCheck.updateRule(deps(), req.params.id!, req.body, actor(req))));
-  r.delete('/admin/ship-check/rules/{id}', can('shipcheck:manage', (req) => shipCheck.deleteRule(deps(), req.params.id!, actor(req))));
-  r.get('/admin/ship-check/log', can('shipcheck:manage', (req) => shipCheck.searchLogSummary(deps(), Number(req.query.days ?? 30) || 30)));
-  r.post('/admin/ship-check/test', can('shipcheck:manage', (req) => shipCheck.previewHsCode(deps(), req.body)));
+  // "Can I ship this?" — rules and reference data, verification lists, import/export, search log
+  const sc = (fn: (req: Req) => Promise<unknown>) => can('shipcheck:manage', fn);
+  r.get('/admin/ship-check/data', sc(() => shipAdmin.adminOverview(deps())));
+  r.post('/admin/ship-check/rules', sc((req) => shipAdmin.createRule(deps(), req.body, actor(req))), 201);
+  r.put('/admin/ship-check/rules/{id}', sc((req) => shipAdmin.updateRule(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/ship-check/rules/{id}/verify', sc((req) => shipAdmin.verifyRule(deps(), req.params.id!, req.body, actor(req))));
+  r.delete('/admin/ship-check/rules/{id}', sc((req) => shipAdmin.deleteRule(deps(), req.params.id!, actor(req))));
+  r.get('/admin/ship-check/to-verify', sc(async () => ({ items: await shipAdmin.rulesToVerify(deps()) })));
+  r.get('/admin/ship-check/to-reverify', sc(async () => ({ items: await shipAdmin.rulesToReverify(deps()) })));
+  r.put('/admin/ship-check/categories', sc((req) => shipAdmin.upsertCategory(deps(), req.body, actor(req))));
+  r.delete('/admin/ship-check/categories/{id}', sc((req) => shipAdmin.deleteCategory(deps(), req.params.id!, actor(req))));
+  r.put('/admin/ship-check/destinations', sc((req) => shipAdmin.upsertDestination(deps(), req.body, actor(req))));
+  r.delete('/admin/ship-check/destinations/{code}', sc((req) => shipAdmin.deleteDestination(deps(), req.params.code!, actor(req))));
+  r.put('/admin/ship-check/eu-members', sc((req) => shipAdmin.setEuMembers(deps(), req.body, actor(req))));
+  r.put('/admin/ship-check/notices', sc((req) => shipAdmin.upsertNotice(deps(), req.body, actor(req))));
+  r.delete('/admin/ship-check/notices/{id}', sc((req) => shipAdmin.deleteNotice(deps(), req.params.id!, actor(req))));
+  r.put('/admin/ship-check/sources', sc((req) => shipAdmin.upsertSource(deps(), req.body, actor(req))));
+  r.delete('/admin/ship-check/sources/{key}', sc((req) => shipAdmin.deleteSource(deps(), req.params.key!, actor(req))));
+  r.get('/admin/ship-check/export', sc(() => shipAdmin.exportDataset(deps())));
+  r.post('/admin/ship-check/import', sc(async (req) => {
+    const body = parse(z.object({ dataset: z.unknown(), mode: z.enum(['merge', 'add-missing']).default('merge') }), req.body);
+    return shipAdmin.importDataset(deps(), body.dataset, body.mode, actor(req));
+  }));
+  r.post('/admin/ship-check/load-starter', sc((req) => shipAdmin.loadStarterDataset(deps(), actor(req))));
+  r.get('/admin/ship-check/log', sc((req) => shipCheck.searchLogSummary(deps(), Number(req.query.days ?? 30) || 30)));
+  r.post('/admin/ship-check/test', sc((req) => shipCheck.previewCheck(deps(), req.body)));
+  // Shopping-list items across customers: flagged items and the review queue for ❓ requested items.
+  r.get('/admin/ship-check/items', can('shopping:read', async (req) => ({ items: await shoppingList.listFlaggedItems(deps(), { status: req.query.status, destination: req.query.destination, queue: req.query.queue === '1' }) })));
+  r.post('/admin/ship-check/items/{id}/review', can('shopping:write', (req) => shoppingList.reviewListItem(deps(), req.params.id!, req.body, actor(req))));
 
   r.get('/admin/config', can('config:read', () => configSvc.getConfig(deps())));
   r.put('/admin/config', can('config:write', (req) => configSvc.updateConfig(deps(), req.body, actor(req))));

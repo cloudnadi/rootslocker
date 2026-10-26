@@ -13,6 +13,15 @@ export function parse<T extends ZodTypeAny>(schema: T, data: unknown): z.infer<T
   return result.data;
 }
 
+/**
+ * `.partial()` for updates. In zod 4 a `.default()` also fills keys an update leaves out, which
+ * would overwrite stored values, so defaults are removed before the fields are made optional.
+ */
+export function partialUpdate<T extends z.ZodRawShape>(schema: z.ZodObject<T>) {
+  const shape = Object.fromEntries(Object.entries(schema.shape).map(([key, field]) => [key, field instanceof z.ZodDefault ? field.removeDefault() : field]));
+  return z.object(shape).partial() as unknown as ReturnType<z.ZodObject<T>['partial']>;
+}
+
 /** Plain text, trimmed, no control characters. Output encoding is done by the UI (React). */
 export const text = (max: number) =>
   z

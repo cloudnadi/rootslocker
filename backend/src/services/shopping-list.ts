@@ -4,7 +4,7 @@ import { ClassifierUnavailableError } from '../integrations/hs-classifier';
 import type { ShipCheckJob } from '../integrations/job-queue';
 import { AppError, badRequest } from '../lib/errors';
 import { newId } from '../lib/ids';
-import { countryCode, httpUrl, parse, requiredText, text } from '../lib/validation';
+import { countryCode, httpUrl, parse, partialUpdate, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { getActiveProfile } from './profile';
@@ -36,7 +36,7 @@ export const listItemInput = z.object({
   notes: text(500).optional(),
 });
 
-export const listItemUpdate = listItemInput.partial().extend({
+export const listItemUpdate = partialUpdate(listItemInput).extend({
   /** A category id from our list, or null to go back to the suggested one. */
   categoryOverride: z.string().trim().max(60).nullable().optional(),
 });

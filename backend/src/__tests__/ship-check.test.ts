@@ -295,7 +295,7 @@ describe('shopping list', () => {
     expect(after.check?.result.rules.import[0]?.quantityExceeded).toEqual({ limit: 24, unit: 'pieces per item', quantity: 30 });
     await list.updateListItem(deps, 'c1', item.id, { categoryOverride: 'books' });
     await drain(deps);
-    expect((await list.getShoppingList(deps, 'c1')).items[0]).toMatchObject({ categoryOverride: 'books', check: { result: { status: 'allowed', categoryBasis: 'CUSTOMER' } } });
+    expect((await list.getShoppingList(deps, 'c1')).items[0]).toMatchObject({ categoryOverride: 'books', quantity: 30, check: { result: { status: 'allowed', categoryBasis: 'CUSTOMER' } } });
     await expect(list.updateListItem(deps, 'c1', item.id, { categoryOverride: 'nope' })).rejects.toMatchObject({ statusCode: 400 });
   });
 

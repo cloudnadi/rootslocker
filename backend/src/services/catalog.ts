@@ -3,7 +3,7 @@ import { OCCASIONS, PRODUCT_KINDS, PRODUCT_STATUSES, RESTRICTION_FLAGS, SHIPPING
 import { badRequest } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
-import { parse, requiredText, text } from '../lib/validation';
+import { parse, partialUpdate, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import type { AdminActor, Deps } from './context';
 
@@ -84,7 +84,7 @@ export async function createProduct(deps: Deps, input: unknown, actor: AdminActo
 }
 
 export async function updateProduct(deps: Deps, id: string, input: unknown, actor: AdminActor) {
-  const data = parse(productInput.omit({ slug: true }).partial().extend({ expectedVersion: z.number().int() }), input);
+  const data = parse(partialUpdate(productInput.omit({ slug: true })).extend({ expectedVersion: z.number().int() }), input);
   const p = await deps.repos.products.getOrThrow(id, 'Product');
   if (p.version !== data.expectedVersion) throw badRequest('Product was modified by someone else. Reload and retry.');
   const { expectedVersion: _v, ...changes } = data;

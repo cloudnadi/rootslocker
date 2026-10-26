@@ -245,8 +245,8 @@ export async function adminOverview(deps: Deps) {
 // ── Import / export / starter dataset ───────────────────────────────────────────────────────
 
 const datasetSchema = z.object({
-  meta: z.object({ destinations: z.record(z.string()), eu_members: z.array(z.string()) }).passthrough(),
-  sources: z.record(z.string()),
+  meta: z.object({ destinations: z.record(z.string(), z.string()), eu_members: z.array(z.string()) }).passthrough(),
+  sources: z.record(z.string(), z.string()),
   categories: z.array(z.object({ id: z.string(), name: z.string(), hs_prefixes: z.array(z.string()) })),
   country_notices: z.array(z.object({ country: z.string(), severity: z.enum(['info', 'warning']), text: z.string(), source_url: z.string().nullable(), verified: z.boolean(), internal_notes: z.string() }).passthrough()),
   rules: z.array(z.object({

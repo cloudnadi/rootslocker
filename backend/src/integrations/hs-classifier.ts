@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import * as z from 'zod/v4';
+import { z } from 'zod';
 import { OTHER_CATEGORY, normalizeHsCode, type HsClassification, type HsSuggestion } from '@rootslocker/shared';
 import { logger } from '../lib/logger';
 

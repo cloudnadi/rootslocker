@@ -1,0 +1,115 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import type { UserProfile } from '@rootslocker/shared';
+import { Logo } from '@/components/brand/Logo';
+import { Alert, Loading, cx } from '@/components/ui';
+import { t } from '@/i18n';
+import { useApi } from '@/lib/api';
+import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
+
+interface MeResponse { profile: UserProfile | null; needsProfile: boolean }
+const ProfileContext = createContext<{ profile: UserProfile; reload: () => Promise<void> } | null>(null);
+
+export function useProfile() {
+  const ctx = useContext(ProfileContext);
+  if (!ctx) throw new Error('useProfile must be used within AccountShell');
+  return ctx;
+}
+
+const NAV = [
+  ['/account/', 'dashboard'],
+  ['/account/locker/', 'locker'],
+  ['/account/shopping-list/', 'shoppingList'],
+  ['/account/shopping-requests/', 'shopping'],
+  ['/account/quotations/', 'quotations'],
+  ['/account/shipments/', 'shipments'],
+  ['/account/gifts/', 'gifts'],
+  ['/account/payments/', 'payments'],
+  ['/account/notifications/', 'notifications'],
+  ['/account/support/', 'support'],
+  ['/account/profile/', 'profile'],
+] as const;
+
+function Guarded({ children }: { children: ReactNode }) {
+  const { session, loading, signOut } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const me = useApi<MeResponse>(session ? '/me' : null);
+
+  useEffect(() => {
+    if (!loading && !session) router.replace(`/login/?next=${encodeURIComponent(pathname)}`);
+  }, [loading, session, router, pathname]);
+
+  const needsProfile = !!me.data && (me.data.needsProfile || !me.data.profile);
+  const onOnboarding = pathname.startsWith('/account/onboarding');
+  useEffect(() => {
+    if (needsProfile && !onOnboarding) router.replace('/account/onboarding/');
+  }, [needsProfile, onOnboarding, router]);
+
+  if (loading || !session || me.loading || !me.data) {
+    return me.error ? <div className="p-8"><Alert tone="error">{me.error.message}</Alert></div> : <div className="p-8"><Loading /></div>;
+  }
+  if (needsProfile && !onOnboarding) return <div className="p-8"><Loading /></div>;
+  const profile = me.data.profile;
+  const isActive = (href: string) => (href === '/account/' ? pathname === '/account/' : pathname.startsWith(href));
+
+  return (
+    <div className="min-h-screen bg-mist-50">
+      <header className="border-b border-charcoal-900/10 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <Link href="/account/" aria-label="ROOTSLOCKER dashboard"><Logo /></Link>
+          <div className="flex items-center gap-3 text-sm">
+            {profile?.lockerId && <span className="hidden rounded-full bg-navy-800 px-3 py-1 font-mono text-xs font-bold text-accent-300 sm:inline">{profile.lockerId}</span>}
+            <Link href="/shop/" className="hidden font-semibold text-charcoal-700 hover:text-charcoal-950 sm:inline">{t('account.nav.shop')}</Link>
+            <button className="font-semibold text-charcoal-700 underline-offset-4 hover:underline" onClick={async () => { await signOut(); router.replace('/'); }}>
+              {t('common.signOut')}
+            </button>
+          </div>
+        </div>
+        <nav aria-label="Account" className="mx-auto max-w-7xl overflow-x-auto px-2 sm:px-4 lg:hidden">
+          <ul className="flex gap-1 pb-2">
+            {NAV.map(([href, key]) => (
+              <li key={href}>
+                <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold', isActive(href) ? 'bg-navy-800 text-mist-50' : 'text-charcoal-700')}>
+                  {t(`account.nav.${key}`)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </header>
+      <div className="mx-auto flex max-w-7xl gap-8 px-4 py-8 sm:px-6">
+        <nav aria-label="Account" className="hidden w-56 shrink-0 lg:block">
+          <ul className="sticky top-8 space-y-1">
+            {NAV.map(([href, key]) => (
+              <li key={href}>
+                <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block rounded-xl px-4 py-2.5 text-sm font-semibold', isActive(href) ? 'bg-navy-800 text-mist-50' : 'text-charcoal-700 hover:bg-charcoal-900/5')}>
+                  {t(`account.nav.${key}`)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <main id="main" className="min-w-0 flex-1">
+          {profile?.status === 'SUSPENDED' && <div className="mb-6"><Alert tone="error">This account is suspended. Please contact support.</Alert></div>}
+          {profile ? (
+            <ProfileContext.Provider value={{ profile, reload: me.reload }}>{children}</ProfileContext.Provider>
+          ) : (
+            children
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export function AccountShell({ children }: { children: ReactNode }) {
+  return (
+    <AuthProvider realm="customer">
+      <Guarded>{children}</Guarded>
+    </AuthProvider>
+  );
+}

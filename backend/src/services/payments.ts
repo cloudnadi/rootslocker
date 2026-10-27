@@ -1,0 +1,332 @@
+import { z } from 'zod';
+import {
+  checkRestrictions,
+  convertTotal,
+  formatMoney,
+  type Order,
+  type Payment,
+  type Quotation,
+  type Refund,
+  type TransactionType,
+} from '@rootslocker/shared';
+import { badRequest, unauthorized } from '../lib/errors';
+import type { RazorpayPaymentProvider } from '../integrations/razorpay';
+import { humanRef, newId } from '../lib/ids';
+import { parse, requiredText, text } from '../lib/validation';
+import { audit } from './audit';
+import type { Actor, AdminActor, Deps } from './context';
+import { notify } from './notifications';
+import { getActiveProfile } from './profile';
+import { transitionShipment } from './shipments';
+import { onGiftPaid } from './gifts';
+
+export async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
+  const provider = await deps.payments.forCurrency(order.amount.currency);
+  const paymentId = newId();
+  const result = await provider.createPayment({
+    paymentId,
+    orderNumber: order.orderNumber,
+    amount: order.amount,
+    customerEmail,
+    description: `ROOTSLOCKER order ${order.orderNumber}`,
+    returnUrl: `${deps.settings.appUrl}/account/payments`,
+  });
+  const now = deps.clock.now().toISOString();
+  const payment: Payment = {
+    id: paymentId,
+    paymentId: humanRef('PAY'),
+    userId: order.userId,
+    orderId: order.id,
+    amount: order.amount,
+    status: result.status,
+    provider: provider.code,
+    providerReference: result.providerReference,
+    nextAction: result.nextAction,
+    refundedAmount: 0,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.payments.create(payment);
+  return payment;
+}
+
+export async function createOrderWithPayment(
+  deps: Deps,
+  params: { userId: string; customerEmail: string; transactionType: TransactionType; quotation: Quotation },
+) {
+  const q = params.quotation;
+  const now = deps.clock.now().toISOString();
+  const order: Order = {
+    id: newId(),
+    orderNumber: humanRef('ORD'),
+    userId: params.userId,
+    transactionType: params.transactionType,
+    status: 'PENDING_PAYMENT',
+    quotationId: q.id,
+    subjectType: q.subjectType,
+    subjectId: q.subjectId,
+    // Currency and amount are locked from the approved quotation.
+    amount: { amount: q.totalDisplay, currency: q.displayCurrency },
+    baseAmountInr: q.totalBase,
+    exchangeRate: q.exchangeRate,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.orders.create(order);
+  const payment = await startPayment(deps, order, params.customerEmail);
+  return { order, payment };
+}
+
+export async function retryPayment(deps: Deps, userId: string, input: unknown) {
+  const { orderId } = parse(z.object({ orderId: z.string().min(1) }), input);
+  const order = await deps.repos.orders.getOwned(orderId, userId, 'Order');
+  if (order.status !== 'PENDING_PAYMENT') throw badRequest('This order does not need payment');
+  const payments = (await deps.repos.payments.listAllByOwner(userId)).filter((p) => p.orderId === orderId);
+  const open = payments.find((p) => ['PENDING', 'AUTHORIZED'].includes(p.status));
+  if (open) return open;
+  const profile = await deps.repos.users.getOrThrow(userId);
+  return startPayment(deps, order, profile.email);
+}
+
+export async function listCustomerPayments(deps: Deps, userId: string) {
+  const [payments, orders] = await Promise.all([
+    deps.repos.payments.listAllByOwner(userId),
+    deps.repos.orders.listAllByOwner(userId),
+  ]);
+  const byId = new Map(orders.map((o) => [o.id, o]));
+  return payments.map((p) => {
+    const o = byId.get(p.orderId);
+    return { ...p, order: o && { id: o.id, orderNumber: o.orderNumber, transactionType: o.transactionType, status: o.status } };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// ROOTSLOCKER store checkout (curated products → delivered into the customer's locker)
+// ---------------------------------------------------------------------------
+
+export const storeOrderInput = z.object({
+  items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(50) })).min(1).max(30),
+  acknowledgeWarnings: z.boolean().default(false),
+  confirm: z.literal(true),
+});
+
+export async function createStoreOrder(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const data = parse(storeOrderInput, input);
+  const profile = await getActiveProfile(deps, userId);
+  const config = await deps.repos.config.get();
+  let totalInr = 0;
+  const items = [];
+  const warnings = new Set<string>();
+  for (const line of data.items) {
+    const p = await deps.repos.products.get(line.productId);
+    if (!p || p.status !== 'PUBLISHED') throw badRequest('A product in your cart is no longer available');
+    if (p.stock < line.quantity) throw badRequest(`Only ${p.stock} of "${p.name}" left in stock`);
+    const check = checkRestrictions({
+      flags: p.restrictionFlags,
+      eligibility: p.shippingEligibility,
+      destinationCountry: profile.country,
+      allowedCountries: p.allowedCountries,
+      countryRestrictions: config.countryRestrictions,
+    });
+    if (!check.canProceed) throw badRequest(`"${p.name}" cannot be shipped to your country`);
+    check.warningKeys.forEach((w) => warnings.add(w));
+    totalInr += p.priceInr * line.quantity;
+    items.push({ productId: p.id, description: p.name, quantity: line.quantity, unitPriceInr: p.priceInr });
+  }
+  if (warnings.size && !data.acknowledgeWarnings) {
+    return { requiresAcknowledgement: true, warningKeys: [...warnings] };
+  }
+  let converted;
+  try {
+    converted = convertTotal(totalInr, profile.preferredCurrency, config.exchangeRates);
+  } catch {
+    converted = { amount: totalInr, rate: 1 };
+  }
+  const currency = converted.rate === 1 && profile.preferredCurrency !== 'INR' ? 'INR' : profile.preferredCurrency;
+  const now = deps.clock.now().toISOString();
+  const order: Order = {
+    id: newId(),
+    orderNumber: humanRef('ORD'),
+    userId,
+    transactionType: 'STORE_ORDER',
+    status: 'PENDING_PAYMENT',
+    amount: { amount: converted.amount, currency },
+    baseAmountInr: totalInr,
+    exchangeRate: converted.rate,
+    items,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.orders.create(order);
+  const payment = await startPayment(deps, order, profile.email);
+  await audit(deps, actor, 'store_order.created', { type: 'ORDER', id: order.id, userId }, undefined, { totalInr, items: items.length });
+  return { order, payment };
+}
+
+// ---------------------------------------------------------------------------
+// Admin: record payments & refunds
+// ---------------------------------------------------------------------------
+
+export const recordPaymentInput = z.object({
+  status: z.enum(['PAID', 'FAILED', 'AUTHORIZED']),
+  providerReference: text(120).optional(),
+  failureReason: text(500).optional(),
+});
+
+export async function recordPayment(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(recordPaymentInput, input);
+  const payment = await deps.repos.payments.getOrThrow(id, 'Payment');
+  if (!['PENDING', 'AUTHORIZED'].includes(payment.status)) throw badRequest(`Payment is already ${payment.status}`);
+  if (data.status === 'PAID') return markPaymentPaid(deps, payment, { providerReference: data.providerReference }, actor);
+  const saved = await deps.repos.payments.save({
+    ...payment,
+    status: data.status,
+    providerReference: data.providerReference ?? payment.providerReference,
+    failureReason: data.status === 'FAILED' ? data.failureReason : undefined,
+  });
+  await audit(deps, actor, `payment.${data.status.toLowerCase()}`, { type: 'PAYMENT', id, userId: payment.userId }, payment, saved);
+  return saved;
+}
+
+/**
+ * The single place a payment becomes PAID — used by finance (manual), Razorpay checkout and the
+ * Razorpay webhook. Marks the order paid and advances whatever was paid for.
+ */
+export async function markPaymentPaid(
+  deps: Deps,
+  payment: Payment,
+  refs: { providerReference?: string; providerPaymentId?: string },
+  actor: Actor,
+) {
+  const now = deps.clock.now().toISOString();
+  const saved = await deps.repos.payments.save({
+    ...payment,
+    status: 'PAID',
+    providerReference: refs.providerReference ?? payment.providerReference,
+    providerPaymentId: refs.providerPaymentId ?? payment.providerPaymentId,
+    failureReason: undefined,
+    paidAt: now,
+    nextAction: { type: 'NONE' },
+  });
+  await audit(deps, actor, 'payment.paid', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
+
+  const order = await deps.repos.orders.getOrThrow(payment.orderId, 'Order');
+  await deps.repos.orders.save({ ...order, status: 'PAID' });
+  if (order.subjectType === 'SHIPMENT' && order.subjectId) {
+    const s = await deps.repos.shipments.getOrThrow(order.subjectId);
+    await transitionShipment(deps, s, 'PAID', {}, 'Payment received — preparing your consolidated parcel');
+  }
+  if (order.subjectType === 'GIFT_ORDER' && order.subjectId) await onGiftPaid(deps, order.subjectId);
+  await notify(
+    deps,
+    payment.userId,
+    'PAYMENT_SUCCESSFUL',
+    { amount: formatMoney(payment.amount), orderNumber: order.orderNumber },
+    '/account/payments/',
+  );
+  return saved;
+}
+
+// ---------------------------------------------------------------------------
+// Razorpay: checkout confirmation (browser) and webhook (server-to-server)
+// ---------------------------------------------------------------------------
+
+const GATEWAY_ACTOR: Actor = { type: 'SYSTEM', id: 'razorpay' };
+
+export const razorpayConfirmInput = z.object({
+  razorpay_order_id: z.string().regex(/^order_[A-Za-z0-9]{6,40}$/),
+  razorpay_payment_id: z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/),
+  razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+/** Called by the browser after Razorpay Checkout succeeds. Trusts nothing but the signature. */
+export async function confirmRazorpayPayment(deps: Deps, userId: string, paymentId: string, input: unknown) {
+  const data = parse(razorpayConfirmInput, input);
+  const payment = await deps.repos.payments.getOwned(paymentId, userId, 'Payment');
+  if (payment.provider !== 'RAZORPAY') throw badRequest('This payment is not a Razorpay payment');
+  if (payment.status === 'PAID') return payment; // the webhook may have arrived first
+  if (!['PENDING', 'AUTHORIZED', 'FAILED'].includes(payment.status)) throw badRequest(`Payment is already ${payment.status}`);
+  if (data.razorpay_order_id !== payment.providerReference) throw badRequest('This checkout does not belong to this payment');
+  const provider = deps.payments.find<RazorpayPaymentProvider>('RAZORPAY');
+  if (!provider || !(await provider.verifyCheckout(data))) throw badRequest('Payment verification failed. If you were charged, it will be confirmed automatically or refunded.');
+  return markPaymentPaid(deps, payment, { providerReference: data.razorpay_order_id, providerPaymentId: data.razorpay_payment_id }, GATEWAY_ACTOR);
+}
+
+/**
+ * Handles a signed provider webhook. Idempotent: Razorpay retries deliveries and sends both
+ * payment.captured and order.paid for the same payment.
+ */
+export async function handlePaymentWebhook(deps: Deps, providerCode: string, headers: Record<string, string | undefined>, rawBody: string | undefined) {
+  const provider = deps.payments.find(providerCode);
+  if (!provider?.parseWebhook || !rawBody) throw badRequest('Unsupported webhook');
+  let event;
+  try {
+    event = await provider.parseWebhook(headers, rawBody);
+  } catch {
+    throw unauthorized('Invalid webhook signature');
+  }
+  if (!event) return { received: true, ignored: true };
+  const payment = await deps.repos.payments.get(event.paymentId);
+  if (!payment || payment.provider !== providerCode || payment.providerReference !== event.providerReference) {
+    return { received: true, ignored: true };
+  }
+  if (event.status === 'PAID') {
+    if (payment.status === 'PAID' || payment.status === 'REFUNDED' || payment.status === 'PARTIALLY_REFUNDED') return { received: true };
+    if (event.amount && (event.amount.amount !== payment.amount.amount || event.amount.currency !== payment.amount.currency)) {
+      // Never mark paid on an amount we did not ask for; finance investigates from the audit log.
+      await audit(deps, GATEWAY_ACTOR, 'payment.amount_mismatch', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, { amount: payment.amount }, { amount: event.amount });
+      return { received: true, ignored: true };
+    }
+    await markPaymentPaid(deps, payment, event, GATEWAY_ACTOR);
+    return { received: true };
+  }
+  if (event.status === 'FAILED' && payment.status === 'PENDING') {
+    // The Razorpay order stays open, so the customer can try again with the same "Pay now" button.
+    const saved = await deps.repos.payments.save({ ...payment, failureReason: event.failureReason });
+    await audit(deps, GATEWAY_ACTOR, 'payment.attempt_failed', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
+  }
+  return { received: true };
+}
+
+export const refundInput = z.object({
+  paymentId: z.string().min(1),
+  amount: z.number().int().positive(),
+  reason: requiredText(500),
+});
+
+export async function createRefund(deps: Deps, input: unknown, actor: AdminActor) {
+  const data = parse(refundInput, input);
+  const payment = await deps.repos.payments.getOrThrow(data.paymentId, 'Payment');
+  if (!['PAID', 'PARTIALLY_REFUNDED'].includes(payment.status)) throw badRequest('Only paid payments can be refunded');
+  const remaining = payment.amount.amount - payment.refundedAmount;
+  if (data.amount > remaining) throw badRequest(`Refund exceeds the refundable amount (${remaining})`);
+  const provider = deps.payments.get(payment.provider);
+  const result = await provider.refund({ providerReference: payment.providerReference, providerPaymentId: payment.providerPaymentId, amount: { amount: data.amount, currency: payment.amount.currency } });
+  const now = deps.clock.now().toISOString();
+  const refund: Refund = {
+    id: newId(),
+    paymentId: payment.id,
+    userId: payment.userId,
+    amount: { amount: data.amount, currency: payment.amount.currency },
+    reason: data.reason,
+    status: result.ok ? 'PROCESSED' : 'FAILED',
+    processedBy: actor.id,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.refunds.create(refund);
+  if (!result.ok) throw badRequest('The payment provider rejected the refund');
+  const refundedAmount = payment.refundedAmount + data.amount;
+  const full = refundedAmount >= payment.amount.amount;
+  const saved = await deps.repos.payments.save({ ...payment, refundedAmount, status: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED' });
+  if (full) {
+    const order = await deps.repos.orders.get(payment.orderId);
+    if (order) await deps.repos.orders.save({ ...order, status: 'REFUNDED' });
+  }
+  await audit(deps, actor, 'payment.refunded', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
+  return { refund, payment: saved };
+}

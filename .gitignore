@@ -141,3 +141,29 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# --- ROOTSLOCKER additions ---
+.next/
+out/
+dist/
+.env
+.env.*
+!.env.example
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl.bak
+crash.log
+*.tfvars
+!*.tfvars.example
+.local-data/
+test-results/
+playwright-report/
+.DS_Store
+.build/
+.terraform.lock.hcl
+backend.hcl
+
+# Shop catalogue snapshot written before each frontend build (frontend/scripts/snapshot-catalog.mjs)
+frontend/.catalog/
+frontend/public/catalog/

@@ -1,0 +1,127 @@
+'use client';
+
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import type { Quotation } from '@rootslocker/shared';
+import { Alert, Button, Card, Checkbox, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, Textarea } from '@/components/ui';
+import { t } from '@/i18n';
+import { api, ApiError, useApi } from '@/lib/api';
+import { date, inCurrency, inr } from '@/lib/format';
+
+function QuotationDetail() {
+  const id = useSearchParams().get('id');
+  const router = useRouter();
+  const { data: q, error, loading, reload } = useApi<Quotation>(id ? `/me/quotations/${id}` : null);
+  const [mode, setMode] = useState<'idle' | 'confirm' | 'changes'>('idle');
+  const [accepted, setAccepted] = useState(false);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+  const [done, setDone] = useState<string>();
+
+  if (loading) return <Loading />;
+  if (error || !q) return <ErrorState error={error} onRetry={reload} />;
+  const total = inCurrency(q.totalDisplay, q.displayCurrency);
+
+  async function approve() {
+    setBusy(true);
+    setErr(undefined);
+    try {
+      // The exact total/currency the customer saw is sent back and verified server-side.
+      await api(`/me/quotations/${q!.id}/approve`, { body: { confirm: true, acceptTerms: true, expectedTotal: q!.totalDisplay, expectedCurrency: q!.displayCurrency } });
+      setDone(t('quotations.approved'));
+      router.push('/account/payments/');
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : t('common.errorGeneric'));
+      if (e instanceof ApiError && e.code === 'QUOTATION_CHANGED') void reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestChanges() {
+    setBusy(true);
+    try {
+      await api(`/me/quotations/${q!.id}/request-changes`, { body: { message } });
+      setDone(t('quotations.changesSent'));
+      setMode('idle');
+      void reload();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : t('common.errorGeneric'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title={`${t('quotations.number')} ${q.quotationNumber}`} intro={t(`quotations.subject.${q.subjectType}`)} actions={<StatusBadge entity="quotation" status={q.status} />} />
+      {done && <div className="mb-6"><Alert tone="success">{done}</Alert></div>}
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <Card>
+          <h2 className="mb-4 font-bold">{t('quotations.lines')}</h2>
+          <table className="w-full text-sm">
+            <caption className="sr-only">{t('quotations.lines')}</caption>
+            <tbody className="divide-y divide-charcoal-900/5">
+              {q.lines.map((l, i) => (
+                <tr key={i}>
+                  <th scope="row" className="py-2 text-left font-normal">{l.label}{l.estimated && <span className="ml-2 text-xs text-charcoal-500">({t('quotations.estimated')})</span>}</th>
+                  <td className="py-2 text-right">{inr(l.amount)}</td>
+                </tr>
+              ))}
+              <tr>
+                <th scope="row" className="py-2 text-left font-semibold">{t('quotations.totalBase')}</th>
+                <td className="py-2 text-right font-semibold">{inr(q.totalBase)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="mt-6 flex items-end justify-between rounded-xl bg-navy-800 px-5 py-4 text-mist-50">
+            <span className="text-sm">{t('quotations.total')}</span>
+            <span className="text-2xl font-bold" data-testid="quotation-total">{total}</span>
+          </div>
+          {q.displayCurrency !== 'INR' && <p className="mt-2 text-xs text-charcoal-600">{t('quotations.rateNote', { currency: q.displayCurrency, rate: q.exchangeRate })}</p>}
+          {q.notesToCustomer && <div className="mt-6"><Alert title={t('quotations.notes')}>{q.notesToCustomer}</Alert></div>}
+          <p className="mt-4 text-sm text-charcoal-600">{t('quotations.validUntil')}: {date(q.validUntil)}</p>
+        </Card>
+        <div className="space-y-4">
+          {q.status === 'SENT' && mode === 'idle' && (
+            <Card className="border-accent-400 bg-accent-50">
+              <p className="font-semibold">{t('next.shopping.CUSTOMER_APPROVAL_REQUIRED')}</p>
+              <div className="mt-4 flex flex-col gap-2">
+                <Button variant="primary" onClick={() => setMode('confirm')}>{t('quotations.approvePay')}</Button>
+                <Button variant="secondary" onClick={() => setMode('changes')}>{t('quotations.requestChanges')}</Button>
+              </div>
+            </Card>
+          )}
+          {mode === 'confirm' && (
+            <Card className="border-accent-400">
+              <h2 className="font-bold">{t('quotations.confirmTitle')}</h2>
+              <p className="mt-2 text-sm">{t('quotations.confirmText', { total })}</p>
+              <div className="mt-4"><Checkbox label={t('quotations.acceptTerms')} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /></div>
+              {err && <div className="mt-3"><Alert tone="error">{err}</Alert></div>}
+              <div className="mt-4 flex gap-2">
+                <Button onClick={approve} disabled={!accepted} loading={busy}>{t('quotations.confirm')}</Button>
+                <Button variant="ghost" onClick={() => setMode('idle')}>{t('common.cancel')}</Button>
+              </div>
+            </Card>
+          )}
+          {mode === 'changes' && (
+            <Card>
+              <Textarea label={t('quotations.requestChanges')} placeholder={t('quotations.changesPlaceholder')} value={message} onChange={(e) => setMessage(e.target.value)} minLength={3} required />
+              {err && <div className="mt-3"><Alert tone="error">{err}</Alert></div>}
+              <div className="mt-4 flex gap-2">
+                <Button onClick={requestChanges} disabled={message.trim().length < 3} loading={busy}>{t('quotations.sendChanges')}</Button>
+                <Button variant="ghost" onClick={() => setMode('idle')}>{t('common.cancel')}</Button>
+              </div>
+            </Card>
+          )}
+          {q.status === 'APPROVED' && <LinkButton href="/account/payments/" variant="accent">{t('account.nav.payments')}</LinkButton>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function Page() {
+  return <Suspense fallback={<Loading />}><QuotationDetail /></Suspense>;
+}

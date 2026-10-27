@@ -1,0 +1,376 @@
+import { z } from 'zod';
+import {
+  ITEM_CONDITIONS,
+  LOCKER_ITEM_NEXT_ACTION,
+  LOCKER_ITEM_STATUSES,
+  LOCKER_ITEM_TRANSITIONS,
+  PHOTO_KINDS,
+  RESTRICTION_FLAGS,
+  SHIPPING_ELIGIBILITY,
+  assertTransition,
+  checkRestrictions,
+  storageFeeInr,
+  type LockerItem,
+  type PlatformConfig,
+} from '@rootslocker/shared';
+import { addDays } from '../lib/clock';
+import { AppError, badRequest, notFound } from '../lib/errors';
+import { newId } from '../lib/ids';
+import { dimensions, isoDate, money, parse, requiredText, text } from '../lib/validation';
+import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
+import { audit } from './audit';
+import type { AdminActor, Actor, Deps } from './context';
+import { notify } from './notifications';
+import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
+
+export function lockerAddress(config: PlatformConfig, recipient: string, lockerId: string) {
+  const w = config.warehouse;
+  return {
+    recipient: `${recipient} (${lockerId})`,
+    lockerId,
+    line1: `${lockerId}, ${w.line1}`,
+    line2: w.line2,
+    city: w.city,
+    state: w.state,
+    pin: w.pin,
+    country: w.country,
+    phone: w.phone,
+  };
+}
+
+export async function getCustomerLocker(deps: Deps, userId: string) {
+  const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
+  if (!profile.lockerId) throw notFound('Locker');
+  const locker = await deps.repos.lockers.getOwned(profile.lockerId, userId, 'Locker');
+  const config = await deps.repos.config.get();
+  const items = await deps.repos.items.listAllByOwner(userId);
+  const active = items.filter((i) => !['SHIPPED', 'ARCHIVED', 'EXPECTED'].includes(i.status));
+  const now = deps.clock.now();
+  const oldest = active.filter((i) => i.receivedAt).map((i) => i.receivedAt!).sort()[0];
+  return {
+    locker,
+    address: lockerAddress(config, profile.fullName, locker.lockerId),
+    summary: {
+      itemCount: active.length,
+      expectedCount: items.filter((i) => i.status === 'EXPECTED').length,
+      totalWeightGrams: active.reduce((s, i) => s + (i.weightGrams ?? 0), 0),
+      oldestReceivedAt: oldest,
+      storageDays: oldest ? Math.floor((now.getTime() - new Date(oldest).getTime()) / 86_400_000) : 0,
+      freeStorageDays: config.freeStorageDays,
+      accruedStorageFeeInr: active.reduce(
+        (s, i) => s + (i.receivedAt ? storageFeeInr(i.receivedAt, now, config.freeStorageDays, config.storageFeePerDayInr) : 0),
+        0,
+      ),
+    },
+  };
+}
+
+/** Customer view of an item: strips internal notes and adds next action + restriction check. */
+export function toCustomerItem(item: LockerItem, config: PlatformConfig, country?: string) {
+  const { notes: _internal, storageLocation: _loc, photos, ...rest } = item;
+  return {
+    ...rest,
+    photos: photos.map((p) => ({ id: p.id, kind: p.kind, uploadedAt: p.uploadedAt })),
+    nextAction: LOCKER_ITEM_NEXT_ACTION[item.status],
+    restrictions: checkRestrictions({
+      flags: item.restrictionFlags,
+      eligibility: item.shippingEligibility,
+      destinationCountry: country,
+      countryRestrictions: config.countryRestrictions,
+    }),
+  };
+}
+
+export async function listCustomerItems(deps: Deps, userId: string, status?: string) {
+  const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
+  const config = await deps.repos.config.get();
+  const items = await deps.repos.items.listAllByOwner(userId);
+  return items
+    .filter((i) => (status ? i.status === status : i.status !== 'ARCHIVED'))
+    .map((i) => toCustomerItem(i, config, profile.country));
+}
+
+export async function getCustomerItem(deps: Deps, userId: string, id: string) {
+  const item = await deps.repos.items.getOwned(id, userId, 'Item');
+  const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
+  return toCustomerItem(item, await deps.repos.config.get(), profile.country);
+}
+
+/** Short-lived pre-signed URLs; ownership is verified before signing. */
+export async function getItemPhotoUrls(deps: Deps, item: LockerItem) {
+  return Promise.all(
+    item.photos.map(async (p) => ({ id: p.id, kind: p.kind, uploadedAt: p.uploadedAt, url: await deps.storage.presignDownload(p.s3Key) })),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Customer-registered expected packages
+// ---------------------------------------------------------------------------
+
+export const expectedPackageInput = z.object({
+  seller: requiredText(120),
+  orderNumber: text(100).optional(),
+  trackingNumber: text(100).optional(),
+  expectedDeliveryDate: isoDate.optional(),
+  productDescription: requiredText(300),
+  estimatedValue: money.optional(),
+  packageCount: z.number().int().min(1).max(20).default(1),
+  /** Category the customer picked in "Can I ship this?" (the result is recomputed here). */
+  shipCheck: providedCheckInput.optional(),
+  acknowledgeShipCheck: z.boolean().optional(),
+});
+
+export async function registerExpectedPackage(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const data = parse(expectedPackageInput, input);
+  const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
+  if (!profile.lockerId) throw badRequest('Locker not yet assigned');
+  const dest = await customerDestination(deps, userId);
+  const destination = dest.destination ?? dest.suggested;
+  const [shipCheck] = destination
+    ? await withinBudget([data], (d) => checkItem(deps, { productText: d.productDescription, destination, channel: 'EXPECTED_PACKAGE', provided: d.shipCheck }))
+    : [undefined];
+  const flagged = notShippableItems([{ productName: data.productDescription, shipCheck }]);
+  if (flagged.length && !data.acknowledgeShipCheck) throw shipCheckConfirmError(flagged);
+  const now = deps.clock.now().toISOString();
+  const item: LockerItem = {
+    id: newId(),
+    lockerId: profile.lockerId,
+    userId,
+    source: 'CUSTOMER_REGISTERED',
+    status: 'EXPECTED',
+    productName: data.productDescription,
+    seller: data.seller,
+    orderReference: data.orderNumber,
+    trackingNumber: data.trackingNumber,
+    expectedDeliveryDate: data.expectedDeliveryDate,
+    expectedPackageCount: data.packageCount,
+    declaredValue: data.estimatedValue,
+    photos: [],
+    restrictionFlags: [],
+    shippingEligibility: 'UNVERIFIED',
+    ...(shipCheck ? { shipCheck } : {}),
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.items.create(item);
+  await audit(deps, actor, 'package.expected.registered', { type: 'LOCKER_ITEM', id: item.id, userId }, undefined, item);
+  await notify(deps, userId, 'PACKAGE_EXPECTED', { item: item.productName }, `/account/locker/item/?id=${item.id}`);
+  return item;
+}
+
+export async function cancelExpectedPackage(deps: Deps, userId: string, id: string, actor: Actor) {
+  const item = await deps.repos.items.getOwned(id, userId, 'Item');
+  if (item.status !== 'EXPECTED') throw badRequest('Only expected packages can be cancelled');
+  const saved = await deps.repos.items.save({ ...item, status: 'ARCHIVED' });
+  await audit(deps, actor, 'package.expected.cancelled', { type: 'LOCKER_ITEM', id, userId }, item, saved);
+  return saved;
+}
+
+// ---------------------------------------------------------------------------
+// Admin operations
+// ---------------------------------------------------------------------------
+
+export const receivePackageInput = z.object({
+  lockerId: z.string().regex(/^ROOTS-\d{6,}$/, 'Invalid locker ID'),
+  /** Match to an existing EXPECTED item (customer-registered or personal shopper). */
+  expectedItemId: z.string().optional(),
+  shoppingRequestId: z.string().optional(),
+  productName: requiredText(300),
+  seller: text(120).optional(),
+  orderReference: text(100).optional(),
+  trackingNumber: text(100).optional(),
+  weightGrams: z.number().int().positive().max(100_000),
+  dimensions: dimensions.optional(),
+  condition: z.enum(ITEM_CONDITIONS).default('NOT_INSPECTED'),
+  storageLocation: text(60).optional(),
+  notes: text(2000).optional(),
+});
+
+export async function receivePackage(deps: Deps, input: unknown, actor: AdminActor) {
+  const data = parse(receivePackageInput, input);
+  const locker = await deps.repos.lockers.getOrThrow(data.lockerId, 'Locker');
+  if (locker.status !== 'ACTIVE') throw badRequest('Locker is not active');
+  const config = await deps.repos.config.get();
+  const now = deps.clock.now();
+  const iso = now.toISOString();
+  const deadline = addDays(now, config.freeStorageDays).toISOString();
+  const status = data.condition === 'NOT_INSPECTED' ? 'INSPECTION_PENDING' : 'STORED';
+
+  let item: LockerItem;
+  let prev: LockerItem | undefined;
+  if (data.expectedItemId) {
+    prev = await deps.repos.items.getOrThrow(data.expectedItemId, 'Expected item');
+    if (prev.lockerId !== locker.lockerId) throw badRequest('Expected item belongs to a different locker');
+    assertTransition('LockerItem', LOCKER_ITEM_TRANSITIONS, prev.status, 'RECEIVED');
+    item = await deps.repos.items.save({
+      ...prev,
+      status,
+      productName: data.productName,
+      seller: data.seller ?? prev.seller,
+      orderReference: data.orderReference ?? prev.orderReference,
+      trackingNumber: data.trackingNumber ?? prev.trackingNumber,
+      weightGrams: data.weightGrams,
+      dimensions: data.dimensions,
+      condition: data.condition,
+      storageLocation: data.storageLocation,
+      notes: data.notes,
+      receivedAt: iso,
+      storageDeadline: deadline,
+    });
+  } else {
+    item = {
+      id: newId(),
+      lockerId: locker.lockerId,
+      userId: locker.userId,
+      source: data.shoppingRequestId ? 'PERSONAL_SHOPPER' : 'WAREHOUSE_RECEIVED',
+      status,
+      productName: data.productName,
+      seller: data.seller,
+      orderReference: data.orderReference,
+      trackingNumber: data.trackingNumber,
+      weightGrams: data.weightGrams,
+      dimensions: data.dimensions,
+      condition: data.condition,
+      storageLocation: data.storageLocation,
+      notes: data.notes,
+      receivedAt: iso,
+      storageDeadline: deadline,
+      photos: [],
+      restrictionFlags: [],
+      shippingEligibility: 'UNVERIFIED',
+      shoppingRequestId: data.shoppingRequestId,
+      createdAt: iso,
+      updatedAt: iso,
+      version: 1,
+    };
+    await deps.repos.items.create(item);
+  }
+
+  if (data.shoppingRequestId) {
+    const sr = await deps.repos.shoppingRequests.getOrThrow(data.shoppingRequestId, 'Shopping request');
+    if (sr.userId !== locker.userId) throw badRequest('Shopping request belongs to a different customer');
+    if (sr.status === 'PURCHASED') await deps.repos.shoppingRequests.save({ ...sr, status: 'RECEIVED' });
+  }
+
+  await audit(deps, actor, 'package.received', { type: 'LOCKER_ITEM', id: item.id, userId: item.userId }, prev, item);
+  await notify(
+    deps,
+    item.userId,
+    'PACKAGE_RECEIVED',
+    { item: item.productName, weight: `${(data.weightGrams / 1000).toFixed(2)} kg` },
+    `/account/locker/item/?id=${item.id}`,
+  );
+  return item;
+}
+
+export const updateItemInput = z.object({
+  expectedVersion: z.number().int(),
+  status: z.enum(LOCKER_ITEM_STATUSES).optional(),
+  productName: requiredText(300).optional(),
+  weightGrams: z.number().int().positive().max(100_000).optional(),
+  dimensions: dimensions.optional(),
+  condition: z.enum(ITEM_CONDITIONS).optional(),
+  storageLocation: text(60).optional(),
+  restrictionFlags: z.array(z.enum(RESTRICTION_FLAGS)).optional(),
+  shippingEligibility: z.enum(SHIPPING_ELIGIBILITY).optional(),
+  customerActionRequired: text(1000).optional(),
+  /** Move the item to another locker (e.g. mis-labelled package). */
+  moveToLockerId: z.string().regex(/^ROOTS-\d{6,}$/).optional(),
+  notes: text(2000).optional(),
+});
+
+export async function adminUpdateItem(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(updateItemInput, input);
+  const item = await deps.repos.items.getOrThrow(id, 'Item');
+  if (item.version !== data.expectedVersion) throw badRequest('Item was modified by someone else. Reload and retry.');
+  const { expectedVersion: _v, moveToLockerId, ...changes } = data;
+  const next: LockerItem = { ...item, ...changes };
+  if (data.status && data.status !== item.status) {
+    assertTransition('LockerItem', LOCKER_ITEM_TRANSITIONS, item.status, data.status);
+  }
+  if (moveToLockerId && moveToLockerId !== item.lockerId) {
+    const target = await deps.repos.lockers.getOrThrow(moveToLockerId, 'Target locker');
+    next.lockerId = target.lockerId;
+    next.userId = target.userId;
+  }
+  if (data.customerActionRequired === '') delete next.customerActionRequired;
+  const saved = await deps.repos.items.save(next);
+  await audit(deps, actor, 'locker_item.updated', { type: 'LOCKER_ITEM', id, userId: saved.userId }, item, saved);
+
+  if (data.status === 'STORED' && item.status !== 'STORED') {
+    await notify(deps, saved.userId, 'PACKAGE_STORED', {
+      item: saved.productName,
+      deadline: saved.storageDeadline?.slice(0, 10),
+    }, `/account/locker/item/?id=${id}`);
+  }
+  if (data.customerActionRequired && data.customerActionRequired !== item.customerActionRequired) {
+    await notify(deps, saved.userId, 'CUSTOMER_ACTION_REQUIRED', { message: data.customerActionRequired }, `/account/locker/item/?id=${id}`);
+  }
+  return saved;
+}
+
+export const photoUploadInput = z.object({
+  kind: z.enum(PHOTO_KINDS),
+  contentType: z.string().refine((t) => !!ALLOWED_UPLOAD_TYPES[t], 'Unsupported file type'),
+  contentLength: z.number().int().positive(),
+});
+
+export async function presignItemPhoto(deps: Deps, id: string, input: unknown) {
+  const data = parse(photoUploadInput, input);
+  const item = await deps.repos.items.getOrThrow(id, 'Item');
+  const photoId = newId();
+  const key = `lockers/${item.lockerId}/items/${item.id}/${data.kind.toLowerCase()}-${photoId}.${ALLOWED_UPLOAD_TYPES[data.contentType]}`;
+  const upload = await deps.storage.presignUpload(key, data.contentType, data.contentLength);
+  return { photoId, ...upload };
+}
+
+export async function confirmItemPhoto(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(z.object({ photoId: z.string().min(10), kind: z.enum(PHOTO_KINDS), key: z.string().min(1) }), input);
+  const item = await deps.repos.items.getOrThrow(id, 'Item');
+  if (!data.key.startsWith(`lockers/${item.lockerId}/items/${item.id}/`)) throw badRequest('Key does not belong to this item');
+  const photo = { id: data.photoId, kind: data.kind, s3Key: data.key, uploadedAt: deps.clock.now().toISOString(), uploadedBy: actor.id };
+  const saved = await deps.repos.items.save({ ...item, photos: [...item.photos, photo] });
+  await audit(deps, actor, 'locker_item.photo.added', { type: 'LOCKER_ITEM', id, userId: item.userId }, undefined, { photo: photo.kind });
+  await notify(deps, item.userId, 'PACKAGE_PHOTOGRAPHED', { item: item.productName }, `/account/locker/item/?id=${id}`);
+  return saved;
+}
+
+export async function adminCreateLocker(deps: Deps, input: unknown, actor: AdminActor) {
+  const data = parse(z.object({ userId: z.string().min(1) }), input);
+  const user = await deps.repos.users.getOrThrow(data.userId, 'Customer');
+  if (user.lockerId) {
+    const existing = await deps.repos.lockers.get(user.lockerId);
+    if (existing && existing.status === 'ACTIVE') throw badRequest('Customer already has an active locker');
+  }
+  const config = await deps.repos.config.get();
+  const lockerId = await deps.repos.lockers.nextLockerId();
+  const now = deps.clock.now().toISOString();
+  const locker = { id: lockerId, lockerId, userId: user.userId, status: 'ACTIVE' as const, warehouseId: config.warehouse.id, createdAt: now, updatedAt: now, version: 1 };
+  await deps.repos.lockers.create(locker);
+  await deps.repos.users.save({ ...user, lockerId });
+  await audit(deps, actor, 'locker.assigned', { type: 'LOCKER', id: lockerId, userId: user.userId }, { lockerId: user.lockerId }, { lockerId });
+  await notify(deps, user.userId, 'LOCKER_ACTIVATED', { lockerId }, '/account/locker/');
+  return locker;
+}
+
+/** Team: re-run the "Can I ship this?" check for a locker item. */
+export async function adminRecheckLockerItem(deps: Deps, id: string, actor: AdminActor) {
+  const item = await deps.repos.items.getOrThrow(id, 'Item');
+  const dest = await customerDestination(deps, item.userId);
+  const destination = dest.destination ?? dest.suggested;
+  if (!destination) throw badRequest('The customer has not chosen a destination for the checker yet');
+  const shipCheck = await checkItem(deps, { productText: item.productName, destination, channel: 'EXPECTED_PACKAGE', source: 'STAFF' });
+  if (!shipCheck) throw new AppError(503, 'CHECKER_UNAVAILABLE', 'The checker is unavailable right now. Try again later.');
+  const saved = await deps.repos.items.save({ ...item, shipCheck });
+  await audit(deps, actor, 'locker_item.checked', { type: 'LOCKER_ITEM', id, userId: item.userId }, item, saved);
+  return saved;
+}
+
+/** Team: confirm or override the checker's result for a locker item. */
+export async function adminReviewLockerItemCheck(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const item = await deps.repos.items.getOrThrow(id, 'Item');
+  const saved = await deps.repos.items.save({ ...item, shipCheck: reviewedCheck(item.shipCheck, input, actor, deps.clock.now().toISOString()) });
+  await audit(deps, actor, 'locker_item.check_reviewed', { type: 'LOCKER_ITEM', id, userId: item.userId }, item, saved);
+  return saved;
+}

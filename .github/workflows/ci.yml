@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint · Type check · Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  security:
+    name: Security scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Dependency vulnerabilities (production deps)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Secret scanning (gitleaks CLI)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar xz gitleaks
+          ./gitleaks git . --no-banner --redact --exit-code 1
+      - name: Terraform static analysis
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infrastructure
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace backend
+      # The frontend build pre-renders shop pages from the API, so run the local API (in-memory
+      # sample data) while it builds.
+      - name: Start local API
+        working-directory: tests
+        run: |
+          STAGE=test AUTH_MODE=local-dev PORT=4100 WEB_ORIGIN=http://localhost:3100 LOCAL_API_URL=http://localhost:4100 LOG_LEVEL=warn \
+            nohup npx tsx ../backend/src/local/server.ts > /tmp/local-api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4100/public/health >/dev/null && exit 0; sleep 1; done
+          cat /tmp/local-api.log; exit 1
+      - run: npm run build:e2e --workspace frontend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-build
+          path: |
+            backend/dist
+            frontend/out
+          retention-days: 3
+
+  integration:
+    name: Integration tests (DynamoDB Local)
+    runs-on: ubuntu-latest
+    needs: quality
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:2.5.3
+        ports: ['8000:8000']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:integration
+      - run: npm run test:integration
+        env:
+          DYNAMODB_ENDPOINT: http://localhost:8000
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-build
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests
+      - run: npm run test:e2e
+        env:
+          CI: 'true'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: tests/playwright-report
+          retention-days: 7
+
+  terraform:
+    name: Terraform fmt & validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform fmt -check -recursive infrastructure
+      - name: Validate every environment
+        run: |
+          for d in infrastructure/envs/* infrastructure/bootstrap; do
+            (cd "$d" && terraform init -backend=false -input=false && terraform validate)
+          done

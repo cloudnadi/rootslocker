@@ -1,0 +1,96 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { env } from './env';
+import { authClient } from './auth/client';
+import type { Realm } from './auth/types';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: { path: string; message: string }[],
+  ) {
+    super(message);
+  }
+}
+
+export interface ApiOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  realm?: Realm | 'public';
+  signal?: AbortSignal;
+}
+
+/**
+ * Calls the ROOTSLOCKER API with the realm's ID token. Tokens are sent as a Bearer header
+ * (not cookies), so CSRF does not apply; CORS on API Gateway only allows our own origins.
+ */
+export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
+  const realm = opts.realm ?? 'customer';
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (opts.body !== undefined) headers['content-type'] = 'application/json';
+  if (realm !== 'public') {
+    const session = await authClient(realm).currentSession();
+    if (!session) throw new ApiError(401, 'UNAUTHORIZED', 'Please sign in again.');
+    headers.authorization = `Bearer ${session.idToken}`;
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${env.apiUrl}${path}`, {
+      method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      signal: opts.signal,
+      credentials: 'omit',
+    });
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err;
+    throw new ApiError(0, 'NETWORK', 'Could not reach ROOTSLOCKER. Check your connection and try again.');
+  }
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = (data as { error?: { code?: string; message?: string; details?: never } }).error ?? {};
+    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? 'Something went wrong.', e.details);
+  }
+  return data as T;
+}
+
+/** Minimal data-fetching hook with reload. Keeps components free of fetch boilerplate. */
+export function useApi<T>(path: string | null, realm: ApiOptions['realm'] = 'customer') {
+  const [data, setData] = useState<T | undefined>();
+  const [error, setError] = useState<ApiError | undefined>();
+  const [loading, setLoading] = useState(!!path);
+  const counter = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!path) return;
+    const id = ++counter.current;
+    setLoading(true);
+    try {
+      const result = await api<T>(path, { realm });
+      if (id === counter.current) {
+        setData(result);
+        setError(undefined);
+      }
+    } catch (err) {
+      if (id === counter.current) setError(err instanceof ApiError ? err : new ApiError(0, 'ERROR', String(err)));
+    } finally {
+      if (id === counter.current) setLoading(false);
+    }
+  }, [path, realm]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return { data, error, loading, reload: load, setData };
+}
+
+/** Uploads a file to a pre-signed URL returned by the API. */
+export async function uploadToPresignedUrl(upload: { url: string; method: 'PUT'; headers: Record<string, string> }, file: File) {
+  const res = await fetch(upload.url, { method: upload.method, headers: upload.headers, body: file });
+  if (!res.ok) throw new ApiError(res.status, 'UPLOAD_FAILED', 'Upload failed. Please try again.');
+}

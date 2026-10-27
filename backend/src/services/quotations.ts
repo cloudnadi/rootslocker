@@ -1,0 +1,247 @@
+import { z } from 'zod';
+import {
+  CURRENCIES,
+  QUOTATION_TRANSITIONS,
+  SHOPPING_REQUEST_TRANSITIONS,
+  assertTransition,
+  calculateQuotation,
+  convertTotal,
+  formatMoney,
+  type CurrencyCode,
+  type Quotation,
+} from '@rootslocker/shared';
+import { addDays } from '../lib/clock';
+import { AppError, badRequest } from '../lib/errors';
+import { humanRef, newId } from '../lib/ids';
+import { parse, text } from '../lib/validation';
+import { audit, buildAudit } from './audit';
+import type { Actor, AdminActor, Deps } from './context';
+import { notify } from './notifications';
+import { createOrderWithPayment } from './payments';
+import { transitionShipment } from './shipments';
+import { transitionGift } from './gifts';
+
+const amount = z.number().int().nonnegative().max(1e11);
+
+export const pricingInputSchema = z.object({
+  productValueInr: amount.optional(),
+  applyServiceFee: z.boolean().optional(),
+  serviceFeeOverrideInr: amount.optional(),
+  domesticShippingInr: amount.optional(),
+  applyHandlingFee: z.boolean().optional(),
+  applyPackagingFee: z.boolean().optional(),
+  repack: z.boolean().optional(),
+  storageFeeInr: amount.optional(),
+  internationalShippingInr: amount.optional(),
+  internationalShippingEstimated: z.boolean().optional(),
+  applyShippingHandlingFee: z.boolean().optional(),
+  taxes: z.array(z.object({ label: text(60), ratePct: z.number().min(0).max(100).optional(), amountInr: amount.optional() })).max(5).optional(),
+  otherCharges: z.array(z.object({ label: text(80), amountInr: amount })).max(10).optional(),
+  discountInr: amount.optional(),
+});
+
+export const createQuotationInput = z.object({
+  subjectType: z.enum(['SHOPPING_REQUEST', 'SHIPMENT', 'GIFT_ORDER']),
+  subjectId: z.string().min(1),
+  pricing: pricingInputSchema,
+  displayCurrency: z.enum(CURRENCIES).optional(),
+  notesToCustomer: text(2000).optional(),
+  validDays: z.number().int().min(1).max(60).optional(),
+  /** Admin-selected carrier/service for shipment quotations. */
+  carrierCode: text(40).optional(),
+  serviceLevel: text(40).optional(),
+  estimatedDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }).optional(),
+});
+
+async function loadSubject(deps: Deps, type: 'SHOPPING_REQUEST' | 'SHIPMENT' | 'GIFT_ORDER', id: string) {
+  if (type === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.getOrThrow(id, 'Gift order');
+    if (g.mode !== 'INTERNATIONAL') throw badRequest('Only international gift orders are quoted');
+    return g;
+  }
+  return type === 'SHOPPING_REQUEST'
+    ? deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request')
+    : deps.repos.shipments.getOrThrow(id, 'Shipment');
+}
+
+/** Preview totals without saving (used by the admin quotation builder). */
+export async function previewQuotation(deps: Deps, input: unknown) {
+  const pricing = parse(pricingInputSchema, input);
+  const config = await deps.repos.config.get();
+  return calculateQuotation(pricing, { config });
+}
+
+export async function createQuotation(deps: Deps, input: unknown, actor: AdminActor) {
+  const data = parse(createQuotationInput, input);
+  const subject = await loadSubject(deps, data.subjectType, data.subjectId);
+  const customer = await deps.repos.users.getOrThrow(subject.userId, 'Customer');
+  const config = await deps.repos.config.get();
+  const { lines, totalInr } = calculateQuotation(data.pricing, { config });
+  if (!lines.length) throw badRequest('Quotation has no charges');
+  const displayCurrency: CurrencyCode = data.displayCurrency ?? customer.preferredCurrency;
+  let converted;
+  try {
+    converted = convertTotal(totalInr, displayCurrency, config.exchangeRates);
+  } catch {
+    throw badRequest(`Configure an exchange rate for ${displayCurrency} before quoting in it`);
+  }
+  const now = deps.clock.now();
+  const q: Quotation = {
+    id: newId(),
+    quotationNumber: humanRef('Q'),
+    userId: subject.userId,
+    subjectType: data.subjectType,
+    subjectId: data.subjectId,
+    status: 'DRAFT',
+    baseCurrency: 'INR',
+    lines,
+    totalBase: totalInr,
+    displayCurrency,
+    exchangeRate: converted.rate,
+    totalDisplay: converted.amount,
+    validUntil: addDays(now, data.validDays ?? config.quotationValidityDays).toISOString(),
+    notesToCustomer: data.notesToCustomer,
+    createdBy: actor.id,
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+    version: 1,
+  };
+  await deps.repos.quotations.create(q);
+  if (data.subjectType === 'SHIPMENT' && (data.carrierCode || data.serviceLevel)) {
+    const s = await deps.repos.shipments.getOrThrow(data.subjectId);
+    if (data.carrierCode && !config.carriers.some((c) => c.code === data.carrierCode && c.enabled)) {
+      throw badRequest('Unknown or disabled carrier');
+    }
+    await deps.repos.shipments.save({
+      ...s,
+      carrierCode: data.carrierCode ?? s.carrierCode,
+      serviceLevel: data.serviceLevel ?? s.serviceLevel,
+      estimatedDeliveryDays: data.estimatedDeliveryDays ?? s.estimatedDeliveryDays,
+    });
+  }
+  await audit(deps, actor, 'quotation.created', { type: 'QUOTATION', id: q.id, userId: q.userId }, undefined, {
+    subject: `${q.subjectType}:${q.subjectId}`,
+    totalInr,
+  });
+  return q;
+}
+
+export async function sendQuotation(deps: Deps, id: string, actor: AdminActor) {
+  const q = await deps.repos.quotations.getOrThrow(id, 'Quotation');
+  assertTransition('Quotation', QUOTATION_TRANSITIONS, q.status, 'SENT');
+
+  // Supersede any earlier open quotations for the same subject.
+  const siblings = (await deps.repos.quotations.listAllByOwner(q.userId)).filter(
+    (x) => x.subjectId === q.subjectId && x.id !== q.id && ['SENT', 'CHANGES_REQUESTED'].includes(x.status),
+  );
+  for (const s of siblings) await deps.repos.quotations.save({ ...s, status: 'SUPERSEDED' });
+
+  if (q.subjectType === 'SHOPPING_REQUEST') {
+    const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
+    if (sr.status !== 'CUSTOMER_APPROVAL_REQUIRED') {
+      assertTransition('ShoppingRequest', SHOPPING_REQUEST_TRANSITIONS, sr.status, 'CUSTOMER_APPROVAL_REQUIRED');
+    }
+    await deps.repos.shoppingRequests.save({ ...sr, status: 'CUSTOMER_APPROVAL_REQUIRED', activeQuotationId: q.id });
+  } else if (q.subjectType === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.getOrThrow(q.subjectId);
+    await transitionGift(deps, g, 'QUOTATION_SENT', { activeQuotationId: q.id });
+  } else {
+    const s = await deps.repos.shipments.getOrThrow(q.subjectId);
+    await transitionShipment(deps, s, 'QUOTATION_PENDING', { activeQuotationId: q.id }, 'Shipping quotation sent');
+  }
+  const saved = await deps.repos.quotations.save({ ...q, status: 'SENT' });
+  await audit(deps, actor, 'quotation.sent', { type: 'QUOTATION', id, userId: q.userId }, q, saved);
+  await notify(
+    deps,
+    q.userId,
+    'QUOTATION_READY',
+    { quotationNumber: q.quotationNumber, total: formatMoney({ amount: q.totalDisplay, currency: q.displayCurrency }) },
+    `/account/quotations/view/?id=${q.id}`,
+  );
+  return saved;
+}
+
+export async function cancelQuotation(deps: Deps, id: string, actor: AdminActor) {
+  const q = await deps.repos.quotations.getOrThrow(id, 'Quotation');
+  assertTransition('Quotation', QUOTATION_TRANSITIONS, q.status, 'CANCELLED');
+  const saved = await deps.repos.quotations.save({ ...q, status: 'CANCELLED' });
+  await audit(deps, actor, 'quotation.cancelled', { type: 'QUOTATION', id, userId: q.userId }, q, saved);
+  return saved;
+}
+
+/** Customer-visible quotation (drafts are never exposed). */
+export async function getCustomerQuotation(deps: Deps, userId: string, id: string) {
+  const q = await deps.repos.quotations.getOwned(id, userId, 'Quotation');
+  if (q.status === 'DRAFT') throw new AppError(404, 'NOT_FOUND', 'Quotation not found');
+  const expired = q.status === 'SENT' && q.validUntil && q.validUntil < deps.clock.now().toISOString();
+  return { ...q, status: expired ? ('EXPIRED' as const) : q.status };
+}
+
+export async function listCustomerQuotations(deps: Deps, userId: string) {
+  const all = await deps.repos.quotations.listAllByOwner(userId);
+  const now = deps.clock.now().toISOString();
+  return all
+    .filter((q) => q.status !== 'DRAFT')
+    .map((q) => (q.status === 'SENT' && q.validUntil && q.validUntil < now ? { ...q, status: 'EXPIRED' as const } : q));
+}
+
+export const approveInput = z.object({
+  /** Explicit confirmation — customers are never charged without it. */
+  confirm: z.literal(true),
+  acceptTerms: z.literal(true),
+  expectedTotal: z.number().int(),
+  expectedCurrency: z.enum(CURRENCIES),
+});
+
+export async function approveQuotation(deps: Deps, userId: string, id: string, input: unknown, actor: Actor) {
+  const data = parse(approveInput, input);
+  const q = await getCustomerQuotation(deps, userId, id);
+  if (q.status !== 'SENT') throw badRequest(q.status === 'EXPIRED' ? 'This quotation has expired. Please request a new one.' : 'This quotation can no longer be approved');
+  // Guard against the amount/currency changing between display and approval.
+  if (q.totalDisplay !== data.expectedTotal || q.displayCurrency !== data.expectedCurrency) {
+    throw new AppError(409, 'QUOTATION_CHANGED', 'The quotation total changed. Please review it again.');
+  }
+  const customer = await deps.repos.users.getOrThrow(userId);
+  const approvedAt = deps.clock.now().toISOString();
+  const saved = await deps.repos.quotations.save({ ...q, status: 'APPROVED', approvedAt });
+
+  const { order, payment } = await createOrderWithPayment(deps, {
+    userId,
+    customerEmail: customer.email,
+    transactionType: q.subjectType === 'SHOPPING_REQUEST' ? 'PERSONAL_SHOPPING' : q.subjectType === 'GIFT_ORDER' ? 'GIFT_HAMPER' : 'INTERNATIONAL_SHIPPING',
+    quotation: saved,
+  });
+
+  if (q.subjectType === 'SHOPPING_REQUEST') {
+    const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
+    assertTransition('ShoppingRequest', SHOPPING_REQUEST_TRANSITIONS, sr.status, 'APPROVED');
+    await deps.repos.shoppingRequests.save({ ...sr, status: 'APPROVED', orderId: order.id });
+  } else if (q.subjectType === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.getOrThrow(q.subjectId);
+    await transitionGift(deps, g, 'PENDING_PAYMENT', { orderId: order.id });
+  } else {
+    const s = await deps.repos.shipments.getOrThrow(q.subjectId);
+    await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id }, 'Quotation approved — awaiting payment');
+  }
+  await deps.repos.audit.add(buildAudit(deps, actor, 'quotation.approved', { type: 'QUOTATION', id, userId }, q, saved));
+  return { quotation: saved, order, payment };
+}
+
+export async function requestQuotationChanges(deps: Deps, userId: string, id: string, input: unknown, actor: Actor) {
+  const data = parse(z.object({ message: text(2000).pipe(z.string().min(3)) }), input);
+  const q = await getCustomerQuotation(deps, userId, id);
+  if (q.status !== 'SENT') throw badRequest('Changes can only be requested on an open quotation');
+  const saved = await deps.repos.quotations.save({ ...q, status: 'CHANGES_REQUESTED', changeRequest: data.message });
+  if (q.subjectType === 'SHOPPING_REQUEST') {
+    const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
+    await deps.repos.shoppingRequests.save({ ...sr, status: 'REVIEWING' });
+  } else if (q.subjectType === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.getOrThrow(q.subjectId);
+    await transitionGift(deps, g, 'QUOTATION_PENDING');
+  } else {
+    const s = await deps.repos.shipments.getOrThrow(q.subjectId);
+    await transitionShipment(deps, s, 'PREPARING', {}, 'Customer requested changes to the quotation');
+  }
+  await audit(deps, actor, 'quotation.changes_requested', { type: 'QUOTATION', id, userId }, q, saved);
+  return saved;
+}

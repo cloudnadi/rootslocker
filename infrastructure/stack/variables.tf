@@ -1,0 +1,109 @@
+variable "environment" {
+  description = "dev | staging | production"
+  type        = string
+  validation {
+    condition     = contains(["dev", "staging", "production"], var.environment)
+    error_message = "environment must be dev, staging or production."
+  }
+}
+
+variable "region" {
+  type    = string
+  default = "ap-south-1"
+}
+
+variable "hosted_zone_name" {
+  description = "Route 53 public hosted zone, e.g. rootslocker.com"
+  type        = string
+}
+
+variable "web_domain" {
+  description = "e.g. rootslocker.com (production) or dev.rootslocker.com"
+  type        = string
+}
+
+variable "api_domain" {
+  description = "e.g. api.rootslocker.com"
+  type        = string
+}
+
+variable "mail_domain" {
+  description = "Domain used as the e-mail sender (SES identity)"
+  type        = string
+}
+
+variable "email_from" {
+  description = "From address for transactional e-mail, e.g. no-reply@rootslocker.com"
+  type        = string
+}
+
+variable "alarm_emails" {
+  type    = list(string)
+  default = []
+}
+
+variable "admin_allowed_cidrs" {
+  description = "Optional IP allow-list for /admin/ API routes (office/VPN). Empty = no restriction."
+  type        = list(string)
+  default     = []
+}
+
+variable "lambda_dist_dir" {
+  description = "Path to backend/dist (built by `npm run build --workspace backend`)"
+  type        = string
+}
+
+variable "cognito_email_via_ses" {
+  description = <<-EOT
+    Send Cognito e-mails (verification codes, password resets) through SES from your own domain.
+    Leave false on the FIRST apply: Cognito rejects an SES identity that is not verified yet.
+    Set true once the SES domain shows "Verified" (DKIM), then apply again. While false, Cognito's
+    built-in sender is used (limited to ~50 e-mails/day — fine for setup, not for launch).
+  EOT
+  type        = bool
+  default     = false
+}
+
+variable "cognito_threat_protection" {
+  description = "Cognito threat protection (compromised-credential and adaptive-auth checks). Requires the Cognito PLUS plan, billed per monthly active user — recommended for production once launched."
+  type        = bool
+  default     = false
+}
+
+variable "reserved_concurrency" {
+  description = "Optional reserved Lambda concurrency per function, e.g. { \"public-api\" = 50 }. New AWS accounts have a concurrency quota of 10 — request an increase before setting this."
+  type        = map(number)
+  default     = {}
+}
+
+variable "log_retention_days" {
+  type    = number
+  default = 90
+}
+
+variable "extra_tags" {
+  type    = map(string)
+  default = {}
+}
+
+variable "payment_provider" {
+  description = "Default payment provider: MANUAL or RAZORPAY."
+  type        = string
+  default     = "MANUAL"
+  validation {
+    condition     = contains(["MANUAL", "RAZORPAY"], var.payment_provider)
+    error_message = "payment_provider must be MANUAL or RAZORPAY."
+  }
+}
+
+variable "razorpay_currencies" {
+  description = "Currencies charged through Razorpay."
+  type        = list(string)
+  default     = ["INR"]
+}
+
+variable "anthropic_model" {
+  description = "Claude model used for \"Can I ship this?\" HS-code suggestions."
+  type        = string
+  default     = "claude-sonnet-5-5"
+}

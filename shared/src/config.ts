@@ -1,0 +1,241 @@
+import type { CurrencyCode } from './currency';
+import type { NotificationEvent, RestrictionFlag } from './statuses';
+import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
+
+/**
+ * One price step of a weight-step rate card. A step covers chargeable weights above the previous
+ * step's `upToKg` up to and including its own `upToKg` (the first step starts at `fromKg`, default 0).
+ * Give EITHER a fixed `amountInr` for the step OR `ratePerKgInr` (price = rate × chargeable weight).
+ * Enter every row of a carrier's table for exact prices; weights outside the steps are never priced.
+ */
+export interface RateStep {
+  upToKg: number;
+  /** Lowest weight this step accepts (normally only on the first step, e.g. a service from 6 kg). */
+  fromKg?: number;
+  /** Fixed price for the step, INR minor units (paise). */
+  amountInr?: number;
+  /** Price per chargeable kg for the step, INR minor units (paise). */
+  ratePerKgInr?: number;
+}
+
+/**
+ * A zone is priced EITHER by weight steps (like a carrier tariff table) OR by a straight line
+ * (base + per kg). Steps take precedence. Weights above the last step are never priced —
+ * the customer is asked to request a quote.
+ */
+export interface RateCardZone {
+  /** e.g. "ZONE_ASIA" */
+  zone: string;
+  countries: string[];
+  /** Weight-step prices, ascending by upToKg. */
+  steps?: RateStep[];
+  /** Straight-line pricing (INR minor units), used only when there are no steps. */
+  baseInr?: number;
+  perKgInr?: number;
+  estimatedDays: { min: number; max: number };
+}
+
+export interface CarrierConfig {
+  code: string; // DHL | FEDEX | UPS | INDIA_POST | custom (e.g. a vendor service)
+  /** Shown to customers — use a service name, not a supplier's brand, for vendor services. */
+  name: string;
+  /** Economy or express. Defaults by code for DHL/FEDEX/UPS (express) and INDIA_POST (economy). */
+  serviceType?: 'ECONOMY' | 'EXPRESS';
+  /** Supplier this service is bought from (internal; never shown on the website). */
+  vendor?: string;
+  /** Destination customs duty and import taxes are included in this service's price. */
+  dutiesIncluded?: boolean;
+  /** Last day (YYYY-MM-DD) these rates may be used — e.g. a promotional offer. */
+  validUntil?: string;
+  /** Extra charges customers should know about, shown under "Not included". */
+  extraCharges?: string[];
+  enabled: boolean;
+  serviceLevels: { code: string; name: string }[];
+  /** Admin-maintained rate card used for *estimates only*. Final price is always quoted. */
+  rateCard: RateCardZone[];
+  /** Volumetric divisor (cm³/kg), typically 5000. */
+  volumetricDivisor: number;
+  /** Chargeable weight is rounded up to this step (kg). Default 0.5. */
+  weightStepKg?: number;
+}
+
+export interface NotificationTemplate {
+  subject: string;
+  body: string; // plain text with {{placeholders}}
+}
+
+/**
+ * Platform configuration — admin-editable, versioned and audited.
+ * Monetary values are INR minor units (paise).
+ */
+export interface PlatformConfig {
+  version: number;
+  updatedAt: string;
+  updatedBy: string;
+  /** Personal Shopper fee: % of product value, with a minimum per order. */
+  personalShoppingFeePct: number;
+  minimumServiceFeeInr: number;
+  /** Per item received into a locker. 0 = included in the forwarding & consolidation fee. */
+  handlingFeeInr: number;
+  /** Parcel forwarding & consolidation fee, charged once per OUTBOUND shipment. */
+  packagingFeeInr: number;
+  /** Special repacking (charged only when requested). */
+  repackFeeInr: number;
+  /** Local Sourcing & Concierge: starting price per request (complex requests are quoted). */
+  conciergeFeeFromInr: number;
+  /** Premium packaging / gift preparation: starting price. */
+  giftPackagingFromInr: number;
+  /** ROOTSLOCKER handling fee on international shipping: max(carrier cost × pct, minimum). */
+  shippingHandlingFeePct: number;
+  shippingHandlingFeeMinInr: number;
+  /** Website availability of each service and optional service. */
+  serviceAvailability: Record<ServiceKey | OptionalServiceKey, ServiceAvailability>;
+  /** Team addresses alerted about new website enquiries and held exchange-rate updates. */
+  enquiryAlertEmails: string[];
+  /** E-mail an acknowledgement to people who send a quote request or contact message. */
+  enquiryAcknowledgements: boolean;
+  /**
+   * "Can I ship this?" checker. Destinations, rules and categories are data (Admin → Can I Ship).
+   * `dailyClassificationLimit` caps AI classifications per day (cached results don't count);
+   * `storeDomains` are the shops whose product pages may be read.
+   */
+  shipCheck: { whatsappNumber: string; dailyClassificationLimit: number; storeDomains: string[] };
+  /** Until true, the website does not advertise a free-storage period. */
+  storagePolicyConfirmed: boolean;
+  freeStorageDays: number;
+  storageFeePerDayInr: number;
+  storageReminderDaysBefore: number;
+  minimumShipmentValueInr: number;
+  quotationValidityDays: number;
+  /** Gift hampers: flat delivery fee within India (INR paise), lead time and delivery window. */
+  giftLocalDeliveryFeeInr: number;
+  giftMinLeadDays: number;
+  giftLocalDeliveryDays: { min: number; max: number };
+  giftMessageMaxLength: number;
+  supportedCountries: string[];
+  supportedCurrencies: CurrencyCode[];
+  /** INR per 1 unit of currency. Snapshot onto every quotation. */
+  exchangeRates: Partial<Record<CurrencyCode, number>>;
+  /** When and where the exchange rates came from (set automatically). */
+  exchangeRatesUpdatedAt?: string;
+  exchangeRatesSource?: string;
+  /**
+   * Daily automatic exchange-rate update. `marginPct` lowers each market rate (INR per unit) so the
+   * customer's converted amount covers payment conversion costs; a currency whose new rate moves
+   * more than `maxDailyChangePct` from the current one is NOT applied and the team is alerted.
+   */
+  fxAutoUpdate: { enabled: boolean; marginPct: number; maxDailyChangePct: number };
+  carriers: CarrierConfig[];
+  /** Restriction flags that block shipping to specific countries. */
+  countryRestrictions: Record<string, RestrictionFlag[]>;
+  notificationTemplates: Partial<Record<NotificationEvent, NotificationTemplate>>;
+  /**
+   * Business and legal details shown on the legal pages (terms, privacy, grievance redressal).
+   * Indian e-commerce and IT rules require a named grievance officer with contact details.
+   */
+  business: {
+    legalName: string;
+    registeredAddress: string;
+    supportEmail: string;
+    grievanceOfficerName: string;
+    grievanceOfficerEmail: string;
+    /** City whose courts have jurisdiction, e.g. "Kochi, Kerala". */
+    jurisdiction: string;
+  };
+  warehouse: {
+    id: string;
+    name: string;
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    pin: string;
+    country: string;
+    phone: string;
+  };
+}
+
+/**
+ * Defaults used when no configuration has been saved yet.
+ * Rate cards are intentionally EMPTY: estimates show "quote on request" until an
+ * administrator enters verified carrier rates. The warehouse address is a placeholder
+ * that MUST be replaced before launch (flagged in the admin portal).
+ */
+export const DEFAULT_CONFIG: PlatformConfig = {
+  version: 0,
+  updatedAt: '1970-01-01T00:00:00.000Z',
+  updatedBy: 'system',
+  // Proposed launch prices — change in Admin → Configuration; every page and quotation follows.
+  personalShoppingFeePct: 7,
+  minimumServiceFeeInr: 29900,
+  handlingFeeInr: 0,
+  packagingFeeInr: 29900,
+  repackFeeInr: 25000,
+  conciergeFeeFromInr: 99900,
+  giftPackagingFromInr: 19900,
+  shippingHandlingFeePct: 10,
+  shippingHandlingFeeMinInr: 35000,
+  serviceAvailability: {
+    PERSONAL_SHOPPING: 'AVAILABLE',
+    PARCEL_FORWARDING: 'AVAILABLE',
+    CONSOLIDATION: 'AVAILABLE',
+    CONCIERGE: 'ENQUIRE',
+    GIFTING: 'ENQUIRE',
+    GIFT_PACKAGING: 'ENQUIRE',
+    EXTRA_STORAGE: 'ENQUIRE',
+    SPECIAL_REPACKING: 'ENQUIRE',
+    INSURANCE: 'ENQUIRE',
+    URGENT_SOURCING: 'ENQUIRE',
+  },
+  storagePolicyConfirmed: false,
+  enquiryAlertEmails: [],
+  enquiryAcknowledgements: true,
+  shipCheck: {
+    whatsappNumber: '917306813737',
+    dailyClassificationLimit: 500,
+    storeDomains: [
+      'amazon.in', 'amzn.in', 'amzn.to', 'flipkart.com', 'nykaa.com', 'myntra.com', 'ajio.com', 'meesho.com',
+      'tatacliq.com', 'bigbasket.com', 'jiomart.com', 'firstcry.com', 'snapdeal.com', 'purplle.com', 'croma.com',
+    ],
+  },
+  freeStorageDays: 45,
+  storageFeePerDayInr: 2000,
+  storageReminderDaysBefore: 7,
+  minimumShipmentValueInr: 0,
+  quotationValidityDays: 7,
+  giftLocalDeliveryFeeInr: 15000,
+  giftMinLeadDays: 3,
+  giftLocalDeliveryDays: { min: 3, max: 7 },
+  giftMessageMaxLength: 300,
+  // Worldwide by default; administrators can narrow this list in Configuration.
+  supportedCountries: ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'MY', 'NL', 'NZ', 'OM', 'QA', 'SA', 'SE', 'SG', 'US'],
+  supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],
+  exchangeRates: {},
+  fxAutoUpdate: { enabled: true, marginPct: 2, maxDailyChangePct: 5 },
+  carriers: [
+    { code: 'DHL', name: 'DHL Express', enabled: true, serviceLevels: [{ code: 'EXPRESS', name: 'Express Worldwide' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'FEDEX', name: 'FedEx', enabled: true, serviceLevels: [{ code: 'IP', name: 'International Priority' }, { code: 'IE', name: 'International Economy' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'UPS', name: 'UPS', enabled: true, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'INDIA_POST', name: 'India Post', enabled: true, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
+  ],
+  countryRestrictions: {},
+  notificationTemplates: {},
+  business: {
+    legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED',
+    registeredAddress: 'ADDRESS TO BE CONFIGURED',
+    supportEmail: 'support@rootslocker.com',
+    grievanceOfficerName: 'Grievance Officer',
+    grievanceOfficerEmail: 'grievance@rootslocker.com',
+    jurisdiction: 'JURISDICTION TO BE CONFIGURED',
+  },
+  warehouse: {
+    id: 'IN-01',
+    name: 'ROOTSLOCKER India Hub',
+    line1: 'ADDRESS TO BE CONFIGURED',
+    city: 'City',
+    state: 'State',
+    pin: '000000',
+    country: 'India',
+    phone: '+91 00000 00000',
+  },
+};

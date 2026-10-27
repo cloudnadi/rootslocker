@@ -1,0 +1,111 @@
+# Deployment
+
+## 1. Prerequisites
+
+- AWS account(s) — recommended: one for production, one for dev/staging.
+- A Route 53 public hosted zone for your domain (e.g. `rootslocker.com`).
+- Terraform ≥ 1.6, Node 22, AWS CLI v2.
+
+## 2. Bootstrap (once per AWS account)
+
+```bash
+cd infrastructure/bootstrap
+terraform init && terraform apply -var 'environments=["dev","staging"]'   # non-prod account
+# in the production account:  -var 'environments=["production"]'
+```
+
+Outputs: state bucket, lock table and GitHub OIDC deploy-role ARNs.
+
+## 3. Configure each environment
+
+```bash
+cd infrastructure/envs/dev
+cp backend.hcl.example backend.hcl            # fill in the state bucket name (keep local, not committed)
+cp terraform.tfvars.example terraform.tfvars  # domains, sender, alarm e-mails
+```
+
+## 4. First deploy (manual)
+
+> **First apply:** leave `cognito_email_via_ses = false`. Cognito refuses an SES identity that is not
+> verified yet. After the apply, wait until SES shows the domain as **Verified** (DKIM, usually minutes),
+> set `cognito_email_via_ses = true` in `terraform.tfvars` and apply again. Also request **SES production
+> access** — until then SES only delivers to verified addresses.
+
+```bash
+npm ci
+npm run build --workspace backend             # produces backend/dist used by Terraform
+cd infrastructure/envs/dev
+terraform init -backend-config=backend.hcl
+terraform plan && terraform apply
+cd ../../.. && scripts/deploy-frontend.sh dev # builds with Terraform outputs, syncs S3, invalidates CloudFront
+WEB_URL=https://dev.rootslocker.com API_URL=https://api.dev.rootslocker.com node tests/smoke/smoke.mjs
+```
+
+## 5. Create administrators
+
+Admins are never self-registered. Create the **first Super Admin** with the AWS CLI (once per
+environment):
+
+```bash
+POOL=$(terraform -chdir=infrastructure/envs/dev output -json stack | jq -r .admin_pool_id)
+aws cognito-idp admin-create-user --user-pool-id "$POOL" --username you@rootslocker.com \
+  --user-attributes Name=email,Value=you@rootslocker.com Name=email_verified,Value=true Name=name,Value="Your Name"
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username you@rootslocker.com --group-name SUPER_ADMIN
+```
+
+The user receives a temporary password, must set a new one and enrol a TOTP authenticator at
+first sign-in. Everyone else is then invited from **Admin → Staff** (see the admin guide).
+Grant `SUPER_ADMIN` to as few people as possible.
+
+## 6. CI/CD (GitHub Actions)
+
+Deployment is **off by default**. Turn it on only after steps 1–5 work manually: set the repository
+variable `DEPLOY_ENABLED=true` (Settings → Secrets and variables → Actions → Variables). Until then,
+pushes to `main` run CI only and the Deploy workflow reports "Deployment skipped".
+
+```
+Pull request → Lint → Type check → Unit tests → Security scan → Build → Integration (DynamoDB Local) → E2E
+             → Terraform fmt/validate (+ plan for dev/staging when infrastructure changes)
+main         → deploy dev → smoke tests → deploy staging → smoke tests → MANUAL APPROVAL → deploy production → smoke tests
+```
+
+Create GitHub **Environments** `dev`, `staging`, `production` (production with required
+reviewers) and `dev-plan`, `staging-plan`. Per environment set variables:
+
+| Variable | Value |
+| --- | --- |
+| `AWS_DEPLOY_ROLE_ARN` | from bootstrap output |
+| `TF_BACKEND_HCL` | contents of `backend.hcl` |
+| `TF_VARS` | contents of `terraform.tfvars` |
+
+The `*-plan` environments need the same three variables (they reuse the environment's deploy role).
+If a variable is missing, the deploy job stops at its **Preflight** step and names it.
+
+No AWS keys are stored in GitHub (OIDC).
+
+**Publish shop pages** (`.github/workflows/publish-shop.yml`, run manually) rebuilds and uploads the
+frontend only, for one environment, so products added since the last deploy get their pre-rendered
+pages. It uses the same environment variables as the deploy (`AWS_DEPLOY_ROLE_ARN`, `TF_BACKEND_HCL`).
+Every frontend build reads the API's product list (`frontend/scripts/snapshot-catalog.mjs`), so the
+API must be reachable from where you build.
+
+## Go-live checklist
+
+- [ ] **Warehouse address** set in Admin → Configuration (dashboard warns while it is the placeholder).
+- [ ] **Exchange rates**: daily auto-update on (Admin → Configuration), margin and hold threshold agreed; run "Update rates now" once after the first deploy.
+- [ ] **Carrier rate cards** entered (otherwise customers see "quote on request").
+- [ ] **Country restrictions** and product restriction flags reviewed by someone qualified in customs/import rules.
+- [ ] **Business & legal details** (legal name, registered address, grievance officer, jurisdiction) set in Admin → Configuration — they appear on the legal pages.
+- [ ] **Legal pages** (Terms, Privacy, Shipping, Refund, Cancellation, Restricted Products, Customs & Duties, Personal Shopping Terms, Locker Terms, Data Processing) reviewed by a lawyer. The site shows built-in drafts written for ROOTSLOCKER until an admin saves a reviewed version under Content.
+- [ ] **SES production access** requested (new accounts are sandboxed) and DKIM verified; then `cognito_email_via_ses = true`.
+- [ ] **Team alert recipients** for website enquiries set in Admin → Configuration → Website enquiry e-mails.
+- [ ] **Payments**: Razorpay keys and webhook configured and `payment_provider = "RAZORPAY"` (see `docs/payments.md`), or MANUAL instructions agreed with finance.
+- [ ] Admin users created with least-privilege roles; MFA enrolled.
+- [ ] Alarm e-mail subscriptions confirmed.
+- [ ] Security contact e-mail configured; privacy notice covers data processing locations (India region).
+
+## Rollback
+
+- Frontend: re-run `deploy-frontend.sh` from the previous commit (S3 sync + invalidation).
+- Backend/infrastructure: re-run the deploy workflow on the previous commit (`workflow_dispatch`).
+- Data: DynamoDB point-in-time recovery (35 days) restores to a new table.

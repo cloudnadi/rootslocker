@@ -1,0 +1,224 @@
+import type { CarrierConfig, PlatformConfig } from './config';
+import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, zoneRateInr } from './shipping-estimates';
+import { convertFromInr, type CurrencyCode } from './currency';
+import type { Dimensions, QuotationLine, QuotationLineCode } from './types';
+
+/**
+ * Modular quotation engine.
+ *
+ *   Product value
+ * + Personal shopping fee
+ * + India domestic shipping
+ * + Handling fee
+ * + Packaging fee
+ * + International shipping
+ * + Applicable taxes/charges
+ * = Customer payable amount
+ *
+ * Each step is a `PricingRule` so new rules (discounts, loyalty, insurance…) can be added
+ * without touching UI code. All amounts are INR minor units (paise).
+ */
+export interface PricingInput {
+  productValueInr?: number;
+  /** Override the configured personal-shopping fee (absolute, INR minor). */
+  serviceFeeOverrideInr?: number;
+  applyServiceFee?: boolean;
+  domesticShippingInr?: number;
+  applyHandlingFee?: boolean;
+  applyPackagingFee?: boolean;
+  repack?: boolean;
+  storageFeeInr?: number;
+  internationalShippingInr?: number;
+  internationalShippingEstimated?: boolean;
+  /** Add the ROOTSLOCKER shipping handling fee: max(international shipping × pct, minimum). */
+  applyShippingHandlingFee?: boolean;
+  taxes?: { label: string; ratePct?: number; amountInr?: number }[];
+  otherCharges?: { label: string; amountInr: number }[];
+  discountInr?: number;
+}
+
+export interface PricingContext {
+  config: Pick<
+    PlatformConfig,
+    'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
+  > &
+    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr'>>;
+}
+
+export type PricingRule = (input: PricingInput, ctx: PricingContext, linesSoFar: QuotationLine[]) => QuotationLine[];
+
+const line = (code: QuotationLineCode, label: string, amount: number, estimated = false): QuotationLine => ({
+  code,
+  label,
+  amount: Math.round(amount),
+  ...(estimated ? { estimated } : {}),
+});
+
+const nonNegative = (n: number | undefined) => {
+  if (n === undefined) return 0;
+  if (!Number.isFinite(n) || n < 0) throw new Error('Pricing amounts must be non-negative numbers');
+  return n;
+};
+
+export const productValueRule: PricingRule = (input) =>
+  input.productValueInr ? [line('PRODUCT', 'Product price', nonNegative(input.productValueInr))] : [];
+
+export const serviceFeeRule: PricingRule = (input, ctx) => {
+  if (!input.applyServiceFee) return [];
+  if (input.serviceFeeOverrideInr !== undefined) {
+    return [line('SERVICE_FEE', 'Personal shopping fee', nonNegative(input.serviceFeeOverrideInr))];
+  }
+  const pct = (nonNegative(input.productValueInr) * ctx.config.personalShoppingFeePct) / 100;
+  return [line('SERVICE_FEE', 'Personal shopping fee', Math.max(pct, ctx.config.minimumServiceFeeInr))];
+};
+
+export const domesticShippingRule: PricingRule = (input) =>
+  input.domesticShippingInr ? [line('DOMESTIC_SHIPPING', 'India domestic shipping', nonNegative(input.domesticShippingInr))] : [];
+
+export const handlingRule: PricingRule = (input, ctx) =>
+  input.applyHandlingFee && ctx.config.handlingFeeInr > 0 ? [line('HANDLING', 'Receiving fee', ctx.config.handlingFeeInr)] : [];
+
+export const packagingRule: PricingRule = (input, ctx) => {
+  const out: QuotationLine[] = [];
+  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Forwarding & consolidation', ctx.config.packagingFeeInr));
+  if (input.repack) out.push(line('PACKAGING', 'Repacking', ctx.config.repackFeeInr));
+  return out;
+};
+
+export const storageRule: PricingRule = (input) =>
+  input.storageFeeInr ? [line('STORAGE', 'Extended storage', nonNegative(input.storageFeeInr))] : [];
+
+export const internationalShippingRule: PricingRule = (input) =>
+  input.internationalShippingInr
+    ? [
+        line(
+          'INTERNATIONAL_SHIPPING',
+          input.internationalShippingEstimated ? 'International shipping (estimate)' : 'International shipping',
+          nonNegative(input.internationalShippingInr),
+          !!input.internationalShippingEstimated,
+        ),
+      ]
+    : [];
+
+/** Same formula as the public shipping calculator (shippingHandlingFee). */
+export const shippingHandlingRule: PricingRule = (input, ctx) => {
+  if (!input.applyShippingHandlingFee || !input.internationalShippingInr) return [];
+  const pct = ctx.config.shippingHandlingFeePct ?? 0;
+  const min = ctx.config.shippingHandlingFeeMinInr ?? 0;
+  const fee = Math.max(Math.round((nonNegative(input.internationalShippingInr) * pct) / 100), min);
+  return [line('HANDLING', 'Shipping handling fee', fee, !!input.internationalShippingEstimated)];
+};
+
+export const otherChargesRule: PricingRule = (input) =>
+  (input.otherCharges ?? []).map((c) => line('OTHER', c.label, nonNegative(c.amountInr)));
+
+/** Taxes apply to the sum of everything before them. */
+export const taxRule: PricingRule = (input, _ctx, linesSoFar) => {
+  const taxable = linesSoFar.reduce((s, l) => s + l.amount, 0);
+  return (input.taxes ?? []).map((t) =>
+    line('TAX', t.label, t.amountInr !== undefined ? nonNegative(t.amountInr) : (taxable * nonNegative(t.ratePct)) / 100),
+  );
+};
+
+export const discountRule: PricingRule = (input) =>
+  input.discountInr ? [line('DISCOUNT', 'Discount', -nonNegative(input.discountInr))] : [];
+
+export const DEFAULT_RULES: PricingRule[] = [
+  productValueRule,
+  serviceFeeRule,
+  domesticShippingRule,
+  handlingRule,
+  packagingRule,
+  storageRule,
+  internationalShippingRule,
+  shippingHandlingRule,
+  otherChargesRule,
+  taxRule,
+  discountRule,
+];
+
+export interface PricingResult {
+  lines: QuotationLine[];
+  totalInr: number;
+}
+
+export function calculateQuotation(input: PricingInput, ctx: PricingContext, rules = DEFAULT_RULES): PricingResult {
+  const lines: QuotationLine[] = [];
+  for (const rule of rules) lines.push(...rule(input, ctx, lines));
+  const totalInr = Math.max(0, lines.reduce((s, l) => s + l.amount, 0));
+  return { lines, totalInr };
+}
+
+export function convertTotal(totalInr: number, currency: CurrencyCode, exchangeRates: Partial<Record<CurrencyCode, number>>) {
+  if (currency === 'INR') return { amount: totalInr, rate: 1 };
+  const rate = exchangeRates[currency];
+  if (!rate) throw new Error(`No exchange rate configured for ${currency}`);
+  return { amount: convertFromInr(totalInr, currency, rate), rate };
+}
+
+// ---------------------------------------------------------------------------
+// Shipping estimates
+// ---------------------------------------------------------------------------
+
+export function volumetricWeightGrams(d: Dimensions, divisor = 5000): number {
+  return Math.ceil(((d.lengthCm * d.widthCm * d.heightCm) / divisor) * 1000);
+}
+
+/** Chargeable weight rounded up to the next 0.5 kg, as carriers usually bill. */
+export function chargeableWeightGrams(actualGrams: number, dims?: Dimensions, divisor = 5000): number {
+  const vol = dims ? volumetricWeightGrams(dims, divisor) : 0;
+  const w = Math.max(actualGrams, vol);
+  return Math.ceil(w / 500) * 500;
+}
+
+export interface ShippingEstimate {
+  carrierCode: string;
+  carrierName: string;
+  serviceLevel: string;
+  chargeableWeightGrams: number;
+  amountInr: number;
+  estimatedDays: { min: number; max: number };
+}
+
+/**
+ * Returns estimates for every enabled carrier that has a rate card for the destination.
+ * An empty result means "quote on request" — never invent a price.
+ */
+export function estimateInternationalShipping(
+  params: { weightGrams: number; dimensions?: Dimensions; country: string },
+  carriers: CarrierConfig[],
+): ShippingEstimate[] {
+  const out: ShippingEstimate[] = [];
+  if (!(params.weightGrams > 0)) return out;
+  for (const c of carriers) {
+    if (!isCarrierUsable(c)) continue;
+    const zone = c.rateCard.find((z) => z.countries.includes(params.country.toUpperCase()));
+    if (!zone) continue;
+    const cwKg = chargeableWeightKg(params.weightGrams / 1000, params.dimensions, carrierWeightRule(c));
+    const amountInr = zoneRateInr(zone, cwKg);
+    if (amountInr === undefined) continue; // weight not covered by the rate card: quote on request
+    out.push({
+      carrierCode: c.code,
+      carrierName: c.name,
+      serviceLevel: c.serviceLevels[0]?.code ?? 'STANDARD',
+      chargeableWeightGrams: Math.round(cwKg * 1000),
+      amountInr,
+      estimatedDays: zone.estimatedDays,
+    });
+  }
+  return out.sort((a, b) => a.amountInr - b.amountInr);
+}
+
+/** Rough combined dimension estimate for a consolidated parcel (sum of volumes → cube-ish box). */
+export function estimateConsolidatedDimensions(dims: Dimensions[]): Dimensions | undefined {
+  if (!dims.length) return undefined;
+  const volume = dims.reduce((s, d) => s + d.lengthCm * d.widthCm * d.heightCm, 0) * 1.1;
+  const longest = Math.max(...dims.map((d) => d.lengthCm));
+  const side = Math.sqrt(volume / longest);
+  return { lengthCm: Math.ceil(longest), widthCm: Math.ceil(side), heightCm: Math.ceil(side) };
+}
+
+export function storageFeeInr(receivedAt: string, now: Date, freeDays: number, perDayInr: number): number {
+  const days = Math.floor((now.getTime() - new Date(receivedAt).getTime()) / 86_400_000);
+  return Math.max(0, days - freeDays) * perDayInr;
+}

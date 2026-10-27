@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import {
+  calculateQuotation,
+  chargeableWeightGrams,
+  convertTotal,
+  estimateInternationalShipping,
+  storageFeeInr,
+} from '../pricing';
+import { DEFAULT_CONFIG, type CarrierConfig } from '../config';
+import { convertFromInr, formatMoney, toMinor } from '../currency';
+
+const ctx = { config: DEFAULT_CONFIG };
+
+describe('quotation engine', () => {
+  it('adds product, service fee, domestic shipping, handling and taxes', () => {
+    const r = calculateQuotation(
+      {
+        productValueInr: toMinor(8500, 'INR'),
+        applyServiceFee: true,
+        domesticShippingInr: toMinor(100, 'INR'),
+        applyHandlingFee: true,
+        taxes: [{ label: 'GST on service', ratePct: 18 }],
+      },
+      { config: { ...DEFAULT_CONFIG, personalShoppingFeePct: 10, handlingFeeInr: 20000 } },
+    );
+    const byCode = Object.fromEntries(r.lines.map((l) => [l.code, l.amount]));
+    expect(byCode.PRODUCT).toBe(850000);
+    expect(byCode.SERVICE_FEE).toBe(85000); // 10%
+    expect(byCode.DOMESTIC_SHIPPING).toBe(10000);
+    expect(byCode.HANDLING).toBe(20000);
+    const pre = 850000 + 85000 + 10000 + 20000;
+    expect(byCode.TAX).toBe(Math.round(pre * 0.18));
+    expect(r.totalInr).toBe(pre + Math.round(pre * 0.18));
+  });
+
+  it('uses the launch Personal Shopper fee: 7%, minimum ₹299 (₹5,000 → ₹350)', () => {
+    const fee = (inr: number) => calculateQuotation({ productValueInr: toMinor(inr, 'INR'), applyServiceFee: true }, ctx).lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
+    expect(fee(5000)).toBe(35000);
+    expect(fee(1000)).toBe(29900);
+  });
+
+  it('adds the shipping handling fee as max(10% of shipping, ₹350) and charges consolidation per shipment', () => {
+    const r = calculateQuotation({ internationalShippingInr: 886700, applyShippingHandlingFee: true, applyPackagingFee: true, applyHandlingFee: true }, ctx);
+    expect(r.lines.map((l) => [l.label, l.amount])).toEqual([
+      ['Forwarding & consolidation', 29900],
+      ['International shipping', 886700],
+      ['Shipping handling fee', 88670],
+    ]);
+    const small = calculateQuotation({ internationalShippingInr: 100000, applyShippingHandlingFee: true }, ctx);
+    expect(small.lines.at(-1)!.amount).toBe(35000);
+  });
+
+  it('applies the minimum service fee', () => {
+    const r = calculateQuotation({ productValueInr: 10000, applyServiceFee: true }, ctx);
+    expect(r.lines.find((l) => l.code === 'SERVICE_FEE')?.amount).toBe(DEFAULT_CONFIG.minimumServiceFeeInr);
+  });
+
+  it('honours a service fee override and discounts, never going negative', () => {
+    const r = calculateQuotation({ productValueInr: 1000, applyServiceFee: true, serviceFeeOverrideInr: 0, discountInr: 5000 }, ctx);
+    expect(r.totalInr).toBe(0);
+  });
+
+  it('rejects negative amounts', () => {
+    expect(() => calculateQuotation({ productValueInr: -1 }, ctx)).toThrow();
+  });
+});
+
+describe('currency', () => {
+  it('converts INR to JPY with zero decimals', () => {
+    // 1 JPY = 0.58 INR → ₹1,000 = 1724 JPY
+    expect(convertFromInr(100000, 'JPY', 0.58)).toBe(1724);
+  });
+  it('requires a configured rate', () => {
+    expect(() => convertTotal(1000, 'USD', {})).toThrow(/exchange rate/);
+    expect(convertTotal(1000, 'INR', {})).toEqual({ amount: 1000, rate: 1 });
+  });
+  it('formats money', () => {
+    expect(formatMoney({ amount: 123456, currency: 'INR' })).toContain('1,234.56');
+  });
+});
+
+describe('shipping estimate', () => {
+  const carriers: CarrierConfig[] = [
+    {
+      code: 'TEST',
+      name: 'Test Carrier',
+      enabled: true,
+      serviceLevels: [{ code: 'STD', name: 'Standard' }],
+      volumetricDivisor: 5000,
+      rateCard: [{ zone: 'ASIA', countries: ['JP'], baseInr: 100000, perKgInr: 50000, estimatedDays: { min: 3, max: 6 } }],
+    },
+  ];
+
+  it('uses the greater of actual and volumetric weight, rounded to 0.5kg', () => {
+    expect(chargeableWeightGrams(1200)).toBe(1500);
+    expect(chargeableWeightGrams(500, { lengthCm: 40, widthCm: 30, heightCm: 20 })).toBe(5000);
+  });
+
+  it('returns no estimate when no rate card covers the destination', () => {
+    expect(estimateInternationalShipping({ weightGrams: 1000, country: 'US' }, carriers)).toEqual([]);
+  });
+
+  it('estimates base + per-kg for covered destinations', () => {
+    const [e] = estimateInternationalShipping({ weightGrams: 1800, country: 'jp' }, carriers);
+    expect(e?.chargeableWeightGrams).toBe(2000);
+    expect(e?.amountInr).toBe(100000 + 100000);
+  });
+});
+
+describe('storage fee', () => {
+  it('charges only after the free period', () => {
+    const now = new Date('2026-03-01T00:00:00Z');
+    expect(storageFeeInr('2026-02-01T00:00:00Z', now, 45, 2000)).toBe(0);
+    expect(storageFeeInr('2026-01-01T00:00:00Z', now, 45, 2000)).toBe((59 - 45) * 2000);
+  });
+});

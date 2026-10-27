@@ -1,0 +1,35 @@
+{
+  "name": "@rootslocker/frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "node scripts/snapshot-catalog.mjs && next build",
+    "start": "npx serve out -l 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "build:e2e": "NEXT_PUBLIC_STAGE=test NEXT_PUBLIC_AUTH_MODE=local-dev NEXT_PUBLIC_API_URL=http://localhost:4100 NEXT_PUBLIC_SITE_URL=http://localhost:3100 sh -c 'node scripts/snapshot-catalog.mjs && next build'",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@rootslocker/shared": "0.1.0",
+    "amazon-cognito-identity-js": "^6.3.12",
+    "next": "15.5.28",
+    "qrcode": "^1.5.4",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "15.5.26",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "vitest": "^3.2.7"
+  }
+}

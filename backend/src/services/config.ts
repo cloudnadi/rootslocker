@@ -1,0 +1,203 @@
+import { z } from 'zod';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig } from '@rootslocker/shared';
+import { badRequest } from '../lib/errors';
+import { parse, text } from '../lib/validation';
+import { audit } from './audit';
+import type { AdminActor, Deps } from './context';
+
+const inr = z.number().int().nonnegative().max(1e10);
+
+const positiveInr = inr.pipe(z.number().positive('Prices must be greater than zero'));
+const stepSchema = z
+  .object({
+    upToKg: z.number().positive().max(300),
+    fromKg: z.number().nonnegative().max(300).optional(),
+    amountInr: positiveInr.optional(),
+    ratePerKgInr: positiveInr.optional(),
+  })
+  .superRefine((st, ctx) => {
+    if ((st.amountInr === undefined) === (st.ratePerKgInr === undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['amountInr'], message: 'Each step needs either amountInr or ratePerKgInr (not both)' });
+    }
+    if (st.fromKg !== undefined && st.fromKg > st.upToKg) ctx.addIssue({ code: 'custom', path: ['fromKg'], message: 'fromKg must not exceed upToKg' });
+  });
+
+/** A zone is priced by weight steps OR by base + per kg — never neither, and never at ₹0. */
+const zoneSchema = z
+  .object({
+    zone: text(40),
+    countries: z.array(z.string().length(2).toUpperCase()).min(1),
+    steps: z.array(stepSchema).min(1).max(300).optional(),
+    baseInr: inr.optional(),
+    perKgInr: inr.optional(),
+    estimatedDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }),
+  })
+  .superRefine((z0, ctx) => {
+    if (z0.estimatedDays.max < z0.estimatedDays.min) ctx.addIssue({ code: 'custom', path: ['estimatedDays'], message: 'max must be at least min' });
+    if (z0.steps) {
+      for (let i = 1; i < z0.steps.length; i++) {
+        if (z0.steps[i]!.upToKg <= z0.steps[i - 1]!.upToKg) {
+          ctx.addIssue({ code: 'custom', path: ['steps', i, 'upToKg'], message: 'Weight steps must be in increasing order without duplicates' });
+        }
+      }
+      return;
+    }
+    if (z0.baseInr === undefined || z0.perKgInr === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['steps'], message: 'Give either weight steps or both baseInr and perKgInr' });
+    } else if (z0.baseInr + z0.perKgInr <= 0) {
+      ctx.addIssue({ code: 'custom', path: ['baseInr'], message: 'A zone cannot be priced at ₹0 — enter real rates or remove the zone' });
+    }
+  });
+
+const carrierSchema = z.object({
+  code: z.string().regex(/^[A-Z0-9_]{2,20}$/),
+  name: text(60).pipe(z.string().min(1)),
+  enabled: z.boolean(),
+  serviceLevels: z.array(z.object({ code: z.string().regex(/^[A-Z0-9_]{1,20}$/), name: text(60) })).min(1).max(10),
+  rateCard: z.array(zoneSchema).max(50),
+  weightStepKg: z.number().positive().max(5).optional(),
+  serviceType: z.enum(['ECONOMY', 'EXPRESS']).optional(),
+  vendor: text(80).optional(),
+  dutiesIncluded: z.boolean().optional(),
+  validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').optional(),
+  extraCharges: z.array(text(160).pipe(z.string().min(1))).max(10).optional(),
+  volumetricDivisor: z.number().int().min(1000).max(10000),
+});
+
+export const configUpdateInput = z
+  .object({
+    expectedVersion: z.number().int().min(0),
+    personalShoppingFeePct: z.number().min(0).max(100),
+    minimumServiceFeeInr: inr,
+    handlingFeeInr: inr,
+    packagingFeeInr: inr,
+    repackFeeInr: inr,
+    conciergeFeeFromInr: inr,
+    giftPackagingFromInr: inr,
+    shippingHandlingFeePct: z.number().min(0).max(100),
+    shippingHandlingFeeMinInr: inr,
+    serviceAvailability: z.partialRecord(z.enum([...SERVICE_KEYS, ...OPTIONAL_SERVICE_KEYS]), z.enum(SERVICE_AVAILABILITY)),
+    storagePolicyConfirmed: z.boolean(),
+    enquiryAlertEmails: z.array(z.string().trim().toLowerCase().email().max(200)).max(10),
+    enquiryAcknowledgements: z.boolean(),
+    shipCheck: z.object({
+      whatsappNumber: z.string().trim().regex(/^\d{8,15}$/, 'Digits only, with country code (e.g. 917306813737)'),
+      dailyClassificationLimit: z.number().int().min(0).max(100_000),
+      storeDomains: z
+        .array(z.string().trim().toLowerCase().regex(/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Enter a domain such as amazon.in'))
+        .max(60),
+    }),
+    freeStorageDays: z.number().int().min(0).max(365),
+    storageFeePerDayInr: inr,
+    storageReminderDaysBefore: z.number().int().min(0).max(60),
+    minimumShipmentValueInr: inr,
+    quotationValidityDays: z.number().int().min(1).max(60),
+    giftLocalDeliveryFeeInr: inr,
+    giftMinLeadDays: z.number().int().min(0).max(60),
+    giftLocalDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }),
+    giftMessageMaxLength: z.number().int().min(50).max(1000),
+    supportedCountries: z.array(z.string().length(2).toUpperCase()).min(1),
+    supportedCurrencies: z.array(z.enum(CURRENCIES)).min(1),
+    exchangeRates: z.partialRecord(z.enum(CURRENCIES), z.number().positive().max(100_000)),
+    fxAutoUpdate: z.object({
+      enabled: z.boolean(),
+      marginPct: z.number().min(0).max(20),
+      maxDailyChangePct: z.number().min(0.5).max(50),
+    }),
+    carriers: z.array(carrierSchema).max(20),
+    countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
+    notificationTemplates: z.partialRecord(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
+    business: z.object({
+      legalName: text(200),
+      registeredAddress: text(400),
+      supportEmail: z.string().email().max(200),
+      grievanceOfficerName: text(120),
+      grievanceOfficerEmail: z.string().email().max(200),
+      jurisdiction: text(120),
+    }),
+    warehouse: z.object({
+      id: text(20),
+      name: text(120),
+      line1: text(200),
+      line2: text(200).optional(),
+      city: text(100),
+      state: text(100),
+      pin: z.string().regex(/^\d{6}$/),
+      country: text(60),
+      phone: text(30),
+    }),
+  })
+  .partial()
+  .required({ expectedVersion: true });
+
+export async function getConfig(deps: Deps) {
+  const [config, providers] = await Promise.all([deps.repos.config.get(), deps.payments.status()]);
+  return {
+    ...config,
+    paymentProviders: providers,
+    warnings: [
+      ...(providers.some((p) => p.isDefault && !p.ready) ? ['PAYMENT_PROVIDER_NOT_CONFIGURED'] : []),
+      ...(config.warehouse.line1 === 'ADDRESS TO BE CONFIGURED' ? ['WAREHOUSE_ADDRESS_NOT_CONFIGURED'] : []),
+      ...(config.business.registeredAddress === DEFAULT_CONFIG.business.registeredAddress || config.business.jurisdiction === DEFAULT_CONFIG.business.jurisdiction ? ['BUSINESS_DETAILS_NOT_CONFIGURED'] : []),
+      ...(config.enquiryAlertEmails.length ? [] : ['NO_ENQUIRY_ALERT_RECIPIENTS']),
+      ...(config.carriers.every((c) => !c.rateCard.length) ? ['NO_CARRIER_RATE_CARDS'] : []),
+      ...(Object.keys(config.exchangeRates).length ? [] : ['NO_EXCHANGE_RATES']),
+    ],
+  };
+}
+
+/** Configuration changes are versioned (optimistic lock) and fully audited. */
+export async function updateConfig(deps: Deps, input: unknown, actor: AdminActor) {
+  const data = parse(configUpdateInput, input);
+  const current = await deps.repos.config.get();
+  if (current.version !== data.expectedVersion) throw badRequest('Configuration was changed by someone else. Reload and retry.');
+  if (data.supportedCountries?.some((c) => !getCountry(c))) throw badRequest('Unknown country in supported countries');
+  const { expectedVersion: _v, ...changes } = data;
+  const ratesEdited = changes.exchangeRates !== undefined && JSON.stringify(changes.exchangeRates) !== JSON.stringify(current.exchangeRates);
+  const next: PlatformConfig = {
+    ...current,
+    ...(changes as Partial<PlatformConfig>),
+    ...(ratesEdited ? { exchangeRatesUpdatedAt: deps.clock.now().toISOString(), exchangeRatesSource: `Manual edit by ${actor.email ?? actor.id}` } : {}),
+    version: current.version + 1,
+    updatedAt: deps.clock.now().toISOString(),
+    updatedBy: actor.id,
+  };
+  await deps.repos.config.save(next, current.version);
+  await audit(deps, actor, 'config.updated', { type: 'CONFIG', id: 'CURRENT' }, current, next);
+  return next;
+}
+
+/** Public subset for the website (no templates or internal settings). */
+export async function getPublicConfig(deps: Deps) {
+  const c = await deps.repos.config.get();
+  return {
+    personalShoppingFeePct: c.personalShoppingFeePct,
+    minimumServiceFeeInr: c.minimumServiceFeeInr,
+    handlingFeeInr: c.handlingFeeInr,
+    packagingFeeInr: c.packagingFeeInr,
+    repackFeeInr: c.repackFeeInr,
+    conciergeFeeFromInr: c.conciergeFeeFromInr,
+    giftPackagingFromInr: c.giftPackagingFromInr,
+    shippingHandlingFeePct: c.shippingHandlingFeePct,
+    shippingHandlingFeeMinInr: c.shippingHandlingFeeMinInr,
+    serviceAvailability: { ...DEFAULT_CONFIG.serviceAvailability, ...c.serviceAvailability },
+    storagePolicyConfirmed: c.storagePolicyConfirmed,
+    freeStorageDays: c.freeStorageDays,
+    storageFeePerDayInr: c.storageFeePerDayInr,
+    giftLocalDeliveryFeeInr: c.giftLocalDeliveryFeeInr,
+    giftLocalDeliveryDays: c.giftLocalDeliveryDays,
+    giftMinLeadDays: c.giftMinLeadDays,
+    supportedCountries: c.supportedCountries,
+    supportedCurrencies: c.supportedCurrencies,
+    exchangeRates: c.exchangeRates,
+    shipCheck: { whatsappNumber: c.shipCheck.whatsappNumber },
+    // The supplier (vendor) is internal and never sent to the website.
+    carriers: c.carriers
+      .filter((x) => x.enabled)
+      .map((x) => ({
+        code: x.code, name: x.name, rateCard: x.rateCard, volumetricDivisor: x.volumetricDivisor, weightStepKg: x.weightStepKg,
+        serviceLevels: x.serviceLevels, serviceType: x.serviceType, dutiesIncluded: x.dutiesIncluded, validUntil: x.validUntil,
+        extraCharges: x.extraCharges, enabled: true,
+      })),
+  };
+}

@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (gitignored) and adjust. No secrets belong in this file.
+hosted_zone_name = "rootslocker.com"
+web_domain       = "dev.rootslocker.com"
+api_domain       = "api.dev.rootslocker.com"
+mail_domain      = "rootslocker.com"
+email_from       = "no-reply@rootslocker.com"
+alarm_emails     = ["ops@rootslocker.com"]
+# admin_allowed_cidrs = ["203.0.113.0/24"]
+
+# First apply: keep false. After SES shows the domain as verified, set true and apply again.
+cognito_email_via_ses = false
+
+# Payments: set to "RAZORPAY" after adding keys to the <prefix>/payment-providers secret (see docs/payments.md).
+# payment_provider    = "RAZORPAY"
+# razorpay_currencies = ["INR"]

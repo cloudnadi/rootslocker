@@ -1,0 +1,119 @@
+# API reference
+
+Base URL: `https://api.<domain>` (local: `http://localhost:4000`). JSON only
+(`content-type: application/json`, max 256 KB). Authenticated calls send
+`Authorization: Bearer <Cognito ID token>`.
+
+**Errors** — `{ "error": { "code", "message", "details?" } }` with codes `BAD_REQUEST` (400, field
+`details`), `UNAUTHORIZED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404 — also used for records
+owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` (409),
+`PAYLOAD_TOO_LARGE` (413), `INTERNAL_ERROR` (500, no internals leaked).
+**Pagination** — list endpoints accept `limit` (≤100) and `cursor`, and return `nextCursor`.
+**Money** — `{ "amount": <integer minor units>, "currency": "JPY" }`; INR fields ending in `Inr` are paise.
+
+## Public (no authentication; WAF rate-limited)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/public/health` | Liveness |
+| GET | `/public/config` | Public fees, supported countries/currencies, exchange rates, enabled carriers, country metadata |
+| GET | `/public/content/{slug}?locale=` | Published CMS page (legal pages, FAQ, banners) |
+| GET | `/public/products?category=&collection=&country=&kind=HAMPER&occasion=` | Published products with availability and restriction check for `country` |
+| GET | `/public/products/{slug}?country=` | Product detail |
+| GET | `/public/categories` | Categories and collections |
+| POST | `/public/webhooks/razorpay` | Razorpay webhook (`payment.captured`, `order.paid`, `payment.failed`). Authenticated by `X-Razorpay-Signature` (HMAC of the raw body), not a token. See [payments](payments.md) |
+| POST | `/public/quote-requests` | Shipping calculator "Request a Confirmed Quote" → validated, stored as a `SHIPPING_QUOTE` ticket (honeypot `website`). See [website](website.md) |
+| POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
+| POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
+| POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |
+| GET | `/public/ship-check/options` | Countries (EU members by name), categories, WhatsApp number |
+| POST | `/public/ship-check/classify` | `{query, destination, quantity?}` → `OK` (category, HS code, alternatives, result) · `NEED_PRODUCT_NAME` · `UNAVAILABLE`. 20 per 10 min per IP + WAF; see [ship-check](ship-check.md) |
+| POST | `/public/ship-check/check` | `{hsCode?, category?, destination, quantity?, productLabel?}` → result for a picked code or category (rules only, no AI) |
+
+## Customer (customer-pool JWT authorizer)
+
+Every call is scoped to the caller's `sub`. Mutations additionally require an `ACTIVE` profile.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| POST | `/auth/profile` | Idempotently create profile + locker `{fullName,phone?,country,preferredCurrency,preferredLanguage?}` |
+| GET / PATCH | `/me` | Profile (`needsProfile` when not created) / update profile & notification preferences |
+| GET | `/me/dashboard` | Locker summary, request/shipment/payment counts, actions required, recent notifications |
+| GET / POST | `/me/addresses` | List / create (postal code validated per country) |
+| PATCH / DELETE | `/me/addresses/{id}` | Update / delete |
+| GET | `/me/locker` | Locker ID, India locker address, summary (items, weight, storage days, fees) |
+| GET | `/me/locker/items?status=` | Items (internal notes and shelf location stripped) + next action + restriction check |
+| GET | `/me/locker/items/{id}` · `/photos` | Item detail · short-lived pre-signed photo URLs |
+| POST | `/me/packages` | Register expected package `{seller,orderNumber?,trackingNumber?,expectedDeliveryDate?,productDescription,estimatedValue?,packageCount}` |
+| POST | `/me/packages/{id}/cancel` | Cancel an expected package |
+| POST | `/me/uploads/reference-image` | `{contentType,contentLength}` → pre-signed PUT for a reference image |
+| GET / POST | `/me/shopping-requests` | List / submit (1–20 items) |
+| GET | `/me/shopping-requests/{id}` | Detail with non-draft quotations and reference images |
+| POST | `/me/shopping-requests/{id}/cancel` | Cancel before purchase |
+| GET | `/me/quotations` · `/{id}` | Quotations (drafts never shown; expired computed) |
+| POST | `/me/quotations/{id}/approve` | `{confirm:true, acceptTerms:true, expectedTotal, expectedCurrency}` → order + payment |
+| POST | `/me/quotations/{id}/request-changes` | `{message}` |
+| GET / POST | `/me/payments` | List / restart payment for an unpaid order `{orderId}` |
+| POST | `/me/payments/{id}/razorpay/confirm` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` from Razorpay Checkout → verified server-side, marks the payment paid |
+| GET | `/me/orders` | Orders |
+| POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true}` |
+| POST | `/me/shipping-estimate` | `{itemIds, country?}` → weight, dimensions, fees, carrier estimates, restrictions |
+| GET · PUT | `/me/ship-check/destination` | `{destination?, suggested?}` · PUT `{country}` saves it and re-checks the shopping list |
+| POST | `/me/ship-check/classify?context=shopping\|package` · `/me/ship-check/check` | As the public endpoints, for the customer's own destination (100 per hour) |
+| GET | `/me/shopping-list` | Destination, countries, categories, notices, items (with results) and summary |
+| POST · PATCH · DELETE | `/me/shopping-list/items` · `/me/shopping-list/items/{id}` | Add (checked in the background) · change quantity, notes or `categoryOverride` · remove |
+| POST | `/me/shopping-list/check-all` · `/me/shopping-list/request` | Re-check every item · `{itemIds, acknowledgeNotShippable?, customerNotes?}` → shopping request (409 `SHIP_CHECK_CONFIRM` for ❌ items not acknowledged) |
+| POST | `/me/consolidations` | `{itemIds, addressId, repack, notes?, acknowledgeWarnings}` → shipment (or `requiresAcknowledgement`) |
+| GET | `/me/shipments` · `/{id}` | Shipments · detail with items, events, milestone timeline, carrier tracking URL |
+| GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?}` — LOCAL returns order + payment; INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
+| GET | `/me/gift-orders/{id}` | Detail with quotations and next action |
+| POST | `/me/gift-orders/{id}/cancel` | Cancel before payment |
+| GET | `/me/notifications` | In-app notifications |
+| POST | `/me/notifications/{id}/read` · `/read-all` | Mark read |
+| GET / POST | `/me/support/tickets` | List / create `{category,subject,message,relatedEntity?}` |
+| GET | `/me/support/tickets/{id}` | Thread (internal notes excluded) |
+| POST | `/me/support/tickets/{id}/messages` | Reply |
+
+## Admin (admin-pool JWT authorizer + per-route permission)
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| GET | `/admin/me` | any admin role |
+| GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
+| GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
+| POST | `/admin/customers/{id}/suspend` · `/reactivate` · `/notes` | `customers:write` |
+| GET | `/admin/lockers` · `/admin/lockers/{id}` | `lockers:read` |
+| POST | `/admin/lockers` | `lockers:write` |
+| GET | `/admin/locker-items?status=` · `/admin/locker-items/{id}` | `lockers:read` |
+| POST | `/admin/locker-items` (receive package) | `lockers:write` |
+| PATCH | `/admin/locker-items/{id}` (status, weight, dims, location, condition, restrictions, clarification, move) | `lockers:write` |
+| POST | `/admin/locker-items/{id}/photos/upload-url` · `/photos` | `lockers:write` |
+| GET | `/admin/shopping-requests?status=` · `/{id}` | `shopping:read` |
+| PATCH | `/admin/shopping-requests/{id}` (status, assignment, purchase records) | `shopping:write` |
+| GET / POST | `/admin/quotations` · `/preview` · `/{id}/send` · `/{id}/cancel` | `quotations:write` |
+| GET | `/admin/shipments?status=` · `/{id}` · `/admin/carriers` | `shipments:read` |
+| PATCH | `/admin/shipments/{id}` · POST `/{id}/tracking-events` | `shipments:write` |
+| GET | `/admin/gift-orders?status=` · `/{id}` (packing list, recipient, card text, shipping estimate) | `shipments:read` |
+| PATCH | `/admin/gift-orders/{id}` (status, carrier, tracking) | `shipments:write` |
+| GET | `/admin/payments?status=` · `/admin/orders` | `payments:read` |
+| POST | `/admin/payments/{id}/record` | `payments:write` |
+| POST | `/admin/refunds` | `refunds:write` |
+| GET | `/admin/support/tickets?status=` · `/{id}` | `support:read` |
+| POST / PATCH | `/admin/support/tickets/{id}/messages` · `/{id}` | `support:write` |
+| GET / POST / PATCH | `/admin/products` · `/{id}` · `/{id}/images/upload-url` | `catalog:write` |
+| GET / PUT | `/admin/categories` | `catalog:write` |
+| GET / PUT | `/admin/content` · `/admin/content/{slug}` | `content:write` |
+| GET | `/admin/config` | `config:read` |
+| PUT | `/admin/config` (`expectedVersion` required) | `config:write` |
+| GET | `/admin/ship-check/data` · `/to-verify` · `/to-reverify` | Everything (rules with internal notes) · unverified rules · verified > 6 months ago — `shipcheck:manage` |
+| POST · PUT · DELETE | `/admin/ship-check/rules` · `/rules/{id}` · POST `/rules/{id}/verify` `{expectedVersion}` | `shipcheck:manage` |
+| PUT · DELETE | `/admin/ship-check/categories` · `/destinations` · `/notices` · `/sources` (`…/{id}`) · PUT `/eu-members` | `shipcheck:manage` |
+| GET · POST | `/admin/ship-check/export` · `/import` `{dataset, mode: merge\|add-missing}` · `/load-starter` | Seed-format JSON — `shipcheck:manage` |
+| GET | `/admin/ship-check/log?days=` · POST `/admin/ship-check/test` | `shipcheck:manage` |
+| GET · POST | `/admin/ship-check/items?status&destination&queue=1` · `/items/{id}/review` `{result, note?}` | Shopping-list items not ✅ / review queue — `shopping:read` · `shopping:write` |
+| POST | `/admin/shopping-requests/{id}/items/{itemId}/ship-check` (re-run) · `…/ship-check/review` | `shopping:write` |
+| POST | `/admin/locker-items/{id}/ship-check` (re-run) · `…/ship-check/review` | `lockers:write` |
+| GET | `/admin/audit?entityType=&entityId=` | `audit:read` |
+
+Role → permission mapping: [`shared/src/rbac.ts`](../shared/src/rbac.ts) (summarised in the
+[admin guide](admin-guide.md#roles)).

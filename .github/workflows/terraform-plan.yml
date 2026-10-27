@@ -1,0 +1,49 @@
+name: Terraform plan
+
+# Infrastructure changes are reviewed as a plan on the pull request before any apply.
+# Runs only once AWS is configured (repository variable DEPLOY_ENABLED=true).
+on:
+  pull_request:
+    paths: ['infrastructure/**', 'backend/**']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  plan:
+    if: vars.DEPLOY_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, staging]
+    environment: ${{ matrix.environment }}-plan
+    env:
+      TF_BACKEND_HCL: ${{ vars.TF_BACKEND_HCL }}
+      TF_VARS: ${{ vars.TF_VARS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci && npm run build --workspace backend
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: Plan
+        working-directory: infrastructure/envs/${{ matrix.environment }}
+        run: |
+          printf '%s\n' "$TF_BACKEND_HCL" > backend.hcl
+          printf '%s\n' "$TF_VARS" > terraform.tfvars
+          terraform init -input=false -backend-config=backend.hcl
+          terraform plan -input=false -no-color -lock-timeout=5m | tee plan.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ matrix.environment }}
+          path: infrastructure/envs/${{ matrix.environment }}/plan.txt

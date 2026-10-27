@@ -1,0 +1,205 @@
+# One module, two instances: the CUSTOMER pool and a separate ADMIN pool (MFA required,
+# no self sign-up, role groups). Keeping staff identities in their own pool means a
+# customer token can never satisfy the admin API's JWT authorizer.
+
+resource "aws_cognito_user_pool" "this" {
+  name                     = var.name
+  username_attributes      = ["email"]
+  auto_verified_attributes = ["email"]
+  deletion_protection      = var.deletion_protection ? "ACTIVE" : "INACTIVE"
+  mfa_configuration        = var.mfa
+  # Threat protection (advanced security) is only available on the PLUS feature plan.
+  user_pool_tier = var.advanced_security ? "PLUS" : "ESSENTIALS"
+
+  # A changed e-mail only takes effect after the new address is verified.
+  user_attribute_update_settings {
+    attributes_require_verification_before_update = ["email"]
+  }
+
+  dynamic "software_token_mfa_configuration" {
+    for_each = var.mfa == "OFF" ? [] : [1]
+    content {
+      enabled = true
+    }
+  }
+
+  admin_create_user_config {
+    allow_admin_create_user_only = !var.self_signup
+  }
+
+  password_policy {
+    minimum_length                   = 12
+    require_lowercase                = true
+    require_uppercase                = true
+    require_numbers                  = true
+    require_symbols                  = true
+    temporary_password_validity_days = 3
+  }
+
+  account_recovery_setting {
+    recovery_mechanism {
+      name     = "verified_email"
+      priority = 1
+    }
+  }
+
+  user_pool_add_ons {
+    advanced_security_mode = var.advanced_security ? "ENFORCED" : "OFF"
+  }
+
+  dynamic "email_configuration" {
+    for_each = var.use_ses_email ? [1] : []
+    content {
+      email_sending_account = "DEVELOPER"
+      source_arn            = var.ses_identity_arn
+      from_email_address    = var.email_from
+    }
+  }
+
+  verification_message_template {
+    default_email_option = "CONFIRM_WITH_CODE"
+    email_subject        = "Your ROOTSLOCKER verification code"
+    email_message        = "Your ROOTSLOCKER verification code is {####}"
+  }
+
+  schema {
+    name                = "email"
+    attribute_data_type = "String"
+    required            = true
+    mutable             = true
+    string_attribute_constraints {
+      min_length = 3
+      max_length = 254
+    }
+  }
+
+  schema {
+    name                = "name"
+    attribute_data_type = "String"
+    required            = false
+    mutable             = true
+    string_attribute_constraints {
+      min_length = 1
+      max_length = 120
+    }
+  }
+
+  dynamic "schema" {
+    for_each = var.self_signup ? ["country", "currency"] : []
+    content {
+      name                = schema.value
+      attribute_data_type = "String"
+      mutable             = true
+      string_attribute_constraints {
+        min_length = 2
+        max_length = 3
+      }
+    }
+  }
+
+  dynamic "lambda_config" {
+    for_each = var.enable_post_confirmation ? [1] : []
+    content {
+      post_confirmation = var.post_confirmation_lambda_arn
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [schema] # Cognito schema attributes cannot be modified after creation.
+  }
+
+  tags = var.tags
+}
+
+# Public SPA client: SRP auth only, no client secret, short-lived tokens.
+resource "aws_cognito_user_pool_client" "web" {
+  name                          = "${var.name}-web"
+  user_pool_id                  = aws_cognito_user_pool.this.id
+  generate_secret               = false
+  explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+  prevent_user_existence_errors = "ENABLED"
+  enable_token_revocation       = true
+  access_token_validity         = 60
+  id_token_validity             = 60
+  refresh_token_validity        = var.refresh_token_days
+  token_validity_units {
+    access_token  = "minutes"
+    id_token      = "minutes"
+    refresh_token = "days"
+  }
+  read_attributes = ["email", "email_verified", "name"]
+  # Cognito requires every *required* attribute (email) to be writable by the client, or client
+  # creation fails with "Invalid write attributes". Admins cannot self-register (admin-only
+  # creation), and an e-mail change must be re-verified before it takes effect.
+  write_attributes = var.self_signup ? ["email", "name", "custom:country", "custom:currency"] : ["email", "name"]
+}
+
+resource "aws_cognito_user_group" "groups" {
+  for_each     = toset(var.groups)
+  name         = each.value
+  user_pool_id = aws_cognito_user_pool.this.id
+  description  = "ROOTSLOCKER role ${each.value}"
+}
+
+resource "aws_lambda_permission" "post_confirmation" {
+  # count must be known at plan time, so it uses a plain boolean — not the (apply-time) Lambda ARN.
+  count         = var.enable_post_confirmation ? 1 : 0
+  statement_id  = "AllowCognitoInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = var.post_confirmation_lambda_arn
+  principal     = "cognito-idp.amazonaws.com"
+  source_arn    = aws_cognito_user_pool.this.arn
+}
+
+data "aws_region" "current" {}
+
+variable "name" { type = string }
+variable "self_signup" { type = bool }
+variable "mfa" {
+  type    = string
+  default = "OPTIONAL" # OFF | OPTIONAL | ON
+}
+variable "advanced_security" {
+  type    = bool
+  default = false
+}
+variable "deletion_protection" { type = bool }
+variable "groups" {
+  type    = list(string)
+  default = []
+}
+variable "enable_post_confirmation" {
+  description = "Attach the post-confirmation Lambda trigger (requires post_confirmation_lambda_arn)."
+  type        = bool
+  default     = false
+}
+variable "use_ses_email" {
+  description = "Send Cognito e-mails through SES (requires ses_identity_arn and email_from)."
+  type        = bool
+  default     = false
+}
+variable "post_confirmation_lambda_arn" {
+  type    = string
+  default = null
+}
+variable "ses_identity_arn" {
+  type    = string
+  default = null
+}
+variable "email_from" {
+  type    = string
+  default = null
+}
+variable "refresh_token_days" {
+  type    = number
+  default = 30
+}
+variable "tags" {
+  type    = map(string)
+  default = {}
+}
+
+output "user_pool_id" { value = aws_cognito_user_pool.this.id }
+output "user_pool_arn" { value = aws_cognito_user_pool.this.arn }
+output "client_id" { value = aws_cognito_user_pool_client.web.id }
+output "issuer" { value = "https://cognito-idp.${data.aws_region.current.name}.amazonaws.com/${aws_cognito_user_pool.this.id}" }

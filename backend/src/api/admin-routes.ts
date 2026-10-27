@@ -1,0 +1,199 @@
+import { z } from 'zod';
+import type { Permission } from '@rootslocker/shared';
+import { requirePermission, type AdminAuth } from '../auth/context';
+import { pageParams, Router, type Request } from '../lib/http';
+import { parse } from '../lib/validation';
+import * as customers from '../services/admin-customers';
+import * as catalog from '../services/catalog';
+import * as configSvc from '../services/config';
+import * as content from '../services/content';
+import { LEGAL_DEFAULTS } from '../services/legal-defaults';
+import { adminActor, type Deps } from '../services/context';
+import { adminDashboard } from '../services/dashboard';
+import * as locker from '../services/locker';
+import * as payments from '../services/payments';
+import * as quotations from '../services/quotations';
+import * as shipments from '../services/shipments';
+import * as shopping from '../services/shopping';
+import * as support from '../services/support';
+import * as gifts from '../services/gifts';
+import * as staff from '../services/staff';
+import * as shipCheck from '../services/ship-check';
+import * as shipAdmin from '../services/ship-check-admin';
+import * as shoppingList from '../services/shopping-list';
+import { updateExchangeRates } from '../services/exchange-rates';
+
+type Req = Request<AdminAuth>;
+
+/**
+ * Admin API — served by a separate Lambda behind a separate JWT authorizer (admin user pool).
+ * EVERY route declares the permission it needs; RBAC is enforced here, not in the UI.
+ */
+export function adminRouter(deps: () => Deps) {
+  const r = new Router<AdminAuth>();
+  const can = (permission: Permission, fn: (req: Req) => Promise<unknown>) => async (req: Req) => {
+    requirePermission(req.auth, permission);
+    return fn(req);
+  };
+  const actor = (req: Req) => adminActor(req.auth, req.ip);
+  const range = (req: Req) => ({ from: req.query.from || undefined, to: req.query.to || undefined });
+
+  r.get('/admin/me', async (req) => ({ userId: req.auth.userId, email: req.auth.email, roles: req.auth.roles, permissions: [...req.auth.permissions] }));
+  r.get('/admin/dashboard', can('dashboard:read', (req) => adminDashboard(deps(), range(req))));
+
+  // Customers
+  r.get('/admin/customers', can('customers:read', (req) => customers.searchCustomers(deps(), { q: req.query.q, ...pageParams(req.query) })));
+  r.get('/admin/customers/{id}', can('customers:read', (req) => customers.getCustomer360(deps(), req.params.id!)));
+  r.post('/admin/customers/{id}/suspend', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'SUSPENDED', req.body, actor(req))));
+  r.post('/admin/customers/{id}/reactivate', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'ACTIVE', req.body, actor(req))));
+  r.post('/admin/customers/{id}/notes', can('customers:write', (req) => customers.addCustomerNote(deps(), req.params.id!, req.body, actor(req))), 201);
+
+  // Lockers & items
+  r.get('/admin/lockers', can('lockers:read', (req) => deps().repos.lockers.listAll(pageParams(req.query))));
+  r.get('/admin/lockers/{id}', can('lockers:read', async (req) => {
+    const l = await deps().repos.lockers.getOrThrow(req.params.id!, 'Locker');
+    const [items, customer] = await Promise.all([deps().repos.items.listAllByOwner(l.userId), deps().repos.users.get(l.userId)]);
+    return { locker: l, customer, items: items.filter((i) => i.lockerId === l.lockerId) };
+  }));
+  r.post('/admin/lockers', can('lockers:write', (req) => locker.adminCreateLocker(deps(), req.body, actor(req))), 201);
+  r.get('/admin/locker-items', can('lockers:read', (req) =>
+    req.query.status ? deps().repos.items.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.items.listAll(pageParams(req.query)),
+  ));
+  r.get('/admin/locker-items/{id}', can('lockers:read', async (req) => {
+    const item = await deps().repos.items.getOrThrow(req.params.id!, 'Item');
+    const [photos, auditTrail] = await Promise.all([locker.getItemPhotoUrls(deps(), item), deps().repos.audit.forEntity('LOCKER_ITEM', item.id)]);
+    return { ...item, photoUrls: photos, audit: auditTrail };
+  }));
+  r.post('/admin/locker-items', can('lockers:write', (req) => locker.receivePackage(deps(), req.body, actor(req))), 201);
+  r.patch('/admin/locker-items/{id}', can('lockers:write', (req) => locker.adminUpdateItem(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/locker-items/{id}/ship-check', can('lockers:write', (req) => locker.adminRecheckLockerItem(deps(), req.params.id!, actor(req))));
+  r.post('/admin/locker-items/{id}/ship-check/review', can('lockers:write', (req) => locker.adminReviewLockerItemCheck(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/locker-items/{id}/photos/upload-url', can('lockers:write', (req) => locker.presignItemPhoto(deps(), req.params.id!, req.body)));
+  r.post('/admin/locker-items/{id}/photos', can('lockers:write', (req) => locker.confirmItemPhoto(deps(), req.params.id!, req.body, actor(req))), 201);
+
+  // Shopping requests
+  r.get('/admin/shopping-requests', can('shopping:read', (req) =>
+    req.query.status ? deps().repos.shoppingRequests.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.shoppingRequests.listAll(pageParams(req.query)),
+  ));
+  r.get('/admin/shopping-requests/{id}', can('shopping:read', (req) => shopping.adminGetRequest(deps(), req.params.id!)));
+  r.patch('/admin/shopping-requests/{id}', can('shopping:write', (req) => shopping.adminUpdateRequest(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/shopping-requests/{id}/items/{itemId}/ship-check', can('shopping:write', (req) => shopping.adminRecheckItem(deps(), req.params.id!, req.params.itemId!, actor(req))));
+  r.post('/admin/shopping-requests/{id}/items/{itemId}/ship-check/review', can('shopping:write', (req) => shopping.adminReviewItemCheck(deps(), req.params.id!, req.params.itemId!, req.body, actor(req))));
+
+  // Quotations
+  r.get('/admin/quotations', can('quotations:write', (req) =>
+    req.query.status ? deps().repos.quotations.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.quotations.listAll(pageParams(req.query)),
+  ));
+  r.post('/admin/quotations/preview', can('quotations:write', (req) => quotations.previewQuotation(deps(), req.body)));
+  r.post('/admin/quotations', can('quotations:write', (req) => quotations.createQuotation(deps(), req.body, actor(req))), 201);
+  r.post('/admin/quotations/{id}/send', can('quotations:write', (req) => quotations.sendQuotation(deps(), req.params.id!, actor(req))));
+  r.post('/admin/quotations/{id}/cancel', can('quotations:write', (req) => quotations.cancelQuotation(deps(), req.params.id!, actor(req))));
+
+  // Shipments
+  r.get('/admin/shipments', can('shipments:read', (req) =>
+    req.query.status ? deps().repos.shipments.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.shipments.listAll(pageParams(req.query)),
+  ));
+  r.get('/admin/shipments/{id}', can('shipments:read', async (req) => {
+    const s = await deps().repos.shipments.getOrThrow(req.params.id!, 'Shipment');
+    const [detail, customer, quotes] = await Promise.all([
+      shipments.getShipmentDetail(deps(), s),
+      deps().repos.users.get(s.userId),
+      deps().repos.quotations.listAllByOwner(s.userId),
+    ]);
+    return { ...detail, customer, quotations: quotes.filter((q) => q.subjectId === s.id) };
+  }));
+  r.patch('/admin/shipments/{id}', can('shipments:write', (req) => shipments.adminUpdateShipment(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/shipments/{id}/tracking-events', can('shipments:write', (req) => shipments.adminAddTrackingEvent(deps(), req.params.id!, req.body, actor(req))), 201);
+  r.get('/admin/carriers', can('shipments:read', async () => (await deps().repos.config.get()).carriers));
+
+  // Gift hampers (packing & delivery handled by operations)
+  r.get('/admin/gift-orders', can('shipments:read', (req) =>
+    req.query.status ? deps().repos.giftOrders.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.giftOrders.listAll(pageParams(req.query)),
+  ));
+  r.get('/admin/gift-orders/{id}', can('shipments:read', (req) => gifts.adminGetGift(deps(), req.params.id!)));
+  r.patch('/admin/gift-orders/{id}', can('shipments:write', (req) => gifts.adminUpdateGift(deps(), req.params.id!, req.body, actor(req))));
+
+  // Payments
+  r.get('/admin/payments', can('payments:read', (req) =>
+    req.query.status ? deps().repos.payments.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.payments.listAll(pageParams(req.query)),
+  ));
+  r.get('/admin/orders', can('payments:read', (req) => deps().repos.orders.listAll(pageParams(req.query))));
+  r.post('/admin/payments/{id}/record', can('payments:write', (req) => payments.recordPayment(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/refunds', can('refunds:write', (req) => payments.createRefund(deps(), req.body, actor(req))), 201);
+
+  // Support
+  r.get('/admin/support/tickets', can('support:read', (req) =>
+    req.query.status ? deps().repos.tickets.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.tickets.listAll(pageParams(req.query)),
+  ));
+  r.get('/admin/support/tickets/{id}', can('support:read', (req) => support.adminGetTicket(deps(), req.params.id!)));
+  r.post('/admin/support/tickets/{id}/messages', can('support:write', (req) => support.adminReply(deps(), req.params.id!, req.body, actor(req))), 201);
+  r.patch('/admin/support/tickets/{id}', can('support:write', (req) => support.adminUpdateTicket(deps(), req.params.id!, req.body, actor(req))));
+
+  // Catalog
+  r.get('/admin/products', can('catalog:write', (req) =>
+    req.query.status ? deps().repos.products.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.products.listAll(pageParams(req.query)),
+  ));
+  r.get('/admin/products/{id}', can('catalog:write', (req) => deps().repos.products.getOrThrow(req.params.id!, 'Product')));
+  r.post('/admin/products', can('catalog:write', (req) => catalog.createProduct(deps(), req.body, actor(req))), 201);
+  r.patch('/admin/products/{id}', can('catalog:write', (req) => catalog.updateProduct(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/products/{id}/images/upload-url', can('catalog:write', (req) => catalog.presignProductImage(deps(), req.params.id!, req.body)));
+  r.get('/admin/categories', can('catalog:write', async () => ({ items: await catalog.listCategories(deps()) })));
+  r.put('/admin/categories', can('catalog:write', (req) => catalog.upsertCategory(deps(), req.body, actor(req))));
+
+  // Content
+  r.get('/admin/content', can('content:write', async () => ({ items: await content.listContent(deps()), managedSlugs: content.MANAGED_SLUGS, defaultSlugs: Object.keys(LEGAL_DEFAULTS) })));
+  r.get('/admin/content/{slug}', can('content:write', (req) => content.getEditableContent(deps(), req.params.slug!)));
+  r.put('/admin/content/{slug}', can('content:write', (req) => content.upsertContent(deps(), req.params.slug!, req.body, actor(req))));
+
+  // Staff (admin user pool) — Super Admin only
+  r.get('/admin/staff', can('staff:manage', () => staff.listStaff(deps())));
+  r.post('/admin/staff', can('staff:manage', (req) => staff.inviteStaff(deps(), req.body, actor(req))), 201);
+  r.put('/admin/staff/{id}/roles', can('staff:manage', (req) => staff.updateStaffRoles(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/staff/{id}/disable', can('staff:manage', (req) => staff.setStaffEnabled(deps(), req.params.id!, false, actor(req))));
+  r.post('/admin/staff/{id}/enable', can('staff:manage', (req) => staff.setStaffEnabled(deps(), req.params.id!, true, actor(req))));
+  r.post('/admin/staff/{id}/temporary-password', can('staff:manage', (req) => staff.sendStaffTemporaryPassword(deps(), req.params.id!, actor(req))));
+
+  // Configuration
+  r.post('/admin/config/exchange-rates/refresh', can('config:write', (req) => updateExchangeRates(deps(), deps().fx, { actor: actor(req), manual: true })));
+  // "Can I ship this?" — rules and reference data, verification lists, import/export, search log
+  const sc = (fn: (req: Req) => Promise<unknown>) => can('shipcheck:manage', fn);
+  r.get('/admin/ship-check/data', sc(() => shipAdmin.adminOverview(deps())));
+  r.post('/admin/ship-check/rules', sc((req) => shipAdmin.createRule(deps(), req.body, actor(req))), 201);
+  r.put('/admin/ship-check/rules/{id}', sc((req) => shipAdmin.updateRule(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/ship-check/rules/{id}/verify', sc((req) => shipAdmin.verifyRule(deps(), req.params.id!, req.body, actor(req))));
+  r.delete('/admin/ship-check/rules/{id}', sc((req) => shipAdmin.deleteRule(deps(), req.params.id!, actor(req))));
+  r.get('/admin/ship-check/to-verify', sc(async () => ({ items: await shipAdmin.rulesToVerify(deps()) })));
+  r.get('/admin/ship-check/to-reverify', sc(async () => ({ items: await shipAdmin.rulesToReverify(deps()) })));
+  r.put('/admin/ship-check/categories', sc((req) => shipAdmin.upsertCategory(deps(), req.body, actor(req))));
+  r.delete('/admin/ship-check/categories/{id}', sc((req) => shipAdmin.deleteCategory(deps(), req.params.id!, actor(req))));
+  r.put('/admin/ship-check/destinations', sc((req) => shipAdmin.upsertDestination(deps(), req.body, actor(req))));
+  r.delete('/admin/ship-check/destinations/{code}', sc((req) => shipAdmin.deleteDestination(deps(), req.params.code!, actor(req))));
+  r.put('/admin/ship-check/eu-members', sc((req) => shipAdmin.setEuMembers(deps(), req.body, actor(req))));
+  r.put('/admin/ship-check/notices', sc((req) => shipAdmin.upsertNotice(deps(), req.body, actor(req))));
+  r.delete('/admin/ship-check/notices/{id}', sc((req) => shipAdmin.deleteNotice(deps(), req.params.id!, actor(req))));
+  r.put('/admin/ship-check/sources', sc((req) => shipAdmin.upsertSource(deps(), req.body, actor(req))));
+  r.delete('/admin/ship-check/sources/{key}', sc((req) => shipAdmin.deleteSource(deps(), req.params.key!, actor(req))));
+  r.get('/admin/ship-check/export', sc(() => shipAdmin.exportDataset(deps())));
+  r.post('/admin/ship-check/import', sc(async (req) => {
+    const body = parse(z.object({ dataset: z.unknown(), mode: z.enum(['merge', 'add-missing']).default('merge') }), req.body);
+    return shipAdmin.importDataset(deps(), body.dataset, body.mode, actor(req));
+  }));
+  r.post('/admin/ship-check/load-starter', sc((req) => shipAdmin.loadStarterDataset(deps(), actor(req))));
+  r.get('/admin/ship-check/log', sc((req) => shipCheck.searchLogSummary(deps(), Number(req.query.days ?? 30) || 30)));
+  r.post('/admin/ship-check/test', sc((req) => shipCheck.previewCheck(deps(), req.body)));
+  // Shopping-list items across customers: flagged items and the review queue for ❓ requested items.
+  r.get('/admin/ship-check/items', can('shopping:read', async (req) => ({ items: await shoppingList.listFlaggedItems(deps(), { status: req.query.status, destination: req.query.destination, queue: req.query.queue === '1' }) })));
+  r.post('/admin/ship-check/items/{id}/review', can('shopping:write', (req) => shoppingList.reviewListItem(deps(), req.params.id!, req.body, actor(req))));
+
+  r.get('/admin/config', can('config:read', () => configSvc.getConfig(deps())));
+  r.put('/admin/config', can('config:write', (req) => configSvc.updateConfig(deps(), req.body, actor(req))));
+
+  // Audit
+  r.get('/admin/audit', can('audit:read', async (req) => {
+    const q = parse(z.object({ entityType: z.string().optional(), entityId: z.string().optional(), limit: z.coerce.number().optional(), cursor: z.string().optional() }), req.query);
+    if (q.entityType && q.entityId) return { items: await deps().repos.audit.forEntity(q.entityType, q.entityId) };
+    return deps().repos.audit.recent({ limit: q.limit, cursor: q.cursor });
+  }));
+
+  return r;
+}

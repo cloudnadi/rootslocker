@@ -1,0 +1,91 @@
+'use client';
+
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+import type { NextAction, Quotation, ShoppingRequest } from '@rootslocker/shared';
+import { Alert, Button, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
+import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
+import { NextActionPanel } from '@/components/ui/workflow';
+import { t } from '@/i18n';
+import { api, useApi } from '@/lib/api';
+import { date, inCurrency, money } from '@/lib/format';
+
+type Detail = ShoppingRequest & { nextAction: NextAction; quotations: Quotation[]; referenceImages: { itemId: string; url: string }[] };
+
+function RequestDetail() {
+  const params = useSearchParams();
+  const id = params.get('id');
+  const { data: r, error, loading, reload } = useApi<Detail>(id ? `/me/shopping-requests/${id}` : null);
+  if (loading) return <Loading />;
+  if (error || !r) return <ErrorState error={error} onRetry={reload} />;
+  const openQuote = r.quotations.find((q) => q.status === 'SENT');
+  const cancellable = ['SUBMITTED', 'REVIEWING', 'PRICE_VERIFICATION', 'CUSTOMER_APPROVAL_REQUIRED'].includes(r.status);
+  return (
+    <>
+      <PageHeader title={`${t('shopping.requestNumber')} ${r.requestNumber}`} intro={date(r.createdAt, true)} />
+      {params.get('created') && <div className="mb-6"><Alert tone="success">{t('shopping.submitted', { ref: r.requestNumber })}</Alert></div>}
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-4">
+          {r.items.map((i, idx) => (
+            <Card key={i.id}>
+              <h2 className="font-bold">{idx + 1}. {i.productName}</h2>
+              <div className="mt-3">
+                <DefinitionList
+                  rows={[
+                    [t('shopping.productUrl'), i.productUrl ? <a className="break-all text-accent-700 underline" href={i.productUrl} target="_blank" rel="noopener noreferrer nofollow">{i.productUrl}</a> : undefined],
+                    [t('shopping.preferredStore'), i.preferredStore],
+                    [t('shopping.quantity'), i.quantity],
+                    [t('shopping.size'), i.size],
+                    [t('shopping.color'), i.color],
+                    [t('shopping.brand'), i.brand],
+                    [t('shopping.maxBudget'), money(i.maxBudget)],
+                    [t('shopping.notes'), i.notes],
+                  ]}
+                />
+              </div>
+              {r.referenceImages.filter((x) => x.itemId === i.id).length > 0 && (
+                <div className="mt-4 flex gap-2">
+                  {r.referenceImages.filter((x) => x.itemId === i.id).map((img) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><img src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
+                  ))}
+                </div>
+              )}
+              {i.shipCheck && <div className="mt-3 rounded-xl bg-mist-100 p-3"><SavedShipCheck check={i.shipCheck} /></div>}
+              {i.purchase && <p className="mt-3 text-sm font-semibold text-earth-sage">{t('shopping.purchase', { supplier: i.purchase.supplier })}</p>}
+            </Card>
+          ))}
+          {r.quotations.length > 0 && (
+            <Card>
+              <h2 className="mb-3 font-bold">{t('quotations.title')}</h2>
+              <ul className="space-y-2">
+                {r.quotations.map((q) => (
+                  <li key={q.id} className="flex items-center justify-between gap-3">
+                    <Link className="font-semibold underline" href={`/account/quotations/view/?id=${q.id}`}>{q.quotationNumber}</Link>
+                    <span className="flex items-center gap-3"><StatusBadge entity="quotation" status={q.status} /><span className="font-bold">{inCurrency(q.totalDisplay, q.displayCurrency)}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
+        <div>
+          <NextActionPanel entity="shopping" status={r.status} nextKey={r.nextAction.key} mustAct={r.nextAction.customerMustAct}>
+            {openQuote && <LinkButton href={`/account/quotations/view/?id=${openQuote.id}`} variant="accent">{t('quotations.approvePay')}</LinkButton>}
+            {r.status === 'APPROVED' && <LinkButton href="/account/payments/" variant="accent">{t('account.nav.payments')}</LinkButton>}
+            {cancellable && (
+              <Button variant="ghost" onClick={async () => { if (confirm(t('shopping.cancelConfirm'))) { await api(`/me/shopping-requests/${r.id}/cancel`, { body: {} }); void reload(); } }}>
+                {t('shopping.cancel')}
+              </Button>
+            )}
+          </NextActionPanel>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function Page() {
+  return <Suspense fallback={<Loading />}><RequestDetail /></Suspense>;
+}

@@ -1,0 +1,79 @@
+# Database — DynamoDB single-table design
+
+One table per environment: `rootslocker-<env>-main` (on-demand, PITR, KMS). Every item has
+`PK`, `SK` and optional `GSI1–3` keys; the internal `_type` attribute names the entity.
+Every mutable entity carries `version` (optimistic locking) and ISO-8601 `createdAt/updatedAt`.
+Money is stored as **integer minor units** plus currency code.
+
+## Key design
+
+Uniform for all top-level entities (`backend/src/data/repository.ts`):
+
+| Key | Value | Purpose |
+| --- | --- | --- |
+| `PK` / `SK` | `<PREFIX>#<id>` / `META` | Get by id |
+| `GSI1PK` / `GSI1SK` | `OWNER#<userId>` / `<TYPE>#<createdAt>#<id>` | A customer's records of a type, newest first |
+| `GSI2PK` / `GSI2SK` | `<TYPE>#STATUS#<status>` / `<createdAt>#<id>` | Admin work queues (e.g. items awaiting inspection), date ranges |
+| `GSI3PK` / `GSI3SK` | `TYPE#<TYPE>` / `<createdAt>#<id>` | Admin lists by type, date-range metrics |
+
+Child collections live in the parent's partition: `PK=<PARENT>#<id>`, `SK=<CHILD>#<timestamp>#<id>`.
+
+## Entities
+
+| Entity | PK prefix / SK | Owner (GSI1) | Status (GSI2) | Notes |
+| --- | --- | --- | --- | --- |
+| UserProfile (User) | `USER#<sub>` / `META` | self | `USER#STATUS#ACTIVE|SUSPENDED` | `id` = Cognito `sub` |
+| E-mail lookup | `EMAIL#<email>` / `LOOKUP` | — | — | unique e-mail, created in same transaction |
+| CustomerNote | `USER#<id>` / `NOTE#<ts>#<id>` | — | — | internal only |
+| Address | `ADDRESS#<id>` / `META` | ✓ | — | SHIPPING / BILLING / SAVED, default per type |
+| Locker | `LOCKER#ROOTS-001234` / `META` | ✓ | ✓ | human locker id is the key |
+| Locker counter | `COUNTER#LOCKER` / `COUNTER` | — | — | atomic `ADD` for sequential IDs |
+| LockerItem (Package) | `ITEM#<id>` / `META` | ✓ | ✓ | expected + received packages, photos (S3 keys), restrictions |
+| ShoppingRequest (+ items) | `SR#<id>` / `META` | ✓ | ✓ | items embedded (document-oriented) |
+| Quotation | `QUOTE#<id>` / `META` | ✓ | ✓ | lines, INR total, display currency, **locked** exchange rate |
+| Order (+ items) | `ORDER#<id>` / `META` | ✓ | ✓ | `transactionType`, amount locked at approval |
+| Payment | `PAYMENT#<id>` / `META` | ✓ | ✓ | provider, reference, refundedAmount — never card data |
+| Refund | `REFUND#<id>` / `META` | ✓ | ✓ | |
+| Shipment | `SHIPMENT#<id>` / `META` | ✓ | ✓ | consolidation → delivery |
+| GiftOrder | `GIFT#<id>` / `META` | ✓ | ✓ | hamper, quantity, LOCAL/INTERNATIONAL, recipient address, gift message, hide-prices flag, carrier/tracking |
+| ShipmentTrackingEvent | `SHIPMENT#<id>` / `EVENT#<ts>#<id>` | — | — | milestone mapping for timeline |
+| Notification | `NOTIF#<id>` / `META` | ✓ | — | in-app inbox |
+| SupportTicket | `TICKET#<id>` / `META` | ✓ | ✓ | guest tickets have no owner |
+| SupportMessage | `TICKET#<id>` / `MSG#<ts>#<id>` | — | — | `internal` notes hidden from customers |
+| Product | `PRODUCT#<id>` / `META` | — | ✓ | slug lookup `PRODUCTSLUG#<slug>` |
+| Category / Collection | `CATEGORY#<slug>` / `META` | — | — | `kind` = CATEGORY / COLLECTION |
+| ContentPage | `CONTENT#<slug[.locale]>` / `META` | — | `PUBLISHED|DRAFT` | admin-editable pages |
+| AuditLog | `AUDIT#<entityType>#<entityId>` / `<ts>#<id>` | subject user | — | GSI3 `TYPE#AUDIT` for global feed |
+| Configuration | `CONFIG` / `CURRENT` and `VERSION#<n>` | — | — | versioned, immutable history |
+| AdminUser | Cognito admin pool (groups = roles) | — | — | identities are not duplicated in DynamoDB |
+
+## Access patterns
+
+| # | Pattern | Query |
+| --- | --- | --- |
+| 1 | Get any entity by id | `GetItem PK=<PREFIX>#<id>, SK=META` |
+| 2 | Customer profile / locker / dashboard | `GetItem USER#…`; GSI1 `OWNER#<sub>` with `begins_with(<TYPE>#)` |
+| 3 | Customer's items, requests, quotations, payments, shipments, tickets, notifications | GSI1 `OWNER#<sub>`, prefix `<TYPE>#`, descending |
+| 4 | Find customer by e-mail | `GetItem EMAIL#<email>` → `USER#` |
+| 5 | Find customer by locker ID | `GetItem LOCKER#ROOTS-…` → `USER#` |
+| 6 | Admin queue by status (new requests, awaiting inspection, pending payments…) | GSI2 `<TYPE>#STATUS#<s>` |
+| 7 | Admin list all of a type (customers, shipments, audit) with date range | GSI3 `TYPE#<TYPE>` `BETWEEN from AND to` |
+| 8 | Dashboard counts | `Select=COUNT` on GSI2/GSI3 |
+| 9 | Shipment timeline | `Query PK=SHIPMENT#<id>, begins_with(EVENT#)` |
+| 10 | Ticket thread | `Query PK=TICKET#<id>, begins_with(MSG#)` |
+| 11 | Audit history of an entity / of a customer / global feed | `Query AUDIT#<type>#<id>` / GSI1 `OWNER#<sub>` prefix `AUDIT#` / GSI3 `TYPE#AUDIT` |
+| 12 | Product by slug | `GetItem PRODUCTSLUG#<slug>` → `PRODUCT#` |
+| 13 | Published products | GSI2 `PRODUCT#STATUS#PUBLISHED` |
+| 14 | Next locker ID | `UpdateItem ADD value :1` on `COUNTER#LOCKER` |
+
+## Consistency and integrity
+
+- **Optimistic locking**: writes use `ConditionExpression version = :expected`; conflicts return
+  HTTP 409. Admin forms send `expectedVersion`.
+- **Uniqueness**: e-mail and product slug are enforced with `TransactWriteItems` + `attribute_not_exists`.
+- **Scaling notes**: GSI3 partitions (`TYPE#…`) and status partitions concentrate writes per type;
+  at high volume shard them by month (`TYPE#SHIPMENT#2026-09`). Free-text customer/catalog search
+  moves to OpenSearch (fed by DynamoDB Streams) when needed.
+
+The same `Store` contract is implemented by `MemoryStore` (local/tests) and `DynamoStore`;
+`tests/integration/store-contract.test.ts` verifies both against DynamoDB Local.

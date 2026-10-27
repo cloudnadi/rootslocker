@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+
+test('account and admin areas redirect anonymous visitors to login', async ({ page }) => {
+  await page.goto('/account/locker/');
+  await expect(page).toHaveURL(/\/login\/\?next=/);
+  await page.goto('/admin/customers/');
+  await expect(page).toHaveURL(/\/admin\/login\//);
+});
+
+test('a support agent does not see configuration, catalog or audit navigation', async ({ page }) => {
+  await page.goto('/dev-login/?realm=admin');
+  await page.getByRole('button', { name: /^Support/ }).click();
+  const nav = page.getByRole('navigation', { name: 'Admin' }).first();
+  await expect(nav.getByRole('link', { name: 'Support' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Configuration' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Products' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Audit Log' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Staff' })).toHaveCount(0);
+});
+
+test('signing in on the staff login page reaches the admin area instead of bouncing back to login', async ({ page }) => {
+  // A local (non-staff) account: the admin area must recognise the new session and then refuse
+  // it for lacking a role — rather than treating the person as signed out.
+  await page.addInitScript(() => {
+    localStorage.setItem('rl.localdev.users', JSON.stringify({
+      'not.staff@example.com': { email: 'not.staff@example.com', password: 'Passw0rd!long', fullName: 'Not Staff', country: 'GB', currency: 'GBP', confirmed: true },
+    }));
+  });
+  await page.goto('/admin/login/');
+  await page.getByLabel('Email').fill('not.staff@example.com');
+  await page.getByLabel('Password').fill('Passw0rd!long');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/admin\/$/);
+  await expect(page.getByText('Administrator role required')).toBeVisible();
+});
+
+test('staff can reach the password reset from the staff login page', async ({ page }) => {
+  await page.goto('/admin/login/');
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await expect(page).toHaveURL(/\/admin\/forgot-password\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
+  await page.getByLabel('Email').fill('ops@rootslocker.local');
+  await page.getByRole('button', { name: 'Send reset code' }).click();
+  await expect(page.getByText(/we have emailed it a reset code/)).toBeVisible();
+  await expect(page.getByLabel('Verification code')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to sign in' }).click();
+  await expect(page).toHaveURL(/\/admin\/login\/$/);
+});
+
+test('a super admin can see the exchange-rate settings and run an update', async ({ page }) => {
+  await page.goto('/dev-login/?realm=admin');
+  await page.getByRole('button', { name: /^Super Admin/ }).click();
+  await page.goto('/admin/config/');
+  await expect(page.getByRole('heading', { name: 'Exchange rates' })).toBeVisible();
+  await expect(page.getByLabel(/Update automatically every day/)).toBeChecked();
+  await expect(page.getByLabel('Margin (%)')).toHaveValue('2');
+  await page.getByRole('button', { name: 'Update rates now' }).click();
+  // Live source when reachable (CI); a clear failure message when offline. Never silent.
+  await expect(page.getByText(/Source rates dated|Could not reach the exchange-rate source/)).toBeVisible({ timeout: 20_000 });
+});

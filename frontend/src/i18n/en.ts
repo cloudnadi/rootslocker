@@ -326,6 +326,7 @@ const en = {
     allProducts: 'All products',
     addToCart: 'Add to cart',
     added: 'Added to cart',
+    noLongerAvailable: 'This product is no longer available in our shop.',
     cart: 'Cart',
     cartEmpty: 'Your cart is empty.',
     checkout: 'Place order',

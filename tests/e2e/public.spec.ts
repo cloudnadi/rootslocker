@@ -96,6 +96,39 @@ test.describe('public website', () => {
     await expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: 'Shipping restrictions' })).toBeVisible();
   });
 
+  test('product pages are pre-rendered for search engines', async ({ request }) => {
+    // The static HTML, as a crawler without JavaScript receives it.
+    const html = await (await request.get('/shop/kerala-banana-chips/')).text();
+    expect(html).toMatch(/<h1[^>]*>Kerala Banana Chips \(SAMPLE\)<\/h1>/);
+    expect(html).toContain('<title>Kerala Banana Chips (SAMPLE) | ROOTSLOCKER</title>');
+    expect(html).toContain('<meta name="description" content="Thin, crisp banana chips fried in coconut oil."/>');
+    expect(html).toContain('<link rel="canonical" href="http://localhost:3100/shop/kerala-banana-chips/"/>');
+    expect(html).toContain('₹349');
+    expect(html).toContain('"@type":"Product"');
+    expect(html).toContain('"url":"http://localhost:3100/shop/kerala-banana-chips/"');
+
+    const listing = await (await request.get('/shop/')).text();
+    expect(listing).toContain('href="/shop/kerala-banana-chips/"');
+    expect(await (await request.get('/onam/')).text()).toContain('href="/shop/onam-sadya-hamper/"');
+    expect(await (await request.get('/sitemap.xml')).text()).toContain('<loc>http://localhost:3100/shop/kerala-banana-chips/</loc>');
+  });
+
+  test('a pre-rendered product loads live data and can be added to the cart', async ({ page }) => {
+    await page.goto('/shop/kerala-banana-chips/');
+    await expect(page.getByTestId('product-detail')).toHaveAttribute('data-live', 'true');
+    await page.getByRole('button', { name: 'Add to cart' }).click();
+    await expect(page.getByRole('link', { name: 'Cart (1)' }).first()).toBeVisible();
+  });
+
+  test('the old product URL sends pre-rendered products to their page and still shows other products', async ({ page }) => {
+    await page.goto('/shop/item/?slug=kerala-banana-chips');
+    await expect(page).toHaveURL(/\/shop\/kerala-banana-chips\/$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Kerala Banana Chips (SAMPLE)' })).toBeVisible();
+
+    await page.goto('/shop/item/?slug=not-in-the-shop');
+    await expect(page.getByText('Product not available')).toBeVisible();
+  });
+
   test('contact form creates a ticket', async ({ page }) => {
     await page.goto('/contact/');
     await page.getByLabel('Your name').fill('E2E Visitor');

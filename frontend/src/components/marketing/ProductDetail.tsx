@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { JsonLd } from '@/components/JsonLd';
-import { Badge, Button, DefinitionList, ErrorState, Loading } from '@/components/ui';
+import { Alert, Badge, Button, DefinitionList, ErrorState, Loading } from '@/components/ui';
 import { RestrictionNotice } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
@@ -12,14 +11,20 @@ import { useCart } from '@/lib/cart';
 import { useCountry } from '@/lib/country';
 import { env } from '@/lib/env';
 import { inr, weight } from '@/lib/format';
-import type { PublicProduct } from './ProductGrid';
+import type { PublicProduct } from '@/lib/products';
 
 interface Option { carrierName: string; amountInr: number }
 
-export function ProductDetail() {
-  const slug = useSearchParams().get('slug') ?? '';
+/**
+ * One product. `initial` is the build-time snapshot on a pre-rendered page: it is in the static
+ * HTML and shown until live data (current price, stock, the visitor's country restrictions) loads.
+ * Buying waits for live data. `path` is the page's own URL, for structured data.
+ */
+export function ProductDetail({ slug, initial, path }: { slug: string; initial?: PublicProduct; path: string }) {
   const { country, info } = useCountry();
-  const { data: p, error, loading, reload } = useApi<PublicProduct>(slug ? `/public/products/${encodeURIComponent(slug)}${country ? `?country=${country}` : ''}` : null, 'public');
+  const { data, error, loading, reload } = useApi<PublicProduct>(slug ? `/public/products/${encodeURIComponent(slug)}${country ? `?country=${country}` : ''}` : null, 'public');
+  const p = data ?? initial;
+  const live = !!data;
   const cart = useCart();
   const [added, setAdded] = useState(false);
   const [shipping, setShipping] = useState<Option | null | undefined>();
@@ -31,14 +36,14 @@ export function ProductDetail() {
       .catch(() => setShipping(null));
   }, [p?.weightGrams, country]);
 
-  useDocumentTitle(p?.name);
+  useDocumentTitle(initial ? undefined : p?.name);
 
-  if (loading) return <Loading />;
-  if (error || !p) return <ErrorState error={error ?? { message: t('common.notFound') }} onRetry={reload} />;
+  if (!p && loading) return <Loading />;
+  if (!p) return <ErrorState error={error ?? { message: t('common.notFound') }} onRetry={reload} />;
 
   const canBuy = p.availability !== 'OUT_OF_STOCK' && p.restrictions.canProceed;
   return (
-    <article className="grid gap-10 lg:grid-cols-2">
+    <article className="grid gap-10 lg:grid-cols-2" data-testid="product-detail" data-live={live ? 'true' : 'false'}>
       <JsonLd
         data={{
           '@context': 'https://schema.org',
@@ -47,7 +52,7 @@ export function ProductDetail() {
           description: p.description,
           image: p.images,
           countryOfOrigin: p.origin,
-          offers: { '@type': 'Offer', priceCurrency: 'INR', price: (p.priceInr / 100).toFixed(2), availability: p.availability === 'OUT_OF_STOCK' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `${env.siteUrl}/shop/item/?slug=${p.slug}` },
+          offers: { '@type': 'Offer', priceCurrency: 'INR', price: (p.priceInr / 100).toFixed(2), availability: p.availability === 'OUT_OF_STOCK' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `${env.siteUrl}${path}` },
         }}
       />
       <div className="flex aspect-square items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-mist-200 to-accent-100">
@@ -87,6 +92,7 @@ export function ProductDetail() {
             </ul>
           </section>
         )}
+        {!live && error && <div className="mt-6"><Alert tone="warning">{t('shop.noLongerAvailable')}</Alert></div>}
         <div className="mt-6"><RestrictionNotice restrictions={p.restrictions} /></div>
         <p className="mt-4 text-sm text-charcoal-600">{t('shop.storeNote')}</p>
         {p.kind === 'HAMPER' && p.availability !== 'OUT_OF_STOCK' && (
@@ -96,7 +102,7 @@ export function ProductDetail() {
         )}
         <Button
           className="mt-6 px-8 py-3"
-          disabled={!canBuy}
+          disabled={!live || !canBuy}
           onClick={() => {
             cart.add({ productId: p.id, slug: p.slug, name: p.name, priceInr: p.priceInr });
             setAdded(true);

@@ -67,6 +67,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build --workspace backend
+      # The frontend build pre-renders shop pages from the API, so run the local API (in-memory
+      # sample data) while it builds.
+      - name: Start local API
+        working-directory: tests
+        run: |
+          STAGE=test AUTH_MODE=local-dev PORT=4100 WEB_ORIGIN=http://localhost:3100 LOCAL_API_URL=http://localhost:4100 LOG_LEVEL=warn \
+            nohup npx tsx ../backend/src/local/server.ts > /tmp/local-api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4100/public/health >/dev/null && exit 0; sleep 1; done
+          cat /tmp/local-api.log; exit 1
       - run: npm run build:e2e --workspace frontend
       - uses: actions/upload-artifact@v4
         with:

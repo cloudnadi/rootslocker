@@ -1,41 +1,34 @@
 'use client';
 
 import Link from 'next/link';
+import { useMemo } from 'react';
 import { Badge, EmptyState, ErrorState, Loading } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { useCountry } from '@/lib/country';
 import { inr } from '@/lib/format';
+import { matchesFilter, productPath, type PublicProduct } from '@/lib/products';
 
-export interface PublicProduct {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  priceInr: number;
-  images: string[];
-  availability: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
-  origin?: string;
-  ingredients?: string;
-  weightGrams?: number;
-  restrictionFlags: string[];
-  restrictions: { flags: string[]; blockingFlags: string[]; warningKeys: string[]; canProceed: boolean };
-  kind?: 'PRODUCT' | 'HAMPER';
-  hamperContents?: { name: string; quantity: string }[];
-  localDelivery?: boolean;
-  internationalDelivery?: boolean;
-}
+export type { PublicProduct };
 
-export function ProductGrid({ collection, category, kind }: { collection?: string; category?: string; kind?: 'HAMPER' }) {
+/**
+ * Products from the API. `catalog` is the build-time snapshot: its matching products are in the
+ * static HTML (so search engines see them) and shown until the live list, with the visitor's
+ * country restrictions, has loaded.
+ */
+export function ProductGrid({ collection, category, kind, catalog = [] }: { collection?: string; category?: string; kind?: 'HAMPER'; catalog?: PublicProduct[] }) {
   const { country } = useCountry();
   const qs = new URLSearchParams({ ...(country ? { country } : {}), ...(collection ? { collection } : {}), ...(category ? { category } : {}), ...(kind ? { kind } : {}) });
   const { data, error, loading, reload } = useApi<{ items: PublicProduct[] }>(`/public/products?${qs}`, 'public');
-  if (loading) return <Loading />;
-  if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!data?.items.length) return <EmptyState title={kind ? t('gifts.empty') : t('shop.empty')} />;
+  const prerendered = useMemo(() => new Set(catalog.map((p) => p.slug)), [catalog]);
+  const initial = useMemo(() => catalog.filter((p) => matchesFilter(p, { collection, category, kind })), [catalog, collection, category, kind]);
+  const items = data?.items ?? (initial.length ? initial : undefined);
+  if (!items && loading) return <Loading />;
+  if (!items && error) return <ErrorState error={error} onRetry={reload} />;
+  if (!items?.length) return <EmptyState title={kind ? t('gifts.empty') : t('shop.empty')} />;
   return (
-    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {data.items.map((p) => (
+    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="product-grid" data-live={data ? 'true' : 'false'}>
+      {items.map((p) => (
         <li key={p.id} className="flex flex-col overflow-hidden rounded-3xl border border-charcoal-900/10 bg-white shadow-card">
           <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-mist-200 to-accent-100">
             {p.images[0] ? (
@@ -47,7 +40,7 @@ export function ProductGrid({ collection, category, kind }: { collection?: strin
           </div>
           <div className="flex flex-1 flex-col p-5">
             <h3 className="font-bold text-charcoal-950">
-              <Link href={`/shop/item/?slug=${encodeURIComponent(p.slug)}`} className="hover:underline">{p.name}</Link>
+              <Link href={productPath(p.slug, prerendered)} className="hover:underline">{p.name}</Link>
             </h3>
             <p className="mt-1 line-clamp-2 text-sm text-charcoal-600">{p.description}</p>
             <div className="mt-4 flex flex-wrap gap-2">

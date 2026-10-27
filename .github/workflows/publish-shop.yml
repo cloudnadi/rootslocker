@@ -1,0 +1,62 @@
+name: Publish shop pages
+
+# Rebuilds and uploads the frontend only, so products published since the last deploy get their
+# own pre-rendered /shop/<slug>/ page (until then they work at /shop/item/?slug=…).
+# Run it from Actions → Publish shop pages → Run workflow. No Terraform apply, no backend change.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to publish
+        type: choice
+        options: [dev, staging, production]
+        default: production
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish shop pages (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      ENV_NAME: ${{ inputs.environment }}
+      AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+      TF_BACKEND_HCL: ${{ vars.TF_BACKEND_HCL }}
+    steps:
+      - name: Preflight — required environment variables
+        run: |
+          missing=""
+          [ -n "$AWS_DEPLOY_ROLE_ARN" ] || missing="$missing AWS_DEPLOY_ROLE_ARN"
+          [ -n "$TF_BACKEND_HCL" ] || missing="$missing TF_BACKEND_HCL"
+          if [ -n "$missing" ]; then
+            echo "::error::GitHub environment '$ENV_NAME' is missing variables:$missing (see docs/deployment.md#6-cicd-github-actions)"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+      - name: Terraform init (to read the stack outputs)
+        working-directory: infrastructure/envs/${{ inputs.environment }}
+        run: |
+          printf '%s\n' "$TF_BACKEND_HCL" > backend.hcl
+          terraform init -input=false -backend-config=backend.hcl
+      - name: Build and upload the frontend
+        run: scripts/deploy-frontend.sh "$ENV_NAME"

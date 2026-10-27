@@ -163,3 +163,7 @@ playwright-report/
 .build/
 .terraform.lock.hcl
 backend.hcl
+
+# Shop catalogue snapshot written before each frontend build (frontend/scripts/snapshot-catalog.mjs)
+frontend/.catalog/
+frontend/public/catalog/

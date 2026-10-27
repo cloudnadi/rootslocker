@@ -11,7 +11,7 @@
 | 5 | Admin portal (RBAC, customers, lockers, requests, shipments, payments, support, content, config, audit) | ✅ |
 | 6 | Quotation / payment workflow (Razorpay checkout + webhook, manual fallback, refunds, locked FX) | ✅ — Razorpay keys pending (see `docs/payments.md`) |
 | 7 | Shipping / tracking (consolidation, carriers abstraction, timeline) | ✅ — carrier APIs pending |
-| 8 | E-commerce / catalog (products, categories, collections, restrictions, cart → store order) | ✅ MVP — product pages are client-rendered (`/shop/item/?slug=`); pre-render for SEO later |
+| 8 | E-commerce / catalog (products, categories, collections, restrictions, cart → store order) | ✅ MVP — product pages pre-rendered at build time for SEO (`/shop/<slug>/`); new products appear at the next build (Publish shop pages workflow) |
 | 9 | Notifications (e-mail + in-app, templates, storage reminders) | ✅ — WhatsApp/SMS pending |
 | 10 | Production hardening & AWS (Terraform, WAF, alarms, CI/CD) | ✅ IaC — first real deployment pending |
 

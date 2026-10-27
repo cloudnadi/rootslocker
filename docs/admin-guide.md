@@ -60,6 +60,12 @@ the old one is superseded automatically.
 Each change adds a timeline event and notifies the customer at key milestones. Add
 informational tracking events (e.g. "Arrived at Narita hub") without changing status.
 
+### Shop products and search engines
+A product you publish is live in the shop straight away. Its own search-engine-friendly page
+(`/shop/<slug>/`) is created at the next website build: run **Actions → Publish shop pages** in
+GitHub after adding or changing products (or wait for the next deploy). Details:
+[website](website.md#shop-product-pages).
+
 ### Gift hampers
 **Products:** create a product with *Type = Gift hamper*, fill in *What's inside* (one item per line,
 `Kaju Katli | 100 g`), occasions, and whether it can be delivered within India and/or abroad.

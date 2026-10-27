@@ -68,7 +68,7 @@ function ReceiveForm() {
               <option value="">— New / unmatched package —</option>
               {expected.map((i) => <option key={i.id} value={i.id}>{i.productName} · {i.seller} {i.orderReference}</option>)}
             </Select>
-            <Input name="shoppingRequestId" label="Personal shopper request ID" optional />
+            <Input name="shoppingRequestId" label="Personal shopper request ID (not needed when matched above)" optional />
             <div className="md:col-span-2"><Input name="productName" label="Product description" required /></div>
             <Input name="seller" label="Seller" optional />
             <Input name="orderReference" label="Order reference" optional />

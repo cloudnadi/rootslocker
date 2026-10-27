@@ -247,10 +247,16 @@ export async function receivePackage(deps: Deps, input: unknown, actor: AdminAct
     await deps.repos.items.create(item);
   }
 
-  if (data.shoppingRequestId) {
-    const sr = await deps.repos.shoppingRequests.getOrThrow(data.shoppingRequestId, 'Shopping request');
+  // A matched personal-shopper package carries its request id; otherwise staff may type one.
+  const requestId = data.shoppingRequestId ?? item.shoppingRequestId;
+  if (requestId) {
+    const sr = await deps.repos.shoppingRequests.getOrThrow(requestId, 'Shopping request');
     if (sr.userId !== locker.userId) throw badRequest('Shopping request belongs to a different customer');
-    if (sr.status === 'PURCHASED') await deps.repos.shoppingRequests.save({ ...sr, status: 'RECEIVED' });
+    if (sr.status === 'PURCHASED') {
+      // The request is RECEIVED once every one of its expected packages has arrived.
+      const stillExpected = (await deps.repos.items.listAllByOwner(sr.userId)).some((i) => i.shoppingRequestId === sr.id && i.status === 'EXPECTED');
+      if (!stillExpected) await deps.repos.shoppingRequests.save({ ...sr, status: 'RECEIVED' });
+    }
   }
 
   await audit(deps, actor, 'package.received', { type: 'LOCKER_ITEM', id: item.id, userId: item.userId }, prev, item);

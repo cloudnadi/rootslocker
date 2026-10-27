@@ -112,6 +112,23 @@ describe('personal shopping workflow', () => {
     expect(updated.status).toBe('PURCHASE_IN_PROGRESS');
   });
 
+  it('registers purchased items as expected locker items and marks the request received once all arrive', async () => {
+    const t = testDeps();
+    const u = await customer(t.deps, 'u1');
+    const sr = await createShoppingRequest(t.deps, 'u1', { items: [{ productName: 'Saree', quantity: 1 }, { productName: 'Spices', quantity: 2 }] }, actor('u1'));
+    // Skip the quote/payment steps: put the request straight into the purchased state.
+    const purchased = await t.deps.repos.shoppingRequests.save({ ...sr, status: 'PURCHASE_IN_PROGRESS', orderId: 'o1' });
+    await adminUpdateRequest(t.deps, sr.id, { expectedVersion: purchased.version, status: 'PURCHASED' }, ADMIN);
+    const [saree, spices] = (await t.deps.repos.items.listAllByOwner('u1')).sort((a, b) => a.productName.localeCompare(b.productName)).reverse();
+    expect(saree).toMatchObject({ status: 'EXPECTED', source: 'PERSONAL_SHOPPER', shoppingRequestId: sr.id, lockerId: u.lockerId });
+    expect((await getCustomerRequest(t.deps, 'u1', sr.id)).lockerItems).toHaveLength(2);
+
+    await receivePackage(t.deps, { lockerId: u.lockerId, expectedItemId: saree!.id, productName: 'Saree', weightGrams: 800, condition: 'GOOD' }, ADMIN);
+    expect((await t.deps.repos.shoppingRequests.getOrThrow(sr.id)).status).toBe('PURCHASED');
+    await receivePackage(t.deps, { lockerId: u.lockerId, expectedItemId: spices!.id, productName: 'Spices', weightGrams: 300, condition: 'GOOD' }, ADMIN);
+    expect((await t.deps.repos.shoppingRequests.getOrThrow(sr.id)).status).toBe('RECEIVED');
+  });
+
   it('refunds partially then fully', async () => {
     const { deps, q } = await setup();
     const quote = await getCustomerQuotation(deps, 'u1', q.id);

@@ -548,6 +548,8 @@ const en = {
     cancel: 'Cancel request',
     cancelConfirm: 'Cancel this request? This cannot be undone.',
     purchase: 'Purchased from {{supplier}}',
+    onTheWay: 'On its way to our warehouse — view in your locker',
+    inLocker: 'In your locker — ready to include in a shipping request',
     requestNumber: 'Request',
     items: 'Items',
   },

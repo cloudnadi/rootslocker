@@ -125,6 +125,8 @@ export interface LockerItem extends BaseEntity {
   shippingEligibility: ShippingEligibility;
   customerActionRequired?: string;
   shoppingRequestId?: string;
+  /** The personal-shopper request item this package fulfils (set when the item is purchased). */
+  shoppingRequestItemId?: string;
   shipmentId?: string;
   notes?: string;
   /** "Can I ship this?" result for an expected package (indicative; staff confirm). */

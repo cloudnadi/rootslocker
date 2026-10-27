@@ -4,6 +4,7 @@ import {
   SHOPPING_REQUEST_STATUSES,
   SHOPPING_REQUEST_TRANSITIONS,
   assertTransition,
+  type LockerItem,
   type ShoppingRequest,
 } from '@rootslocker/shared';
 import { AppError, badRequest } from '../lib/errors';
@@ -103,7 +104,11 @@ export async function getCustomerRequest(deps: Deps, userId: string, id: string)
   const referenceImages = await Promise.all(
     r.items.flatMap((i) => i.referenceImageKeys.map(async (k) => ({ itemId: i.id, url: await deps.storage.presignDownload(k) }))),
   );
-  return { ...withNextAction(r), quotations, referenceImages };
+  // Where each purchased item is now: on its way to the warehouse, or stored in the locker.
+  const lockerItems = (await deps.repos.items.listAllByOwner(userId))
+    .filter((i) => i.shoppingRequestId === id && i.shoppingRequestItemId)
+    .map((i) => ({ itemId: i.shoppingRequestItemId!, lockerItemId: i.id, status: i.status }));
+  return { ...withNextAction(r), quotations, referenceImages, lockerItems };
 }
 
 export async function cancelCustomerRequest(deps: Deps, userId: string, id: string, actor: Actor) {
@@ -167,7 +172,47 @@ export async function adminUpdateRequest(deps: Deps, id: string, input: unknown,
   }
   const saved = await deps.repos.shoppingRequests.save(next);
   await audit(deps, actor, 'shopping_request.updated', { type: 'SHOPPING_REQUEST', id, userId: r.userId }, r, saved);
+  if (saved.status === 'PURCHASED' && r.status !== 'PURCHASED') await createExpectedLockerItems(deps, saved);
   return withNextAction(saved);
+}
+
+/**
+ * Once the shopper has bought the items they are on their way to the warehouse: register one
+ * EXPECTED locker item per request item, so the customer sees them in the locker, warehouse staff
+ * can match the parcel when it arrives, and the items become selectable for shipping once stored.
+ * Idempotent — a request item that already has a locker item is skipped.
+ */
+export async function createExpectedLockerItems(deps: Deps, request: ShoppingRequest) {
+  if (!request.lockerId) return [];
+  const existing = (await deps.repos.items.listAllByOwner(request.userId)).filter((i) => i.shoppingRequestId === request.id);
+  const now = deps.clock.now().toISOString();
+  const created: LockerItem[] = [];
+  for (const item of request.items) {
+    if (existing.some((e) => e.shoppingRequestItemId === item.id)) continue;
+    const locker: LockerItem = {
+      id: newId(),
+      lockerId: request.lockerId,
+      userId: request.userId,
+      source: 'PERSONAL_SHOPPER',
+      status: 'EXPECTED',
+      productName: item.quantity > 1 ? `${item.productName} (x${item.quantity})` : item.productName,
+      seller: item.purchase?.supplier ?? item.preferredStore,
+      orderReference: item.purchase?.supplierOrderRef ?? request.requestNumber,
+      declaredValue: item.purchase ? { amount: item.purchase.unitPrice.amount * item.quantity, currency: item.purchase.unitPrice.currency } : undefined,
+      photos: [],
+      restrictionFlags: [],
+      shippingEligibility: 'UNVERIFIED',
+      ...(item.shipCheck ? { shipCheck: item.shipCheck } : {}),
+      shoppingRequestId: request.id,
+      shoppingRequestItemId: item.id,
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+    };
+    await deps.repos.items.create(locker);
+    created.push(locker);
+  }
+  return created;
 }
 
 export async function adminGetRequest(deps: Deps, id: string) {

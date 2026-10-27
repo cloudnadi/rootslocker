@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
-import type { NextAction, Quotation, ShoppingRequest } from '@rootslocker/shared';
+import type { LockerItemStatus, NextAction, Quotation, ShoppingRequest } from '@rootslocker/shared';
 import { Alert, Button, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { NextActionPanel } from '@/components/ui/workflow';
@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
 import { date, inCurrency, money } from '@/lib/format';
 
-type Detail = ShoppingRequest & { nextAction: NextAction; quotations: Quotation[]; referenceImages: { itemId: string; url: string }[] };
+type Detail = ShoppingRequest & { nextAction: NextAction; quotations: Quotation[]; referenceImages: { itemId: string; url: string }[]; lockerItems: { itemId: string; lockerItemId: string; status: LockerItemStatus }[] };
 
 function RequestDetail() {
   const params = useSearchParams();
@@ -54,6 +54,11 @@ function RequestDetail() {
               )}
               {i.shipCheck && <div className="mt-3 rounded-xl bg-mist-100 p-3"><SavedShipCheck check={i.shipCheck} /></div>}
               {i.purchase && <p className="mt-3 text-sm font-semibold text-earth-sage">{t('shopping.purchase', { supplier: i.purchase.supplier })}</p>}
+              {r.lockerItems?.filter((l) => l.itemId === i.id).map((l) => (
+                <p key={l.lockerItemId} className="mt-1 text-sm">
+                  <Link className="font-semibold underline" href={`/account/locker/item/?id=${l.lockerItemId}`}>{t(l.status === 'EXPECTED' ? 'shopping.onTheWay' : 'shopping.inLocker')}</Link>
+                </p>
+              ))}
             </Card>
           ))}
           {r.quotations.length > 0 && (

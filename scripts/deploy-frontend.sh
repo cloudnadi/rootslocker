@@ -18,6 +18,8 @@ export NEXT_PUBLIC_ADMIN_POOL_ID="$(get admin_pool_id)"
 export NEXT_PUBLIC_ADMIN_CLIENT_ID="$(get admin_client_id)"
 
 npm run build --workspace frontend
+# The local-dev persona picker is inert outside local builds; do not publish it at all.
+rm -rf "$ROOT/frontend/out/dev-login"
 
 BUCKET="$(get web_bucket)"
 # Hashed assets are immutable; HTML must always revalidate.

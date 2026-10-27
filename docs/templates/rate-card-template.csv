@@ -1,0 +1,9 @@
+carrier,zone,countries,min_days,max_days,from_kg,up_to_kg,amount_inr,rate_per_kg_inr
+DHL,ZONE_GULF,AE;BH;KW;OM;QA;SA,,,,,,
+DHL,ZONE_SG_MY,SG;MY,,,,,,
+DHL,ZONE_USA_CA,US;CA,,,,,,
+DHL,ZONE_UK_EU,GB;IE;DE;FR;IT;ES;NL;BE;CH;SE,,,,,,
+DHL,ZONE_APAC,AU;NZ;JP;KR;HK,,,,,,
+FEDEX,ZONE_GULF,AE;BH;KW;OM;QA;SA,,,,,,
+UPS,ZONE_GULF,AE;BH;KW;OM;QA;SA,,,,,,
+INDIA_POST,ZONE_GULF,AE;BH;KW;OM;QA;SA,,,,,,

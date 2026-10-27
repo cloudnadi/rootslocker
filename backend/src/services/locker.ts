@@ -197,10 +197,20 @@ export async function receivePackage(deps: Deps, input: unknown, actor: AdminAct
   const deadline = addDays(now, config.freeStorageDays).toISOString();
   const status = data.condition === 'NOT_INSPECTED' ? 'INSPECTION_PENDING' : 'STORED';
 
+  // Staff who type a shopper request id without picking the expected package still get the match:
+  // the request's expected package whose name fits, or its only one left.
+  let expectedItemId = data.expectedItemId;
+  if (!expectedItemId && data.shoppingRequestId) {
+    const waiting = (await deps.repos.items.listAllByOwner(locker.userId)).filter((i) => i.shoppingRequestId === data.shoppingRequestId && i.status === 'EXPECTED');
+    const name = data.productName.trim().toLowerCase();
+    const named = waiting.filter((i) => i.productName.toLowerCase().includes(name) || name.includes(i.productName.toLowerCase()));
+    expectedItemId = (named.length === 1 ? named[0] : waiting.length === 1 ? waiting[0] : undefined)?.id;
+  }
+
   let item: LockerItem;
   let prev: LockerItem | undefined;
-  if (data.expectedItemId) {
-    prev = await deps.repos.items.getOrThrow(data.expectedItemId, 'Expected item');
+  if (expectedItemId) {
+    prev = await deps.repos.items.getOrThrow(expectedItemId, 'Expected item');
     if (prev.lockerId !== locker.lockerId) throw badRequest('Expected item belongs to a different locker');
     assertTransition('LockerItem', LOCKER_ITEM_TRANSITIONS, prev.status, 'RECEIVED');
     item = await deps.repos.items.save({

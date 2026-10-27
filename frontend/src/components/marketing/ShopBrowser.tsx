@@ -6,9 +6,10 @@ import { cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { useCart } from '@/lib/cart';
+import type { PublicProduct } from '@/lib/products';
 import { ProductGrid } from './ProductGrid';
 
-export function ShopBrowser() {
+export function ShopBrowser({ catalog }: { catalog?: PublicProduct[] }) {
   const [category, setCategory] = useState<string>();
   const { data } = useApi<{ items: { slug: string; name: string; kind: string }[] }>('/public/categories', 'public');
   const { count } = useCart();
@@ -31,7 +32,7 @@ export function ShopBrowser() {
           {t('shop.cart')} ({count})
         </Link>
       </div>
-      <ProductGrid category={category} />
+      <ProductGrid category={category} catalog={catalog} />
     </div>
   );
 }

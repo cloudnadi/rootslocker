@@ -124,3 +124,28 @@ Semantic headings and landmarks, labelled fields with inline errors (`aria-inval
 rings, reduced-motion support. Colour pairs checked to WCAG AA (≥ 4.5:1). Each route has its own
 title, description, canonical URL and Open Graph tags; the FAQ has FAQPage structured data; the
 sitemap lists the new routes.
+
+### Shop product pages
+
+Every published (or out-of-stock) product gets a static page at **`/shop/<slug>/`**, built with
+the rest of the site: its name, description, price, images, title, meta description, canonical
+URL, Open Graph image and Product structured data are in the HTML, so search engines can read
+it without running JavaScript. The page then loads live data (current price and stock, and the
+visitor's country restrictions); **Add to cart** waits for it. Product pages are in the sitemap,
+and the shop, gift-hamper, Diwali and Onam listings show the same products in their HTML.
+
+How it works: before `next build`, `frontend/scripts/snapshot-catalog.mjs` reads
+`GET /public/products` and copies each product's images into the site
+(`/catalog/<slug>/<n>.<ext>`), because the API's image links expire after an hour. The snapshot
+is gitignored. A real deployment **stops** if the API or an image can't be read, so a deploy
+never silently removes the shop pages; local and test builds carry on without them. The slugs
+`item` and `cart` are reserved and keep the fallback URL below.
+
+**Publishing new products.** A product published or edited after the last build is live
+straight away at `/shop/item/?slug=<slug>` (rendered in the browser, `noindex`). It gets its own
+page, and changes appear in search results, at the next build: any deploy, or **Actions → Publish
+shop pages → Run workflow**, which rebuilds and uploads the frontend only (a few minutes; the
+production environment asks for approval as usual). Locally: `scripts/deploy-frontend.sh <env>`.
+The old URL redirects to the product's own page once it exists. A product unpublished after a
+build keeps its static page until the next build, which then says it is no longer available and
+can't be added to the cart.

@@ -5,6 +5,7 @@ import { CheckList, CtaBand, Section } from '@/components/marketing/Sections';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { env } from '@/lib/env';
+import { catalogProducts } from '@/lib/catalog';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata({ title: t('nav.giftHampers'), description: t('gifts.pageIntro'), path: '/gift-hampers/' });
@@ -40,7 +41,7 @@ export default function GiftHampersPage() {
         <CheckList items={messages<string[]>('gifts.steps')} />
       </Section>
       <Section title={t('gifts.hampersTitle')}>
-        <ProductGrid kind="HAMPER" />
+        <ProductGrid kind="HAMPER" catalog={catalogProducts()} />
       </Section>
       <CtaBand />
     </>

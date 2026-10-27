@@ -9,7 +9,7 @@ import { formatMoney, type PlatformConfig } from '@rootslocker/shared';
  * These are drafts written for ROOTSLOCKER's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
-export const LEGAL_DEFAULTS_UPDATED_AT = '2026-09-29T00:00:00.000Z';
+export const LEGAL_DEFAULTS_UPDATED_AT = '2026-10-27T00:00:00.000Z';
 
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
@@ -359,6 +359,35 @@ We act as your agent to prepare export documents and hand your parcel to the car
 
 ## How duties are calculated
 Duties are generally based on the value of the goods, the shipping cost, the type of item (its tariff classification) and the destination's rules. Many countries do not charge duty or tax below a **duty-free threshold** (often called the de minimis value), but thresholds vary widely and some countries charge tax on every import. Carriers may add a fee for paying duties on your behalf. Check your country's customs website for current rules.
+
+## Duty-free thresholds by destination
+The table below shows the "de minimis" value — the value of goods below which a country has reported that no duty or tax is collected — for the destinations we ship to. Values are in each country's own currency. Where a country has separate thresholds for customs duty and for VAT, both are shown.
+
+**Source and limits:** the figures come from the Global Express Association (GEA) "Overview of de minimis value regimes open to express shipments world wide", last updated **9 March 2018**. GEA compiled them from publicly available sources; it is not an official source, and the list may not be accurate or up to date. **These thresholds change often and may no longer apply.** Treat them as a rough guide only, not as a promise that your parcel will clear without charges, and check the destination's customs website for the current rules. Where a destination is not listed, we do not have a figure for it.
+
+- **Australia:** 1,000 AUD. GEA notes a decision to eliminate the de minimis for VAT/GST.
+- **Bahrain:** 100 BHD.
+- **Belgium:** 150 EUR (customs duties); 22 EUR (VAT).
+- **Canada:** 20 CAD.
+- **France:** 150 EUR (customs duties); 22 EUR (VAT). Internet shipments are subject to VAT under the "mail order" exemption.
+- **Germany:** 150 EUR (customs duties); 22 EUR (VAT).
+- **Ireland:** 150 EUR (customs duties); 22 EUR (VAT).
+- **Italy:** 150 EUR (customs duties); 22 EUR (VAT).
+- **Japan:** 10,000 JPY.
+- **Malaysia:** 500 MYR.
+- **Netherlands:** 150 EUR (customs duties); 22 EUR (VAT).
+- **New Zealand:** 400 NZD.
+- **Qatar:** no de minimis.
+- **Saudi Arabia:** 367 SAR.
+- **Singapore:** 400 SGD.
+- **South Korea:** 118,000 KRW, for personal shipments and samples only (not for medicine, herbal products, food, alcohol, tobacco, most cosmetics and similar goods). 200 USD applies only to trade with the USA and Puerto Rico under the Korea–US FTA.
+- **Spain:** 150 EUR (customs duties); 22 EUR (VAT).
+- **Sweden:** 150 EUR (customs duties); 22 EUR (VAT).
+- **Switzerland:** duties and taxes under 5 CHF in total are waived.
+- **United Kingdom:** 150 EUR (customs duties); 15 GBP (VAT).
+- **United States:** 800 USD.
+
+GEA lists no figure for the United Arab Emirates, Kuwait, Oman or Hong Kong. GEA's note on the EU says the VAT threshold was to be eliminated from 2021.
 
 ## Declared values
 We declare the actual price paid, taken from the purchase invoice, with a clear description and quantity of each item. For used items, a fair current value is declared. We need the value of every item to do this correctly. We cannot declare a lower value or mis-describe items: incorrect declarations can lead to fines, seizure or delay, and are an offence in many countries.

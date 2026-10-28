@@ -11,7 +11,7 @@ export default function IndiaLockerPage() {
       <SimplePage title={t('lockerPage.title')} intro={t('lockerPage.intro')}>
         <CheckList items={messages<string[]>('lockerPage.points')} />
         <div className="mt-10">
-          <LinkButton href="/account/locker/" className="px-7 py-3">{t('lockerPage.cta')}</LinkButton>
+          <LinkButton href="/register/" className="px-7 py-3">{t('lockerPage.cta')}</LinkButton>
         </div>
       </SimplePage>
       <CtaBand />

@@ -16,7 +16,7 @@ type Status = { kind: 'idle' } | { kind: 'sent'; ref: string; email: string; ack
  * POST /public/quote-requests (stored for the team in Admin → Support). It never claims an
  * e-mail was sent: the backend does not send automatic confirmations.
  */
-export function QuoteRequestForm({ shipment, onEditShipment }: { shipment: Partial<ShipmentEstimateInput>; onEditShipment: () => void }) {
+export function QuoteRequestForm({ shipment, onEditShipment }: { shipment: Partial<ShipmentEstimateInput>; onEditShipment: (field?: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -37,7 +37,9 @@ export function QuoteRequestForm({ shipment, onEditShipment }: { shipment: Parti
     heightCm: t('site.calc.dimensions'),
     actualWeightKg: t('site.calc.weight'),
   };
-  const missing = [...new Set(shipmentIssues.map((i) => MISSING_LABEL[i.field] ?? t('site.calc.formTitle')))];
+  const FOCUS: Record<string, string> = { dimensionsCm: 'lengthCm' };
+  // One entry per missing item, each with the calculator field to jump to.
+  const missing = [...new Map(shipmentIssues.map((i) => [MISSING_LABEL[i.field] ?? t('site.calc.formTitle'), FOCUS[i.field] ?? i.field] as const)).entries()];
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,8 +103,12 @@ export function QuoteRequestForm({ shipment, onEditShipment }: { shipment: Parti
       <p id="quote-intro" className="text-muted">{t('site.quote.intro')}</p>
       {missing.length > 0 && (
         <Alert tone="warning">
-          <span className="block" data-testid="quote-missing">{t('site.quote.missing', { fields: missing.join(', ') })}</span>
-          <button type="button" onClick={onEditShipment} className="mt-2 font-semibold underline">{t('site.calc.change')}</button>
+          <span className="block" data-testid="quote-missing">{t('site.quote.missing', { fields: missing.map(([label]) => label).join(', ') })}</span>
+          <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {missing.map(([label, field]) => (
+              <button key={label} type="button" onClick={() => onEditShipment(field)} className="font-semibold underline">{t('site.quote.fillIn', { field: label })}</button>
+            ))}
+          </span>
         </Alert>
       )}
       <div className="grid gap-4 sm:grid-cols-2">

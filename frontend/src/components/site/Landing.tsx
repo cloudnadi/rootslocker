@@ -60,8 +60,11 @@ export function HeroSection() {
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{t('site.home.heroText')}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <LinkButton href="/shipping-calculator/" className="px-7 py-3.5 text-base">{t('site.home.heroPrimary')}</LinkButton>
-            <LinkButton href="/plans-pricing/" variant="secondary" className="px-7 py-3.5 text-base">{t('site.home.heroSecondary')}</LinkButton>
+            <LinkButton href="/register/" variant="accent" className="px-7 py-3.5 text-base">{t('site.home.heroLocker')}</LinkButton>
           </div>
+          <p className="mt-4 text-sm">
+            <Link href="/plans-pricing/" className="font-semibold text-navy-800 underline underline-offset-2">{t('site.home.heroSecondary')}</Link>
+          </p>
           <p className="mt-6 text-sm text-muted">
             {reassurance.map((r, i) => (
               <span key={r}>

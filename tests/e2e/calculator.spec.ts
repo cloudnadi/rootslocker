@@ -94,12 +94,12 @@ test('quote request: requires full shipment details and consent, then stores the
   await page.getByRole('button', { name: 'Send quote request' }).click();
   await expect(page.getByText('This field is required.').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Change shipment details' }).first().click();
+  await page.getByRole('button', { name: 'Add Origin PIN code' }).click();
+  await expect(page.getByLabel(/Origin PIN code/)).toBeFocused(); // jumps straight to the missing field
   await page.getByLabel(/Origin PIN code/).fill('682001');
   await page.getByLabel('Postcode').fill('SW1A 1AA');
-  await page.getByLabel('Length').fill('30');
-  await page.getByLabel('Width').fill('20');
-  await page.getByLabel('Height').fill('15');
+  await page.getByText('Medium · 35×30×25').click(); // standard box size fills the dimensions
+  await expect(page.getByLabel('Length')).toHaveValue('35');
   await expect(page.getByTestId('quote-missing')).toHaveCount(0);
 
   await page.getByLabel('Your name').fill('E2E Quote');

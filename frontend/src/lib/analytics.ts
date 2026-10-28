@@ -1,6 +1,6 @@
 import { siteConfig } from './site';
 
-type EventName = 'quote_cta_click' | 'calculator_estimate' | 'quote_request_submitted' | 'quote_request_failed' | 'ship_check_result' | 'ship_check_whatsapp';
+type EventName = 'quote_cta_click' | 'locker_cta_click' | 'calculator_estimate' | 'quote_request_submitted' | 'quote_request_failed' | 'ship_check_result' | 'ship_check_whatsapp';
 
 /**
  * Privacy-conscious analytics hook. Disabled unless NEXT_PUBLIC_ANALYTICS_ENABLED=true AND a

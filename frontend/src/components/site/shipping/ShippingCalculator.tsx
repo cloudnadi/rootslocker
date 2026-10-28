@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import {
+  BOX_PRESETS,
   CURRENCIES,
   estimateShipment,
   FEATURED_DESTINATIONS,
@@ -36,6 +37,8 @@ interface FormState {
   lengthCm: string;
   widthCm: string;
   heightCm: string;
+  /** The customer chose Custom size, so that choice stays selected while the fields are empty. */
+  customBox: boolean;
   service: Service;
   contents: ParcelContents;
   valueAmount: string;
@@ -50,6 +53,7 @@ const EMPTY: Omit<FormState, 'country'> = {
   lengthCm: '',
   widthCm: '',
   heightCm: '',
+  customBox: false,
   service: 'COMPARE',
   contents: 'GENERAL',
   valueAmount: '',
@@ -107,6 +111,14 @@ export function ShippingCalculator() {
     [JSON.stringify(input), valid, config],
   );
 
+  // Which standard box matches the typed dimensions ('' = none chosen, CUSTOM = own numbers).
+  const matchingBox = BOX_PRESETS.find((b) => state.lengthCm === `${b.lengthCm}` && state.widthCm === `${b.widthCm}` && state.heightCm === `${b.heightCm}`);
+  const boxChoice = matchingBox ? matchingBox.id : state.customBox || state.lengthCm || state.widthCm || state.heightCm ? 'CUSTOM' : '';
+  function pickBox(id: string) {
+    const b = BOX_PRESETS.find((x) => x.id === id);
+    setState((s) => (b ? { ...s, customBox: false, lengthCm: `${b.lengthCm}`, widthCm: `${b.widthCm}`, heightCm: `${b.heightCm}` } : { ...s, customBox: true, lengthCm: '', widthCm: '', heightCm: '' }));
+  }
+
   const country = getCountry(state.country);
   const postcodeLabel = country?.postalCodeLabel ?? 'Postcode';
   const postcodeOptional = !!country && POSTCODE_OPTIONAL.has(country.code);
@@ -126,9 +138,11 @@ export function ShippingCalculator() {
     formTop.current?.focus();
   }
 
-  const editShipment = () => {
-    formTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    formTop.current?.focus();
+  /** Scrolls back to the form; with a field name, focuses that field so the customer can fill it in at once. */
+  const editShipment = (field?: string) => {
+    const target = field ? document.querySelector<HTMLElement>(`[data-field="${field}"]`) : null;
+    (target ?? formTop.current)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (target ?? formTop.current)?.focus();
   };
   const toQuote = () => {
     quoteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -149,6 +163,7 @@ export function ShippingCalculator() {
               <Input label={t('site.calc.originCountryLabel')} value={t('site.calc.originCountry')} readOnly aria-readonly="true" />
               <Input label={t('site.calc.originRegion')} value={ORIGIN_DEFAULTS.region} readOnly aria-readonly="true" />
               <Input
+                data-field="originPin"
                 label={t('site.calc.originPin')}
                 inputMode="numeric"
                 autoComplete="off"
@@ -170,6 +185,7 @@ export function ShippingCalculator() {
                 {FEATURED_DESTINATIONS.map((c) => <option key={c} value={c}>{getCountry(c)?.name}</option>)}
               </Select>
               <Input
+                data-field="destinationPostcode"
                 label={postcodeLabel}
                 value={state.postcode}
                 onChange={(e) => set('postcode', e.target.value)}
@@ -201,10 +217,22 @@ export function ShippingCalculator() {
           <fieldset className="space-y-3">
             <legend className="text-sm font-semibold text-charcoal-900">{t('site.calc.dimensions')}</legend>
             <p className="text-xs text-muted">{t('site.calc.dimensionsHint')}</p>
+            <ChoiceGroup<string>
+              legend={t('site.calc.boxSize')}
+              name="box"
+              value={boxChoice}
+              onChange={pickBox}
+              hint={t('site.calc.boxSizeHint')}
+              options={[
+                ...BOX_PRESETS.map((b) => ({ value: b.id as string, label: `${t(`site.calc.boxOptions.${b.id}`)} · ${b.lengthCm}×${b.widthCm}×${b.heightCm}` })),
+                { value: 'CUSTOM', label: t('site.calc.boxCustom') },
+              ]}
+            />
             <div className="grid grid-cols-3 gap-3">
               {(['lengthCm', 'widthCm', 'heightCm'] as const).map((k) => (
                 <Input
                   key={k}
+                  data-field={k}
                   label={t(`site.calc.${k.replace('Cm', '')}`)}
                   type="number"
                   inputMode="decimal"
@@ -259,7 +287,7 @@ export function ShippingCalculator() {
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="calc-results-title" className="font-display text-2xl font-semibold text-navy-900">{t('site.calc.resultsTitle')}</h2>
             {submitted && result && (
-              <button type="button" onClick={editShipment} className="text-sm font-semibold text-navy-800 underline underline-offset-2">{t('site.calc.change')}</button>
+              <button type="button" onClick={() => editShipment()} className="text-sm font-semibold text-navy-800 underline underline-offset-2">{t('site.calc.change')}</button>
             )}
           </div>
           {!submitted || !result ? (

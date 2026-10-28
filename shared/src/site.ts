@@ -62,3 +62,11 @@ export const CONTENTS_REQUIRING_REVIEW = new Set<ParcelContents>(['FOOD_SPECIAL'
 
 /** Calculator weight presets (kg). Custom weights are accepted but only priced where data exists. */
 export const WEIGHT_PRESETS_KG = [2, 5, 10] as const;
+
+/** Typical box sizes offered as one-click defaults in the calculator (cm). Customers can still type their own. */
+export const BOX_PRESETS = [
+  { id: 'SMALL', lengthCm: 25, widthCm: 20, heightCm: 15 },
+  { id: 'MEDIUM', lengthCm: 35, widthCm: 30, heightCm: 25 },
+  { id: 'LARGE', lengthCm: 45, widthCm: 35, heightCm: 30 },
+  { id: 'XLARGE', lengthCm: 60, widthCm: 40, heightCm: 40 },
+] as const;

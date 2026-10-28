@@ -61,6 +61,9 @@ export function SiteHeader() {
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
           <LinkButton href="/login/" variant="ghost">{t('site.nav.signIn')}</LinkButton>
+          <span onClickCapture={() => track('locker_cta_click', { location: 'header' })}>
+            <LinkButton href="/register/" variant="accent">{t('site.nav.createLocker')}</LinkButton>
+          </span>
           <span onClickCapture={() => track('quote_cta_click', { location: 'header' })}>
             <LinkButton href="/shipping-calculator/">{t('site.nav.quoteCta')}</LinkButton>
           </span>
@@ -96,7 +99,8 @@ export function SiteHeader() {
             ))}
           </ul>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <LinkButton href="/shipping-calculator/" className="flex-1 py-3">{t('site.nav.quoteCta')}</LinkButton>
+            <LinkButton href="/register/" variant="accent" className="flex-1 py-3">{t('site.nav.createLocker')}</LinkButton>
+            <LinkButton href="/shipping-calculator/" variant="secondary" className="flex-1 py-3">{t('site.nav.quoteCta')}</LinkButton>
             <LinkButton href="/login/" variant="secondary" className="flex-1 py-3">{t('site.nav.signIn')}</LinkButton>
           </div>
         </nav>

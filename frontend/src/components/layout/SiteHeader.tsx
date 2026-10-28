@@ -41,7 +41,7 @@ export function SiteHeader() {
         <Link href="/" aria-label="ROOTSLOCKER home" className="shrink-0">
           <Logo />
         </Link>
-        <nav aria-label="Main" className="hidden lg:block">
+        <nav aria-label="Main" className="hidden xl:block">
           <ul className="flex items-center gap-1">
             {NAV.map(([href, key]) => (
               <li key={href}>
@@ -49,7 +49,7 @@ export function SiteHeader() {
                   href={href}
                   aria-current={isActive(href) ? 'page' : undefined}
                   className={cx(
-                    'rounded-full px-3 py-2 text-sm font-medium hover:bg-navy-800/5',
+                    'whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium hover:bg-navy-800/5',
                     isActive(href) ? 'text-navy-800 underline decoration-accent-500 decoration-2 underline-offset-8' : 'text-charcoal-800',
                   )}
                 >
@@ -59,19 +59,19 @@ export function SiteHeader() {
             ))}
           </ul>
         </nav>
-        <div className="hidden items-center gap-2 lg:flex">
-          <LinkButton href="/login/" variant="ghost">{t('site.nav.signIn')}</LinkButton>
+        <div className="hidden items-center gap-2 xl:flex">
+          <LinkButton href="/login/" variant="ghost" className="whitespace-nowrap">{t('site.nav.signIn')}</LinkButton>
           <span onClickCapture={() => track('locker_cta_click', { location: 'header' })}>
-            <LinkButton href="/register/" variant="accent">{t('site.nav.createLocker')}</LinkButton>
+            <LinkButton href="/register/" variant="accent" className="whitespace-nowrap">{t('site.nav.createLocker')}</LinkButton>
           </span>
           <span onClickCapture={() => track('quote_cta_click', { location: 'header' })}>
-            <LinkButton href="/shipping-calculator/">{t('site.nav.quoteCta')}</LinkButton>
+            <LinkButton href="/shipping-calculator/" className="whitespace-nowrap">{t('site.nav.quoteCta')}</LinkButton>
           </span>
         </div>
         <button
           ref={toggle}
           type="button"
-          className="rounded-full p-2 text-navy-900 lg:hidden"
+          className="rounded-full p-2 text-navy-900 xl:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           onClick={() => setOpen((o) => !o)}
@@ -83,7 +83,7 @@ export function SiteHeader() {
         </button>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="Main" className="border-t border-line bg-mist-100 px-4 pb-5 lg:hidden">
+        <nav id="mobile-nav" aria-label="Main" className="border-t border-line bg-mist-100 px-4 pb-5 xl:hidden">
           <ul className="flex flex-col py-2">
             {NAV.map(([href, key]) => (
               <li key={href}>

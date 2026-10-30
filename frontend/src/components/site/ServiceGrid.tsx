@@ -5,17 +5,11 @@ import { SERVICE_KEYS, type ServiceAvailability, type ServiceKey } from '@rootsl
 import { Badge } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { usePublicConfig } from '@/lib/public-config';
+import { SERVICE_HREF } from '@/lib/site';
 import { SiteSection } from './Landing';
 
 const TONE: Record<ServiceAvailability, 'green' | 'accent' | 'neutral'> = { AVAILABLE: 'green', ENQUIRE: 'accent', COMING_SOON: 'neutral', DISABLED: 'neutral' };
 
-const HREF: Record<ServiceKey, string> = {
-  PERSONAL_SHOPPING: '/plans-pricing/#personal-shopper',
-  PARCEL_FORWARDING: '/plans-pricing/#forwarding',
-  CONSOLIDATION: '/shipping-calculator/',
-  CONCIERGE: '/plans-pricing/#concierge',
-  GIFTING: '/contact/',
-};
 
 const ICON: Record<ServiceKey, string> = {
   PERSONAL_SHOPPING: 'M6 8h12l-1 12H7L6 8zm3 0V6a3 3 0 0 1 6 0v2',
@@ -55,7 +49,7 @@ export function ServiceGrid() {
                 ))}
               </ul>
               {status !== 'DISABLED' && (
-                <Link href={HREF[key]} className="mt-6 inline-flex items-center gap-1 text-sm font-bold text-navy-800 hover:underline">
+                <Link href={SERVICE_HREF[key]} className="mt-6 inline-flex items-center gap-1 text-sm font-bold text-navy-800 hover:underline">
                   {t(`site.home.serviceCta.${status}`)} <span aria-hidden="true">→</span>
                 </Link>
               )}

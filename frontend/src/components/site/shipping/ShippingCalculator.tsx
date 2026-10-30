@@ -86,12 +86,17 @@ function toInput(s: FormState): { input: Partial<ShipmentEstimateInput>; dimsPar
 export function ShippingCalculator() {
   const params = useSearchParams();
   const preset = params.get('country')?.toUpperCase() ?? '';
+  // ?region=eu (the home page's Europe tile) lists only the European Union countries.
+  const europeOnly = params.get('region')?.toLowerCase() === 'eu';
   const initialCountry = preset && preset !== 'IN' && getCountry(preset) ? preset : '';
   const [state, setState] = useState<FormState>({ ...EMPTY, country: initialCountry });
   const [submitted, setSubmitted] = useState(false);
   const { config } = usePublicConfig();
   // Destinations are the countries enabled in Admin → Configuration ("Supported destination countries").
-  const destinations = useMemo(() => groupDestinations(config.supportedCountries), [config.supportedCountries]);
+  const destinations = useMemo(() => {
+    const g = groupDestinations(config.supportedCountries);
+    return europeOnly ? { europe: g.europe, other: [] } : g;
+  }, [config.supportedCountries, europeOnly]);
   const formTop = useRef<HTMLHeadingElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const quoteRef = useRef<HTMLHeadingElement>(null);
@@ -189,9 +194,11 @@ export function ShippingCalculator() {
                     {destinations.europe.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                   </optgroup>
                 )}
-                <optgroup label={t('site.calc.destinationOther')}>
-                  {destinations.other.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                </optgroup>
+                {destinations.other.length > 0 && (
+                  <optgroup label={t('site.calc.destinationOther')}>
+                    {destinations.other.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </optgroup>
+                )}
               </Select>
               <Input
                 data-field="destinationPostcode"

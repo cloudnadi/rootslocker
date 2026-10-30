@@ -17,7 +17,7 @@ describe('countries', () => {
 
   it('default supported countries all exist and cover every region', () => {
     for (const code of DEFAULT_CONFIG.supportedCountries) expect(getCountry(code)).toBeDefined();
-    for (const code of ['AE', 'SG', 'JP', 'GB', 'DE', 'US', 'CA', 'AU']) expect(DEFAULT_CONFIG.supportedCountries).toContain(code);
+    for (const code of ['AE', 'JP', 'GB', 'DE', 'US', 'CA', 'AU']) expect(DEFAULT_CONFIG.supportedCountries).toContain(code);
   });
 
   it('validates postal codes with country patterns', () => {
@@ -42,6 +42,10 @@ describe('Europe (European Union)', () => {
     expect(europe.map((c) => c.code).sort()).toEqual([...EU_MEMBER_STATES].sort());
     expect(other.some((c) => c.code === 'GB')).toBe(true);
     expect(europe.some((c) => c.code === 'GB')).toBe(false);
+  });
+
+  it('launches with exactly Japan, the US, the UK, Canada, Australia, the UAE and the 27 EU countries', () => {
+    expect([...DEFAULT_CONFIG.supportedCountries].sort()).toEqual(['AE', 'AU', 'CA', 'GB', 'JP', 'US', ...EU_MEMBER_STATES].sort());
   });
 
   it('shows names rather than codes', () => {

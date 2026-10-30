@@ -36,6 +36,17 @@ describe('website enquiry e-mails', () => {
     expect(email.outbox).toHaveLength(1);
   });
 
+  it('records the contact topic on the ticket and in the team alert', async () => {
+    const { deps, email } = testDeps();
+    await updateConfig(deps, { expectedVersion: 0, enquiryAlertEmails: ['ops@rootslocker.com'] }, ADMIN);
+    await createContactTicket(deps, { name: 'Ravi', email: 'ravi@example.com', subject: 'Sourcing', message: 'Need a handloom loom part', topic: 'sourcing' });
+    const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
+    const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
+    expect(msg!.body).toContain('Topic: Sourcing');
+    expect(email.outbox.find((m) => m.to === 'ops@rootslocker.com')!.text).toContain('Topic: Sourcing');
+    await expect(createContactTicket(deps, { name: 'Ravi', email: 'ravi@example.com', subject: 'x', message: 'y', topic: 'bogus' })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
   it('never fails the request when e-mail cannot be sent (e.g. SES sandbox)', async () => {
     const { deps } = testDeps();
     const failing: EmailSender = { send: async () => { throw new Error('MessageRejected: Email address is not verified'); } };

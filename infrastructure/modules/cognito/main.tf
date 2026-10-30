@@ -58,8 +58,8 @@ resource "aws_cognito_user_pool" "this" {
 
   verification_message_template {
     default_email_option = "CONFIRM_WITH_CODE"
-    email_subject        = "Your ROOTSLOCKER verification code"
-    email_message        = "Your ROOTSLOCKER verification code is {####}"
+    email_subject        = "Your RootsLocker verification code"
+    email_message        = "Your RootsLocker verification code is {####}"
   }
 
   schema {

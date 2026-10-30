@@ -63,7 +63,6 @@ function Guarded({ children }: { children: ReactNode }) {
           <Link href="/account/" aria-label="RootsLocker dashboard"><Logo /></Link>
           <div className="flex items-center gap-3 text-sm">
             {profile?.lockerId && <span className="hidden rounded-full bg-navy-800 px-3 py-1 font-mono text-xs font-bold text-accent-300 sm:inline">{profile.lockerId}</span>}
-            <Link href="/shop/" className="hidden font-semibold text-charcoal-700 hover:text-charcoal-950 sm:inline">{t('account.nav.shop')}</Link>
             <button className="font-semibold text-charcoal-700 underline-offset-4 hover:underline" onClick={async () => { await signOut(); router.replace('/'); }}>
               {t('common.signOut')}
             </button>

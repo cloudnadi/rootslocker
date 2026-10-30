@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import seed from '../../../rootslocker_seed_rules.json';
 import {
+  decidingRuleType,
   evaluateShipCheck,
   findRules,
   normalizeHsCode,
@@ -10,6 +11,8 @@ import {
   shipCheckWhatsAppUrl,
   stricter,
   type ShipCategory,
+  type ShipRuleView,
+  type ShipStatus,
   type ShipCheckDataset,
   type ShipRule,
 } from '../ship-check';
@@ -239,5 +242,42 @@ describe('WhatsApp link', () => {
     expect(text).toContain('Product: Lakme lipstick × 30');
     expect(text).toContain('HS 330410');
     expect(text).toContain('⚠️ Allowed with limits');
+  });
+});
+
+describe('decidingRuleType (result headline cause)', () => {
+  const rule = (ruleType: 'export' | 'import' | 'carrier', effectiveStatus: ShipStatus, extra: Partial<ShipRuleView> = {}): ShipRuleView => ({
+    ruleId: `${ruleType}.X.y`, version: 1, ruleType, country: 'X', category: 'y', status: effectiveStatus, effectiveStatus, verified: true, customerExplanation: '', ...extra,
+  });
+  const result = (status: ShipStatus, rules: Partial<Record<'export' | 'import' | 'carrier', ShipRuleView[]>>) => ({ status, rules: { export: [], import: [], carrier: [], ...rules } });
+
+  it('names the carrier rule for a power bank that only the carrier restricts', () => {
+    expect(decidingRuleType(result('restricted', { import: [rule('import', 'allowed')], carrier: [rule('carrier', 'restricted')] }))).toBe('carrier');
+  });
+  it('names the export or import rule when that one fails', () => {
+    expect(decidingRuleType(result('prohibited', { export: [rule('export', 'prohibited')], carrier: [rule('carrier', 'allowed')] }))).toBe('export');
+    expect(decidingRuleType(result('restricted', { import: [rule('import', 'restricted')], carrier: [rule('carrier', 'limited')] }))).toBe('import');
+  });
+  it('prefers export, then import, then carrier when several fail equally', () => {
+    expect(decidingRuleType(result('restricted', { import: [rule('import', 'restricted')], carrier: [rule('carrier', 'restricted')] }))).toBe('import');
+  });
+  it('attributes a quantity limit to the rule that is exceeded', () => {
+    const over = rule('import', 'allowed', { quantityExceeded: { limit: 2, unit: 'pieces', quantity: 5 } });
+    expect(decidingRuleType(result('limited', { import: [over], carrier: [rule('carrier', 'allowed')] }))).toBe('import');
+  });
+  it('has no cause for allowed or needs_review results', () => {
+    expect(decidingRuleType(result('allowed', { import: [rule('import', 'allowed')] }))).toBeUndefined();
+    expect(decidingRuleType(result('needs_review', { carrier: [rule('carrier', 'needs_review')] }))).toBeUndefined();
+  });
+});
+
+describe('power bank to Japan (seed rules, all verified)', () => {
+  it('is restricted by the CARRIER rule, not by a permit or certificate rule', () => {
+    const r = evaluateShipCheck({
+      destination: 'JP', confidence: 'high', categoryOverride: 'electronics_battery', rules: asRules(true), categories: dataset.categories, euMembers: dataset.euMembers,
+    });
+    expect(r.status).toBe('restricted');
+    expect(r.rules.import.every((x) => x.effectiveStatus === 'allowed')).toBe(true);
+    expect(decidingRuleType(r)).toBe('carrier');
   });
 });

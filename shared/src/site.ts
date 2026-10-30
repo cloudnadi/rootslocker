@@ -70,3 +70,39 @@ export const BOX_PRESETS = [
   { id: 'LARGE', lengthCm: 45, widthCm: 35, heightCm: 30 },
   { id: 'XLARGE', lengthCm: 60, widthCm: 40, heightCm: 40 },
 ] as const;
+
+/** Support details shown on the Contact Us page and in the footer. */
+export const SUPPORT_CONTACT = {
+  email: 'support@rootslocker.com',
+  /** WhatsApp and phone are the same number. International format without "+", as wa.me needs. */
+  whatsappNumber: '917306813737',
+  phoneDisplay: '+91 73068 13737',
+  phoneHref: 'tel:+917306813737',
+  hours: 'Mon–Sat 9:00–18:00 IST',
+  replyTime: 'within 1 business day',
+} as const;
+
+/** Topics on the Contact Us form. `?topic=<id>` on /contact/ preselects one. */
+export const CONTACT_TOPICS = [
+  { id: 'general', label: 'General' },
+  { id: 'shipping-quote', label: 'Shipping quote' },
+  { id: 'personal-shopping', label: 'Personal shopping' },
+  { id: 'sourcing', label: 'Sourcing' },
+  { id: 'gift-hampers', label: 'Gift hampers' },
+  { id: 'storage', label: 'Storage' },
+  { id: 'insurance', label: 'Insurance' },
+  { id: 'repacking', label: 'Repacking' },
+  { id: 'partnership', label: 'Partnership' },
+] as const;
+export type ContactTopic = (typeof CONTACT_TOPICS)[number]['id'];
+export const CONTACT_TOPIC_IDS = CONTACT_TOPICS.map((t) => t.id) as [ContactTopic, ...ContactTopic[]];
+export const isContactTopic = (v: string | null | undefined): v is ContactTopic => !!v && (CONTACT_TOPIC_IDS as readonly string[]).includes(v);
+
+/** Which Contact topic each optional service's "Request a quote" link opens. */
+export const OPTIONAL_SERVICE_TOPIC: Record<OptionalServiceKey, ContactTopic> = {
+  GIFT_PACKAGING: 'gift-hampers',
+  EXTRA_STORAGE: 'storage',
+  SPECIAL_REPACKING: 'repacking',
+  INSURANCE: 'insurance',
+  URGENT_SOURCING: 'sourcing',
+};

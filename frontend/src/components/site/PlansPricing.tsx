@@ -8,6 +8,7 @@ import {
   FEATURED_DESTINATIONS,
   getCountry,
   OPTIONAL_SERVICE_KEYS,
+  OPTIONAL_SERVICE_TOPIC,
   WEIGHT_PRESETS_KG,
   type ServiceEstimate,
 } from '@rootslocker/shared';
@@ -32,7 +33,7 @@ function Bullets({ items, tone = 'accent' }: { items: string[]; tone?: 'accent' 
   );
 }
 
-function PlanCard({ id, name, summary, price, unit, featured, children }: { id: string; name: string; summary: string; price: string; unit: string; featured?: boolean; children: ReactNode }) {
+function PlanCard({ id, name, summary, price, unit, featured, cta, children }: { id: string; name: string; summary: string; price: string; unit: string; featured?: boolean; cta?: { href: string; label: string }; children: ReactNode }) {
   return (
     <article id={id} aria-labelledby={`${id}-name`} className={cx('flex scroll-mt-24 flex-col rounded-3xl border p-6 sm:p-8', featured ? 'border-navy-800 bg-white shadow-card' : 'border-line bg-white')}>
       <h3 id={`${id}-name`} className="font-display text-2xl font-semibold text-navy-900">{name}</h3>
@@ -42,6 +43,7 @@ function PlanCard({ id, name, summary, price, unit, featured, children }: { id: 
         <span className="text-sm text-muted">{unit}</span>
       </p>
       <div className="mt-6 flex-1 space-y-6">{children}</div>
+      {cta && <LinkButton href={cta.href} className="mt-8 w-full justify-center py-3">{cta.label}</LinkButton>}
     </article>
   );
 }
@@ -56,7 +58,7 @@ function Plans({ c }: { c: PublicConfig }) {
   const exampleFee = example.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <PlanCard id="forwarding" name={t('site.plans.forwarding.name')} summary={t('site.plans.forwarding.summary')} price={inrShort(c.packagingFeeInr)} unit={t('site.plans.perShipment')} featured>
+      <PlanCard id="forwarding" name={t('site.plans.forwarding.name')} summary={t('site.plans.forwarding.summary')} price={inrShort(c.packagingFeeInr)} unit={t('site.plans.perShipment')} featured cta={{ href: '/register/', label: t('site.plans.planCta.forwarding') }}>
         <div>
           <Label>{t('site.plans.includesLabel')}</Label>
           <Bullets items={messages<string[]>('site.plans.forwarding.includes')} />
@@ -78,6 +80,7 @@ function Plans({ c }: { c: PublicConfig }) {
         summary={t('site.plans.shopper.summary')}
         price={`${c.personalShoppingFeePct}%`}
         unit={t('site.plans.perOrderPct', { min: inrShort(c.minimumServiceFeeInr) })}
+        cta={{ href: '/personal-shopper/', label: t('site.plans.planCta.shopper') }}
       >
         <Bullets items={messages<string[]>('site.plans.shopper.steps')} />
         <figure className="rounded-2xl border border-dashed border-accent-500 bg-mist-100 p-4">
@@ -92,7 +95,7 @@ function Plans({ c }: { c: PublicConfig }) {
         <p className="text-xs text-muted">{t('site.plans.shopper.policyNote')}</p>
       </PlanCard>
 
-      <PlanCard id="concierge" name={t('site.plans.concierge.name')} summary={t('site.plans.concierge.summary')} price={inrShort(c.conciergeFeeFromInr)} unit={t('site.plans.fromPerRequest')}>
+      <PlanCard id="concierge" name={t('site.plans.concierge.name')} summary={t('site.plans.concierge.summary')} price={inrShort(c.conciergeFeeFromInr)} unit={t('site.plans.fromPerRequest')} cta={{ href: '/contact/?topic=sourcing', label: t('site.plans.planCta.concierge') }}>
         <Bullets items={messages<string[]>('site.plans.concierge.points')} />
         <Badge tone={c.serviceAvailability.CONCIERGE === 'AVAILABLE' ? 'green' : 'accent'}>{t(`site.status.${c.serviceAvailability.CONCIERGE}`)}</Badge>
       </PlanCard>
@@ -113,7 +116,17 @@ function OptionalServices({ c }: { c: PublicConfig }) {
         <li key={k} className="grid gap-2 px-6 py-4 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-6">
           <span className="font-semibold text-charcoal-900">{t(`site.plans.optional.${k}.name`)}</span>
           <span className="text-sm text-muted">{price(k)}</span>
-          <Badge tone={c.serviceAvailability[k] === 'AVAILABLE' ? 'green' : 'accent'}>{t(`site.status.${c.serviceAvailability[k]}`)}</Badge>
+          {c.serviceAvailability[k] === 'ENQUIRE' ? (
+            <Link
+              href={`/contact/?topic=${OPTIONAL_SERVICE_TOPIC[k]}`}
+              aria-label={t('site.plans.optionalCta', { service: t(`site.plans.optional.${k}.name`) })}
+              className="inline-flex items-center justify-center rounded-full bg-accent-400 px-4 py-1.5 text-xs font-bold text-navy-950 transition hover:bg-accent-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800"
+            >
+              {t(`site.status.${c.serviceAvailability[k]}`)}
+            </Link>
+          ) : (
+            <Badge tone={c.serviceAvailability[k] === 'AVAILABLE' ? 'green' : 'accent'}>{t(`site.status.${c.serviceAvailability[k]}`)}</Badge>
+          )}
         </li>
       ))}
     </ul>

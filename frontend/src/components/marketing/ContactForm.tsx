@@ -1,11 +1,16 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Alert, Button, Card, Input, Textarea } from '@/components/ui';
+import { CONTACT_TOPICS, isContactTopic } from '@rootslocker/shared';
+import { Alert, Button, Card, Input, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 
 export function ContactForm() {
+  // /contact/?topic=sourcing preselects the topic.
+  const requested = useSearchParams().get('topic');
+  const defaultTopic = isContactTopic(requested) ? requested : 'general';
   const [sent, setSent] = useState<string>();
   const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<string>();
@@ -19,7 +24,7 @@ export function ContactForm() {
     try {
       const res = await api<{ ticketNumber: string; acknowledgementSent?: boolean }>('/public/contact', {
         realm: 'public',
-        body: { name: f.get('name'), email: f.get('email'), subject: f.get('subject'), message: f.get('message'), website: f.get('website') || undefined },
+        body: { name: f.get('name'), email: f.get('email'), topic: f.get('topic'), subject: f.get('subject'), message: f.get('message'), website: f.get('website') || undefined },
       });
       setSent(res.ticketNumber);
       setAcknowledged(!!res.acknowledgementSent);
@@ -36,6 +41,11 @@ export function ContactForm() {
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate={false}>
         <Input name="name" label={t('contact.name')} required maxLength={120} autoComplete="name" />
         <Input name="email" type="email" label={t('contact.email')} required maxLength={200} autoComplete="email" />
+        <div className="sm:col-span-2">
+          <Select name="topic" label={t('contact.topic')} defaultValue={defaultTopic}>
+            {CONTACT_TOPICS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </Select>
+        </div>
         <div className="sm:col-span-2"><Input name="subject" label={t('contact.subject')} required maxLength={160} /></div>
         <div className="sm:col-span-2"><Textarea name="message" label={t('contact.message')} required maxLength={5000} rows={6} /></div>
         {/* Honeypot for bots — hidden from people and assistive technology. */}

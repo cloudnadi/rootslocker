@@ -208,9 +208,9 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   giftMinLeadDays: 3,
   giftLocalDeliveryDays: { min: 3, max: 7 },
   giftMessageMaxLength: 300,
-  // Worldwide by default; administrators can narrow this list in Configuration.
-  // Includes all 27 European Union member states ("Europe" on the website).
-  supportedCountries: [...new Set(['AE', 'AU', 'BH', 'CA', 'CH', 'GB', 'HK', 'JP', 'KR', 'KW', 'MY', 'NZ', 'OM', 'QA', 'SA', 'SG', 'US', ...EU_MEMBER_STATES])].sort(),
+  // Launch destinations: Japan, United States, United Kingdom, Canada, Australia, UAE and Europe
+  // (all 27 European Union member states). Administrators can change this list in Configuration.
+  supportedCountries: [...new Set(['AE', 'AU', 'CA', 'GB', 'JP', 'US', ...EU_MEMBER_STATES])].sort(),
   supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],
   exchangeRates: {},
   fxAutoUpdate: { enabled: true, marginPct: 2, maxDailyChangePct: 5 },

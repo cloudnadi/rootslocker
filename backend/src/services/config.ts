@@ -191,6 +191,8 @@ export async function getPublicConfig(deps: Deps) {
     supportedCurrencies: c.supportedCurrencies,
     exchangeRates: c.exchangeRates,
     shipCheck: { whatsappNumber: c.shipCheck.whatsappNumber },
+    // Public company details (also printed on the Terms page).
+    business: { legalName: c.business.legalName, registeredAddress: c.business.registeredAddress },
     // The supplier (vendor) is internal and never sent to the website.
     carriers: c.carriers
       .filter((x) => x.enabled)

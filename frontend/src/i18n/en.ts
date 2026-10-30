@@ -77,7 +77,7 @@ const en = {
     servicesIntro: 'Four ways to bring India home — choose one or combine them.',
     trustTitle: 'Why customers trust RootsLocker',
     trust: [
-      { title: 'Photographed on arrival', text: 'Every package is photographed and inspected before it enters your locker.' },
+      { title: 'Photographed on arrival', text: 'We photograph each package when it arrives, and check its outer packaging for visible damage.' },
       { title: 'Clear quotations', text: 'You approve every cost before we buy or ship. No surprise charges.' },
       { title: 'One shipment, not ten', text: 'Consolidate purchases from many Indian stores into a single international parcel.' },
       { title: 'A real person helps you', text: 'Our team answers your questions and tracks down hard-to-find items.' },
@@ -98,7 +98,7 @@ const en = {
       { title: 'Create your account', text: 'Create your RootsLocker account — it takes two minutes.' },
       { title: 'Get your India locker', text: 'Receive your personal India locker address and locker ID.' },
       { title: 'Shop or ask us to shop', text: 'Shop from Indian websites and stores, or request our Personal Shopper service.' },
-      { title: 'We receive & inspect', text: 'We receive, photograph, inspect and store your items safely.' },
+      { title: 'We receive & inspect', text: 'We receive and photograph each package, check its outer packaging for visible damage, and store it safely.' },
       { title: 'Consolidate & ship', text: 'Request consolidation and international shipping whenever you are ready.' },
     ],
     modelsTitle: 'Four different services, clearly separated',
@@ -112,13 +112,13 @@ const en = {
   personalShopperPage: {
     title: 'Personal Shopper',
     intro: 'Tell us what you are looking for — a saree from a Chennai boutique, a book from a Kochi publisher, or your favourite sweets. We find it, confirm the price with you, buy it and store it in your locker.',
-    steps: ['Send a request with links, photos, sizes and your budget', 'We verify availability and send a detailed quotation', 'You approve and pay — nothing is bought without your approval', 'We purchase, receive and photograph the item for you'],
+    steps: ['Send a request with links, photos, sizes and your budget', 'We verify availability and send a detailed quotation', 'You approve and pay — nothing is bought without your approval', 'We purchase it, then receive and photograph the package for you'],
     cta: 'Request a Purchase',
   },
   lockerPage: {
     title: 'Your personal India locker',
     intro: 'Get an Indian delivery address with your own locker ID. Shop on any Indian website, ship to us, and we will store your purchases until you are ready to ship.',
-    points: ['Free storage period for every item', 'Photos of each package on arrival', 'Register expected packages so we can match them quickly', 'Combine packages to reduce international shipping costs'],
+    points: ['Free storage for the first 30 days', 'Photos of each package on arrival', 'Register expected packages so we can match them quickly', 'Combine packages to reduce international shipping costs'],
     cta: 'Get My Locker Address',
   },
   shippingPage: {
@@ -229,7 +229,7 @@ const en = {
       title: 'Included at no extra cost',
       items: [
         'Your personal India locker ID and hub address',
-        'Arrival photos of every item and a check of its condition',
+        'Photos of each package on arrival, and a check of its outer packaging for visible damage',
         'Weighing and measuring so you can see estimates before you ship',
         'Removal of excess seller packaging on request, to cut volumetric weight',
         'Tracking and a full timeline for every shipment in your account',
@@ -248,7 +248,7 @@ const en = {
         'Consolidate: wait for several purchases and ship them together in one parcel.',
         'Repack: ask us to replace bulky seller boxes with a snug, well-padded box.',
         'Compare services: postal services cost less; express couriers are faster and include better tracking.',
-        'Plan storage: ship within your free storage period to avoid storage fees.',
+        'Plan storage: storage is free for the first 30 days, so ship within that time to avoid storage fees.',
       ],
     },
     paying: {
@@ -280,7 +280,7 @@ const en = {
       { q: 'Is there a membership or subscription fee?', a: 'No. The locker is free. You pay only for the services you use, and every charge appears on a quotation before you pay.' },
       { q: 'Will you buy things for me?', a: 'Yes. Submit a Personal Shopper request with product links or descriptions. We send a quotation first and only purchase after you approve and pay. This helps when a seller does not accept international cards.' },
       { q: 'Can I pay a seller cash on delivery?', a: 'No. We cannot pay sellers on delivery, so please pay online in full when you order to your locker. Cash-on-delivery parcels are refused.' },
-      { q: 'What happens when my parcel arrives?', a: 'We match it to your locker, weigh and measure it, photograph the contents and add it to your locker. You get an email and can see the photos in your account.' },
+      { q: 'What happens when my parcel arrives?', a: 'We match it to your locker, weigh and measure it, photograph it and add it to your locker. You get an email and can see the photos in your account.' },
       { q: 'How long can you store my items?', a: 'Storage is free for the first 30 days. After that, ₹75 per day applies. We remind you before the free period ends.' },
       { q: 'Can you combine items from different sellers?', a: 'Yes. Combining packages into one shipment often lowers your total cost, because you pay for one parcel instead of several. Choose the items in your locker and we pack them into one parcel, removing bulky seller boxes where safe.' },
       { q: 'How is shipping calculated?', a: 'By chargeable weight — the greater of actual weight and volumetric weight (length × width × height in cm ÷ 5,000) — and by destination and service. You see the price before you pay.' },

@@ -9,7 +9,7 @@ import { formatMoney, type PlatformConfig } from '@rootslocker/shared';
  * These are drafts written for RootsLocker's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
-export const LEGAL_DEFAULTS_UPDATED_AT = '2026-10-27T00:00:00.000Z';
+export const LEGAL_DEFAULTS_UPDATED_AT = '2026-10-30T00:00:00.000Z';
 
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
@@ -59,10 +59,10 @@ You must not use the site or our services to:
 - Please check every charge. Tell us about any billing error within **30 days** of the charge so we can investigate and correct it.
 
 ## 8. Receiving parcels
-Parcels must be addressed with your name and locker ID. We receive, inspect and handle parcels as described in the [Locker Terms](/legal/locker-terms/), including what happens to parcels we cannot identify. We forward goods only — we do not forward letters, passports or identity documents, bank or credit cards, gift cards or SIM cards.
+Parcels must be addressed with your name and locker ID. We receive and handle parcels as described in the [Locker Terms](/legal/locker-terms/), including what happens to parcels we cannot identify. We forward goods only — we do not forward letters, passports or identity documents, bank or credit cards, gift cards or SIM cards.
 
 ## 9. Inspection
-We open and inspect every item that arrives at our hub to record its condition, confirm what it is and check that it can be shipped, and we photograph it for your locker. Inspection is not a test of whether an item works, and it is not a guarantee of quality or authenticity.
+We photograph each package when it arrives at our hub and check its outer packaging for visible damage, so that its condition on arrival is on record. We may open a package where needed to identify it, to check that it can be shipped, or where the law requires. These checks are not a test of whether an item works, and they are not a guarantee of quality or authenticity.
 
 ## 10. Exports and customs
 When you ship with us, you appoint RootsLocker as your agent to prepare export documents (such as the commercial invoice and air waybill) and to hand your parcel to a carrier. You remain the exporter and importer of the goods. You are responsible for describing your items accurately and for complying with the import rules of the destination country. Duties and taxes are payable by you or your recipient. See [Customs & Duties](/legal/customs-duties/).
@@ -201,10 +201,10 @@ Carriers charge by **chargeable weight** — the greater of the actual weight an
 Each carrier sets its own limits. As a guide, a single piece usually cannot exceed 70 kg or about 120 cm on its longest side. Larger consignments may need to be split into several parcels or shipped by a freight service on request.
 
 ## Consolidation and packing
-You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; special repacking, when you request it, is {{repackFee}}. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. Because every item is photographed on arrival, you can check the contents before you ship.
+You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; special repacking, when you request it, is {{repackFee}}. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. Because we photograph each package on arrival, you can see what has arrived before you ship.
 
 ## How long each step takes
-- **Arrival:** parcels are received, photographed and added to your locker within 1–2 business days of reaching our hub.
+- **Arrival:** each parcel is received, photographed and added to your locker within 1–2 business days of reaching our hub.
 - **Consolidation:** packed within 1–2 business days of your request.
 - **Dispatch:** handed to the carrier within 1–2 business days of payment.
 
@@ -250,7 +250,7 @@ When a seller refunds a personal-shopping purchase, we pass the refund on to you
 If a seller will not accept a return, we can, at your choice: forward the item to an address in India (at cost), ship it to you with your next parcel, donate it, or dispose of it with your written permission. We cannot refund the price of an item on a seller's behalf.
 
 ## Items that arrive damaged or wrong at our hub
-We photograph items on arrival. If an item arrives damaged or is not what was ordered, we tell you and, for personal-shopping orders, contact the seller for a replacement or refund on your behalf.
+We photograph each package when it arrives. If an item arrives damaged or is not what was ordered, we tell you and, for personal-shopping orders, contact the seller for a replacement or refund on your behalf.
 
 ## Shipping charges
 Shipping charges are refunded in full if we cancel a paid shipment before it is handed to the carrier. Once a parcel is with the carrier, shipping charges are not refundable. For loss or damage in transit, see the claims section of the [Shipping Policy](/legal/shipping-policy/).
@@ -443,7 +443,7 @@ Every account receives a free India locker with a unique locker ID. When you buy
 If a parcel arrives without a locker ID, or with a name or ID we cannot match, we try to identify its owner from the name, order number and tracking details. You can help by registering expected parcels in your account. Parcels we cannot identify within 30 days may be returned to the sender or disposed of.
 
 ## Receiving items
-When a parcel arrives we match it to your locker, record its weight and dimensions, inspect and photograph the contents and add it to your locker, usually within 1–2 business days. Receiving and registering items is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). Please check the photos and tell us straight away if an item is not what you ordered.
+When a parcel arrives we match it to your locker, record its weight and dimensions, photograph it, check its outer packaging for visible damage and add it to your locker, usually within 1–2 business days. Receiving and registering items is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). Please check the photos and tell us straight away if an item is not what you ordered.
 
 ## What we cannot accept
 - Parcels requiring payment on delivery (cash on delivery) — please pay sellers in full online.

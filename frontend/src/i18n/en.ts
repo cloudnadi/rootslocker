@@ -61,7 +61,7 @@ const en = {
     faq: 'FAQ',
     contact: 'Contact',
     login: 'Login',
-    getStarted: 'Start a shipment',
+    getStarted: 'Get started',
     account: 'My Account',
   },
   home: {

@@ -71,7 +71,7 @@ const siteEn = {
         points: ['Festive hampers and gifts from India, on enquiry.', 'Kerala collections and Indian festivals.', 'Corporate gifting — tell us what you have in mind.'],
       },
     },
-    serviceCta: { AVAILABLE: 'Start a shipment', ENQUIRE: 'Request a quote', COMING_SOON: 'Register interest' },
+    serviceCta: { AVAILABLE: 'Get started', ENQUIRE: 'Request a quote', COMING_SOON: 'Register interest' },
     whyTitle: 'Why RootsLocker',
     why: [
       { title: 'One point of contact in India', text: 'One team to talk to about your purchases, parcels and shipping.' },

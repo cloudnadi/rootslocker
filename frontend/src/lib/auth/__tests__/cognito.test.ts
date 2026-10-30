@@ -49,7 +49,7 @@ describe('Cognito first sign-in for staff (new password → authenticator setup)
     expect(afterPassword).toEqual({
       status: 'MFA_SETUP',
       secret: 'JBSWY3DPEHPK3PXP',
-      otpauthUri: 'otpauth://totp/ROOTSLOCKER%20Admin%3Aops%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=ROOTSLOCKER%20Admin',
+      otpauthUri: 'otpauth://totp/RootsLocker%20Admin%3Aops%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=RootsLocker%20Admin',
     });
 
     const signedIn = await client.verifyMfaSetup(' 123456 ');

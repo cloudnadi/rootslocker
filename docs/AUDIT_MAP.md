@@ -1,5 +1,13 @@
 # Audit map (discovery only)
 
+> **Update 2026-10-30, after the discovery pass.** The map below describes the repo *before* these first changes
+> (so the quoted strings and line numbers are the old ones): brand text is now "RootsLocker" everywhere except
+> the registered company name `ROOTSLOCKER GLOBAL PRIVATE LIMITED` and infrastructure names; "Contact us" links
+> always go to `/contact/` (`NEXT_PUBLIC_CONTACT_EMAIL` removed); the calculator's destinations now come from
+> Admin → Configuration "Supported destination countries", which includes the 27 EU member states
+> (`EU_MEMBER_STATES` in `shared/src/countries.ts`); admin screens show country names instead of 2-letter codes.
+> Dev check: `GET /public/content/faq` and `/home-banner` return 404 on dev, so the FAQ comes from the code dictionary.
+
 Prepared 2026-10-30 on branch `develop` (HEAD `4cfbed0`). No application code was changed. Line numbers
 are from that commit and will drift. Everything under "Responsible files" is relative to the repo root.
 

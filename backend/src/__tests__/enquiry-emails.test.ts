@@ -16,7 +16,7 @@ describe('website enquiry e-mails', () => {
     await updateConfig(deps, { expectedVersion: 0, enquiryAlertEmails: ['ops@rootslocker.com', 'Founder@RootsLocker.com'] }, ADMIN);
     const res = await createQuoteRequest(deps, quote);
     expect(res.acknowledgementSent).toBe(true);
-    const alerts = email.outbox.filter((m) => m.subject.startsWith('[ROOTSLOCKER] New shipping quote request'));
+    const alerts = email.outbox.filter((m) => m.subject.startsWith('[RootsLocker] New shipping quote request'));
     expect(alerts.map((m) => m.to)).toEqual(['ops@rootslocker.com', 'founder@rootslocker.com']);
     expect(alerts[0]).toMatchObject({ replyTo: 'anita@example.com' });
     expect(alerts[0]!.text).toContain('Origin: India, PIN 682001');

@@ -42,12 +42,12 @@ test('customer pays for a gift hamper with Razorpay and the order moves on', asy
   // Rahul pays in GBP, which the E2E setup charges through Razorpay (international payments enabled).
   const pay = customer.getByRole('button', { name: /^Pay now · £\d+\.\d{2}/ }).first();
   await expect(pay).toBeVisible();
-  await expect(customer.getByText(/never reach ROOTSLOCKER/).first()).toBeVisible();
+  await expect(customer.getByText(/never reach RootsLocker/).first()).toBeVisible();
   await pay.click();
   await expect(customer.getByText('Payment received. Thank you!')).toBeVisible();
 
   const opts = await customer.evaluate(() => (window as unknown as { __razorpayOptions: Record<string, unknown> }).__razorpayOptions);
-  expect(opts).toMatchObject({ key: 'rzp_test_e2e', currency: 'GBP', name: 'ROOTSLOCKER' });
+  expect(opts).toMatchObject({ key: 'rzp_test_e2e', currency: 'GBP', name: 'RootsLocker' });
   expect(Number(opts.amount)).toBeGreaterThan(0);
   expect(String(opts.order_id)).toMatch(/^order_E2E/);
 

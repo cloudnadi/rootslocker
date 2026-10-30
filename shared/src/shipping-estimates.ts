@@ -64,7 +64,7 @@ export interface ServiceEstimate {
   serviceName?: string;
   /** Carrier shipping cost (INR paise) — the carrier's charge, not ours. */
   carrierAmountInr?: number;
-  /** ROOTSLOCKER handling fee (INR paise), shown separately from the carrier charge. */
+  /** RootsLocker handling fee (INR paise), shown separately from the carrier charge. */
   handlingFeeInr?: number;
   /** Carrier amount + handling fee, before taxes, duties and other exclusions. */
   totalBeforeTaxesInr?: number;
@@ -232,7 +232,7 @@ function quoteRequired(serviceType: ShippingServiceType, reason: QuoteRequiredRe
 function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput, ctx: EstimateContext): ServiceEstimate {
   const country = input.destinationCountry.toUpperCase();
   const datasets = (ctx.datasets ?? RATE_DATASETS).filter((d) => d.serviceType === type && isDatasetUsable(d, ctx.stage, ctx.today));
-  // Order of preference: verified rates → ROOTSLOCKER's own configured rate cards (cheapest
+  // Order of preference: verified rates → RootsLocker's own configured rate cards (cheapest
   // covering service) → public tariff benchmarks. Real supplier rates beat a public reference.
   const verified = datasets.filter((d) => d.kind === 'VERIFIED_RATE');
   const benchmarks = datasets.filter((d) => d.kind === 'PUBLIC_BENCHMARK');
@@ -284,7 +284,7 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
       volumetricDivisor: c.volumetricDivisor,
       carrierName: c.name,
       serviceName: c.serviceLevels[0]?.name,
-      rateSource: { title: 'ROOTSLOCKER rate card' },
+      rateSource: { title: 'RootsLocker rate card' },
       validUntil: c.validUntil,
       // The rate card's own transit window is more specific than the generic planning range.
       transit: { min: zone.estimatedDays.min, max: zone.estimatedDays.max, unit: 'businessDays', mayBeLonger: false },

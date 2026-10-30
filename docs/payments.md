@@ -1,6 +1,6 @@
 # Payments (Razorpay)
 
-ROOTSLOCKER charges customers through **Razorpay Standard Checkout**, with the **MANUAL**
+RootsLocker charges customers through **Razorpay Standard Checkout**, with the **MANUAL**
 provider (finance records bank transfers / payment links) as the automatic fallback.
 
 ## How a payment works
@@ -70,7 +70,7 @@ Only currencies listed in `razorpay_currencies` go through Razorpay; anything el
 currency your Razorpay account cannot accept) falls back to MANUAL. Amounts are sent in the
 currency's smallest unit, exactly as stored on the quotation. Before adding a zero-decimal
 currency such as **JPY**, confirm in Razorpay's currency documentation that its expected unit
-matches (ROOTSLOCKER stores JPY with no decimals).
+matches (RootsLocker stores JPY with no decimals).
 
 ## Security notes
 

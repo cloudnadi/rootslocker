@@ -85,7 +85,7 @@ export async function updateExchangeRates(deps: Deps, provider: FxProvider, opts
       try {
         await deps.email.send({
           to,
-          subject: '[ROOTSLOCKER] Exchange-rate update held for review',
+          subject: '[RootsLocker] Exchange-rate update held for review',
           text: [
             `These rates moved more than the allowed ${maxDailyChangePct}% in one update, so they were NOT applied:`,
             '',

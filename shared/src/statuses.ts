@@ -3,13 +3,13 @@
  * translation dictionary (status.<entity>.<VALUE>) rather than showing raw codes.
  */
 
-/** ROOTSLOCKER distinguishes four different business transaction types (see docs/architecture.md). */
+/** RootsLocker distinguishes four different business transaction types (see docs/architecture.md). */
 export const TRANSACTION_TYPES = [
-  'PERSONAL_SHOPPING', // ROOTSLOCKER purchases on behalf of the customer
+  'PERSONAL_SHOPPING', // RootsLocker purchases on behalf of the customer
   'CUSTOMER_PURCHASE', // customer buys directly from an Indian retailer, ships to their locker
-  'STORE_ORDER', // ROOTSLOCKER sells its own/curated products
-  'INTERNATIONAL_SHIPPING', // ROOTSLOCKER arranges shipment of eligible goods abroad
-  'GIFT_HAMPER', // ROOTSLOCKER packs a hamper and delivers it to a recipient (in India or abroad)
+  'STORE_ORDER', // RootsLocker sells its own/curated products
+  'INTERNATIONAL_SHIPPING', // RootsLocker arranges shipment of eligible goods abroad
+  'GIFT_HAMPER', // RootsLocker packs a hamper and delivers it to a recipient (in India or abroad)
 ] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
@@ -147,7 +147,7 @@ export const GIFT_DELIVERY_MODES = ['LOCAL', 'INTERNATIONAL'] as const;
 export type GiftDeliveryMode = (typeof GIFT_DELIVERY_MODES)[number];
 
 export const GIFT_ORDER_STATUSES = [
-  'QUOTATION_PENDING', // international: awaiting ROOTSLOCKER's shipping quotation
+  'QUOTATION_PENDING', // international: awaiting RootsLocker's shipping quotation
   'QUOTATION_SENT', // international: customer must approve the quotation
   'PENDING_PAYMENT',
   'PAID',

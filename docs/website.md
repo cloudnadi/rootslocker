@@ -14,11 +14,12 @@
 | Service fees (Personal Shopper %, minimum, forwarding & consolidation per outbound shipment, concierge "from", gift packaging "from", shipping handling fee % and minimum, storage) | `PlatformConfig` — the same values the quotation engine charges | **Admin → Configuration** (versioned, audited). Defaults in `shared/src/config.ts` |
 | Service availability (Available / Enquire / Coming soon / Disabled) for the five services and optional services | `PlatformConfig.serviceAvailability` | Admin → Configuration ("Website service availability") |
 | Free-storage promise | Hidden until `storagePolicyConfirmed` is ticked | Admin → Configuration |
+| Calculator destination list | `PlatformConfig.supportedCountries` (Admin → Configuration → Markets; the 27 EU countries are grouped under "Europe") | **Admin → Configuration** |
 | Brand, featured destinations, transit planning ranges, parcel content categories, weight presets, origin (India / Kerala) | `shared/src/site.ts` | Code change (reviewed) |
 | Carrier rate data (benchmarks / verified rates), volumetric divisors and rounding | `shared/src/shipping-rates.ts` | Code change (reviewed) — see below |
 | Admin-entered carrier rate cards ("configured estimates") | `PlatformConfig.carriers[].rateCard` | Admin → Configuration |
 | Page copy | `frontend/src/i18n/site-en.ts` | Code change |
-| Contact address, hero photo, analytics | `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_HERO_IMAGE`, `NEXT_PUBLIC_ANALYTICS_ENABLED` (see `frontend/.env.example`) | Build environment |
+| Hero photo, analytics ("Contact us" links always go to `/contact/`) | `NEXT_PUBLIC_HERO_IMAGE`, `NEXT_PUBLIC_ANALYTICS_ENABLED` (see `frontend/.env.example`) | Build environment |
 
 Launch defaults (proposed, all configurable): Personal Shopper **7 %, minimum ₹299**; forwarding &
 consolidation **₹299 per outbound shipment** (receiving is included: per-item receiving fee ₹0);

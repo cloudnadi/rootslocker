@@ -24,7 +24,7 @@ export interface ApiOptions {
 }
 
 /**
- * Calls the ROOTSLOCKER API with the realm's ID token. Tokens are sent as a Bearer header
+ * Calls the RootsLocker API with the realm's ID token. Tokens are sent as a Bearer header
  * (not cookies), so CSRF does not apply; CORS on API Gateway only allows our own origins.
  */
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
@@ -47,7 +47,7 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
     });
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
-    throw new ApiError(0, 'NETWORK', 'Could not reach ROOTSLOCKER. Check your connection and try again.');
+    throw new ApiError(0, 'NETWORK', 'Could not reach RootsLocker. Check your connection and try again.');
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));

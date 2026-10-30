@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   estimateShipment,
-  FEATURED_DESTINATIONS,
   formatMoney,
   getCountry,
   PARCEL_CONTENTS,
@@ -29,7 +28,7 @@ export const quoteRequestInput = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   phone: z.string().trim().regex(/^\+?[\d\s()-]{6,25}$/, 'Enter a valid phone number').optional().or(z.literal('').transform(() => undefined)),
   originPin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit Indian PIN code'),
-  destinationCountry: z.enum(FEATURED_DESTINATIONS),
+  destinationCountry: z.string().trim().length(2).toUpperCase(),
   destinationPostcode: text(20).optional(),
   actualWeightKg: positive.max(70),
   dimensionsCm: z.object({ lengthCm: positive.max(300), widthCm: positive.max(300), heightCm: positive.max(300) }),
@@ -50,6 +49,9 @@ function describeEstimate(s: ServiceEstimate): string {
 
 export async function createQuoteRequest(deps: Deps, input: unknown) {
   const data = parse(quoteRequestInput, input);
+  const config = await deps.repos.config.get();
+  // Destinations come from Admin → Configuration ("Supported destination countries").
+  if (!config.supportedCountries.includes(data.destinationCountry)) throw badRequest('We do not ship to this destination yet', { destinationCountry: 'unsupported' });
   const shipment: ShipmentEstimateInput = {
     originPin: data.originPin,
     destinationCountry: data.destinationCountry,
@@ -63,7 +65,6 @@ export async function createQuoteRequest(deps: Deps, input: unknown) {
   const issues = validateShipmentInput(shipment, { requireOriginPin: true, requirePostcode: true });
   if (issues.length) throw badRequest('Some fields are invalid', Object.fromEntries(issues.map((i) => [i.field, i.code])));
 
-  const config = await deps.repos.config.get();
   const estimate = estimateShipment(shipment, {
     stage: deps.settings.stage,
     handlingFee: { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr },

@@ -6,8 +6,8 @@ import {
   BOX_PRESETS,
   CURRENCIES,
   estimateShipment,
-  FEATURED_DESTINATIONS,
   getCountry,
+  groupDestinations,
   ORIGIN_DEFAULTS,
   PARCEL_CONTENTS,
   POSTCODE_OPTIONAL,
@@ -86,10 +86,12 @@ function toInput(s: FormState): { input: Partial<ShipmentEstimateInput>; dimsPar
 export function ShippingCalculator() {
   const params = useSearchParams();
   const preset = params.get('country')?.toUpperCase() ?? '';
-  const initialCountry = (FEATURED_DESTINATIONS as readonly string[]).includes(preset) ? preset : '';
+  const initialCountry = preset && preset !== 'IN' && getCountry(preset) ? preset : '';
   const [state, setState] = useState<FormState>({ ...EMPTY, country: initialCountry });
   const [submitted, setSubmitted] = useState(false);
   const { config } = usePublicConfig();
+  // Destinations are the countries enabled in Admin → Configuration ("Supported destination countries").
+  const destinations = useMemo(() => groupDestinations(config.supportedCountries), [config.supportedCountries]);
   const formTop = useRef<HTMLHeadingElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const quoteRef = useRef<HTMLHeadingElement>(null);
@@ -182,7 +184,14 @@ export function ShippingCalculator() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Select label={t('site.calc.destinationCountry')} value={state.country} onChange={(e) => set('country', e.target.value)} required error={show('destinationCountry')}>
                 <option value="">{t('site.calc.choose')}</option>
-                {FEATURED_DESTINATIONS.map((c) => <option key={c} value={c}>{getCountry(c)?.name}</option>)}
+                {destinations.europe.length > 0 && (
+                  <optgroup label={t('site.calc.destinationEurope')}>
+                    {destinations.europe.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </optgroup>
+                )}
+                <optgroup label={t('site.calc.destinationOther')}>
+                  {destinations.other.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                </optgroup>
               </Select>
               <Input
                 data-field="destinationPostcode"

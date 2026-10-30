@@ -32,7 +32,7 @@ import { getActiveProfile } from './profile';
  *  LOCAL (India): priced at checkout (hamper + configured delivery fee), order + payment created
  *                 immediately after explicit confirmation.
  *  INTERNATIONAL: hampers contain food, so eligibility for the destination is checked and the
- *                 shipping is QUOTED by ROOTSLOCKER; the customer approves the quotation before paying.
+ *                 shipping is QUOTED by RootsLocker; the customer approves the quotation before paying.
  */
 
 const recipientSchema = z.object({
@@ -299,7 +299,7 @@ export async function adminUpdateGift(deps: Deps, id: string, input: unknown, ac
     if (next === 'DISPATCHED' && !((changes.carrierCode ?? g.carrierCode) && (changes.trackingNumber ?? g.trackingNumber))) {
       throw badRequest('Enter the carrier and tracking number before dispatching');
     }
-    if (next === 'CANCELLED') changes.cancelledReason = data.cancelledReason ?? 'Cancelled by ROOTSLOCKER';
+    if (next === 'CANCELLED') changes.cancelledReason = data.cancelledReason ?? 'Cancelled by RootsLocker';
     if (next === 'DISPATCHED') changes.dispatchedAt = deps.clock.now().toISOString();
     if (next === 'DELIVERED') changes.deliveredAt = deps.clock.now().toISOString();
   }

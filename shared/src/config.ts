@@ -1,3 +1,4 @@
+import { EU_MEMBER_STATES } from './countries';
 import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
 import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
@@ -85,7 +86,7 @@ export interface PlatformConfig {
   conciergeFeeFromInr: number;
   /** Premium packaging / gift preparation: starting price. */
   giftPackagingFromInr: number;
-  /** ROOTSLOCKER handling fee on international shipping: max(carrier cost × pct, minimum). */
+  /** RootsLocker handling fee on international shipping: max(carrier cost × pct, minimum). */
   shippingHandlingFeePct: number;
   shippingHandlingFeeMinInr: number;
   /** Website availability of each service and optional service. */
@@ -208,7 +209,8 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   giftLocalDeliveryDays: { min: 3, max: 7 },
   giftMessageMaxLength: 300,
   // Worldwide by default; administrators can narrow this list in Configuration.
-  supportedCountries: ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'MY', 'NL', 'NZ', 'OM', 'QA', 'SA', 'SE', 'SG', 'US'],
+  // Includes all 27 European Union member states ("Europe" on the website).
+  supportedCountries: [...new Set(['AE', 'AU', 'BH', 'CA', 'CH', 'GB', 'HK', 'JP', 'KR', 'KW', 'MY', 'NZ', 'OM', 'QA', 'SA', 'SG', 'US', ...EU_MEMBER_STATES])].sort(),
   supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],
   exchangeRates: {},
   fxAutoUpdate: { enabled: true, marginPct: 2, maxDailyChangePct: 5 },
@@ -230,7 +232,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   },
   warehouse: {
     id: 'IN-01',
-    name: 'ROOTSLOCKER India Hub',
+    name: 'RootsLocker India Hub',
     line1: 'ADDRESS TO BE CONFIGURED',
     city: 'City',
     state: 'State',

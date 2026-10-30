@@ -1,5 +1,5 @@
 /**
- * ROOTSLOCKER brand mark — traced from the approved logo (docs/brand/rootslocker-logo-source.png):
+ * RootsLocker brand mark — traced from the approved logo (docs/brand/rootslocker-logo-source.png):
  * a gold key forming an "L" (Locker) with a white "R" (Roots) whose stem grows into roots.
  *
  * - tone="dark"  → for dark surfaces (white R, brand gold) — the approved master artwork

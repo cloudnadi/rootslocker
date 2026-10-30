@@ -1,15 +1,15 @@
-# ROOTSLOCKER
+# RootsLocker
 
 **Your Personal Shopper & Shipping Partner in India.**
 
-ROOTSLOCKER is an India-based personal shopping, sourcing, virtual-locker, consolidation and
+RootsLocker is an India-based personal shopping, sourcing, virtual-locker, consolidation and
 international-shipping platform for Indians, NRIs and India-lovers **anywhere in the world** —
 the Gulf, Asia-Pacific, Europe, North America and beyond. No market is hard-coded: destinations,
 currencies and restrictions are admin configuration.
 
-> Find it in India → Send it to ROOTSLOCKER → We handle the rest.
+> Find it in India → Send it to RootsLocker → We handle the rest.
 
-Services: personal shopping, India locker & consolidation, international shipping, the ROOTSLOCKER
+Services: personal shopping, India locker & consolidation, international shipping, the RootsLocker
 store, and **gift hampers** delivered to recipients within India or abroad.
 
 This repository contains the complete platform: public website, customer dashboard, admin

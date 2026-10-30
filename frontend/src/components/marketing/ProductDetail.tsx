@@ -118,6 +118,6 @@ export function ProductDetail({ slug, initial, path }: { slug: string; initial?:
 
 function useDocumentTitle(title?: string) {
   useEffect(() => {
-    if (title) document.title = `${title} | ROOTSLOCKER`;
+    if (title) document.title = `${title} | RootsLocker`;
   }, [title]);
 }

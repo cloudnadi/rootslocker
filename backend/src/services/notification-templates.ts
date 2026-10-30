@@ -5,7 +5,7 @@ import type { NotificationEvent, NotificationTemplate } from '@rootslocker/share
  * placeholders use {{name}} syntax and are HTML-free plain text.
  */
 export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> = {
-  ACCOUNT_CREATED: { subject: 'Welcome to ROOTSLOCKER', body: 'Hi {{name}}, your ROOTSLOCKER account is ready.' },
+  ACCOUNT_CREATED: { subject: 'Welcome to RootsLocker', body: 'Hi {{name}}, your RootsLocker account is ready.' },
   LOCKER_ACTIVATED: { subject: 'Your India locker {{lockerId}} is active', body: 'Use locker ID {{lockerId}} on every Indian order you send to us.' },
   PACKAGE_EXPECTED: { subject: 'We are expecting your package', body: 'We will look out for "{{item}}" and let you know when it arrives.' },
   PACKAGE_RECEIVED: { subject: 'Your package has arrived', body: 'We received "{{item}}". Weight: {{weight}}. Next: add more items or request shipping.' },

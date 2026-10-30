@@ -42,7 +42,7 @@ export class S3FileStorage implements FileStorage {
       Key: key,
       ContentType: contentType,
       ContentLength: contentLength,
-      // No SSE header: the bucket's default encryption applies ROOTSLOCKER's customer-managed KMS key.
+      // No SSE header: the bucket's default encryption applies RootsLocker's customer-managed KMS key.
     });
     const expiresInSeconds = 300;
     const url = await getSignedUrl(this.client, cmd, {

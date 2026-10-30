@@ -1,6 +1,6 @@
 # Brand
 
-Colours and type follow the ROOTSLOCKER brand sheet. The tokens live in one place,
+Colours and type follow the RootsLocker brand sheet. The tokens live in one place,
 `frontend/tailwind.config.ts`.
 
 | Role | Value | Token |

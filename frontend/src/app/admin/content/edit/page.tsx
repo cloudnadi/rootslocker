@@ -24,7 +24,7 @@ function ContentEditor() {
       {data?.isDefault && (
         <div className="mb-4">
           <Alert tone="warning">
-            The website is showing ROOTSLOCKER&apos;s built-in draft of this page. Have it reviewed by a lawyer; saving here replaces the draft with your version.
+            The website is showing RootsLocker&apos;s built-in draft of this page. Have it reviewed by a lawyer; saving here replaces the draft with your version.
           </Alert>
         </div>
       )}

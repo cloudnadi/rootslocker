@@ -115,13 +115,13 @@ export async function adminReply(deps: Deps, id: string, input: unknown, actor: 
   const data = parse(adminReplyInput, input);
   const ticket = await deps.repos.tickets.getOrThrow(id, 'Ticket');
   const now = deps.clock.now().toISOString();
-  const msg = await deps.repos.tickets.messages.add(id, newMessage(id, 'ADMIN', data.message, data.internal, now, actor.id, 'ROOTSLOCKER Support'));
+  const msg = await deps.repos.tickets.messages.add(id, newMessage(id, 'ADMIN', data.message, data.internal, now, actor.id, 'RootsLocker Support'));
   if (!data.internal) {
     const status = ticket.status === 'OPEN' || ticket.status === 'ASSIGNED' ? 'WAITING_FOR_CUSTOMER' : ticket.status;
     await deps.repos.tickets.save({ ...ticket, status, lastMessageAt: now });
     if (ticket.userId) await notify(deps, ticket.userId, 'SUPPORT_REPLY', { ticketNumber: ticket.ticketNumber, subject: ticket.subject }, `/account/support/view/?id=${id}`);
     else if (ticket.guestEmail) {
-      await deps.email.send({ to: ticket.guestEmail, subject: `Re: ${ticket.subject} [${ticket.ticketNumber}]`, text: `${data.message}\n\n— ROOTSLOCKER Support` });
+      await deps.email.send({ to: ticket.guestEmail, subject: `Re: ${ticket.subject} [${ticket.ticketNumber}]`, text: `${data.message}\n\n— RootsLocker Support` });
     }
   }
   await audit(deps, actor, data.internal ? 'ticket.internal_note' : 'ticket.replied', { type: 'TICKET', id, userId: ticket.userId });

@@ -14,7 +14,7 @@ export type SignInResult =
   | { status: 'SIGNED_IN'; session: Session }
   | { status: 'MFA_REQUIRED'; kind: 'TOTP' | 'SMS' }
   | { status: 'NEW_PASSWORD_REQUIRED' }
-  /** First sign-in where MFA is required: the person must add ROOTSLOCKER to an authenticator app. */
+  /** First sign-in where MFA is required: the person must add RootsLocker to an authenticator app. */
   | { status: 'MFA_SETUP'; secret: string; otpauthUri: string }
   | { status: 'NOT_CONFIRMED' };
 

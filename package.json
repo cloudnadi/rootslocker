@@ -1,7 +1,7 @@
 {
   "name": "rootslocker",
   "private": true,
-  "description": "ROOTSLOCKER — India-based personal shopping, locker, consolidation and international shipping platform",
+  "description": "RootsLocker — India-based personal shopping, locker, consolidation and international shipping platform",
   "workspaces": [
     "shared",
     "backend",

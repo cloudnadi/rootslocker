@@ -9,7 +9,7 @@
  */
 
 export const BRAND = {
-  name: 'ROOTSLOCKER',
+  name: 'RootsLocker',
   legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED',
   tagline: 'From Indian Roots to Your Doorstep.',
   descriptor: 'Your Personal Shopper & Shipping Partner in India.',

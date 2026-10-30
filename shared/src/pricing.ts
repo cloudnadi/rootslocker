@@ -30,7 +30,7 @@ export interface PricingInput {
   storageFeeInr?: number;
   internationalShippingInr?: number;
   internationalShippingEstimated?: boolean;
-  /** Add the ROOTSLOCKER shipping handling fee: max(international shipping × pct, minimum). */
+  /** Add the RootsLocker shipping handling fee: max(international shipping × pct, minimum). */
   applyShippingHandlingFee?: boolean;
   taxes?: { label: string; ratePct?: number; amountInr?: number }[];
   otherCharges?: { label: string; amountInr: number }[];

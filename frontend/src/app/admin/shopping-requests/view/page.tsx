@@ -1,6 +1,6 @@
 'use client';
 
-import { SHOPPING_REQUEST_STATUSES, SHOPPING_REQUEST_TRANSITIONS, type AuditLogEntry, type Quotation, type ShoppingRequest } from '@rootslocker/shared';
+import { SHOPPING_REQUEST_STATUSES, SHOPPING_REQUEST_TRANSITIONS, type AuditLogEntry, type Quotation, type ShoppingRequest, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
@@ -41,7 +41,7 @@ function RequestAdmin() {
   const suggested = r.items.reduce((s, i) => s + (i.maxBudget?.currency === 'INR' ? i.maxBudget.amount : 0), 0);
   return (
     <>
-      <PageHeader title={`Request ${r.requestNumber}`} intro={r.customer ? `${r.customer.fullName} · ${r.customer.email} · ${r.customer.country}` : undefined} actions={<StatusBadge entity="shopping" status={r.status} />} />
+      <PageHeader title={`Request ${r.requestNumber}`} intro={r.customer ? `${r.customer.fullName} · ${r.customer.email} · ${countryLabel(r.customer.country)}` : undefined} actions={<StatusBadge entity="shopping" status={r.status} />} />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-4">

@@ -6,7 +6,7 @@ import { formatMoney, type PlatformConfig } from '@rootslocker/shared';
  * live configuration (fees, storage days, business details) — stored pages may use the
  * same placeholders, so prices on legal pages never drift from the pricing engine.
  *
- * These are drafts written for ROOTSLOCKER's service model. They must be reviewed by a
+ * These are drafts written for RootsLocker's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
 export const LEGAL_DEFAULTS_UPDATED_AT = '2026-10-27T00:00:00.000Z';
@@ -14,17 +14,17 @@ export const LEGAL_DEFAULTS_UPDATED_AT = '2026-10-27T00:00:00.000Z';
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
     title: 'Terms & Conditions',
-    body: `These terms form an agreement between you and ROOTSLOCKER and govern your use of the ROOTSLOCKER website, your customer account and our services. By creating an account, placing a request or using the site you confirm that you are at least 18 years old and agree to these terms. If you do not agree, please do not use the service.
+    body: `These terms form an agreement between you and RootsLocker and govern your use of the RootsLocker website, your customer account and our services. By creating an account, placing a request or using the site you confirm that you are at least 18 years old and agree to these terms. If you do not agree, please do not use the service.
 
 ## 1. Who we are
-ROOTSLOCKER is operated by **{{legalName}}**, {{registeredAddress}} ("ROOTSLOCKER", "we", "us"). We help people outside India buy from Indian sellers, receive and store those purchases at our India hub, combine them and ship them internationally. We also sell Indian products and gift hampers and deliver them within India and abroad.
+RootsLocker is operated by **{{legalName}}**, {{registeredAddress}} ("RootsLocker", "we", "us"). We help people outside India buy from Indian sellers, receive and store those purchases at our India hub, combine them and ship them internationally. We also sell Indian products and gift hampers and deliver them within India and abroad.
 
 ## 2. Our services
 - **India locker:** a personal locker ID and our India hub address, which you use when buying from Indian sellers.
 - **Personal shopping:** we purchase items on your behalf after you approve and pay a quotation.
 - **Consolidation and repacking:** we combine items in your locker into fewer parcels to reduce shipping cost.
 - **International shipping:** we arrange delivery of your parcel to your address abroad through an independent carrier.
-- **ROOTSLOCKER Shop and gift hampers:** products and hampers sold by us, delivered to your locker or directly to a recipient.
+- **RootsLocker Shop and gift hampers:** products and hampers sold by us, delivered to your locker or directly to a recipient.
 
 These terms incorporate our [Privacy Policy](/legal/privacy/) and the service policies: [Personal Shopping Terms](/legal/personal-shopping-terms/), [Locker Terms](/legal/locker-terms/), [Shipping Policy](/legal/shipping-policy/), [Customs & Duties](/legal/customs-duties/), [Restricted Products](/legal/restricted-products/), [Refund Policy](/legal/refund-policy/) and [Cancellation Policy](/legal/cancellation-policy/).
 
@@ -65,7 +65,7 @@ Parcels must be addressed with your name and locker ID. We receive, inspect and 
 We open and inspect every item that arrives at our hub to record its condition, confirm what it is and check that it can be shipped, and we photograph it for your locker. Inspection is not a test of whether an item works, and it is not a guarantee of quality or authenticity.
 
 ## 10. Exports and customs
-When you ship with us, you appoint ROOTSLOCKER as your agent to prepare export documents (such as the commercial invoice and air waybill) and to hand your parcel to a carrier. You remain the exporter and importer of the goods. You are responsible for describing your items accurately and for complying with the import rules of the destination country. Duties and taxes are payable by you or your recipient. See [Customs & Duties](/legal/customs-duties/).
+When you ship with us, you appoint RootsLocker as your agent to prepare export documents (such as the commercial invoice and air waybill) and to hand your parcel to a carrier. You remain the exporter and importer of the goods. You are responsible for describing your items accurately and for complying with the import rules of the destination country. Duties and taxes are payable by you or your recipient. See [Customs & Duties](/legal/customs-duties/).
 
 ## 11. Prohibited and restricted items
 You must not ask us to buy, receive, store or ship anything listed as prohibited in [Restricted Products](/legal/restricted-products/), or anything that is illegal in India or the destination country. Customs and law-enforcement authorities may inspect parcels at our hub or in transit. If a prohibited item is found, it may be seized by the authorities or held by us, your account may be placed on hold while we review it, and we may report the matter where the law requires.
@@ -96,7 +96,7 @@ If an account has had no sign-in, items or orders for 24 months, we may close it
 You may close your account at any time once there are no items, open orders or unpaid charges on it. We may suspend or close an account, or refuse service, if it is used in breach of these terms, for fraud or for prohibited goods, or if charges remain unpaid. Where possible we will tell you why and let you arrange for any lawful items in your locker to be shipped or returned.
 
 ## 18. Website content and intellectual property
-The ROOTSLOCKER name, logo, website content and software belong to us or our licensors. You may use the site for your personal use of our services only. You may not copy, reproduce, reverse engineer or commercially exploit any part of it without our written permission. If you believe content on our site infringes your rights, email {{supportEmail}} with the details and we will review it promptly.
+The RootsLocker name, logo, website content and software belong to us or our licensors. You may use the site for your personal use of our services only. You may not copy, reproduce, reverse engineer or commercially exploit any part of it without our written permission. If you believe content on our site infringes your rights, email {{supportEmail}} with the details and we will review it promptly.
 
 ## 19. Events beyond our control
 We are not responsible for delays or failures caused by events beyond our reasonable control, including natural disasters, epidemics, war, civil unrest, strikes, government or customs action, carrier or airline disruption, and failures of utilities or telecommunications networks.
@@ -119,7 +119,7 @@ Questions: {{supportEmail}}. Complaints are handled by our Grievance Officer, **
 
   privacy: {
     title: 'Privacy Policy',
-    body: `This policy explains what personal data **{{legalName}}** ("ROOTSLOCKER") collects, why, and the choices you have. We process personal data in accordance with India's Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000, and — where they apply to you — the data protection laws of the country you live in.
+    body: `This policy explains what personal data **{{legalName}}** ("RootsLocker") collects, why, and the choices you have. We process personal data in accordance with India's Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000, and — where they apply to you — the data protection laws of the country you live in.
 
 ## What we collect
 - **Account data:** name, email address, phone number, country, preferred currency and password (stored by our identity provider in hashed form — we never see it).
@@ -255,7 +255,7 @@ We photograph items on arrival. If an item arrives damaged or is not what was or
 ## Shipping charges
 Shipping charges are refunded in full if we cancel a paid shipment before it is handed to the carrier. Once a parcel is with the carrier, shipping charges are not refundable. For loss or damage in transit, see the claims section of the [Shipping Policy](/legal/shipping-policy/).
 
-## ROOTSLOCKER Shop and gift hampers
+## RootsLocker Shop and gift hampers
 - Food, sweets and perishable products cannot be returned for hygiene reasons unless they arrive damaged, defective or expired.
 - If a Shop product or hamper arrives damaged or incorrect, tell us within **48 hours** of delivery with photos. We will replace it or refund it.
 - Cancellations of gift orders are covered by the [Cancellation Policy](/legal/cancellation-policy/).
@@ -286,7 +286,7 @@ Quotations expire after {{quotationValidityDays}} days. An expired quotation is 
 ## Shipments
 You may cancel a shipment request until the parcel has been packed. After packing, cancellation may incur the packaging charge. After the parcel is handed to the carrier, it cannot be cancelled.
 
-## ROOTSLOCKER Shop orders
+## RootsLocker Shop orders
 You may cancel a Shop order before it is dispatched to your locker for a full refund.
 
 ## Gift hampers
@@ -352,7 +352,7 @@ If a prohibited or apparently counterfeit item arrives at our hub, we will not s
   'customs-duties': {
     title: 'Customs & Duties',
     body: `## Who pays
-Import duties, taxes (such as VAT, GST or sales tax) and clearance fees are charged by the destination country and are payable by the recipient, usually to the carrier before or at delivery. They are **not included** in ROOTSLOCKER prices unless a quotation says so.
+Import duties, taxes (such as VAT, GST or sales tax) and clearance fees are charged by the destination country and are payable by the recipient, usually to the carrier before or at delivery. They are **not included** in RootsLocker prices unless a quotation says so.
 
 ## Our role
 We act as your agent to prepare export documents and hand your parcel to the carrier. You remain the exporter and importer of the goods and are responsible for complying with the import rules of your country.

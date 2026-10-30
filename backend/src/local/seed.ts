@@ -52,7 +52,7 @@ const SAMPLE_CONFIG: Partial<PlatformConfig> = {
     jurisdiction: 'Kochi, Kerala',
   },
   warehouse: {
-    id: 'IN-01', name: 'ROOTSLOCKER India Hub (SAMPLE)', line1: 'Sample Building, 1st Floor', line2: 'Sample Road',
+    id: 'IN-01', name: 'RootsLocker India Hub (SAMPLE)', line1: 'Sample Building, 1st Floor', line2: 'Sample Road',
     city: 'Kochi', state: 'Kerala', pin: '682001', country: 'India', phone: '+91 00000 00000',
   },
 };

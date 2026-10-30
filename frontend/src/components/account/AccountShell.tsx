@@ -60,7 +60,7 @@ function Guarded({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-mist-50">
       <header className="border-b border-charcoal-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/account/" aria-label="ROOTSLOCKER dashboard"><Logo /></Link>
+          <Link href="/account/" aria-label="RootsLocker dashboard"><Logo /></Link>
           <div className="flex items-center gap-3 text-sm">
             {profile?.lockerId && <span className="hidden rounded-full bg-navy-800 px-3 py-1 font-mono text-xs font-bold text-accent-300 sm:inline">{profile.lockerId}</span>}
             <Link href="/shop/" className="hidden font-semibold text-charcoal-700 hover:text-charcoal-950 sm:inline">{t('account.nav.shop')}</Link>

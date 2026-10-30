@@ -1,6 +1,6 @@
 'use client';
 
-import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, type Quotation, type UserProfile } from '@rootslocker/shared';
+import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
@@ -43,7 +43,7 @@ function ShipmentAdmin() {
         <div className="space-y-6">
           <Card>
             <DefinitionList rows={[
-              ['Destination', `${d.name}, ${d.line1}${d.line2 ? `, ${d.line2}` : ''}, ${d.city} ${d.region} ${d.postalCode}, ${d.country} · ${d.phone}`],
+              ['Destination', `${d.name}, ${d.line1}${d.line2 ? `, ${d.line2}` : ''}, ${d.city} ${d.region} ${d.postalCode}, ${countryLabel(d.country)} · ${d.phone}`],
               ['Items weight', weight(s.totalWeightGrams)], ['Packed weight', weight(s.packedWeightGrams)], ['Packed dimensions', dims(s.packedDimensions)],
               ['Repack requested', s.repackRequested ? 'Yes' : 'No'], ['Customer notes', s.customerNotes],
               ['System estimate', s.estimate ? `${inr(s.estimate.amountInr)} (${s.estimate.carrierCode})` : 'No rate card'],

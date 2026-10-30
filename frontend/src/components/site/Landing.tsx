@@ -153,7 +153,7 @@ export function WhySection() {
 export function DestinationsSection() {
   return (
     <SiteSection id="destinations" title={t('site.home.destinationsTitle')} intro={t('site.home.destinationsIntro')} tone="tint">
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
         {FEATURED_DESTINATIONS.map((code) => {
           const name = getCountry(code)?.name ?? code;
           return (
@@ -170,6 +170,17 @@ export function DestinationsSection() {
             </li>
           );
         })}
+        <li>
+          <Link
+            href="/shipping-calculator/"
+            className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-mist-50 p-5 transition hover:border-navy-700"
+            aria-label={t('site.home.destinationsCta', { country: t('site.home.destinationsEurope') })}
+          >
+            <span className="text-xs font-bold tracking-widest text-accent-700">EU</span>
+            <span className="mt-6 font-semibold text-navy-900">{t('site.home.destinationsEurope')}</span>
+            <span className="mt-1 text-xs text-muted">{t('site.home.destinationsEuropeNote')}</span>
+          </Link>
+        </li>
       </ul>
     </SiteSection>
   );

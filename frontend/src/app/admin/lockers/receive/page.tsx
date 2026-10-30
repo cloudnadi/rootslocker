@@ -1,6 +1,6 @@
 'use client';
 
-import { ITEM_CONDITIONS, type Locker, type LockerItem, type UserProfile } from '@rootslocker/shared';
+import { ITEM_CONDITIONS, type Locker, type LockerItem, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission } from '@/components/admin/AdminShell';
@@ -58,7 +58,7 @@ function ReceiveForm() {
           <Button type="submit" variant="secondary">Find locker</Button>
         </form>
         {locker.error && <div className="mt-3"><Alert tone="error">{locker.error.message}</Alert></div>}
-        {locker.data && <p className="mt-3 text-sm">✓ {locker.data.customer?.fullName} ({locker.data.customer?.country}) · {locker.data.locker.status}</p>}
+        {locker.data && <p className="mt-3 text-sm">✓ {locker.data.customer?.fullName} ({countryLabel(locker.data.customer?.country)}) · {locker.data.locker.status}</p>}
       </Card>
       {locker.loading && <Loading />}
       {locker.data && (

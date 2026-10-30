@@ -1,8 +1,9 @@
 'use client';
 
-import type { PlatformConfig } from '@rootslocker/shared';
+import { COUNTRIES, type PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
+import { CountryChecklist } from '@/components/admin/CountryChecklist';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, Checkbox, ErrorState, Input, Loading, PageHeader, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
@@ -121,7 +122,7 @@ export default function ConfigPage() {
       };
       body.enquiryAcknowledgements = f.get('enquiryAcknowledgements') === 'on';
       body.enquiryAlertEmails = String(f.get('enquiryAlertEmails')).split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
-      body.supportedCountries = String(f.get('supportedCountries')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+      body.supportedCountries = f.getAll('supportedCountries').map((s) => String(s).toUpperCase());
       body.supportedCurrencies = String(f.get('supportedCurrencies')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       for (const [k, label] of JSON_FIELDS) {
         try {
@@ -190,9 +191,15 @@ export default function ConfigPage() {
           <Card>
             <h2 className="mb-4 font-bold">Markets</h2>
             <div className="grid gap-4 md:grid-cols-2">
-              <Input name="supportedCountries" label="Supported destination countries" defaultValue={data.supportedCountries.join(', ')} />
+              <div className="md:col-span-2">
+                <CountryChecklist name="supportedCountries" label="Supported destination countries (these are the shipping calculator's destinations)" defaultValue={data.supportedCountries} />
+              </div>
               <Input name="supportedCurrencies" label="Supported currencies" defaultValue={data.supportedCurrencies.join(', ')} />
             </div>
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer font-semibold">Country code reference (for the JSON sections below)</summary>
+              <p className="mt-2 text-muted">{COUNTRIES.map((c) => `${c.code} = ${c.name}`).join(' · ')}</p>
+            </details>
           </Card>
           {JSON_FIELDS.map(([k, label]) => (
             <Card key={k}>

@@ -28,7 +28,7 @@ export async function startPayment(deps: Deps, order: Order, customerEmail: stri
     orderNumber: order.orderNumber,
     amount: order.amount,
     customerEmail,
-    description: `ROOTSLOCKER order ${order.orderNumber}`,
+    description: `RootsLocker order ${order.orderNumber}`,
     returnUrl: `${deps.settings.appUrl}/account/payments`,
   });
   const now = deps.clock.now().toISOString();
@@ -103,7 +103,7 @@ export async function listCustomerPayments(deps: Deps, userId: string) {
 }
 
 // ---------------------------------------------------------------------------
-// ROOTSLOCKER store checkout (curated products → delivered into the customer's locker)
+// RootsLocker store checkout (curated products → delivered into the customer's locker)
 // ---------------------------------------------------------------------------
 
 export const storeOrderInput = z.object({

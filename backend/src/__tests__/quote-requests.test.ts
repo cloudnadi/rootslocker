@@ -31,6 +31,22 @@ describe('shipping quote requests', () => {
     expect(msg!.body).toContain('EXPRESS: published_tariff_benchmark');
   });
 
+  it('accepts any enabled destination, including the European Union member states', async () => {
+    const { deps } = testDeps();
+    const { reference } = await createQuoteRequest(deps, { ...valid, destinationCountry: 'de', destinationPostcode: '10115' });
+    expect(reference).toMatch(/^Q-/);
+    const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
+    const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
+    expect(msg!.body).toContain('Destination: Germany, 10115');
+    // No rate data for Germany yet: the estimate must ask for a quote, never guess.
+    expect(msg!.body).toContain('EXPRESS: quote required');
+  });
+
+  it('rejects a destination that is not enabled in the configuration', async () => {
+    const { deps } = testDeps();
+    await expect(createQuoteRequest(deps, { ...valid, destinationCountry: 'ZZ' })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
   it('rejects invalid input, missing consent and bots', async () => {
     const { deps } = testDeps();
     await expect(createQuoteRequest(deps, { ...valid, consent: false })).rejects.toMatchObject({ statusCode: 400 });

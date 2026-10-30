@@ -1,5 +1,6 @@
 'use client';
 
+import { countryLabel } from '@rootslocker/shared';
 import { useState } from 'react';
 import type { PaginatedResult, UserProfile } from '@rootslocker/shared';
 import { RequirePermission } from '@/components/admin/AdminShell';
@@ -26,7 +27,7 @@ export default function CustomersPage() {
               <Td><AdminLink href={`/admin/customers/view/?id=${u.userId}`}>{u.fullName}</AdminLink></Td>
               <Td>{u.email}</Td>
               <Td className="font-mono">{u.lockerId}</Td>
-              <Td>{u.country}</Td>
+              <Td>{countryLabel(u.country)}</Td>
               <Td><StatusBadge entity="user" status={u.status} /></Td>
               <Td>{date(u.createdAt)}</Td>
             </tr>

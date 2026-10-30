@@ -16,7 +16,7 @@
 | Files | Private buckets, public access blocked, TLS-only bucket policies, SSE-KMS, 5-minute pre-signed URLs, content-type/size allow-list, per-customer key prefixes validated server-side |
 | Data at rest | KMS CMK (rotation on) for DynamoDB, uploads, logs, SNS, Secrets Manager; PITR on DynamoDB |
 | Secrets | Secrets Manager / Lambda env encrypted with KMS; nothing in Git; GitHub → AWS via OIDC (no stored keys) |
-| Payments | No card data ever touches ROOTSLOCKER; provider abstraction; MVP manual provider; explicit approval with amount/currency verification |
+| Payments | No card data ever touches RootsLocker; provider abstraction; MVP manual provider; explicit approval with amount/currency verification |
 | Logging | Structured JSON; secrets redacted by key; e-mails and phone numbers masked; no request bodies/tokens in API access logs |
 | Audit | Every sensitive action (status changes, quotations, payments, refunds, suspensions, config, content, catalog) written with actor, IP, before/after diff |
 | Least privilege | Separate IAM role per Lambda, scoped to table/indexes, bucket prefix actions, SES `FromAddress` condition |

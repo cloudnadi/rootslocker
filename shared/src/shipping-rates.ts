@@ -1,4 +1,4 @@
-import type { FeaturedDestination, ShippingServiceType } from './site';
+import type { ShippingServiceType } from './site';
 
 /**
  * International shipping rate data used by the shipping calculator.
@@ -38,7 +38,7 @@ export interface RateDataset {
   /** Carrier volumetric rule for this service. */
   volumetric: { divisor: number; roundUpToKg: number; verified: boolean };
   /** Rates per destination, keyed by exact chargeable weight in kg. No interpolation is ever done. */
-  rates: Partial<Record<FeaturedDestination, { zone?: string; byWeightKg: Record<number, number> }>>;
+  rates: Partial<Record<string, { zone?: string; byWeightKg: Record<number, number> }>>;
   excludes: string[];
 }
 

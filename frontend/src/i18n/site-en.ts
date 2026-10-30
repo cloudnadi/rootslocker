@@ -84,6 +84,8 @@ const siteEn = {
     destinationsTitle: 'Shipping destinations',
     destinationsIntro: 'We currently quote shipments to these countries. Availability, prices, transit times and permitted items depend on the destination and carrier.',
     destinationsCta: 'Check shipping to {{country}}',
+    destinationsEurope: 'Europe',
+    destinationsEuropeNote: 'All 27 EU countries',
     faqTitle: 'Frequently asked questions',
     faq: [
       { q: 'How does RootsLocker work?', a: 'You tell us what you want to buy or send. We buy it for you or receive purchases you have sent to our address in India, check and register each parcel, combine eligible items where it makes sense, and arrange international shipping once you have approved the quote.' },
@@ -197,7 +199,7 @@ const siteEn = {
   calc: {
     shipCheckPrompt: 'Not sure an item can be shipped?',
     metaTitle: 'International Shipping Fee Calculator | RootsLocker',
-    metaDescription: 'Estimate the cost of shipping a parcel from India to Japan, the USA, the UK, Canada, Australia or the UAE, and request a confirmed quote from RootsLocker.',
+    metaDescription: 'Estimate the cost of shipping a parcel from India to Japan, the USA, the UK, Europe, Canada, Australia, the UAE and more, and request a confirmed quote from RootsLocker.',
     title: 'Estimate your shipping cost from India.',
     intro: "Choose your destination, parcel weight and shipping preference. We'll show available estimates where reliable rate data exists, or help you request a confirmed quote.",
     estimateNote: 'Calculator results are estimates unless explicitly marked as a verified carrier quote.',
@@ -210,6 +212,8 @@ const siteEn = {
     originPinHint: 'Needed for a confirmed quote. Leave blank for a quick estimate.',
     destination: 'Destination',
     destinationCountry: 'Destination country',
+    destinationEurope: 'Europe (European Union)',
+    destinationOther: 'Rest of the world',
     choose: 'Choose…',
     postcodeHint: 'Needed for a confirmed quote.',
     postcodeNone: 'Not needed for this country.',

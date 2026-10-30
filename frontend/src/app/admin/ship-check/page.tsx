@@ -39,7 +39,7 @@ function useAction(onDone: () => void) {
   return { msg, setMsg, act };
 }
 
-const ruleCountry = (r: Pick<ShipRule, 'country'>) => (r.country === ALL_COUNTRIES ? t(`${k}.allDestinations`) : r.country === EU_GROUP ? 'EU' : r.country === SHIP_CHECK_ORIGIN ? 'India' : countryName(r.country));
+const ruleCountry = (r: Pick<ShipRule, 'country'>) => (r.country === ALL_COUNTRIES ? t(`${k}.allDestinations`) : r.country === EU_GROUP ? 'European Union' : r.country === SHIP_CHECK_ORIGIN ? 'India' : countryName(r.country));
 
 function rulePayload(r: RuleDraft) {
   return {

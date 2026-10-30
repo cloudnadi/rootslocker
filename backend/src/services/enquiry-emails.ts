@@ -31,7 +31,7 @@ export async function sendEnquiryEmails(deps: Deps, e: Enquiry): Promise<{ ackno
       await deps.email.send({
         to,
         replyTo: e.email,
-        subject: `[ROOTSLOCKER] New ${LABEL[e.kind].toLowerCase()} ${e.reference} from ${oneLine(e.name, 60)}`,
+        subject: `[RootsLocker] New ${LABEL[e.kind].toLowerCase()} ${e.reference} from ${oneLine(e.name, 60)}`,
         text: [`${LABEL[e.kind]} ${e.reference}`, `From: ${e.name} <${e.email}>`, '', e.details, '', `Open in Admin → Support: ${adminUrl}`].join('\n'),
       });
     } catch (err) {
@@ -49,13 +49,13 @@ export async function sendEnquiryEmails(deps: Deps, e: Enquiry): Promise<{ ackno
         '',
         e.kind === 'QUOTE'
           ? `Thank you for your shipping quote request. Our team will review the details and reply with the available options and a confirmed price. Nothing has been charged.`
-          : `Thank you for contacting ROOTSLOCKER. Our team will reply to this e-mail address.`,
+          : `Thank you for contacting RootsLocker. Our team will reply to this e-mail address.`,
         '',
         `Your reference: ${e.reference}`,
         '',
         'If you did not send this request, you can ignore this e-mail.',
         '',
-        '— ROOTSLOCKER',
+        '— RootsLocker',
       ].join('\n'),
     });
     return { acknowledgementSent: true };

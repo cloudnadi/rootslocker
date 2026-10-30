@@ -94,7 +94,7 @@ export class CognitoAuthClient implements AuthClient {
   }
 
   private otpauthUri(user: CognitoUser, secret: string) {
-    const issuer = this.realm === 'admin' ? 'ROOTSLOCKER Admin' : 'ROOTSLOCKER';
+    const issuer = this.realm === 'admin' ? 'RootsLocker Admin' : 'RootsLocker';
     const label = encodeURIComponent(`${issuer}:${user.getUsername()}`);
     return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}`;
   }
@@ -103,7 +103,7 @@ export class CognitoAuthClient implements AuthClient {
     const user = this.pendingUser;
     if (!user) return Promise.reject(new Error('No sign-in in progress'));
     return new Promise<SignInResult>((ok, fail) =>
-      user.verifySoftwareToken(code.trim(), this.realm === 'admin' ? 'ROOTSLOCKER Admin' : 'ROOTSLOCKER', {
+      user.verifySoftwareToken(code.trim(), this.realm === 'admin' ? 'RootsLocker Admin' : 'RootsLocker', {
         // While answering the MFA_SETUP challenge the SDK completes sign-in and returns the session.
         onSuccess: (s: CognitoUserSession) => ok({ status: 'SIGNED_IN', session: this.toSession(s) }),
         onFailure: fail,

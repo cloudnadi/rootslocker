@@ -100,7 +100,7 @@ test.describe('public website', () => {
     // The static HTML, as a crawler without JavaScript receives it.
     const html = await (await request.get('/shop/kerala-banana-chips/')).text();
     expect(html).toMatch(/<h1[^>]*>Kerala Banana Chips \(SAMPLE\)<\/h1>/);
-    expect(html).toContain('<title>Kerala Banana Chips (SAMPLE) | ROOTSLOCKER</title>');
+    expect(html).toContain('<title>Kerala Banana Chips (SAMPLE) | RootsLocker</title>');
     expect(html).toContain('<meta name="description" content="Thin, crisp banana chips fried in coconut oil."/>');
     expect(html).toContain('<link rel="canonical" href="http://localhost:3100/shop/kerala-banana-chips/"/>');
     expect(html).toContain('₹349');

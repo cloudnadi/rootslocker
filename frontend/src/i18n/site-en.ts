@@ -14,12 +14,12 @@ const siteEn = {
     createLocker: 'Create free locker',
     signIn: 'Sign in',
   },
-  status: { AVAILABLE: 'Available', ENQUIRE: 'Enquire', COMING_SOON: 'Coming soon', DISABLED: 'Unavailable' },
+  status: { AVAILABLE: 'Available', ENQUIRE: 'Request a quote', COMING_SOON: 'Coming soon', DISABLED: 'Unavailable' },
   home: {
     metaTitle: 'RootsLocker | Your Personal Shopper & Shipping Partner in India',
     metaDescription: 'Shop from Indian stores and ship internationally with RootsLocker. Get help with personal shopping, parcel forwarding, consolidation and shipping quotes.',
     eyebrow: 'Your personal shopper & shipping partner in India',
-    heroTitle: "Shop from India. We'll deliver it to you, anywhere in the world.",
+    heroTitle: 'Shop from India, and we’ll ship it to you, wherever you are.',
     heroText:
       'Shopping from Indian stores while living overseas can be complicated. RootsLocker helps you source products in India, receive purchases from different sellers, consolidate parcels and arrange international shipping — with clear costs and personal support.',
     heroPrimary: 'Get a Shipping Quote',
@@ -71,7 +71,7 @@ const siteEn = {
         points: ['Festive hampers and gifts from India, on enquiry.', 'Kerala collections and Indian festivals.', 'Corporate gifting — tell us what you have in mind.'],
       },
     },
-    serviceCta: { AVAILABLE: 'Get started', ENQUIRE: 'Enquire', COMING_SOON: 'Register interest' },
+    serviceCta: { AVAILABLE: 'Start a shipment', ENQUIRE: 'Request a quote', COMING_SOON: 'Register interest' },
     whyTitle: 'Why RootsLocker',
     why: [
       { title: 'One point of contact in India', text: 'One team to talk to about your purchases, parcels and shipping.' },
@@ -129,7 +129,7 @@ const siteEn = {
     forwarding: {
       name: 'Parcel Forwarding & Consolidation',
       summary: 'For purchases you send to us yourself.',
-      includes: ['Receiving and registering eligible parcels', 'Basic external condition check', 'Shipment coordination', 'Standard consolidation handling where appropriate'],
+      includes: ['Receiving and registering eligible parcels', 'Outer packaging checked for visible damage', 'Shipment coordination', 'Standard consolidation handling where appropriate'],
       separate: ['International shipping', 'Domestic delivery from the seller to our receiving address', 'Storage beyond the published allowance', 'Repacking materials and unusual packaging', 'Insurance or declared-value protection', 'Special handling', 'Customs duties and destination taxes'],
       storageConfirmed: 'Storage: free for {{days}} days per item, then {{fee}} per item per day.',
       storagePending: 'Storage allowance: to be confirmed with your quote.',
@@ -301,7 +301,7 @@ const siteEn = {
     quoteRequired: 'We need a few shipment details to confirm the best available shipping option and final cost.',
     quoteReason: {
       NO_RATE_DATA: 'No reliable rate data is available for this service yet.',
-      WEIGHT_NOT_COVERED: 'Our rate data does not cover a chargeable weight of {{weight}} kg, so we will not guess.',
+      WEIGHT_NOT_COVERED: 'Our rate data does not cover a chargeable weight of {{weight}} kg, so we can’t estimate it here. Contact us for an exact quote.',
       DESTINATION_NOT_COVERED: 'Our rate data does not cover this destination for this service.',
     },
     review: {

@@ -4,7 +4,7 @@ test.describe('public website', () => {
   test('homepage explains the service and links to the quote and pricing pages', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('RootsLocker | Your Personal Shopper & Shipping Partner in India');
-    await expect(page.getByRole('heading', { level: 1, name: "Shop from India. We'll deliver it to you, anywhere in the world." })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Shop from India, and we’ll ship it to you, wherever you are.' })).toBeVisible();
     const main = page.getByRole('main');
     await expect(main.getByRole('link', { name: 'Get a Shipping Quote' })).toHaveAttribute('href', '/shipping-calculator/');
     await expect(main.getByRole('link', { name: 'Explore Plans & Pricing' })).toHaveAttribute('href', '/plans-pricing/');
@@ -14,7 +14,7 @@ test.describe('public website', () => {
     }
     // Planned / enquiry-only services are never presented as available.
     const gifting = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Festival Hampers & Gifting' }) });
-    await expect(gifting.getByText('Enquire', { exact: true }).first()).toBeVisible();
+    await expect(gifting.getByText('Request a quote', { exact: true }).first()).toBeVisible();
     for (const c of ['Japan', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates']) {
       await expect(page.locator('#destinations').getByText(c, { exact: true })).toBeVisible();
     }

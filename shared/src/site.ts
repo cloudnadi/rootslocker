@@ -13,7 +13,7 @@ export const BRAND = {
   legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED',
   tagline: 'From Indian Roots to Your Doorstep.',
   descriptor: 'Your Personal Shopper & Shipping Partner in India.',
-  coreMessage: "Shop from India. We'll source, receive, consolidate and ship your purchases to you anywhere in the world.",
+  coreMessage: 'Shop from India. We’ll source, receive, consolidate and ship your purchases to you, wherever you are.',
 } as const;
 
 /**

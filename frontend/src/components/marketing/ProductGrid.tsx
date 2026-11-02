@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Badge, EmptyState, ErrorState, Loading } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
@@ -16,16 +16,18 @@ export type { PublicProduct };
  * static HTML (so search engines see them) and shown until the live list, with the visitor's
  * country restrictions, has loaded.
  */
-export function ProductGrid({ collection, category, kind, catalog = [] }: { collection?: string; category?: string; kind?: 'HAMPER'; catalog?: PublicProduct[] }) {
+export function ProductGrid({ collection, category, kind, catalog = [], empty, onEmpty }: { collection?: string; category?: string; kind?: 'HAMPER'; catalog?: PublicProduct[]; empty?: ReactNode; onEmpty?: (isEmpty: boolean) => void }) {
   const { country } = useCountry();
   const qs = new URLSearchParams({ ...(country ? { country } : {}), ...(collection ? { collection } : {}), ...(category ? { category } : {}), ...(kind ? { kind } : {}) });
   const { data, error, loading, reload } = useApi<{ items: PublicProduct[] }>(`/public/products?${qs}`, 'public');
   const prerendered = useMemo(() => new Set(catalog.map((p) => p.slug)), [catalog]);
   const initial = useMemo(() => catalog.filter((p) => matchesFilter(p, { collection, category, kind })), [catalog, collection, category, kind]);
   const items = data?.items ?? (initial.length ? initial : undefined);
+  const isEmpty = !!items && !items.length;
+  useEffect(() => onEmpty?.(isEmpty), [isEmpty, onEmpty]);
   if (!items && loading) return <Loading />;
   if (!items && error) return <ErrorState error={error} onRetry={reload} />;
-  if (!items?.length) return <EmptyState title={kind ? t('gifts.empty') : t('shop.empty')} />;
+  if (!items?.length) return empty ?? <EmptyState title={kind ? t('gifts.empty') : t('shop.empty')} />;
   return (
     <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="product-grid" data-live={data ? 'true' : 'false'}>
       {items.map((p) => (

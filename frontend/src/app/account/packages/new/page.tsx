@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { isNotShippable } from '@rootslocker/shared';
 import { useRef, useState } from 'react';
 import { ItemShipCheckField, NotShippableConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
@@ -55,6 +56,7 @@ export default function ExpectedPackagePage() {
   return (
     <>
       <PageHeader title={t('locker.expectedTitle')} intro={t('locker.expectedIntro')} />
+      <p className="mb-4 text-sm text-muted">{t('help.prohibitedHint')} <Link href="/prohibited-items/" className="font-semibold text-navy-800 underline underline-offset-2">{t('help.prohibitedLink')}</Link></p>
       <Card>
         <form ref={formRef} onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
           <Input name="seller" label={t(`${f}.seller`)} required maxLength={120} placeholder="Amazon India, Myntra…" />

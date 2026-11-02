@@ -3,10 +3,14 @@
  * be added as sibling files (ja.ts, hi.ts, ml.ts) without touching components.
  * Brand tagline and descriptor are approved (see shared/src/site.ts BRAND).
  */
+import helpEn from './help-en';
+import prohibitedEn from './prohibited-en';
 import siteEn from './site-en';
 
 const en = {
   site: siteEn,
+  prohibited: prohibitedEn,
+  help: helpEn,
   brand: {
     name: 'RootsLocker',
     tagline: 'From Indian Roots to Your Doorstep.',
@@ -478,6 +482,7 @@ const en = {
       payments: 'Payments',
       notifications: 'Notifications',
       support: 'Support',
+      help: 'Help',
       profile: 'Profile & Addresses',
       shop: 'Shop',
       gifts: 'Gifts',

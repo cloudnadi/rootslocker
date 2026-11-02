@@ -9,6 +9,7 @@ const PAGES = [
   ['/plans-pricing/', 'site.nav.plans'],
   ['/shipping-calculator/', 'site.nav.calculator'],
   ['/can-i-ship-this/', 'site.nav.shipCheck'],
+  ['/prohibited-items/', 'site.nav.prohibited'],
   ['/#how-it-works', 'site.nav.howItWorks'],
 ] as const;
 

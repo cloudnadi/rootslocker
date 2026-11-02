@@ -1,6 +1,7 @@
 'use client';
 
 import { isNotShippable } from '@rootslocker/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { ItemShipCheckField, NotShippableConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
@@ -85,6 +86,7 @@ export default function NewShoppingRequestPage() {
   return (
     <>
       <PageHeader title={t('shopping.formTitle')} intro={t('shopping.formIntro')} />
+      <p className="mb-4 text-sm text-muted">{t('help.prohibitedHint')} <Link href="/prohibited-items/" className="font-semibold text-navy-800 underline underline-offset-2">{t('help.prohibitedLink')}</Link></p>
       <form ref={formRef} onSubmit={submit} className="space-y-6">
         {items.map((it, idx) => {
           const p = `item-${it.key}-`;

@@ -9,6 +9,7 @@ const siteEn = {
     plans: 'Plans & Pricing',
     calculator: 'Shipping Calculator',
     shipCheck: 'Can I Ship This?',
+    prohibited: 'Prohibited items',
     howItWorks: 'How It Works',
     quoteCta: 'Get a Quote',
     createLocker: 'Create free locker',
@@ -388,6 +389,7 @@ const siteEn = {
       prohibited: { export: 'India prohibits exporting this item, so we can’t ship it.', import: '{{country}} prohibits importing this item, so we can’t ship it.', carrier: 'The carriers we work with don’t accept this item, so we can’t ship it.' },
     },
     nextEstimate: 'Next: estimate shipping',
+    seeList: 'See the full list of prohibited and restricted items',
     statusShort: { allowed: 'Allowed', limited: 'Limits', needs_review: 'To check', restricted: 'Not shippable', prohibited: 'Not allowed' },
     statusIntro: {
       allowed: 'Our checks found no restriction for this product.',

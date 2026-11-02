@@ -30,6 +30,7 @@ const NAV = [
   ['/account/payments/', 'payments'],
   ['/account/notifications/', 'notifications'],
   ['/account/support/', 'support'],
+  ['/account/help/', 'help'],
   ['/account/profile/', 'profile'],
 ] as const;
 

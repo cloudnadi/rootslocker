@@ -34,4 +34,10 @@ for (const [k, kgs] of [...groups].sort()) {
 const issues = validateRateCard(file, launch ? { require: { destinations: ['JP', 'US', 'GB', 'CA', 'AU', 'AE'], fromKg, toKg, serviceTypes: ['ECONOMY', 'EXPRESS'] } } : {});
 console.log(`\n${launch ? `Launch check (every 0.5 kg step ${fromKg}–${toKg} kg, JP US GB CA AU AE, Economy and Express)` : 'Check'}: ${issues.length ? `${issues.length} problem(s)` : 'OK'}`);
 for (const i of issues) console.log(`  ✗ [${i.code}] ${i.where}: ${i.message}`);
+// Fuel surcharges change monthly: warn (without failing) when the figure on file is getting old.
+for (const svc of file.services) {
+  const f = svc.fuel_surcharge;
+  if (!f) console.log(`\n  ! ${rateCardServiceId(svc)}: no fuel surcharge on file; the calculator says it is not included.`);
+  else if (Date.now() - Date.parse(f.as_of) > 35 * 86_400_000) console.log(`\n  ! ${rateCardServiceId(svc)}: fuel surcharge (${f.pct}%) is from ${f.as_of}; check the carrier's current figure.`);
+}
 process.exit(issues.length ? 1 : 0);

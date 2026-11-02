@@ -32,8 +32,9 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(express(page)).toContainText(/not an all-in or confirmed price/);
   await expect(express(page)).toContainText('3–7 business days');
   await expect(express(page)).toContainText('Customs duties, destination taxes and GST');
-  // Fuel surcharge: no carrier percentage is on file yet, and the card says so rather than hiding it.
-  await expect(express(page).getByTestId('fuel-note')).toContainText('Fuel surcharge is not included');
+  // Fuel surcharge: DHL's published percentage is 0% as of 2 Nov 2026, shown as its own line.
+  await expect(express(page)).toContainText('Fuel surcharge (0% as of 2 Nov 2026)₹0');
+  await expect(express(page).getByTestId('fuel-note')).toHaveCount(0);
   // The same total in the destination's currency (Japan → yen), labelled approximate.
   await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
 

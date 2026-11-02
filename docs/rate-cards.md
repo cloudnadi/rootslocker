@@ -28,7 +28,9 @@ and one row per destination and 0.5 kg step (`rates`: `carrier`, `service`, `des
 2. If the carrier is new, add it under `services` in the JSON first (an Economy carrier needs `"service_type": "ECONOMY"`).
 3. Import: `npm run rates:import -- --csv dhl.csv --carrier DHL --service "Express Worldwide" --source "DHL Express Service & Rate Guide India 2026" --checked-on 2026-11-02 --replace`
 4. Check: `npm run rates:validate` (no gaps between a destination's lightest and heaviest weight, rows on the 0.5 kg grid, prices rise with weight, every row has a source and date) and `npm run rates:validate:launch` (every step from 0.5 to 30 kg for JP, US, GB, CA, AU, AE, with Economy and Express both present).
-5. Set the carrier's published fuel surcharge in `services[].fuel_surcharge` (`{ "pct": …, "as_of": "YYYY-MM-DD", "source": "…" }`). Until it is set the calculator says the surcharge is not included.
+5. Keep the carrier's published fuel surcharge current in `services[].fuel_surcharge` (`{ "pct": …, "as_of": "YYYY-MM-DD", "source": "…" }`). It is **0% as of 2 Nov 2026** for DHL Express (confirmed by RootsLocker); carriers change it monthly, and `rates:validate` warns when the figure is over 35 days old. With no surcharge on file the calculator says it is not included. The calculator shows it as its own line with the percentage and date.
+
+Currencies shown beside INR (JPY, USD, GBP, CAD, AUD, AED) are kept up to date by the daily exchange-rate job even when they are not in Admin → Configuration → supported currencies.
 6. Set `validation.status` to `VALIDATED` (with name and date) once someone has checked the figures against the carrier's document; unvalidated data is never shown in production.
 
 **What customers see when a weight has no exact row:** if rows exist either side, an *Estimated range* between those two published prices; otherwise (no rows, or heavier than the last row) a message that there is no published rate yet, with a button to the pre-filled quote form.

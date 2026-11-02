@@ -66,6 +66,9 @@ export function formatMoney(money: Money, locale?: string): string {
 /** The currency a visitor expects to see for each launch destination, when we know nothing else about them. */
 export const DESTINATION_CURRENCY: Record<string, CurrencyCode> = { JP: 'JPY', US: 'USD', GB: 'GBP', CA: 'CAD', AU: 'AUD', AE: 'AED' };
 
+/** Every currency the calculator can show beside INR (one per launch destination). Their rates are always kept up to date. */
+export const DISPLAY_CURRENCIES: CurrencyCode[] = [...new Set(Object.values(DESTINATION_CURRENCY))];
+
 /**
  * The currency to show next to INR: the signed-in customer's preferred currency, else the one
  * inferred from the destination (JP→JPY, US→USD, GB→GBP, CA→CAD, AU→AUD, AE→AED, otherwise the

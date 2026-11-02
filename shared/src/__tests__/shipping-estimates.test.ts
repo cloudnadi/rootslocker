@@ -61,7 +61,9 @@ describe('estimate classification', () => {
       chargeableWeightConfirmed: false,
       rateSource: { title: 'DHL Express Service & Rate Guide India 2026' },
     });
-    expect(s!.excluded).toEqual(expect.arrayContaining(['carrierSurcharges', 'dutiesTaxes']));
+    // Fuel is on file (0%), so only the other carrier surcharges are listed as not included.
+    expect(s!.excluded).toEqual(expect.arrayContaining(['otherCarrierSurcharges', 'dutiesTaxes']));
+    expect(s!.excluded).not.toContain('carrierSurcharges');
   });
 
   it('uses each seeded benchmark row exactly', () => {
@@ -288,9 +290,17 @@ describe('fuel surcharge', () => {
     expect(s.included).toContain('fuelSurcharge');
   });
   it('is absent (and says so) when no percentage is on file', () => {
-    const s = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), dev).services[0]!;
+    const none: RateDataset = { ...DHL_EXPRESS_2026_BENCHMARK, id: 'nofuel', fuelSurcharge: undefined };
+    const s = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), { ...dev, datasets: [none] }).services[0]!;
     expect(s.fuelSurcharge).toBeUndefined();
     expect(s.totalBeforeTaxesInr).toBe(997500 + 99750);
+  });
+  it('is 0% as of 2 Nov 2026 in the shipped DHL data: shown as a ₹0 line, total unchanged', () => {
+    expect(DHL_EXPRESS_2026_BENCHMARK.fuelSurcharge).toMatchObject({ pct: 0, asOf: '2026-11-02' });
+    const s = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), dev).services[0]!;
+    expect(s.fuelSurcharge).toEqual({ pct: 0, asOf: '2026-11-02', amountInr: 0 });
+    expect(s.totalBeforeTaxesInr).toBe(997500 + 99750);
+    expect(s.included).toContain('fuelSurcharge');
   });
   it('applies to both ends of a range', () => {
     const s = estimateShipment(parcel({ actualWeightKg: 5.5, dimensionsCm: undefined }), { ...dev, datasets: [withFuel] }).services[0]!;

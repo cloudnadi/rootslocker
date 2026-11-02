@@ -30,7 +30,11 @@
         "round_up_to_kg": 0.5,
         "verified": false
       },
-      "fuel_surcharge": null,
+      "fuel_surcharge": {
+        "pct": 0,
+        "as_of": "2026-11-02",
+        "source": "Confirmed by RootsLocker: the carrier's published fuel surcharge is 0% as of 2 Nov 2026. Update monthly."
+      },
       "zones": {
         "JP": "5",
         "US": "8",

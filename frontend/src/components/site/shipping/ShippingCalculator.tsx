@@ -9,11 +9,15 @@ import {
   getCountry,
   groupDestinations,
   ORIGIN_DEFAULTS,
+  approxFromInr,
+  formatMoney,
   PARCEL_CONTENTS,
   POSTCODE_OPTIONAL,
   validateShipmentInput,
   WEIGHT_PRESETS_KG,
   type ParcelContents,
+  type BillingWeights,
+  type ServiceEstimate,
   type ShipmentEstimateInput,
 } from '@rootslocker/shared';
 import { Alert, Button, Input, Select } from '@/components/ui';
@@ -21,15 +25,16 @@ import { t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { env } from '@/lib/env';
 import { usePublicConfig } from '@/lib/public-config';
+import { inrShort } from '@/lib/format';
+import { useVisitorCurrency } from '@/lib/visitor-currency';
 import { ChoiceGroup } from '../ChoiceGroup';
 import { QuoteRequestForm } from './QuoteRequestForm';
-import { ShippingResultCard } from './ShippingResultCard';
+import { ShippingResultCard, type MoneyView } from './ShippingResultCard';
 
 type Weight = `${(typeof WEIGHT_PRESETS_KG)[number]}` | 'other';
 type Service = ShipmentEstimateInput['service'];
 
 interface FormState {
-  originPin: string;
   country: string;
   postcode: string;
   weight: Weight;
@@ -46,7 +51,6 @@ interface FormState {
 }
 
 const EMPTY: Omit<FormState, 'country'> = {
-  originPin: '',
   postcode: '',
   weight: '2',
   customKg: '',
@@ -60,6 +64,8 @@ const EMPTY: Omit<FormState, 'country'> = {
   valueCurrency: 'INR',
 };
 
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 
 /** Converts the form into engine input; partial dimensions are reported as errors, not ignored. */
@@ -71,7 +77,6 @@ function toInput(s: FormState): { input: Partial<ShipmentEstimateInput>; dimsPar
   return {
     dimsPartial: anyDim && !allDims,
     input: {
-      originPin: s.originPin.trim() || undefined,
       destinationCountry: s.country || undefined,
       destinationPostcode: s.postcode.trim() || undefined,
       actualWeightKg: s.weight === 'other' ? num(s.customKg) ?? NaN : Number(s.weight),
@@ -81,6 +86,22 @@ function toInput(s: FormState): { input: Partial<ShipmentEstimateInput>; dimsPar
       shipmentValue: value !== undefined ? { amount: value, currency: s.valueCurrency } : undefined,
     },
   };
+}
+
+/** "Volumetric 5.25 kg → billed as 5.5 kg (carriers bill in 0.5 kg steps)." — the billing arithmetic in words. */
+function roundingNote(b: BillingWeights): string {
+  const vars = { actual: b.actualKg, vol: b.volumetricKg ?? '', billed: b.chargeableKg, step: b.stepKg };
+  if (b.volumetricKg !== undefined && b.volumetricKg > b.actualKg) return t('site.calc.rounding', vars);
+  return t(b.volumetricKg !== undefined ? 'site.calc.roundingActualVol' : 'site.calc.roundingActual', vars);
+}
+
+/** The lowest total across the services that have a price, in INR and (when we can) the visitor's currency. */
+function fromAmount(services: ServiceEstimate[], money: MoneyView): string | undefined {
+  const totals = services.flatMap((s) => (s.estimateType !== 'quote_required' && s.totalBeforeTaxesInr !== undefined ? [s.totalBeforeTaxesInr] : []));
+  if (!totals.length) return undefined;
+  const low = Math.min(...totals);
+  const other = money.currency ? approxFromInr(low, money.currency, money.rates) : undefined;
+  return other ? formatMoney(other) : inrShort(low);
 }
 
 export function ShippingCalculator() {
@@ -99,6 +120,8 @@ export function ShippingCalculator() {
   }, [config.supportedCountries, europeOnly]);
   const formTop = useRef<HTMLHeadingElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const [quoteNote, setQuoteNote] = useState('');
   const quoteRef = useRef<HTMLHeadingElement>(null);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setState((s) => ({ ...s, [k]: v }));
@@ -111,6 +134,7 @@ export function ShippingCalculator() {
   const show = (field: string) => (submitted ? err[field] : undefined);
 
   const handling = { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr };
+  const money: MoneyView = { currency: useVisitorCurrency(state.country), rates: config.exchangeRates };
   const result = useMemo(
     () => (valid ? estimateShipment(input as ShipmentEstimateInput, { stage: env.stage, handlingFee: handling, carriers: config.carriers }) : null),
     // Recalculate whenever any input or the configuration changes.
@@ -135,7 +159,11 @@ export function ShippingCalculator() {
     setSubmitted(true);
     if (valid && result) {
       track('calculator_estimate', { destination: state.country, service: state.service, types: result.services.map((s) => s.estimateType).join(',') });
-      requestAnimationFrame(() => resultsRef.current?.focus());
+      // Bring the result into view and move focus to its heading (also tells screen-reader users it is there).
+      requestAnimationFrame(() => {
+        resultsHeading.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        resultsHeading.current?.focus({ preventScroll: true });
+      });
     }
   }
 
@@ -151,38 +179,26 @@ export function ShippingCalculator() {
     (target ?? formTop.current)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     (target ?? formTop.current)?.focus();
   };
-  const toQuote = () => {
-    quoteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  /** Scrolls to the quote form. For a service we have no price for, the form's notes start with a request for one. */
+  const toQuote = (s?: ServiceEstimate) => {
+    setQuoteNote(s && s.estimateType === 'quote_required' ? t('site.quote.prefillNoRate', { service: t(`site.plans.${s.serviceType.toLowerCase()}.name`).toLowerCase() }) : '');
+    quoteRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
     quoteRef.current?.focus();
   };
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
+    <div className={`mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start ${submitted && result ? 'pb-28 md:pb-20' : 'pb-20'}`}>
       {/* ---- Inputs ---- */}
       <section className="rounded-3xl border border-line bg-white p-5 sm:p-8" aria-labelledby="calc-form-title">
         <h2 id="calc-form-title" ref={formTop} tabIndex={-1} className="scroll-mt-24 font-display text-2xl font-semibold text-navy-900 focus:outline-none">
           {t('site.calc.formTitle')}
         </h2>
         <form onSubmit={onSubmit} noValidate className="mt-6 space-y-8">
-          <fieldset className="space-y-4">
-            <legend className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.calc.origin')}</legend>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Input label={t('site.calc.originCountryLabel')} value={t('site.calc.originCountry')} readOnly aria-readonly="true" />
-              <Input label={t('site.calc.originRegion')} value={ORIGIN_DEFAULTS.region} readOnly aria-readonly="true" />
-              <Input
-                data-field="originPin"
-                label={t('site.calc.originPin')}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={6}
-                value={state.originPin}
-                onChange={(e) => set('originPin', e.target.value.replace(/\D/g, ''))}
-                hint={t('site.calc.originPinHint')}
-                error={show('originPin')}
-                optional
-              />
-            </div>
-          </fieldset>
+          <div data-testid="origin">
+            <p className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.calc.originHeading')}</p>
+            <p className="mt-2 text-lg font-semibold text-navy-900">{t('site.calc.originStatic', { region: ORIGIN_DEFAULTS.region })}</p>
+            <p className="mt-1 text-xs text-muted">{t('site.calc.originNote')}</p>
+          </div>
 
           <fieldset className="space-y-4">
             <legend className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.calc.destination')}</legend>
@@ -301,7 +317,7 @@ export function ShippingCalculator() {
       <div className="space-y-6">
         <section ref={resultsRef} tabIndex={-1} aria-labelledby="calc-results-title" aria-live="polite" className="space-y-4 focus:outline-none" data-testid="calc-results">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="calc-results-title" className="font-display text-2xl font-semibold text-navy-900">{t('site.calc.resultsTitle')}</h2>
+            <h2 id="calc-results-title" ref={resultsHeading} tabIndex={-1} className="scroll-mt-24 font-display text-2xl font-semibold text-navy-900 focus:outline-none">{t('site.calc.resultsTitle')}</h2>
             {submitted && result && (
               <button type="button" onClick={() => editShipment()} className="text-sm font-semibold text-navy-800 underline underline-offset-2">{t('site.calc.change')}</button>
             )}
@@ -325,22 +341,14 @@ export function ShippingCalculator() {
                     <dd className="font-semibold">{result.volumeCm3.toLocaleString('en-IN')} cm³</dd>
                   </div>
                 )}
-                {result.services.find((s) => s.volumetricWeightKg !== undefined) && (() => {
-                  const s = result.services.find((x) => x.volumetricWeightKg !== undefined)!;
-                  return (
-                    <div>
-                      <dt className="text-xs text-mist-300">{t('site.calc.volumetricWeight', { divisor: s.volumetricDivisor ?? '' })}</dt>
-                      <dd className="font-semibold">{s.volumetricWeightKg} kg</dd>
-                    </div>
-                  );
-                })()}
+                <p className="col-span-2 text-sm font-semibold text-mist-50 sm:col-span-3" data-testid="rounding-note">{roundingNote(result.billing)}</p>
                 <p className="col-span-2 text-xs text-mist-300 sm:col-span-3">{t('site.calc.chargeableUnconfirmed')}</p>
               </dl>
               {result.reviewReasons.map((r) => (
                 <Alert key={r} tone="warning">{t(`site.calc.review.${r.replace('.', '_')}`)}</Alert>
               ))}
               {result.services.map((s) => (
-                <ShippingResultCard key={s.serviceType} s={s} handling={handling} onRequestQuote={toQuote} />
+                <ShippingResultCard key={s.serviceType} s={s} handling={handling} money={money} onRequestQuote={toQuote} />
               ))}
             </>
           )}
@@ -351,10 +359,32 @@ export function ShippingCalculator() {
             {t('site.quote.title')}
           </h2>
           <div className="mt-4">
-            <QuoteRequestForm shipment={input} onEditShipment={editShipment} />
+            <QuoteRequestForm shipment={input} onEditShipment={editShipment} defaultNotes={quoteNote} />
           </div>
         </section>
       </div>
+
+      {/* Phone-width summary: stays on screen while the form and quote request are scrolled. */}
+      {submitted && result && (
+        <div role="region" aria-label={t('site.calc.stickyLabel')} data-testid="sticky-summary" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-navy-900 px-4 py-3 text-mist-50 shadow-[0_-4px_16px_rgba(0,0,0,0.15)] md:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold">
+              {(() => {
+                const amount = fromAmount(result.services, money);
+                const vars = { weight: result.actualWeightKg, country: country?.name ?? '', amount: amount ?? '' };
+                return amount ? t('site.calc.stickyFrom', vars) : t('site.calc.stickyQuote', vars);
+              })()}
+            </p>
+            <button
+              type="button"
+              onClick={() => resultsHeading.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })}
+              className="shrink-0 rounded-full bg-accent-400 px-4 py-2 text-sm font-bold text-navy-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              {t('site.calc.stickyView')}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -211,7 +211,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   // Launch destinations: Japan, United States, United Kingdom, Canada, Australia, UAE and Europe
   // (all 27 European Union member states). Administrators can change this list in Configuration.
   supportedCountries: [...new Set(['AE', 'AU', 'CA', 'GB', 'JP', 'US', ...EU_MEMBER_STATES])].sort(),
-  supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],
+  supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'CAD', 'SGD', 'AED'],
   exchangeRates: {},
   fxAutoUpdate: { enabled: true, marginPct: 2, maxDailyChangePct: 5 },
   carriers: [

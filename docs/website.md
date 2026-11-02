@@ -16,7 +16,7 @@
 | Free-storage promise | Hidden until `storagePolicyConfirmed` is ticked | Admin → Configuration |
 | Calculator destination list | `PlatformConfig.supportedCountries` (Admin → Configuration → Markets; the 27 EU countries are grouped under "Europe") | **Admin → Configuration** |
 | Brand, featured destinations, transit planning ranges, parcel content categories, weight presets, origin (India / Kerala) | `shared/src/site.ts` | Code change (reviewed) |
-| Carrier rate data (benchmarks / verified rates), volumetric divisors and rounding | `shared/src/shipping-rates.ts` | Code change (reviewed) — see below |
+| Carrier rate data (benchmarks / verified rates), volumetric divisors, rounding and fuel surcharge | `shared/src/data/rate-card.json` (one row per carrier, service, destination and 0.5 kg step, each with `source` and `checked_on`) | `npm run rates:import` then `npm run rates:validate` — see `docs/rate-cards.md` |
 | Admin-entered carrier rate cards ("configured estimates") | `PlatformConfig.carriers[].rateCard` | Admin → Configuration |
 | Page copy | `frontend/src/i18n/site-en.ts` | Code change |
 | Hero photo, analytics ("Contact us" links always go to `/contact/`) | `NEXT_PUBLIC_HERO_IMAGE`, `NEXT_PUBLIC_ANALYTICS_ENABLED` (see `frontend/.env.example`) | Build environment |
@@ -38,11 +38,12 @@ records the estimate the customer saw on each quote request). For each requested
 | `verified_quote` | A `VERIFIED_RATE` dataset covers the destination and the exact chargeable weight, and has not passed `validUntil` | "Verified carrier rate" |
 | `published_tariff_benchmark` | A `PUBLIC_BENCHMARK` dataset covers it and may be used in this stage | "Public tariff benchmark — not a carrier quote"; handling fee and total marked illustrative |
 | `configured_estimate` | An admin rate card covers it (checked **before** public benchmarks) | "Configured estimate — not a carrier quote" |
-| `quote_required` | Anything else | No amount; "Request a quote" |
+| `estimated_range` | The exact weight step has no row, but rows exist either side | "Estimated range" between those two published prices (handling fee on each end) |
+| `quote_required` | Anything else | "We don't have a published rate for this yet…" with a button to the pre-filled quote form |
 
 Rules: chargeable weight = max(actual, L×W×H ÷ divisor) rounded up to the carrier's step, using the
-divisor stored **per dataset/carrier**. Rates are looked up for the **exact** chargeable weight row —
-never interpolated. Economy has **no seeded data**, so it always asks for a quote until real rates
+divisor stored **per dataset/carrier**. Rates are looked up for the **exact** chargeable weight row; a
+missing row is never given one made-up figure (a range between the published rows either side, or a quote). Economy has **no seeded data**, so it always asks for a quote until real rates
 exist. The handling fee is always a separate line from the carrier charge.
 
 ### Validating the DHL benchmark for production

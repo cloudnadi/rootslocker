@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTRIES, DESTINATION_COUNTRIES, EU_MEMBER_STATES, countryLabel, getCountry, groupDestinations, isEuMember } from '../countries';
-import { CURRENCIES } from '../currency';
+import { CURRENCIES, approxFromInr, visitorCurrency } from '../currency';
 import { DEFAULT_CONFIG } from '../config';
 
 describe('countries', () => {
@@ -58,5 +58,25 @@ describe('Europe (European Union)', () => {
     expect(new RegExp(getCountry('PL')!.postalCodePattern!).test('00-950')).toBe(true);
     expect(new RegExp(getCountry('PT')!.postalCodePattern!).test('1000-001')).toBe(true);
     expect(new RegExp(getCountry('AT')!.postalCodePattern!).test('1010')).toBe(true);
+  });
+});
+
+describe('visitor currency', () => {
+  it('prefers the signed-in customer\'s currency, else infers it from the destination', () => {
+    expect(visitorCurrency({ preferred: 'GBP', destination: 'JP' })).toBe('GBP');
+    const inferred = Object.fromEntries(['JP', 'US', 'GB', 'CA', 'AU', 'AE'].map((c) => [c, visitorCurrency({ destination: c })]));
+    expect(inferred).toEqual({ JP: 'JPY', US: 'USD', GB: 'GBP', CA: 'CAD', AU: 'AUD', AE: 'AED' });
+    expect(visitorCurrency({ preferred: 'nonsense', destination: 'JP' })).toBe('JPY');
+    expect(visitorCurrency({ destination: 'DE', fallbackFor: (c) => getCountry(c)?.defaultCurrency })).toBe('EUR');
+    expect(visitorCurrency({ preferred: 'INR', destination: 'JP' })).toBeUndefined(); // INR is already shown
+    expect(visitorCurrency({})).toBeUndefined();
+  });
+
+  it('converts INR paise with the configured rates, and says nothing when there is no rate', () => {
+    // ₹10,000.00 at ¥0.59 per rupee-unit: 10000 / 0.590646 = ¥16,931 (JPY has no minor unit)
+    expect(approxFromInr(1_000_000, 'JPY', { JPY: 0.590646 })).toEqual({ amount: 16931, currency: 'JPY' });
+    expect(approxFromInr(1_000_000, 'USD', { USD: 93.36 })).toEqual({ amount: 10711, currency: 'USD' });
+    expect(approxFromInr(1_000_000, 'CAD', { USD: 93.36 })).toBeUndefined();
+    expect(approxFromInr(1_000_000, 'CAD', { CAD: 0 })).toBeUndefined();
   });
 });

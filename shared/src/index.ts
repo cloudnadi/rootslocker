@@ -10,6 +10,7 @@ export * from './restrictions';
 export * from './gifts';
 export * from './site';
 export * from './shipping-rates';
+export * from './rate-card';
 export * from './shipping-estimates';
 export * from './ship-check';
 export * from './ship-check-dataset';

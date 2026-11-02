@@ -1,7 +1,7 @@
 {
   "name": "rootslocker",
   "private": true,
-  "description": "RootsLocker — India-based personal shopping, locker, consolidation and international shipping platform",
+  "description": "RootsLocker \u2014 India-based personal shopping, locker, consolidation and international shipping platform",
   "workspaces": [
     "shared",
     "backend",
@@ -23,7 +23,10 @@
     "ship-check:seed": "tsx backend/src/scripts/ship-check-seed.ts",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "rates:validate": "tsx scripts/validate-rate-card.ts",
+    "rates:validate:launch": "tsx scripts/validate-rate-card.ts --launch",
+    "rates:import": "tsx scripts/import-rate-card.ts"
   },
   "devDependencies": {
     "prettier": "^3.3.3",

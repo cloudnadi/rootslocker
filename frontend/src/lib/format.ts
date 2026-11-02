@@ -16,6 +16,10 @@ export const dims = (d?: { lengthCm: number; widthCm: number; heightCm: number }
 
 export const shortId = (id: string) => id.slice(-8);
 
+/** Whole rupees, rounded (₹17,411): for ranges, where paise would suggest false precision. */
+export const inrWhole = (paise?: number | null) =>
+  paise === undefined || paise === null ? '—' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Math.round(paise / 100));
+
 /** INR for marketing copy: whole rupees without decimals (₹299), paise only when present (₹299.50). */
 export function inrShort(paise?: number | null) {
   if (paise === undefined || paise === null) return '—';

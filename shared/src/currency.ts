@@ -2,7 +2,7 @@
  * Supported currencies. Amounts are ALWAYS stored as integer minor units
  * (e.g. paise for INR, cents for USD, yen for JPY) to avoid floating point errors.
  */
-export const CURRENCIES = ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'] as const;
+export const CURRENCIES = ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'CAD', 'SGD', 'AED'] as const;
 export type CurrencyCode = (typeof CURRENCIES)[number];
 
 /** Number of decimal places (ISO 4217 minor unit exponent). */
@@ -13,6 +13,7 @@ export const CURRENCY_DECIMALS: Record<CurrencyCode, number> = {
   GBP: 2,
   EUR: 2,
   AUD: 2,
+  CAD: 2,
   SGD: 2,
   AED: 2,
 };
@@ -60,4 +61,27 @@ export function formatMoney(money: Money, locale?: string): string {
     minimumFractionDigits: CURRENCY_DECIMALS[money.currency],
     maximumFractionDigits: CURRENCY_DECIMALS[money.currency],
   }).format(toMajor(money.amount, money.currency));
+}
+
+/** The currency a visitor expects to see for each launch destination, when we know nothing else about them. */
+export const DESTINATION_CURRENCY: Record<string, CurrencyCode> = { JP: 'JPY', US: 'USD', GB: 'GBP', CA: 'CAD', AU: 'AUD', AE: 'AED' };
+
+/**
+ * The currency to show next to INR: the signed-in customer's preferred currency, else the one
+ * inferred from the destination (JP→JPY, US→USD, GB→GBP, CA→CAD, AU→AUD, AE→AED, otherwise the
+ * country's default). `undefined` when that is INR itself, because there is nothing to add.
+ */
+export function visitorCurrency(opts: { preferred?: string | null; destination?: string | null; fallbackFor?: (code: string) => CurrencyCode | undefined }): CurrencyCode | undefined {
+  const pick = isCurrency(opts.preferred) ? opts.preferred : opts.destination ? DESTINATION_CURRENCY[opts.destination.toUpperCase()] ?? opts.fallbackFor?.(opts.destination) : undefined;
+  return pick && pick !== BASE_CURRENCY ? pick : undefined;
+}
+
+/**
+ * Approximate amount in another currency from INR minor units, using the configured exchange
+ * rates (INR per 1 unit, the same table the quotations use). `undefined` when there is no rate.
+ */
+export function approxFromInr(inrMinor: number, currency: CurrencyCode, exchangeRates: Partial<Record<CurrencyCode, number>>): Money | undefined {
+  const rate = exchangeRates[currency];
+  if (!(typeof rate === 'number' && rate > 0)) return undefined;
+  return { amount: convertFromInr(inrMinor, currency, rate), currency };
 }

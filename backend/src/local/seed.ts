@@ -28,7 +28,7 @@ export const LOCAL_PERSONAS = [
 const seedAdmin: AdminActor = { type: 'ADMIN', id: 'local-admin-super', email: 'super@rootslocker.local' };
 
 const SAMPLE_CONFIG: Partial<PlatformConfig> = {
-  exchangeRates: { JPY: 0.58, USD: 84, GBP: 106, EUR: 91, AUD: 55, SGD: 62, AED: 22.9 },
+  exchangeRates: { JPY: 0.58, USD: 84, GBP: 106, EUR: 91, AUD: 55, CAD: 61, SGD: 62, AED: 22.9 },
   carriers: [
     {
       code: 'DHL', name: 'DHL Express (SAMPLE RATES)', enabled: true, volumetricDivisor: 5000,

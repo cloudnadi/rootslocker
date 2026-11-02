@@ -69,7 +69,7 @@ test.describe('public website', () => {
     await expect(page).toHaveURL(/\/#how-it-works$/);
     await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport();
     const footer = page.getByRole('contentinfo');
-    for (const name of ['Shipping Policy', 'Privacy Policy', 'Terms & Conditions', 'Restricted Products', 'Customs & Duties']) {
+    for (const name of ['Shipping Policy', 'Privacy Policy', 'Terms & Conditions', 'Restricted Products Policy', 'Customs & Duties']) {
       await expect(footer.getByRole('link', { name })).toBeVisible();
     }
     await expect(footer).toContainText('From Indian Roots to Your Doorstep.');

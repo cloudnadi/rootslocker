@@ -10,7 +10,7 @@ const prohibitedEn = {
   title: 'What you can’t ship from India',
   intro:
     'Every parcel has to pass three sets of rules: India’s export rules, the customs rules of the country it is going to, and the carrier’s own rules. Some items are never shipped. Others ship only under conditions. This page explains both, so you know before you buy.',
-  updated: 'These lists are guidance, not a complete legal list, and rules change. We check every item before we ship it.',
+  updated: 'These lists are guidance, not a complete legal list, and rules change. We check every item before we ship it. The formal terms are in our Restricted Products Policy, which includes this page.',
   checkTitle: 'Not sure about an item?',
   checkText: 'Type its name or paste a link and we will check it against India’s export rules, your country’s customs rules and our carriers’ rules.',
   checkCta: 'Check an item',
@@ -87,8 +87,7 @@ const prohibitedEn = {
     { title: 'Carrier rules', text: 'What the airline and courier will carry, such as batteries and liquids.' },
   ],
   afterTitle: 'If a prohibited item arrives at our hub',
-  afterText:
-    'We will not ship it, and we will tell you. You can have it returned to the seller or sent to an address in India at your cost. Items that are illegal to hold may be handed to the authorities. Items not returned or collected within 30 days of our notice may be disposed of.',
+  afterText: 'We will not ship it, and we will tell you. The Restricted Products Policy explains what happens next: returning it to the seller, sending it to an address in India, or handing it to the authorities where the law requires.',
   faqTitle: 'Common questions',
   faq: [
     { q: 'Can I ship food from India?', a: 'Often yes. Sealed, packaged and labelled foods ship to many countries. Homemade and fresh food, meat, fish, eggs and most dairy usually cannot be sent, and some countries accept none of them. Check the item for your country first.' },
@@ -101,7 +100,7 @@ const prohibitedEn = {
   ],
   linksTitle: 'More to read',
   links: [
-    { label: 'Restricted Products policy', href: '/legal/restricted-products/' },
+    { label: 'Restricted Products Policy (the formal terms)', href: '/legal/restricted-products/' },
     { label: 'Customs & Duties', href: '/legal/customs-duties/' },
     { label: 'Shipping Policy', href: '/legal/shipping-policy/' },
     { label: 'Contact us', href: '/contact/' },

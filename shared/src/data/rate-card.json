@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "_about": "Single source of carrier rate data for the shipping calculator. One row per carrier, service, destination and 0.5 kg weight step (prices in INR paise). Edit via scripts/import-rate-card.ts and check with `npm run rates:validate`. Never enter a rate that is not in the carrier's published tariff or a written quote.",
+  "services": [
+    {
+      "carrier": "DHL",
+      "carrier_name": "DHL Express",
+      "service": "Express Worldwide",
+      "service_type": "EXPRESS",
+      "kind": "PUBLIC_BENCHMARK",
+      "currency": "INR",
+      "basis": "Published base tariff, non-document, export from India",
+      "source": {
+        "title": "DHL Express Service & Rate Guide India 2026",
+        "url": "https://mydhl.express.dhl/content/dam/downloads/in/en/rate-guide/service_and_rate_guide_in_en_2026.pdf.coredownload.pdf",
+        "published_year": 2026
+      },
+      "validation": {
+        "status": "UNVALIDATED",
+        "notes": "Zones and weight rows not yet checked against the official guide."
+      },
+      "unvalidated_visible_in": [
+        "local",
+        "test",
+        "dev",
+        "staging"
+      ],
+      "volumetric": {
+        "divisor": 5000,
+        "round_up_to_kg": 0.5,
+        "verified": false
+      },
+      "fuel_surcharge": {
+        "pct": 0,
+        "as_of": "2026-11-02",
+        "source": "Confirmed by RootsLocker: the carrier's published fuel surcharge is 0% as of 2 Nov 2026. Update monthly."
+      },
+      "zones": {
+        "JP": "5",
+        "US": "8",
+        "GB": "7",
+        "CA": "8",
+        "AU": "6",
+        "AE": "1"
+      },
+      "excludes": [
+        "Fuel and other carrier surcharges",
+        "Remote-area and oversize fees",
+        "GST and other taxes",
+        "Destination duties and taxes"
+      ]
+    }
+  ],
+  "rates": [
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "JP",
+      "weight_kg": 2,
+      "amount_inr_paise": 997500,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "JP",
+      "weight_kg": 5,
+      "amount_inr_paise": 1582800,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "JP",
+      "weight_kg": 10,
+      "amount_inr_paise": 2264800,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "US",
+      "weight_kg": 2,
+      "amount_inr_paise": 886700,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "US",
+      "weight_kg": 5,
+      "amount_inr_paise": 1421300,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "US",
+      "weight_kg": 10,
+      "amount_inr_paise": 2160000,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "GB",
+      "weight_kg": 2,
+      "amount_inr_paise": 862300,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "GB",
+      "weight_kg": 5,
+      "amount_inr_paise": 1376000,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "GB",
+      "weight_kg": 10,
+      "amount_inr_paise": 2058000,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "CA",
+      "weight_kg": 2,
+      "amount_inr_paise": 886700,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "CA",
+      "weight_kg": 5,
+      "amount_inr_paise": 1421300,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "CA",
+      "weight_kg": 10,
+      "amount_inr_paise": 2160000,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "AU",
+      "weight_kg": 2,
+      "amount_inr_paise": 1011800,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "AU",
+      "weight_kg": 5,
+      "amount_inr_paise": 1625700,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "AU",
+      "weight_kg": 10,
+      "amount_inr_paise": 2294900,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "AE",
+      "weight_kg": 2,
+      "amount_inr_paise": 700200,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "AE",
+      "weight_kg": 5,
+      "amount_inr_paise": 1093400,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    },
+    {
+      "carrier": "DHL",
+      "service": "Express Worldwide",
+      "destination": "AE",
+      "weight_kg": 10,
+      "amount_inr_paise": 1465400,
+      "source": "DHL Express Service & Rate Guide India 2026",
+      "checked_on": "2026-10-16"
+    }
+  ]
+}

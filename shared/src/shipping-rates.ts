@@ -1,3 +1,5 @@
+import rateCardJson from './data/rate-card.json';
+import { datasetsFromRateCard, type RateCardFile } from './rate-card';
 import type { ShippingServiceType } from './site';
 
 /**
@@ -35,6 +37,8 @@ export interface RateDataset {
   validation: { status: 'UNVALIDATED' | 'VALIDATED'; by?: string; on?: string; notes?: string };
   /** Stages where UNVALIDATED data may still be shown (always labelled). Never includes production. */
   unvalidatedVisibleIn: string[];
+  /** The carrier's published fuel surcharge (shown as its own line). Absent until confirmed. */
+  fuelSurcharge?: { pct: number; asOf: string; source: string };
   /** Carrier volumetric rule for this service. */
   volumetric: { divisor: number; roundUpToKg: number; verified: boolean };
   /** Rates per destination, keyed by exact chargeable weight in kg. No interpolation is ever done. */
@@ -43,44 +47,14 @@ export interface RateDataset {
 }
 
 /**
- * DHL Express Worldwide — India 2026 public non-document base tariff (INR, paise).
- * Reference data only: zones and weight rows must be independently validated against the
- * official guide before production use.
+ * All rate datasets known to the calculator, built from src/data/rate-card.json (the single source
+ * of rate data). Economy has NO data on purpose: no economy price is shown until real, eligible
+ * quotes are imported: customers are asked to request a quote.
  */
-export const DHL_EXPRESS_2026_BENCHMARK: RateDataset = {
-  id: 'dhl-express-worldwide-in-2026-public',
-  kind: 'PUBLIC_BENCHMARK',
-  carrierCode: 'DHL',
-  carrierName: 'DHL Express',
-  serviceName: 'Express Worldwide',
-  serviceType: 'EXPRESS',
-  currency: 'INR',
-  basis: 'Published base tariff, non-document, export from India',
-  source: {
-    title: 'DHL Express Service & Rate Guide India 2026',
-    url: 'https://mydhl.express.dhl/content/dam/downloads/in/en/rate-guide/service_and_rate_guide_in_en_2026.pdf.coredownload.pdf',
-    publishedYear: 2026,
-  },
-  lastUpdated: '2026-10-16',
-  validation: { status: 'UNVALIDATED', notes: 'Zones and weight rows not yet checked against the official guide.' },
-  unvalidatedVisibleIn: ['local', 'test', 'dev', 'staging'],
-  volumetric: { divisor: 5000, roundUpToKg: 0.5, verified: false },
-  rates: {
-    JP: { zone: '5', byWeightKg: { 2: 997500, 5: 1582800, 10: 2264800 } },
-    US: { zone: '8', byWeightKg: { 2: 886700, 5: 1421300, 10: 2160000 } },
-    GB: { zone: '7', byWeightKg: { 2: 862300, 5: 1376000, 10: 2058000 } },
-    CA: { zone: '8', byWeightKg: { 2: 886700, 5: 1421300, 10: 2160000 } },
-    AU: { zone: '6', byWeightKg: { 2: 1011800, 5: 1625700, 10: 2294900 } },
-    AE: { zone: '1', byWeightKg: { 2: 700200, 5: 1093400, 10: 1465400 } },
-  },
-  excludes: ['Fuel and other carrier surcharges', 'Remote-area and oversize fees', 'GST and other taxes', 'Destination duties and taxes'],
-};
+export const RATE_DATASETS: RateDataset[] = datasetsFromRateCard(rateCardJson as unknown as RateCardFile);
 
-/**
- * All rate datasets known to the calculator. Economy has NO data on purpose: no economy price is
- * shown until real, eligible quotes are obtained — customers are asked to request a quote.
- */
-export const RATE_DATASETS: RateDataset[] = [DHL_EXPRESS_2026_BENCHMARK];
+/** DHL Express Worldwide, India 2026 public non-document tariff (reference data; see `validation`). */
+export const DHL_EXPRESS_2026_BENCHMARK: RateDataset = RATE_DATASETS.find((d) => d.carrierCode === 'DHL' && d.serviceName === 'Express Worldwide')!;
 
 /** Whether a dataset may be used in the given deployment stage. */
 export function isDatasetUsable(d: RateDataset, stage: string, today = new Date()): boolean {

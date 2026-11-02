@@ -19,7 +19,7 @@ describe('website enquiry e-mails', () => {
     const alerts = email.outbox.filter((m) => m.subject.startsWith('[RootsLocker] New shipping quote request'));
     expect(alerts.map((m) => m.to)).toEqual(['ops@rootslocker.com', 'founder@rootslocker.com']);
     expect(alerts[0]).toMatchObject({ replyTo: 'anita@example.com' });
-    expect(alerts[0]!.text).toContain('Origin: India, PIN 682001');
+    expect(alerts[0]!.text).toContain('Origin: India, Kerala, PIN 682001');
     expect(alerts[0]!.text).toContain('/admin/support/view/?id=');
     const ack = email.outbox.find((m) => m.to === 'anita@example.com')!;
     expect(ack.subject).toBe(`We received your shipping quote request — ${res.reference}`);

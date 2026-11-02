@@ -162,7 +162,9 @@ function RateCell({ s }: { s: ServiceEstimate }) {
   }
   return (
     <span className="flex flex-col gap-1">
-      <span className="font-semibold text-charcoal-900">{inrShort(s.carrierAmountInr)}</span>
+      <span className="font-semibold text-charcoal-900">
+        {s.estimateType === 'estimated_range' && s.carrierAmountMaxInr !== undefined ? `${inrShort(s.carrierAmountInr)}–${inrShort(s.carrierAmountMaxInr)}` : inrShort(s.carrierAmountInr)}
+      </span>
       <span className="text-[11px] leading-tight text-accent-700">
         {s.estimateType === 'verified_quote' ? t('site.plans.rateVerifiedLabel') : t(`site.calc.badge.${s.estimateType}`)}
       </span>

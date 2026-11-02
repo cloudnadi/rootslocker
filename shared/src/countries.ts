@@ -26,7 +26,7 @@ const LIST: CountryInfo[] = [
   { code: 'AU', name: 'Australia', defaultCurrency: 'AUD', postalCodeLabel: 'Postcode', postalCodePattern: '^\\d{4}$', regionLabel: 'State', addressOrder: 'street-first', phonePrefix: '+61' },
   { code: 'BE', name: 'Belgium', defaultCurrency: 'EUR', postalCodeLabel: 'Postcode', postalCodePattern: '^\\d{4}$', regionLabel: 'Province', addressOrder: 'street-first', phonePrefix: '+32' },
   { code: 'BH', name: 'Bahrain', defaultCurrency: 'USD', postalCodeLabel: 'Block / postal code', regionLabel: 'Governorate', addressOrder: 'street-first', phonePrefix: '+973' },
-  { code: 'CA', name: 'Canada', defaultCurrency: 'USD', postalCodeLabel: 'Postal code', postalCodePattern: '^[A-Za-z]\\d[A-Za-z] ?\\d[A-Za-z]\\d$', regionLabel: 'Province', addressOrder: 'street-first', phonePrefix: '+1' },
+  { code: 'CA', name: 'Canada', defaultCurrency: 'CAD', postalCodeLabel: 'Postal code', postalCodePattern: '^[A-Za-z]\\d[A-Za-z] ?\\d[A-Za-z]\\d$', regionLabel: 'Province', addressOrder: 'street-first', phonePrefix: '+1' },
   { code: 'CH', name: 'Switzerland', defaultCurrency: 'EUR', postalCodeLabel: 'Postcode', postalCodePattern: '^\\d{4}$', regionLabel: 'Canton', addressOrder: 'street-first', phonePrefix: '+41' },
   { code: 'DE', name: 'Germany', defaultCurrency: 'EUR', postalCodeLabel: 'Postleitzahl', postalCodePattern: '^\\d{5}$', regionLabel: 'State', addressOrder: 'street-first', phonePrefix: '+49' },
   { code: 'ES', name: 'Spain', defaultCurrency: 'EUR', postalCodeLabel: 'Código postal', postalCodePattern: '^\\d{5}$', regionLabel: 'Province', addressOrder: 'street-first', phonePrefix: '+34' },

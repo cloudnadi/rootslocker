@@ -1,15 +1,16 @@
 'use client';
 
-import type { ServiceEstimate } from '@rootslocker/shared';
+import { approxFromInr, formatMoney, SUPPORT_CONTACT, type CurrencyCode, type ServiceEstimate } from '@rootslocker/shared';
 import { cx } from '@/components/ui';
 import { t } from '@/i18n';
-import { date, inrShort } from '@/lib/format';
+import { date, inrShort, inrWhole } from '@/lib/format';
 import { transitRangeLabel } from '@/lib/transit';
 
 const BADGE_STYLE: Record<ServiceEstimate['estimateType'], string> = {
   verified_quote: 'bg-navy-800 text-mist-50',
   published_tariff_benchmark: 'border border-accent-600 bg-accent-100 text-accent-700',
   configured_estimate: 'border border-accent-600 bg-accent-100 text-accent-700',
+  estimated_range: 'border border-accent-600 bg-accent-100 text-accent-700',
   quote_required: 'bg-mist-200 text-charcoal-800',
 };
 
@@ -33,18 +34,41 @@ function Row({ label, value, strong, sub }: { label: string; value: string; stro
   );
 }
 
+export interface MoneyView {
+  /** Currency shown next to INR (visitor's preferred, else inferred from the destination). */
+  currency?: CurrencyCode;
+  rates: Partial<Record<CurrencyCode, number>>;
+}
+
+/** "≈ ¥1,23,456 (approximate)" for one INR amount, or undefined when there is no second currency or rate. */
+export function approxLabel(paise: number, m: MoneyView): string | undefined {
+  const money = m.currency ? approxFromInr(paise, m.currency, m.rates) : undefined;
+  return money ? t('site.calc.approx', { amount: formatMoney(money) }) : undefined;
+}
+
+export function approxRangeLabel(minPaise: number, maxPaise: number, m: MoneyView): string | undefined {
+  const lo = m.currency ? approxFromInr(minPaise, m.currency, m.rates) : undefined;
+  const hi = m.currency ? approxFromInr(maxPaise, m.currency, m.rates) : undefined;
+  return lo && hi ? t('site.calc.approxRange', { from: formatMoney(lo), to: formatMoney(hi) }) : undefined;
+}
+
 export function ShippingResultCard({
   s,
   handling,
+  money,
   onRequestQuote,
 }: {
   s: ServiceEstimate;
   handling: { pct: number; minInr: number };
-  onRequestQuote: () => void;
+  money: MoneyView;
+  onRequestQuote: (s: ServiceEstimate) => void;
 }) {
   const priced = s.estimateType !== 'quote_required' && s.carrierAmountInr !== undefined;
+  const isRange = s.estimateType === 'estimated_range' && s.carrierAmountMaxInr !== undefined;
+  const range = (lo?: number, hi?: number) => (lo !== undefined && hi !== undefined && hi !== lo ? `${inrWhole(lo)}–${inrWhole(hi)}` : inrShort(lo));
+  const totalApprox = priced ? (isRange ? approxRangeLabel(s.totalBeforeTaxesInr!, s.totalBeforeTaxesMaxInr!, money) : approxLabel(s.totalBeforeTaxesInr!, money)) : undefined;
   return (
-    <article className="rounded-3xl border border-line bg-white p-6" aria-labelledby={`result-${s.serviceType}`} data-testid={`result-${s.serviceType}`}>
+    <article className="rounded-3xl border border-line bg-white p-6" aria-labelledby={`result-${s.serviceType}`} data-testid={`result-${s.serviceType}`} data-estimate-type={s.estimateType}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 id={`result-${s.serviceType}`} className="font-display text-2xl font-semibold text-navy-900">{t(`site.plans.${s.serviceType.toLowerCase()}.name`)}</h3>
@@ -55,11 +79,34 @@ export function ShippingResultCard({
 
       {priced ? (
         <>
+          {isRange && (
+            <div className="mt-5" data-testid="range-headline">
+              <p className="font-display text-3xl font-semibold text-navy-900">
+                {t('site.calc.rangeHeadline', { from: inrWhole(s.totalBeforeTaxesInr), to: inrWhole(s.totalBeforeTaxesMaxInr) })}
+              </p>
+              <p className="mt-2 text-sm text-charcoal-800">
+                {t('site.calc.rangeNote', { billed: s.chargeableWeightKg ?? '', lo: s.rangeFromKg ?? '', hi: s.rangeToKg ?? '' })}
+              </p>
+            </div>
+          )}
           <dl className="mt-5">
-            <Row label={t('site.calc.carrierCharge')} value={inrShort(s.carrierAmountInr)} />
-            <Row label={t('site.calc.handlingFee')} sub={t('site.calc.handlingRule', { pct: handling.pct, min: inrShort(handling.minInr) })} value={inrShort(s.handlingFeeInr)} />
-            <Row label={t('site.calc.totalBeforeTaxes')} value={inrShort(s.totalBeforeTaxesInr)} strong />
+            <Row label={t('site.calc.carrierCharge')} value={isRange ? range(s.carrierAmountInr, s.carrierAmountMaxInr) : inrShort(s.carrierAmountInr)} />
+            {s.fuelSurcharge && (
+              <Row
+                label={t('site.calc.fuelSurcharge', { pct: s.fuelSurcharge.pct, date: date(s.fuelSurcharge.asOf) })}
+                value={isRange ? range(s.fuelSurcharge.amountInr, s.fuelSurcharge.amountMaxInr) : inrShort(s.fuelSurcharge.amountInr)}
+              />
+            )}
+            <Row label={t('site.calc.handlingFee')} sub={t('site.calc.handlingRule', { pct: handling.pct, min: inrShort(handling.minInr) })} value={isRange ? range(s.handlingFeeInr, s.handlingFeeMaxInr) : inrShort(s.handlingFeeInr)} />
+            <Row
+              label={isRange ? t('site.calc.rangeTotalLabel') : t('site.calc.totalBeforeTaxes')}
+              sub={totalApprox}
+              value={isRange ? range(s.totalBeforeTaxesInr, s.totalBeforeTaxesMaxInr) : inrShort(s.totalBeforeTaxesInr)}
+              strong
+            />
           </dl>
+          {!s.fuelSurcharge && <p className="mt-2 text-xs text-muted" data-testid="fuel-note">{t('site.calc.fuelNotIncluded')}</p>}
+          {totalApprox && <p className="mt-1 text-xs text-muted">{t('site.calc.approxNote')}</p>}
           {s.illustrative && (
             <p className="mt-3 rounded-xl bg-accent-100 p-3 text-xs text-charcoal-800" role="note">
               {t('site.calc.illustrativeNote', { kind: t(`site.calc.illustrativeKind.${s.estimateType}`) })}
@@ -73,9 +120,9 @@ export function ShippingResultCard({
           )}
         </>
       ) : (
-        <div className="mt-5 space-y-2">
-          <p className="font-semibold text-charcoal-900">{t('site.calc.quoteRequired')}</p>
-          {s.quoteRequiredReason && <p className="text-sm text-muted">{t(`site.calc.quoteReason.${s.quoteRequiredReason}`, { weight: s.chargeableWeightKg ?? '' })}</p>}
+        <div className="mt-5 space-y-2" data-testid="no-rate">
+          <p className="font-semibold text-charcoal-900">{t(`site.calc.quoteReason.${s.quoteRequiredReason ?? 'NO_RATE_DATA'}`, { reply: SUPPORT_CONTACT.replyTime })}</p>
+          {s.chargeableWeightKg !== undefined && <p className="text-sm text-muted">{t('site.calc.quoteWeightKnown', { weight: s.chargeableWeightKg })}</p>}
         </div>
       )}
 
@@ -107,8 +154,8 @@ export function ShippingResultCard({
         </p>
       )}
 
-      <button type="button" onClick={onRequestQuote} className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-navy-800 px-5 py-3 text-sm font-semibold text-mist-50 hover:bg-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:w-auto">
-        {t('site.calc.requestCta')}
+      <button type="button" onClick={() => onRequestQuote(s)} className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-navy-800 px-5 py-3 text-sm font-semibold text-mist-50 hover:bg-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:w-auto">
+        {priced ? t('site.calc.requestCta') : t('site.calc.quoteFormCta')}
       </button>
     </article>
   );

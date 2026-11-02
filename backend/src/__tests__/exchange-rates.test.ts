@@ -5,7 +5,7 @@ import { updateExchangeRates } from '../services/exchange-rates';
 import { ADMIN, testDeps } from './helpers';
 
 const market = (inrPerUnit: Record<string, number>): FxProvider => ({ fetch: async () => ({ inrPerUnit, asOf: '2026-10-15', source: 'ECB reference rates (via Frankfurter)' }) });
-const MARKET = { USD: 84, GBP: 110, EUR: 92, JPY: 0.56, AUD: 55, SGD: 65, AED: 84 / AED_PER_USD };
+const MARKET = { USD: 84, GBP: 110, EUR: 92, JPY: 0.56, AUD: 55, CAD: 61, SGD: 65, AED: 84 / AED_PER_USD };
 
 describe('Frankfurter provider', () => {
   it('converts units-per-INR into INR per unit and derives AED from the USD peg', async () => {
@@ -31,6 +31,20 @@ describe('Frankfurter provider', () => {
 });
 
 describe('daily exchange-rate update', () => {
+  it('also keeps the calculator\'s destination currencies up to date when they are not in the supported list', async () => {
+    const { deps } = testDeps();
+    // An older saved configuration without CAD (as on dev).
+    await updateConfig(deps, { expectedVersion: 0, supportedCurrencies: ['INR', 'USD', 'GBP'] }, ADMIN);
+    let asked: string[] = [];
+    const provider: FxProvider = { fetch: async (c) => { asked = c; return { inrPerUnit: MARKET, asOf: '2026-10-15', source: 'test' }; } };
+    const r = await updateExchangeRates(deps, provider);
+    expect(asked.sort()).toEqual(['AED', 'AUD', 'CAD', 'GBP', 'JPY', 'USD']);
+    expect(r.status).toBe('UPDATED');
+    const c = await deps.repos.config.get();
+    expect(c.exchangeRates.CAD).toBe(59.78); // 61 × (1 − 2%)
+    expect(c.supportedCurrencies).toEqual(['INR', 'USD', 'GBP']); // what customers can choose is untouched
+  });
+
   it('applies the margin, records the source and audits the change', async () => {
     const { deps } = testDeps();
     const r = await updateExchangeRates(deps, market(MARKET));

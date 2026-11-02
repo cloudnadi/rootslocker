@@ -13,10 +13,12 @@ import {
 /**
  * Shipping fee estimate engine (pure, framework-free). Given a parcel and destination it returns,
  * per shipping service, either a priced estimate with its provenance or "quote required".
- * It NEVER invents a price: no interpolation between weight rows, no fallback numbers.
+ * It NEVER invents a price: a weight with no exact row is never given a single made-up figure. When
+ * the rows either side of it exist, the result is a labelled range between those two published
+ * prices ("estimated_range"); otherwise the customer is asked for a quote.
  */
 
-export const ESTIMATE_TYPES = ['verified_quote', 'published_tariff_benchmark', 'configured_estimate', 'quote_required'] as const;
+export const ESTIMATE_TYPES = ['verified_quote', 'published_tariff_benchmark', 'configured_estimate', 'estimated_range', 'quote_required'] as const;
 export type EstimateType = (typeof ESTIMATE_TYPES)[number];
 
 export interface ParcelDimensionsCm {
@@ -62,8 +64,19 @@ export interface ServiceEstimate {
   currency: 'INR';
   carrierName?: string;
   serviceName?: string;
-  /** Carrier shipping cost (INR paise) — the carrier's charge, not ours. */
+  /** Carrier shipping cost (INR paise) — the carrier's charge, not ours. For a range, the lower bound. */
   carrierAmountInr?: number;
+  /** Ranges only ("estimated_range"): the upper bounds. The exact weight step has no published rate. */
+  carrierAmountMaxInr?: number;
+  handlingFeeMaxInr?: number;
+  totalBeforeTaxesMaxInr?: number;
+  /** Ranges only: the published weight steps the range runs between (kg). */
+  rangeFromKg?: number;
+  rangeToKg?: number;
+  /** The carrier's fuel surcharge as its own line (INR paise). Absent when the carrier's % is not on file. */
+  fuelSurcharge?: { pct: number; asOf: string; amountInr: number; amountMaxInr?: number };
+  /** The carrier bills in steps of this many kg (the chargeable weight is rounded up to one). */
+  weightStepKg?: number;
   /** RootsLocker handling fee (INR paise), shown separately from the carrier charge. */
   handlingFeeInr?: number;
   /** Carrier amount + handling fee, before taxes, duties and other exclusions. */
@@ -89,7 +102,20 @@ export interface ServiceEstimate {
   transit: (typeof TRANSIT_ESTIMATES)[ShippingServiceType];
 }
 
+/** Used to show how a parcel is billed when no carrier rule applies (most carriers use 5000 and 0.5 kg). */
+export const DEFAULT_WEIGHT_RULE = { divisor: 5000, roundUpToKg: 0.5 } as const;
+
+/** How the parcel is billed: actual vs volumetric weight, rounded up to the carrier's step. */
+export interface BillingWeights {
+  actualKg: number;
+  volumetricKg?: number;
+  divisor: number;
+  stepKg: number;
+  chargeableKg: number;
+}
+
 export interface ShipmentEstimateResult {
+  billing: BillingWeights;
   actualWeightKg: number;
   volumeCm3?: number;
   services: ServiceEstimate[];
@@ -196,22 +222,36 @@ function priced(
   carrierAmountInr: number,
   ctx: EstimateContext,
   extra: Partial<ServiceEstimate>,
+  opts: { maxCarrierAmountInr?: number; fuel?: { pct: number; asOf: string } } = {},
 ): ServiceEstimate {
   const handlingFeeInr = shippingHandlingFee(carrierAmountInr, ctx.handlingFee);
-  return {
+  const fuelOf = (amount: number) => (opts.fuel ? Math.round((amount * opts.fuel.pct) / 100) : 0);
+  const fuelInr = fuelOf(carrierAmountInr);
+  const out: ServiceEstimate = {
     serviceType,
     estimateType,
     currency: 'INR',
     carrierAmountInr,
     handlingFeeInr,
-    totalBeforeTaxesInr: carrierAmountInr + handlingFeeInr,
+    totalBeforeTaxesInr: carrierAmountInr + handlingFeeInr + fuelInr,
     illustrative: estimateType !== 'verified_quote',
     chargeableWeightConfirmed: false,
-    included: ['carrierBaseRate', 'handlingFee'],
-    excluded: estimateType === 'published_tariff_benchmark' ? ['carrierSurcharges', 'remoteArea', ...BASE_EXCLUDED] : BASE_EXCLUDED,
+    included: opts.fuel ? ['carrierBaseRate', 'fuelSurcharge', 'handlingFee'] : ['carrierBaseRate', 'handlingFee'],
+    excluded: estimateType === 'published_tariff_benchmark' || estimateType === 'estimated_range' ? [opts.fuel ? 'otherCarrierSurcharges' : 'carrierSurcharges', 'remoteArea', ...BASE_EXCLUDED] : BASE_EXCLUDED,
     transit: TRANSIT_ESTIMATES[serviceType],
     ...extra,
   };
+  if (opts.fuel) out.fuelSurcharge = { pct: opts.fuel.pct, asOf: opts.fuel.asOf, amountInr: fuelInr };
+  if (opts.maxCarrierAmountInr !== undefined) {
+    const max = opts.maxCarrierAmountInr;
+    const handlingMax = shippingHandlingFee(max, ctx.handlingFee);
+    const fuelMax = fuelOf(max);
+    out.carrierAmountMaxInr = max;
+    out.handlingFeeMaxInr = handlingMax;
+    out.totalBeforeTaxesMaxInr = max + handlingMax + fuelMax;
+    if (out.fuelSurcharge) out.fuelSurcharge.amountMaxInr = fuelMax;
+  }
+  return out;
 }
 
 function quoteRequired(serviceType: ShippingServiceType, reason: QuoteRequiredReason, extra: Partial<ServiceEstimate> = {}): ServiceEstimate {
@@ -226,6 +266,15 @@ function quoteRequired(serviceType: ShippingServiceType, reason: QuoteRequiredRe
     excluded: [],
     transit: TRANSIT_ESTIMATES[serviceType],
     ...extra,
+  };
+}
+
+function billingWeights(input: ShipmentEstimateInput, rule: { divisor: number; roundUpToKg: number }): Pick<ServiceEstimate, 'chargeableWeightKg' | 'volumetricWeightKg' | 'volumetricDivisor' | 'weightStepKg'> {
+  return {
+    chargeableWeightKg: chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, rule),
+    volumetricWeightKg: input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, rule.divisor) : undefined,
+    volumetricDivisor: rule.divisor,
+    weightStepKg: rule.roundUpToKg,
   };
 }
 
@@ -244,12 +293,8 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
     const cw = chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, d.volumetric);
     const volKg = input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, d.volumetric.divisor) : undefined;
     const amount = lane.byWeightKg[cw];
-    const weights = { chargeableWeightKg: cw, volumetricWeightKg: volKg, volumetricDivisor: d.volumetric.divisor };
-    if (amount === undefined) {
-      notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { ...weights, carrierName: d.carrierName, serviceName: d.serviceName });
-      return undefined;
-    }
-    return priced(type, d.kind === 'VERIFIED_RATE' ? 'verified_quote' : 'published_tariff_benchmark', amount, ctx, {
+    const weights = { chargeableWeightKg: cw, volumetricWeightKg: volKg, volumetricDivisor: d.volumetric.divisor, weightStepKg: d.volumetric.roundUpToKg };
+    const common = {
       ...weights,
       chargeableWeightConfirmed: d.kind === 'VERIFIED_RATE' && d.volumetric.verified,
       carrierName: d.carrierName,
@@ -257,7 +302,21 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
       rateSource: { title: d.source.title, url: d.source.url },
       lastUpdated: d.lastUpdated,
       validUntil: d.validUntil,
-    });
+    };
+    if (amount === undefined) {
+      // No row for this exact step. With published rows either side, show the range between them.
+      const steps = Object.keys(lane.byWeightKg).map(Number).sort((a, b) => a - b);
+      const lo = [...steps].reverse().find((w) => w < cw);
+      const hi = steps.find((w) => w > cw);
+      if (lo === undefined || hi === undefined) {
+        notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { ...weights, carrierName: d.carrierName, serviceName: d.serviceName });
+        return undefined;
+      }
+      const loAmount = lane.byWeightKg[lo]!;
+      const hiAmount = lane.byWeightKg[hi]!;
+      return priced(type, 'estimated_range', Math.min(loAmount, hiAmount), ctx, { ...common, chargeableWeightConfirmed: false, rangeFromKg: lo, rangeToKg: hi }, { maxCarrierAmountInr: Math.max(loAmount, hiAmount), fuel: d.fuelSurcharge });
+    }
+    return priced(type, d.kind === 'VERIFIED_RATE' ? 'verified_quote' : 'published_tariff_benchmark', amount, ctx, common, { fuel: d.fuelSurcharge });
   };
 
   for (const d of verified) {
@@ -274,7 +333,13 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
     const cw = chargeableWeightKg(input.actualWeightKg, input.dimensionsCm, carrierWeightRule(c));
     const amount = zoneRateInr(zone, cw);
     if (amount === undefined) {
-      notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { chargeableWeightKg: cw, carrierName: c.name });
+      notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', {
+        chargeableWeightKg: cw,
+        volumetricWeightKg: input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, c.volumetricDivisor) : undefined,
+        volumetricDivisor: c.volumetricDivisor,
+        weightStepKg: c.weightStepKg ?? 0.5,
+        carrierName: c.name,
+      });
       continue;
     }
     if (best && best.carrierAmountInr! <= amount) continue;
@@ -282,6 +347,7 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
       chargeableWeightKg: cw,
       volumetricWeightKg: input.dimensionsCm ? volumetricWeightKg(input.dimensionsCm, c.volumetricDivisor) : undefined,
       volumetricDivisor: c.volumetricDivisor,
+      weightStepKg: c.weightStepKg ?? 0.5,
       carrierName: c.name,
       serviceName: c.serviceLevels[0]?.name,
       rateSource: { title: 'RootsLocker rate card' },
@@ -304,7 +370,7 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
     if (r) return r;
   }
 
-  return notCovered ?? quoteRequired(type, datasets.length ? 'DESTINATION_NOT_COVERED' : 'NO_RATE_DATA');
+  return notCovered ?? quoteRequired(type, datasets.length ? 'DESTINATION_NOT_COVERED' : 'NO_RATE_DATA', billingWeights(input, DEFAULT_WEIGHT_RULE));
 }
 
 export function estimateShipment(input: ShipmentEstimateInput, ctx: EstimateContext): ShipmentEstimateResult {
@@ -314,10 +380,15 @@ export function estimateShipment(input: ShipmentEstimateInput, ctx: EstimateCont
   if (input.contents === 'BOOKS_DOCUMENTS') reviewReasons.push('contents.BOOKS_DOCUMENTS');
   if (!input.dimensionsCm) reviewReasons.push('dimensionsMissing');
   const d = input.dimensionsCm;
+  const services = types.map((t) => estimateService(t, input, ctx));
+  // Show the billing arithmetic of the first service that has carrier rules; else the usual 5000 / 0.5 kg.
+  const basis = services.find((s) => s.volumetricDivisor !== undefined && s.weightStepKg !== undefined);
+  const w = basis ?? { ...billingWeights(input, DEFAULT_WEIGHT_RULE) };
   return {
+    billing: { actualKg: input.actualWeightKg, volumetricKg: w.volumetricWeightKg, divisor: w.volumetricDivisor ?? DEFAULT_WEIGHT_RULE.divisor, stepKg: w.weightStepKg ?? DEFAULT_WEIGHT_RULE.roundUpToKg, chargeableKg: w.chargeableWeightKg ?? chargeableWeightKg(input.actualWeightKg, d, DEFAULT_WEIGHT_RULE) },
     actualWeightKg: input.actualWeightKg,
     volumeCm3: d ? Math.round(d.lengthCm * d.widthCm * d.heightCm) : undefined,
-    services: types.map((t) => estimateService(t, input, ctx)),
+    services,
     reviewReasons,
   };
 }

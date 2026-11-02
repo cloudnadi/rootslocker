@@ -22,6 +22,8 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
 
   await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
   await expect(economy(page)).not.toContainText('₹');
+  // No economy rate at all: one clear message, never an empty card.
+  await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price within 1 business day.');
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public tariff benchmark — not a carrier quote');
   await expect(express(page)).toContainText('Carrier shipping charge₹9,975');
   await expect(express(page)).toContainText('RootsLocker handling fee');
@@ -30,6 +32,11 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(express(page)).toContainText(/not an all-in or confirmed price/);
   await expect(express(page)).toContainText('3–7 business days');
   await expect(express(page)).toContainText('Customs duties, destination taxes and GST');
+  // Fuel surcharge: DHL's published percentage is 0% as of 2 Nov 2026, shown as its own line.
+  await expect(express(page)).toContainText('Fuel surcharge (0% as of 2 Nov 2026)₹0');
+  await expect(express(page).getByTestId('fuel-note')).toHaveCount(0);
+  // The same total in the destination's currency (Japan → yen), labelled approximate.
+  await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
 
   // Results follow the inputs without resubmitting.
   await page.getByText('5 kg', { exact: true }).click();
@@ -43,21 +50,34 @@ test('a bulky box is priced at its chargeable weight, never at the lighter row',
   await page.getByLabel('Height').fill('20');
   await page.getByText('Express', { exact: true }).click();
   await page.getByRole('button', { name: 'Show estimate' }).click();
-  await expect(page.getByText('Volumetric weight (÷ 5000)')).toBeVisible();
+  await expect(page.getByTestId('rounding-note')).toHaveText('Volumetric 4.8 kg → billed as 5 kg (carriers bill in 0.5 kg steps).');
   await expect(express(page)).toContainText('Chargeable weight used: 5 kg');
   await expect(express(page)).toContainText('₹15,828');
   await expect(economy(page)).toHaveCount(0);
 });
 
-test('weights without rate data produce "quote required", not a fabricated price', async ({ page }) => {
+test('a weight between published rates shows a labelled range, never one invented figure', async ({ page }) => {
   await open(page, 'AE');
   await page.getByText('Other', { exact: true }).click();
   await page.getByLabel('Weight (kg)').fill('3');
   await page.getByRole('button', { name: 'Show estimate' }).click();
+  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Estimated range');
+  await expect(express(page).getByTestId('range-headline')).toContainText('About ₹');
+  await expect(express(page)).toContainText('2 kg rate to the 5 kg rate');
+  await expect(express(page)).toContainText('₹7,002–₹10,934'); // the 2 kg and 5 kg DHL rows for the UAE
+});
+
+test('a weight beyond every published rate asks for a quote and fills in the quote form', async ({ page }) => {
+  await open(page, 'AE');
+  await page.getByText('Other', { exact: true }).click();
+  await page.getByLabel('Weight (kg)').fill('23');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Quote required');
-  await expect(express(page)).toContainText('does not cover a chargeable weight of 3 kg');
+  await expect(express(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet.');
   await expect(express(page)).not.toContainText('₹');
-  await expect(page.getByText('We need a few shipment details to confirm the best available shipping option and final cost.').first()).toBeVisible();
+  await express(page).getByRole('button', { name: 'Send the form below' }).click();
+  await expect(page.getByRole('heading', { name: 'Request a confirmed quote' })).toBeFocused();
+  await expect(page.getByLabel(/Anything else we should know/)).toHaveValue('Please send me a confirmed price for express shipping.');
 });
 
 test('validates inputs and can be reset', async ({ page }) => {
@@ -89,18 +109,20 @@ test('quote request: requires full shipment details and consent, then stores the
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await express(page).getByRole('button', { name: 'Request a Confirmed Quote' }).click();
   await expect(page.getByRole('heading', { name: 'Request a confirmed quote' })).toBeFocused();
-  await expect(page.getByTestId('quote-missing')).toContainText('Origin PIN code, Destination postcode, Parcel dimensions (cm)');
+  await expect(page.getByTestId('quote-missing')).toContainText('Destination postcode, Parcel dimensions (cm)');
+  await expect(page.getByTestId('quote-missing')).not.toContainText('Origin');
 
   await page.getByRole('button', { name: 'Send quote request' }).click();
   await expect(page.getByText('This field is required.').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Add Origin PIN code' }).click();
-  await expect(page.getByLabel(/Origin PIN code/)).toBeFocused(); // jumps straight to the missing field
-  await page.getByLabel(/Origin PIN code/).fill('682001');
+  await page.getByRole('button', { name: 'Add Destination postcode' }).click();
+  await expect(page.getByLabel('Postcode')).toBeFocused(); // jumps straight to the missing field
   await page.getByLabel('Postcode').fill('SW1A 1AA');
   await page.getByText('Medium · 35×30×25').click(); // standard box size fills the dimensions
   await expect(page.getByLabel('Length')).toHaveValue('35');
   await expect(page.getByTestId('quote-missing')).toHaveCount(0);
+  // Everything from the calculator is carried over; only name, email and contents are left to add.
+  await expect(page.getByTestId('quote-shipment-summary')).toContainText('2 kg to United Kingdom (SW1A 1AA) · 35×30×25 cm · General merchandise');
 
   await page.getByLabel('Your name').fill('E2E Quote');
   await page.getByLabel('Email address').fill('quote@example.com');
@@ -119,7 +141,6 @@ test('quote request: requires full shipment details and consent, then stores the
 test('quote request failures are reported honestly', async ({ page }) => {
   await page.route('**/public/quote-requests', (route) => route.abort('failed'));
   await open(page, 'AE');
-  await page.getByLabel(/Origin PIN code/).fill('682001');
   await page.getByLabel('Length').fill('30');
   await page.getByLabel('Width').fill('20');
   await page.getByLabel('Height').fill('15');
@@ -130,4 +151,69 @@ test('quote request failures are reported honestly', async ({ page }) => {
   await page.getByRole('button', { name: 'Send quote request' }).click();
   await expect(page.getByText('We could not send your request just now.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Contact us' }).first()).toBeVisible();
+});
+
+test('Japan, 5 kg, Medium box: explains the rounding, shows a range and a clear no-rate message', async ({ page, isMobile }) => {
+  await open(page, 'JP');
+  // Origin is plain text, not a form field.
+  await expect(page.getByTestId('origin')).toContainText('India, Kerala');
+  await expect(page.getByLabel(/Origin/)).toHaveCount(0);
+
+  await page.getByText('5 kg', { exact: true }).click();
+  await page.getByText('Medium · 35×30×25').click();
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+
+  // Focus moves to the results heading.
+  await expect(page.getByRole('heading', { name: 'Your estimate' })).toBeFocused();
+  await expect(page.getByTestId('rounding-note')).toHaveText('Volumetric 5.25 kg → billed as 5.5 kg (carriers bill in 0.5 kg steps).');
+
+  // Express: between the 5 kg and 10 kg published rates, labelled as a range with the exact billed step.
+  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Estimated range');
+  await expect(express(page).getByTestId('range-headline')).toContainText('About ₹17,411–₹24,913'); // carrier + handling, each end
+  await expect(express(page)).toContainText('We don’t have a published rate for exactly 5.5 kg. This range runs from the 5 kg rate to the 10 kg rate.');
+  await expect(express(page)).toContainText(/≈ ¥[\d,]+–¥[\d,]+ \(approximate\)/);
+  // Economy: nothing published, so a message and a button to the quote form; and the old refusal wording is gone.
+  await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet.');
+  await expect(page.getByText('will not guess')).toHaveCount(0);
+
+  // The phone-width summary bar exists on phones only.
+  const bar = page.getByTestId('sticky-summary');
+  if (isMobile) {
+    await expect(bar).toBeVisible();
+    await expect(bar).toContainText(/5 kg to Japan · from ¥[\d,]+/);
+    await expect(bar.getByRole('button', { name: 'View' })).toBeVisible();
+  } else {
+    await expect(bar).toBeHidden();
+  }
+});
+
+test('Request a Confirmed Quote carries the shipment over: only name, email and contents are left to add', async ({ page }) => {
+  await open(page, 'JP');
+  await page.getByLabel('Postal code').fill('150-0001');
+  await page.getByText('5 kg', { exact: true }).click();
+  await page.getByText('Medium · 35×30×25').click();
+  await page.getByLabel('Amount').fill('5000');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+  await express(page).getByRole('button', { name: 'Request a Confirmed Quote' }).click();
+  await expect(page.getByTestId('quote-missing')).toHaveCount(0);
+  await expect(page.getByTestId('quote-shipment-summary')).toContainText('5 kg to Japan (150-0001) · 35×30×25 cm · General merchandise · 5000 INR');
+
+  await page.getByLabel('Your name').fill('E2E Handoff');
+  await page.getByLabel('Email address').fill('handoff@example.com');
+  await page.getByLabel('What is in the parcel?').fill('Handloom sarees');
+  await page.getByLabel(/I agree to the/).check();
+  const [req] = await Promise.all([
+    page.waitForRequest((r) => r.url().includes('/public/quote-requests')),
+    page.getByRole('button', { name: 'Send quote request' }).click(),
+  ]);
+  expect(req.postDataJSON()).toMatchObject({ destinationCountry: 'JP', destinationPostcode: '150-0001', actualWeightKg: 5, dimensionsCm: { lengthCm: 35, widthCm: 30, heightCm: 25 }, contents: 'GENERAL', shipmentValue: { amount: 5000, currency: 'INR' } });
+  expect(req.postDataJSON().originPin).toBeUndefined();
+  await expect(page.getByRole('status').filter({ hasText: /your request Q-\w+ has been received/ })).toBeVisible();
+});
+
+test('?country= preselects the destination for every launch country', async ({ page }) => {
+  for (const code of ['JP', 'US', 'GB', 'CA', 'AU', 'AE']) {
+    await open(page, code);
+    await expect(page.getByLabel('Destination country')).toHaveValue(code);
+  }
 });

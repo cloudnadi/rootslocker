@@ -25,7 +25,7 @@ describe('shipping quote requests', () => {
     const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
     expect(ticket).toMatchObject({ category: 'SHIPPING_QUOTE', guestEmail: 'anita@example.com', ticketNumber: reference });
     const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
-    expect(msg!.body).toContain('Origin: India, PIN 682001');
+    expect(msg!.body).toContain('Origin: India, Kerala, PIN 682001');
     expect(msg!.body).toContain('ECONOMY: quote required');
     // The test stage may show the (labelled) public benchmark.
     expect(msg!.body).toContain('EXPRESS: published_tariff_benchmark');

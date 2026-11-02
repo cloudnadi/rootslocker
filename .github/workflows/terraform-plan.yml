@@ -43,7 +43,7 @@ jobs:
           printf '%s\n' "$TF_VARS" > terraform.tfvars
           terraform init -input=false -backend-config=backend.hcl
           terraform plan -input=false -no-color -lock-timeout=5m | tee plan.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tfplan-${{ matrix.environment }}
           path: infrastructure/envs/${{ matrix.environment }}/plan.txt

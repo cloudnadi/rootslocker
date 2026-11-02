@@ -3,8 +3,8 @@
 **Your Personal Shopper & Shipping Partner in India.**
 
 RootsLocker is an India-based personal shopping, sourcing, virtual-locker, consolidation and
-international-shipping platform for Indians, NRIs and India-lovers **anywhere in the world** —
-the Gulf, Asia-Pacific, Europe, North America and beyond. No market is hard-coded: destinations,
+international-shipping platform for Indians, NRIs and India-lovers. At launch it ships to Japan, the United States, the United Kingdom, Canada, Europe
+(the 27 European Union countries), Australia and the UAE. No market is hard-coded: destinations,
 currencies and restrictions are admin configuration.
 
 > Find it in India → Send it to RootsLocker → We handle the rest.

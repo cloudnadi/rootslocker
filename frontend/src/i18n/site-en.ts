@@ -105,6 +105,8 @@ const siteEn = {
     finalSecondary: 'View Plans & Pricing',
   },
   plans: {
+    planCta: { forwarding: 'Get my free India address', shopper: 'Start a shopping request', concierge: 'Send a sourcing request' },
+    optionalCta: 'Request a quote for {{service}}',
     metaTitle: 'Plans & Pricing | RootsLocker',
     metaDescription: 'RootsLocker service fees for parcel forwarding and consolidation, personal shopping and local sourcing, with international shipping quoted separately.',
     title: 'Simple services. Transparent pricing.',
@@ -129,9 +131,9 @@ const siteEn = {
     forwarding: {
       name: 'Parcel Forwarding & Consolidation',
       summary: 'For purchases you send to us yourself.',
-      includes: ['Receiving and registering eligible parcels', 'Outer packaging checked for visible damage', 'Shipment coordination', 'Standard consolidation handling where appropriate'],
+      includes: ['Receiving and registering eligible parcels', 'We photograph every parcel on arrival', 'Shipment coordination', 'Standard consolidation handling where appropriate'],
       separate: ['International shipping', 'Domestic delivery from the seller to our receiving address', 'Storage beyond the published allowance', 'Repacking materials and unusual packaging', 'Insurance or declared-value protection', 'Special handling', 'Customs duties and destination taxes'],
-      storageConfirmed: 'Storage: free for {{days}} days per item, then {{fee}} per item per day.',
+      storageConfirmed: 'Free for {{days}} days per item, then {{fee}} per item per day. We remind you before the free period ends.',
       storagePending: 'Storage allowance: to be confirmed with your quote.',
     },
     shopper: {
@@ -374,6 +376,18 @@ const siteEn = {
       restricted: 'Not shippable by RootsLocker',
       prohibited: 'Not allowed',
     },
+    // Headline and sentence for results that are limited, restricted or prohibited, by the kind of rule that decided it.
+    headline: {
+      limited: { export: 'Allowed with limits: India’s export rules', import: 'Allowed with limits: {{country}}’s customs rules', carrier: 'Allowed with limits: carrier rules' },
+      restricted: { export: 'India’s export rules restrict this', import: '{{country}}’s customs rules restrict this', carrier: 'Our carriers restrict this' },
+      prohibited: { export: 'India doesn’t allow this to be exported', import: '{{country}} doesn’t allow this to be imported', carrier: 'Our carriers don’t accept this' },
+    },
+    headlineIntro: {
+      limited: { export: 'India allows this to be exported, with the conditions below.', import: '{{country}} allows this, with the conditions below.', carrier: 'Our carriers can take this, with the conditions below.' },
+      restricted: { export: 'India’s export rules need a permit or certificate that we can’t provide, so we can’t ship it.', import: '{{country}}’s customs rules need a permit or certificate that we can’t provide, so we can’t ship it.', carrier: 'The carriers we work with don’t take this item as it is, so we can’t ship it. See the carrier rule below.' },
+      prohibited: { export: 'India prohibits exporting this item, so we can’t ship it.', import: '{{country}} prohibits importing this item, so we can’t ship it.', carrier: 'The carriers we work with don’t accept this item, so we can’t ship it.' },
+    },
+    nextEstimate: 'Next: estimate shipping',
     statusShort: { allowed: 'Allowed', limited: 'Limits', needs_review: 'To check', restricted: 'Not shippable', prohibited: 'Not allowed' },
     statusIntro: {
       allowed: 'Our checks found no restriction for this product.',
@@ -459,9 +473,9 @@ const siteEn = {
     },
   },
   footer: {
-    pages: 'RootsLocker',
+    pages: 'Explore',
     policies: 'Policies',
-    services: 'More from RootsLocker',
+    services: 'More',
     contact: 'Contact & enquiries',
     rights: '© {{year}} {{legalName}}. All rights reserved.',
   },

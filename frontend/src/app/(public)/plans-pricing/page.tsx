@@ -9,7 +9,7 @@ export default function PlansPricingPage() {
   return (
     <>
       <PlansPricing />
-      <FinalCtaSection />
+      <FinalCtaSection showPlansLink={false} />
     </>
   );
 }

@@ -136,14 +136,14 @@ test('verifying and editing rules changes results immediately, including the qua
 
   await setStatus(admin, 'import.JP.books', 'Not allowed');
   await check(shopper, 'Malayalam novel book', 'Japan');
-  await expect(status(shopper)).toHaveText('Not allowed');
+  await expect(status(shopper)).toHaveText('Japan doesn’t allow this to be imported');
   await expect(result(shopper)).toContainText('Books are generally allowed.'); // the rule's explanation
   await setStatus(admin, 'import.JP.books', 'Allowed'); // leave the shared data as it was
 
   // Lakme lipstick × 30 → ⚠️ with Japan's 24-per-item limit; the item is not blocked.
   await verify(admin, 'import.JP.cosmetics');
   await check(shopper, 'Lakme lipstick', 'Japan', 30);
-  await expect(status(shopper)).toHaveText('Allowed with limits');
+  await expect(status(shopper)).toHaveText('Allowed with limits: Japan’s customs rules');
   await expect(shopper.getByTestId('quantity-warning')).toHaveText('Japan allows up to 24 pieces per item; you have 30.');
 });
 

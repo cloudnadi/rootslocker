@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BRAND } from '@rootslocker/shared';
+import { BRAND, SUPPORT_CONTACT } from '@rootslocker/shared';
 import { Logo } from '@/components/brand/Logo';
 import { t } from '@/i18n';
 import { contactHref } from '@/lib/site';
@@ -18,7 +18,6 @@ const MORE = [
   ['/personal-shopper/', 'nav.personalShopper'],
   ['/india-locker/', 'nav.myLocker'],
   ['/gift-hampers/', 'nav.giftHampers'],
-  ['/shop/', 'nav.shop'],
   ['/faq/', 'nav.faq'],
 ] as const;
 
@@ -35,8 +34,9 @@ export function SiteFooter() {
           <p className="mt-2 text-sm text-mist-200">{BRAND.descriptor}</p>
           <p className="mt-6 text-sm">
             <span className="font-semibold text-mist-50">{t('site.footer.contact')}: </span>
-            <a className={linkCls} href={contactHref()}>{t('site.quote.contactFallback')}</a>
+            <Link className={linkCls} href={contactHref()}>{t('site.quote.contactFallback')}</Link>
           </p>
+          <p className="mt-1 text-sm text-mist-200">{SUPPORT_CONTACT.email}</p>
         </div>
         <nav aria-label={t('site.footer.pages')}>
           <h2 className={headingCls}>{t('site.footer.pages')}</h2>

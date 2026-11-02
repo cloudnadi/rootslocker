@@ -236,6 +236,18 @@ export function evaluateShipCheck(p: {
   };
 }
 
+/**
+ * Which kind of rule decided a "limited", "restricted" or "prohibited" result, so the headline can
+ * name the real cause (India's export rules, the destination's customs rules or the carriers' rules)
+ * instead of one generic sentence. When several kinds agree, the first a parcel meets wins:
+ * export, then import, then carrier. `undefined` for allowed / needs_review results.
+ */
+export function decidingRuleType(result: Pick<ShipCheckResult, 'status' | 'rules'>): ShipRuleType | undefined {
+  if (result.status !== 'limited' && result.status !== 'restricted' && result.status !== 'prohibited') return undefined;
+  const decides = (r: ShipRuleView) => r.effectiveStatus === result.status || (result.status === 'limited' && r.verified && !!r.quantityExceeded);
+  return SHIP_RULE_TYPES.find((type) => result.rules[type].some(decides));
+}
+
 /** Countries a customer can pick: every active destination except the EU group, plus EU members when 'EU' is active. */
 export function selectableCountries(destinations: readonly ShipDestination[], euMembers: readonly string[]): string[] {
   const active = destinations.filter((d) => d.active);

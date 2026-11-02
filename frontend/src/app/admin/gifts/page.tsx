@@ -10,7 +10,7 @@ import { date } from '@/lib/format';
 export default function AdminGifts() {
   return (
     <RequirePermission permission="shipments:read">
-      <PageHeader title={t('admin.nav.gifts')} intro="Hampers to quote, prepare, pack and dispatch — within India and worldwide." />
+      <PageHeader title={t('admin.nav.gifts')} intro="Hampers to quote, prepare, pack and dispatch — within India and abroad." />
       <StatusFilteredList<GiftOrder>
         basePath="/admin/gift-orders"
         statuses={GIFT_ORDER_STATUSES}

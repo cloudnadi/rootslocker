@@ -172,3 +172,66 @@ test.describe('click every CTA', () => {
     });
   }
 });
+
+test.describe('custom hamper request', () => {
+  const emptyCatalogue = (page: Page) => page.route('**/public/products?*kind=HAMPER*', (r) => r.fulfill({ json: { items: [] } }));
+
+  test('with no hampers, the "Our hampers" block becomes the request form', async ({ page }) => {
+    await emptyCatalogue(page);
+    await page.goto('/gift-hampers/');
+    await expect(page.getByRole('heading', { name: 'Request a custom hamper' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Our hampers' })).toHaveCount(0);
+    await expect(page.getByTestId('custom-hamper-form')).toContainText('We’re preparing new hampers. Check back soon.');
+    for (const label of ['Occasion', 'Budget', 'Recipient country', 'Delivery date', 'Message']) await expect(page.getByTestId('custom-hamper-form').getByLabel(label).first()).toBeVisible();
+  });
+
+  test('shows inline errors, then sends the request through the contact handler', async ({ page }) => {
+    await emptyCatalogue(page);
+    await page.goto('/gift-hampers/');
+    const form = page.getByTestId('custom-hamper-form');
+    await form.getByRole('button', { name: 'Send hamper request' }).click();
+    await expect(form.getByText('This field is required.').first()).toBeVisible();
+    await expect(form.getByLabel('Your name')).toBeFocused();
+
+    await form.getByLabel('Your name').fill('Anita Rao');
+    await form.getByLabel('Email').fill('anita@example.com');
+    await form.getByLabel('Occasion').selectOption('DIWALI');
+    await form.getByLabel('Recipient country').selectOption('GB');
+    await form.getByLabel('Budget').fill('5000');
+    await form.getByLabel('Delivery date').fill('2020-01-01');
+    await form.getByRole('button', { name: 'Send hamper request' }).click();
+    await expect(form.getByText(/or later\./)).toBeVisible(); // too-early date is refused
+
+    const date = new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10);
+    await form.getByLabel('Delivery date').fill(date);
+    await form.getByLabel('Message').fill('No nuts please.');
+    const [req] = await Promise.all([
+      page.waitForRequest((r) => r.url().includes('/public/contact')),
+      form.getByRole('button', { name: 'Send hamper request' }).click(),
+    ]);
+    const body = req.postDataJSON();
+    expect(body).toMatchObject({ topic: 'gift-hampers', subject: 'Custom hamper request', email: 'anita@example.com' });
+    expect(body.message).toContain('Occasion: Diwali');
+    expect(body.message).toContain('Recipient country: United Kingdom');
+    expect(body.message).toContain(`Delivery date: ${date}`);
+    expect(body.message).toContain('No nuts please.');
+    await expect(page.getByTestId('custom-hamper-sent')).toContainText('Your reference is');
+  });
+
+  test('with hampers on sale, the normal block stays and there is no form', async ({ page }) => {
+    await page.goto('/gift-hampers/');
+    await expect(page.getByRole('heading', { name: 'Our hampers' })).toBeVisible();
+    await expect(page.getByTestId('product-grid')).toBeVisible();
+    await expect(page.getByTestId('custom-hamper-form')).toHaveCount(0);
+  });
+
+  test('account gifts page hides "Explore gift hampers" while there are none', async ({ page }) => {
+    await page.route('**/public/products?*kind=HAMPER*', (r) => r.fulfill({ json: { items: [] } }));
+    await page.goto('/dev-login/?realm=customer');
+    await page.getByRole('button', { name: /Aiko/ }).click(); // a customer with no gift orders
+    await page.waitForURL(/\/account\//);
+    await page.goto('/account/gifts/');
+    await expect(page.getByText('You have not sent any gifts yet.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Explore gift hampers' })).toHaveCount(0);
+  });
+});

@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import { JsonLd } from '@/components/JsonLd';
-import { ProductGrid } from '@/components/marketing/ProductGrid';
+import { HampersSection } from '@/components/marketing/HampersSection';
 import { CheckList, CtaBand, Section } from '@/components/marketing/Sections';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
@@ -40,9 +40,7 @@ export default function GiftHampersPage() {
       <Section title={t('gifts.stepsTitle')} tone="tint">
         <CheckList items={messages<string[]>('gifts.steps')} />
       </Section>
-      <Section title={t('gifts.hampersTitle')}>
-        <ProductGrid kind="HAMPER" catalog={catalogProducts()} />
-      </Section>
+      <HampersSection catalog={catalogProducts()} />
       <CtaBand />
     </>
   );

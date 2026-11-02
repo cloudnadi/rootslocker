@@ -21,6 +21,8 @@ export type PublicConfig = Pick<
   | 'freeStorageDays'
   | 'storageFeePerDayInr'
   | 'supportedCountries'
+  | 'supportedCurrencies'
+  | 'giftMinLeadDays'
 > & { carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'>; business: Pick<PlatformConfig['business'], 'legalName' | 'registeredAddress'> };
 
 /** Launch defaults, used only until the live configuration has loaded (static export). */

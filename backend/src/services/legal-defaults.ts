@@ -9,7 +9,7 @@ import { formatMoney, type PlatformConfig } from '@rootslocker/shared';
  * These are drafts written for RootsLocker's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
-export const LEGAL_DEFAULTS_UPDATED_AT = '2026-10-30T00:00:00.000Z';
+export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-02T00:00:00.000Z';
 
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
@@ -68,7 +68,7 @@ We photograph every parcel on arrival at our hub, so that its condition on arriv
 When you ship with us, you appoint RootsLocker as your agent to prepare export documents (such as the commercial invoice and air waybill) and to hand your parcel to a carrier. You remain the exporter and importer of the goods. You are responsible for describing your items accurately and for complying with the import rules of the destination country. Duties and taxes are payable by you or your recipient. See [Customs & Duties](/legal/customs-duties/).
 
 ## 11. Prohibited and restricted items
-You must not ask us to buy, receive, store or ship anything listed as prohibited in [Restricted Products](/legal/restricted-products/), or anything that is illegal in India or the destination country. Customs and law-enforcement authorities may inspect parcels at our hub or in transit. If a prohibited item is found, it may be seized by the authorities or held by us, your account may be placed on hold while we review it, and we may report the matter where the law requires.
+You must not ask us to buy, receive, store or ship anything listed as prohibited in our [Restricted Products Policy](/legal/restricted-products/) and on the [Prohibited items](/prohibited-items/) page, or anything that is illegal in India or the destination country. Customs and law-enforcement authorities may inspect parcels at our hub or in transit. If a prohibited item is found, it may be seized by the authorities or held by us, your account may be placed on hold while we review it, and we may report the matter where the law requires.
 
 ## 12. Shipping and carriers
 International transport is performed by independent carriers such as express couriers and postal services, and their conditions of carriage also apply to your shipment. If a carrier re-measures or re-weighs a parcel and charges more because the details differ from those declared, we will pass the difference on to you. Delivery dates are estimates and are not guaranteed. See the [Shipping Policy](/legal/shipping-policy/).
@@ -299,48 +299,20 @@ We may cancel an order if an item is unavailable, cannot lawfully be shipped to 
   },
 
   'restricted-products': {
-    title: 'Restricted Products',
-    body: `Rules on what can be exported from India and imported into your country change often and differ by carrier. We check every item before shipping, and an item marked as restricted in your locker or in the Shop cannot be shipped until it has been verified. The lists below are guidance, not a complete list — **please ask us before buying** if you are unsure.
+    title: 'Restricted Products Policy',
+    body: `This policy sets out how we treat prohibited and restricted items. The lists of items, with examples and the conditions for each, are on our [Prohibited items](/prohibited-items/) page, which forms part of this policy. You can check a single item with [Can I ship this?](/can-i-ship-this/). Rules on what can be exported from India and imported into your country change often and differ by carrier, so the lists are guidance, not a complete list — **please ask us before buying** if you are unsure.
 
 ## Prohibited and restricted: the difference
 **Prohibited** items cannot be shipped by us to any destination. **Restricted** items can be shipped only under conditions — to certain countries, in limited quantities, with documents, or by particular carrier services.
 
-## Never shipped
-- Weapons, firearms, ammunition, military equipment, and replicas or parts of them.
-- Explosives, fireworks and crackers, including festival crackers.
-- **Dangerous goods** as defined by the IATA Dangerous Goods Regulations: explosives; compressed or flammable gases; flammable liquids and solids (for example petrol, lighter fluid, matches, lighters); oxidisers; toxic and infectious substances; radioactive material; corrosives such as acids and batteries containing acid; and miscellaneous dangerous goods such as dry ice and strong magnets.
-- Aerosol cans, paints, glues and adhesives, and loose powders or chemicals.
-- Machinery or parts containing oil, grease or fuel.
-- Narcotics, controlled substances, and medicines that do not meet the conditions below.
-- Cash, coins, bearer cheques and drafts, and other negotiable instruments in bearer form.
-- Gold, silver and platinum items, and precious or semi-precious stones and jewellery made from them.
-- Passports and identity documents, bank, credit and gift cards, and SIM cards.
-- Counterfeit, pirated or stolen goods.
-- Obscene or pornographic material, and anything prohibited under Indian postal law.
-- Live animals, plants, seeds and soil.
-- Wildlife products, ivory and items made from protected species.
-- Antiques over 100 years old and other items whose export from India is restricted.
-- Anything illegal in India or the destination country.
+## How we decide
+We check every item before shipping against three sets of rules: India's export rules, the customs rules of the destination country, and our carriers' rules. An item that fails any one of them cannot be shipped. An item marked as restricted in your locker or in the Shop cannot be shipped until it has been verified.
 
-## Restricted — may ship with conditions
-- **Packaged food:** sealed, commercially labelled products with an ingredients list and expiry date usually ship to most countries.
-- **Homemade food:** accepted by some countries only, sealed and labelled with its contents, and with at least three weeks' shelf life. Not accepted for Australia or New Zealand, which admit only commercially packaged and labelled food.
-- **Sweets, pickles and perishables:** by express service only, to countries that accept them, with enough shelf life for the journey. Fresh fruit and vegetables, meat, fish and eggs are not accepted.
-- **Dairy:** ghee, milk powder and chocolate are accepted by many countries; most other dairy products are not.
-- **Liquids and oils:** branded, factory-sealed, leak-proof containers, typically up to 250 ml each, with a limit on the number of bottles per shipment that depends on the carrier.
-- **Cosmetics and toiletries:** personal-use quantities of creams, gels, shampoos and similar products. Aerosols are not accepted.
-- **Perfumes and attars:** those containing alcohol are dangerous goods and are shipped only where a carrier offers a dangerous-goods service for the destination; otherwise they cannot be sent.
-- **Medicines:** see the section below.
-- **Electronics and mobile phones:** lithium batteries only when installed in the device, within carrier limits. Power banks and loose batteries are not accepted. Erase your data from used devices before shipping — we are not responsible for data or software on them.
-- **Imitation and fashion jewellery:** accepted with a purchase invoice.
-- **Incense and agarbatti:** generally accepted; some countries inspect them on arrival.
-- **Used items:** can be shipped when they are clean, in a condition allowed by the destination country, and declared at a fair value.
-
-## Medicines
-- Prescription medicines are shipped only with a valid prescription issued in the name of the patient who will receive them, and in quantities for personal use.
-- A shipment may contain medicines for one patient only and is packed separately from other goods.
-- Ayurvedic, herbal and homeopathic products are accepted by many countries in personal-use quantities; some forms (for example tablets or capsules) or ingredients may be refused.
-- You are responsible for checking that the destination country allows the import and for confirming the medicine, strength and quantity before we ship. We do not give medical advice.
+## Your responsibilities
+- Do not ask us to buy, receive, store or ship a prohibited item.
+- Describe and declare every item accurately, and follow the conditions that apply to restricted items (packing, quantity, documents and carrier service).
+- For medicines, follow the conditions on the [Prohibited items](/prohibited-items/) page. You are responsible for checking that the destination country allows the import and for confirming the medicine, strength and quantity before we ship. We do not give medical advice.
+- Erase your data from used phones and computers before shipping; we are not responsible for data or software on them.
 
 ## Country-specific rules
 Your destination's customs authority decides what is admitted. Where we know a country blocks a category, items in that category are marked as not shippable to that country in your account. If you are unsure about an item, ask us at {{supportEmail}} before buying.
@@ -425,7 +397,7 @@ Seller prices, stock and delivery charges can change. If the price we would pay 
 We buy as your agent from sellers you choose or approve, in shops or online anywhere in India. The contract of sale is with the seller, and the seller's warranty, return and quality terms apply. We choose reputable sellers where you leave the choice to us, but we cannot guarantee the quality, authenticity, fit or performance of third-party products, or a seller's delivery times. If we cannot complete a purchase for any reason, we refund you as set out in the [Refund Policy](/legal/refund-policy/).
 
 ## Checks and restrictions
-We will not buy items that cannot legally be exported from India, cannot be shipped to your country, or appear counterfeit. Medicines are bought only under the conditions in [Restricted Products](/legal/restricted-products/). If we find a problem after quoting, we tell you and refund the affected items.
+We will not buy items that cannot legally be exported from India, cannot be shipped to your country, or appear counterfeit. Medicines are bought only under the conditions in our [Restricted Products Policy](/legal/restricted-products/). If we find a problem after quoting, we tell you and refund the affected items.
 
 ## Returns and exchanges
 If an item arrives wrong or damaged, we contact the seller on your behalf. Returns depend on the seller's policy and time limits; return postage within India is charged at cost. See the [Refund Policy](/legal/refund-policy/).
@@ -449,7 +421,7 @@ When a parcel arrives we match it to your locker, record its weight and dimensio
 - Parcels requiring payment on delivery (cash on delivery) — please pay sellers in full online.
 - Parcels that arrive visibly damaged or leaking, which are refused where possible.
 - Letters, identity documents, bank, credit and gift cards, and SIM cards, which we do not forward.
-- Items listed as never shipped in [Restricted Products](/legal/restricted-products/). We may refuse, return or hand such items to the authorities.
+- Items listed as never shipped on the [Prohibited items](/prohibited-items/) page. We may refuse, return or hand such items to the authorities.
 
 ## Storage
 {{storageTerms}}

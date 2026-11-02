@@ -394,7 +394,7 @@ const en = {
       'shipping-policy': 'Shipping Policy',
       'refund-policy': 'Refund Policy',
       'cancellation-policy': 'Cancellation Policy',
-      'restricted-products': 'Restricted Products',
+      'restricted-products': 'Restricted Products Policy',
       'customs-duties': 'Customs & Duties',
       'personal-shopping-terms': 'Personal Shopping Terms',
       'locker-terms': 'Locker Terms',

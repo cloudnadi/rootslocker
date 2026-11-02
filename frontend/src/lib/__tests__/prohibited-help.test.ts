@@ -56,3 +56,18 @@ describe('account help', () => {
     expect(all.find((i) => i.q.startsWith('Will combining'))!.a).toContain('Combining parcels often lowers the total, but not always.');
   });
 });
+
+describe('prohibited items page and the Restricted Products Policy do not repeat each other', () => {
+  it('the guide holds the lists and points to the policy for the formal terms', () => {
+    expect(messages<unknown[]>('prohibited.never').length).toBeGreaterThanOrEqual(6);
+    expect(messages<{ href: string }[]>('prohibited.links').some((l) => l.href === '/legal/restricted-products/')).toBe(true);
+    expect(t('prohibited.updated')).toContain('Restricted Products Policy');
+    // What happens to a prohibited item is spelled out once, in the policy.
+    expect(t('prohibited.afterText')).toContain('Restricted Products Policy');
+    expect(t('prohibited.afterText')).not.toContain('30 days');
+  });
+  it('the two pages carry distinct names in navigation', () => {
+    expect(t('legal.links.restricted-products')).toBe('Restricted Products Policy');
+    expect(t('site.nav.prohibited')).toBe('Prohibited items');
+  });
+});

@@ -65,3 +65,25 @@ test.describe('account help', () => {
     await expect(page).toHaveURL(/\/login\//);
   });
 });
+
+test.describe('prohibited items guide vs Restricted Products Policy', () => {
+  test('the policy holds the terms and points to the guide; the guide points back', async ({ page }) => {
+    await page.goto('/legal/restricted-products/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Restricted Products Policy' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'How we decide' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your responsibilities' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Never shipped' })).toHaveCount(0); // the lists are on the guide
+    await page.getByRole('main').getByRole('link', { name: 'Prohibited items' }).first().click();
+    await expect(page).toHaveURL(/\/prohibited-items\/$/);
+    await expect(page.getByRole('heading', { name: 'Items we never ship' })).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: /Restricted Products Policy/ }).first().click();
+    await expect(page).toHaveURL(/\/legal\/restricted-products\/$/);
+  });
+
+  test('the footer names them differently', async ({ page }) => {
+    await page.goto('/');
+    const footer = page.getByRole('contentinfo');
+    await expect(footer.getByRole('link', { name: 'Prohibited items' })).toHaveAttribute('href', '/prohibited-items/');
+    await expect(footer.getByRole('link', { name: 'Restricted Products Policy' })).toHaveAttribute('href', '/legal/restricted-products/');
+  });
+});

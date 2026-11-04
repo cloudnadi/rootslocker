@@ -159,43 +159,96 @@ function describedBy(id: string, error?: string, hint?: string) {
   return error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 }
 
-export function Input({ label, error, hint, optional, className, ...rest }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+/** What is wrong with a field, in our wording (not the browser's), from its HTML constraints. */
+function validityMessage(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string {
+  const v = el.validity;
+  const input = el as HTMLInputElement;
+  if (v.valueMissing) return t('common.fieldErrors.required');
+  if (v.typeMismatch) return input.type === 'url' ? t('common.fieldErrors.url') : t('common.fieldErrors.email');
+  if (v.tooShort) return t('common.fieldErrors.minLength', { min: input.minLength });
+  if (v.rangeUnderflow) return t('common.fieldErrors.min', { min: input.min });
+  if (v.rangeOverflow) return t('common.fieldErrors.max', { max: input.max });
+  if (v.badInput || v.stepMismatch) return t('common.fieldErrors.number');
+  if (v.patternMismatch) return el.title || t('common.fieldErrors.pattern');
+  return t('common.fieldErrors.invalid');
+}
+
+// When a form is submitted with several invalid fields the browser fires `invalid` on each, in order:
+// only the first should take focus.
+let focusClaimed = false;
+
+type FieldEl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/**
+ * Inline validation for every field: when the browser finds a field invalid on submit, its own pop-up
+ * bubble is replaced by our styled message under the field, the first invalid field gets focus, and the
+ * message clears as soon as the person edits it. An `error` passed in (server or custom rules) wins.
+ */
+function useInlineError<E extends FieldEl>(error: string | undefined, handlers: { onInvalid?: React.FormEventHandler<E>; onInput?: React.FormEventHandler<E> }) {
+  const [local, setLocal] = useState<string>();
+  return {
+    error: error ?? local,
+    onInvalid: (e: React.FormEvent<E>) => {
+      e.preventDefault(); // no browser bubble
+      setLocal(validityMessage(e.currentTarget));
+      if (!focusClaimed) {
+        focusClaimed = true;
+        e.currentTarget.focus();
+        setTimeout(() => { focusClaimed = false; }, 0);
+      }
+      handlers.onInvalid?.(e);
+    },
+    onInput: (e: React.FormEvent<E>) => {
+      if (local) setLocal(undefined);
+      handlers.onInput?.(e);
+    },
+  };
+}
+
+export function Input({ label, error, hint, optional, className, onInvalid, onInput, ...rest }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
+  const f = useInlineError<HTMLInputElement>(error, { onInvalid, onInput });
   return (
-    <FieldShell id={id} label={label} error={error} hint={hint} optional={optional}>
-      <input id={id} className={cx(inputCls, className)} aria-invalid={!!error || undefined} aria-describedby={describedBy(id, error, hint)} required={!optional && rest.required} {...rest} />
+    <FieldShell id={id} label={label} error={f.error} hint={hint} optional={optional}>
+      <input id={id} className={cx(inputCls, className)} aria-invalid={!!f.error || undefined} aria-describedby={describedBy(id, f.error, hint)} required={!optional && rest.required} {...rest} onInvalid={f.onInvalid} onInput={f.onInput} />
     </FieldShell>
   );
 }
 
-export function Select({ label, error, hint, optional, children, className, ...rest }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ label, error, hint, optional, children, className, onInvalid, onInput, ...rest }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
   const id = useId();
+  const f = useInlineError<HTMLSelectElement>(error, { onInvalid, onInput });
   return (
-    <FieldShell id={id} label={label} error={error} hint={hint} optional={optional}>
-      <select id={id} className={cx(inputCls, className)} aria-invalid={!!error || undefined} aria-describedby={describedBy(id, error, hint)} {...rest}>
+    <FieldShell id={id} label={label} error={f.error} hint={hint} optional={optional}>
+      <select id={id} className={cx(inputCls, className)} aria-invalid={!!f.error || undefined} aria-describedby={describedBy(id, f.error, hint)} {...rest} onInvalid={f.onInvalid} onInput={f.onInput}>
         {children}
       </select>
     </FieldShell>
   );
 }
 
-export function Textarea({ label, error, hint, optional, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
+export function Textarea({ label, error, hint, optional, className, onInvalid, onInput, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
   const id = useId();
+  const f = useInlineError<HTMLTextAreaElement>(error, { onInvalid, onInput });
   return (
-    <FieldShell id={id} label={label} error={error} hint={hint} optional={optional}>
-      <textarea id={id} rows={4} className={cx(inputCls, className)} aria-invalid={!!error || undefined} aria-describedby={describedBy(id, error, hint)} {...rest} />
+    <FieldShell id={id} label={label} error={f.error} hint={hint} optional={optional}>
+      <textarea id={id} rows={4} className={cx(inputCls, className)} aria-invalid={!!f.error || undefined} aria-describedby={describedBy(id, f.error, hint)} {...rest} onInvalid={f.onInvalid} onInput={f.onInput} />
     </FieldShell>
   );
 }
 
-export function Checkbox({ label, ...rest }: { label: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
+export function Checkbox({ label, error, onInvalid, onInput, ...rest }: { label: ReactNode; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
+  const f = useInlineError<HTMLInputElement>(error, { onInvalid, onInput });
   return (
-    <div className="flex items-start gap-3">
-      <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-charcoal-900/30 accent-navy-800" {...rest} />
-      <label htmlFor={id} className="text-sm text-charcoal-800">
-        {label}
-      </label>
+    <div>
+      <div className="flex items-start gap-3">
+        <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-charcoal-900/30 accent-navy-800" aria-invalid={!!f.error || undefined} aria-describedby={f.error ? `${id}-error` : undefined} {...rest} onInvalid={f.onInvalid} onInput={f.onInput} />
+        <label htmlFor={id} className="text-sm text-charcoal-800">
+          {label}
+        </label>
+      </div>
+      {f.error && <p id={`${id}-error`} className="mt-1 text-xs font-semibold text-[#7A3522]">{f.error}</p>}
     </div>
   );
 }

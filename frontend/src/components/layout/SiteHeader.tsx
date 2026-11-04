@@ -7,6 +7,7 @@ import { Logo } from '@/components/brand/Logo';
 import { LinkButton, cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { track } from '@/lib/analytics';
+import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 
 const NAV = [
   ['/', 'site.nav.home'],
@@ -19,6 +20,7 @@ const NAV = [
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const session = useCustomerSession();
   const toggle = useRef<HTMLButtonElement>(null);
   const isActive = (href: string) => (href === '/' ? pathname === '/' : !href.includes('#') && pathname.startsWith(href));
 
@@ -59,11 +61,22 @@ export function SiteHeader() {
             ))}
           </ul>
         </nav>
-        <div className="hidden items-center gap-2 xl:flex">
-          <LinkButton href="/login/" variant="ghost" className="whitespace-nowrap">{t('site.nav.signIn')}</LinkButton>
-          <span onClickCapture={() => track('locker_cta_click', { location: 'header' })}>
-            <LinkButton href="/register/" variant="accent" className="whitespace-nowrap">{t('site.nav.createLocker')}</LinkButton>
-          </span>
+        <div className={cx('hidden items-center gap-2 xl:flex', session.state === 'loading' && 'invisible')} data-testid="header-actions" data-session={session.state}>
+          {session.state === 'in' ? (
+            <>
+              <button type="button" onClick={() => void session.signOut()} className="rounded-full px-4 py-2 text-sm font-semibold text-navy-900 hover:bg-navy-800/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800">
+                {t('common.signOut')}
+              </button>
+              <LinkButton href="/account/" variant="accent" className="whitespace-nowrap">{t('site.nav.myAccount')}</LinkButton>
+            </>
+          ) : (
+            <>
+              <LinkButton href="/login/" variant="ghost" className="whitespace-nowrap">{t('site.nav.signIn')}</LinkButton>
+              <span onClickCapture={() => track('locker_cta_click', { location: 'header' })}>
+                <LinkButton href="/register/" variant="accent" className="whitespace-nowrap">{t('site.nav.createLocker')}</LinkButton>
+              </span>
+            </>
+          )}
           <span onClickCapture={() => track('quote_cta_click', { location: 'header' })}>
             <LinkButton href="/shipping-calculator/" className="whitespace-nowrap">{t('site.nav.quoteCta')}</LinkButton>
           </span>
@@ -98,10 +111,22 @@ export function SiteHeader() {
               </li>
             ))}
           </ul>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <LinkButton href="/register/" variant="accent" className="flex-1 py-3">{t('site.nav.createLocker')}</LinkButton>
-            <LinkButton href="/shipping-calculator/" variant="secondary" className="flex-1 py-3">{t('site.nav.quoteCta')}</LinkButton>
-            <LinkButton href="/login/" variant="secondary" className="flex-1 py-3">{t('site.nav.signIn')}</LinkButton>
+          <div className="flex flex-col gap-2 sm:flex-row" data-session={session.state}>
+            {session.state === 'in' ? (
+              <>
+                <LinkButton href="/account/" variant="accent" className="flex-1 py-3">{t('site.nav.myAccount')}</LinkButton>
+                <LinkButton href="/shipping-calculator/" variant="secondary" className="flex-1 py-3">{t('site.nav.quoteCta')}</LinkButton>
+                <button type="button" onClick={() => void session.signOut()} className="flex-1 rounded-full border border-navy-800 px-5 py-3 text-sm font-semibold text-navy-800 hover:bg-navy-800/5">
+                  {t('common.signOut')}
+                </button>
+              </>
+            ) : (
+              <>
+                <LinkButton href="/register/" variant="accent" className="flex-1 py-3">{t('site.nav.createLocker')}</LinkButton>
+                <LinkButton href="/shipping-calculator/" variant="secondary" className="flex-1 py-3">{t('site.nav.quoteCta')}</LinkButton>
+                <LinkButton href="/login/" variant="secondary" className="flex-1 py-3">{t('site.nav.signIn')}</LinkButton>
+              </>
+            )}
           </div>
         </nav>
       )}

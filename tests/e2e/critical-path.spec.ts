@@ -145,6 +145,14 @@ test('customer sees the item and requests consolidated shipping', async () => {
   await customer.getByLabel('I understand the shipping warnings above').check();
   await customer.getByRole('button', { name: 'Request Consolidation' }).click();
   await expect(customer.getByText(/Shipping request SH-\w+ received/)).toBeVisible();
+
+  // The item page names the shipment it now belongs to, with that shipment's own status.
+  await customer.goto('/account/locker/');
+  await customer.getByRole('link', { name: 'Kanjivaram silk saree' }).click();
+  const shipmentRow = customer.getByTestId('item-shipment');
+  await expect(shipmentRow).toContainText(/SH-\w+/);
+  await expect(shipmentRow).toContainText('Consolidation requested');
+  await expect(shipmentRow).toContainText('This item moves with its shipment.');
 });
 
 test('operations quotes the shipment; customer approves; payment recorded', async () => {
@@ -193,6 +201,11 @@ test('operations packs, labels and ships; customer tracks to delivery', async ()
   await expect(customer.getByText('JD014600003RU')).toBeVisible();
   const timeline = customer.getByRole('list').filter({ hasText: 'Shipping label created' });
   await expect(timeline.getByText('Delivered')).toBeVisible();
+
+  // …and the item follows: its page shows the delivered shipment.
+  await customer.goto('/account/locker/');
+  await customer.getByRole('link', { name: 'Kanjivaram silk saree' }).click();
+  await expect(customer.getByTestId('item-shipment')).toContainText('Delivered');
 
   await customer.goto('/account/notifications/');
   await expect(customer.getByText('Delivered!')).toBeVisible();

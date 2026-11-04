@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Checkbox, DefinitionList, ErrorState, Loading, PageHeader, Select, Textarea } from '@/components/ui';
+import { ChoiceGroup } from '@/components/site/ChoiceGroup';
 import { RestrictionNotice, type RestrictionInfo } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, ApiError, useApi } from '@/lib/api';
@@ -30,6 +31,8 @@ function NewShipment() {
   const [addressId, setAddressId] = useState<string>();
   const [estimate, setEstimate] = useState<Estimate>();
   const [repack, setRepack] = useState(false);
+  const [servicePreference, setServicePreference] = useState<'EITHER' | 'ECONOMY' | 'EXPRESS'>('EITHER');
+  const [insuranceInterest, setInsuranceInterest] = useState(false);
   const [ack, setAck] = useState(false);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string>();
@@ -55,7 +58,7 @@ function NewShipment() {
     setError(undefined);
     try {
       const res = await api<{ shipment?: { id: string }; requiresAcknowledgement?: boolean }>('/me/consolidations', {
-        body: { itemIds, addressId: selectedAddress.id, repack, notes: notes || undefined, acknowledgeWarnings: ack },
+        body: { itemIds, addressId: selectedAddress.id, repack, servicePreference, insuranceInterest, notes: notes || undefined, acknowledgeWarnings: ack },
       });
       if (res.shipment) router.push(`/account/shipments/view/?id=${res.shipment.id}&created=1`);
       else setError(t('shipments.acknowledge'));
@@ -92,8 +95,17 @@ function NewShipment() {
             ) : (
               <Alert tone="warning"><Link className="font-semibold underline" href="/account/profile/">{t('shipments.addAddress')}</Link></Alert>
             )}
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 space-y-4">
+              <ChoiceGroup
+                legend={t('shipments.servicePreference')}
+                name="servicePreference"
+                value={servicePreference}
+                onChange={setServicePreference}
+                hint={t('shipments.servicePreferenceHint')}
+                options={(['EITHER', 'ECONOMY', 'EXPRESS'] as const).map((v) => ({ value: v, label: t(`shipments.servicePreferenceOptions.${v}`) }))}
+              />
               <Checkbox label={`${t('shipments.repack')} (+${inr(estimate.repackFeeInr)})`} checked={repack} onChange={(e) => setRepack(e.target.checked)} />
+              <Checkbox label={t('shipments.insuranceInterest')} checked={insuranceInterest} onChange={(e) => setInsuranceInterest(e.target.checked)} />
               <Textarea label={t('shipments.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} optional maxLength={1000} rows={3} />
             </div>
           </Card>

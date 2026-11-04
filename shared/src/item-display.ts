@@ -1,0 +1,53 @@
+import type { LockerItem, Shipment } from './types';
+import type { ShipmentStatus } from './statuses';
+import { LOCKER_ITEM_NEXT_ACTION, SHIPMENT_NEXT_ACTION, type NextAction } from './workflows';
+
+/**
+ * One place that decides what a customer sees for a locker item: its status, the "what happens
+ * next" message and which list it belongs to. An item that is part of a shipment follows that
+ * shipment (the shipment is the thing that is moving), so the locker, the item page, the shipment
+ * page and the dashboard can never disagree. Backend and frontend both use this.
+ */
+
+/** Shipment statuses from which the parcel is with the carrier or delivered: the item is history. */
+export const SHIPPED_SHIPMENT_STATUSES: readonly ShipmentStatus[] = ['PICKED_UP', 'IN_TRANSIT', 'CUSTOMS', 'OUT_FOR_DELIVERY', 'DELIVERED', 'EXCEPTION'];
+
+/**
+ * ready    — in the locker, not in a shipment: can be selected for shipping.
+ * progress — expected, being checked in, or part of a shipment that has not left yet.
+ * history  — shipped, delivered or archived.
+ */
+export type ItemGroup = 'ready' | 'progress' | 'history';
+
+export interface ItemDisplay {
+  /** Which status dictionary `status` belongs to: `status.lockerItem.*` or `status.shipment.*`. */
+  entity: 'lockerItem' | 'shipment';
+  status: string;
+  nextAction: NextAction;
+  group: ItemGroup;
+  /** The shipment the item is in, when it follows one. */
+  shipment?: { id: string; shipmentNumber: string; status: ShipmentStatus };
+}
+
+export function itemDisplay(item: Pick<LockerItem, 'status' | 'shipmentId'>, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'>): ItemDisplay {
+  if (item.status === 'ARCHIVED') return { entity: 'lockerItem', status: item.status, nextAction: LOCKER_ITEM_NEXT_ACTION.ARCHIVED, group: 'history' };
+
+  // Follow the shipment (a cancelled one has released its items back to the locker).
+  if (shipment && item.shipmentId === shipment.id && shipment.status !== 'CANCELLED') {
+    return {
+      entity: 'shipment',
+      status: shipment.status,
+      nextAction: SHIPMENT_NEXT_ACTION[shipment.status],
+      group: SHIPPED_SHIPMENT_STATUSES.includes(shipment.status) ? 'history' : 'progress',
+      shipment: { id: shipment.id, shipmentNumber: shipment.shipmentNumber, status: shipment.status },
+    };
+  }
+
+  const group: ItemGroup =
+    item.status === 'SHIPPED' ? 'history' : item.status === 'STORED' && !item.shipmentId ? 'ready' : 'progress';
+  return { entity: 'lockerItem', status: item.status, nextAction: LOCKER_ITEM_NEXT_ACTION[item.status], group };
+}
+
+/** The same test everywhere: the locker's "Ready to ship" list, the dashboard count and the shipping request. */
+export const isReadyToShip = (item: Pick<LockerItem, 'status' | 'shipmentId'>, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'>) =>
+  itemDisplay(item, shipment).group === 'ready';

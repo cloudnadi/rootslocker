@@ -114,6 +114,15 @@ export async function seedLocalData(deps: Deps) {
   const saree = await receivePackage(deps, { lockerId: u1.lockerId, productName: 'Kanjivaram silk saree', seller: 'Sample Silks', weightGrams: 900, dimensions: { lengthCm: 35, widthCm: 28, heightCm: 6 }, condition: 'GOOD', storageLocation: 'A-01-03' }, seedAdmin);
   const books = await receivePackage(deps, { lockerId: u1.lockerId, productName: 'Malayalam novels (3 books)', seller: 'Sample Books', weightGrams: 1400, dimensions: { lengthCm: 25, widthCm: 20, heightCm: 12 }, condition: 'NOT_INSPECTED', storageLocation: 'A-01-04' }, seedAdmin);
   void saree;
+  // Two more parcels in the locker, so Aiko has three items "ready to ship" (the saree and these) and one still
+  // being checked in (the books): enough to try selecting several and requesting a shipping quote.
+  for (const [name, seller, grams, dims, where] of [
+    ['Brass pooja lamp', 'Sample Handicrafts', 1200, { lengthCm: 24, widthCm: 24, heightCm: 20 }, 'A-01-05'],
+    ['Handloom cotton towels (set of 4)', 'Sample Weavers', 700, { lengthCm: 30, widthCm: 22, heightCm: 12 }, 'A-01-06'],
+  ] as const) {
+    const it = await receivePackage(deps, { lockerId: u1.lockerId, productName: name, seller, weightGrams: grams, dimensions: dims, condition: 'GOOD', storageLocation: where }, seedAdmin);
+    await adminUpdateItem(deps, it.id, { expectedVersion: it.version, restrictionFlags: [], shippingEligibility: 'ALLOWED' }, seedAdmin);
+  }
   await adminUpdateItem(deps, books.id, { expectedVersion: books.version, restrictionFlags: [], shippingEligibility: 'ALLOWED' }, seedAdmin);
 
   await createShoppingRequest(deps, c1.sub, {

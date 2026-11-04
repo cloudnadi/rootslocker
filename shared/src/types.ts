@@ -288,6 +288,9 @@ export interface Shipment extends BaseEntity {
   destinationAddress: Omit<Address, keyof BaseEntity | 'userId' | 'isDefault' | 'type'>;
   customerNotes?: string;
   repackRequested: boolean;
+  /** What the customer asked for when requesting shipping (informs the quotation; not a promise). */
+  servicePreference?: 'ECONOMY' | 'EXPRESS' | 'EITHER';
+  insuranceInterest?: boolean;
   totalWeightGrams: number;
   packedWeightGrams?: number;
   packedDimensions?: Dimensions;

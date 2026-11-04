@@ -90,6 +90,22 @@ export function StatusBadge({ entity, status }: { entity: string; status: string
   return <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{t(`status.${entity}.${status}`)}</Badge>;
 }
 
+/** "My Locker › Item name": every link but the last; the last is the current page. */
+export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
+  return (
+    <nav aria-label={t('common.breadcrumb')} className="mb-3 text-sm text-charcoal-600">
+      <ol className="flex flex-wrap items-center gap-1.5">
+        {items.map((it, n) => (
+          <li key={it.label} className="flex items-center gap-1.5">
+            {n > 0 && <span aria-hidden="true">›</span>}
+            {it.href ? <Link href={it.href} className="font-semibold text-navy-800 underline underline-offset-2">{it.label}</Link> : <span aria-current="page" className="text-charcoal-900">{it.label}</span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
 export function Alert({ tone = 'info', title, children }: { tone?: 'info' | 'warning' | 'error' | 'success'; title?: string; children?: ReactNode }) {
   const styles = {
     info: 'border-charcoal-900/15 bg-mist-100',

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   ITEM_CONDITIONS,
-  LOCKER_ITEM_NEXT_ACTION,
   LOCKER_ITEM_STATUSES,
   LOCKER_ITEM_TRANSITIONS,
   PHOTO_KINDS,
@@ -9,9 +8,11 @@ import {
   SHIPPING_ELIGIBILITY,
   assertTransition,
   checkRestrictions,
+  itemDisplay,
   storageFeeInr,
   type LockerItem,
   type PlatformConfig,
+  type Shipment,
 } from '@rootslocker/shared';
 import { addDays } from '../lib/clock';
 import { AppError, badRequest, notFound } from '../lib/errors';
@@ -43,21 +44,29 @@ export async function getCustomerLocker(deps: Deps, userId: string) {
   if (!profile.lockerId) throw notFound('Locker');
   const locker = await deps.repos.lockers.getOwned(profile.lockerId, userId, 'Locker');
   const config = await deps.repos.config.get();
-  const items = await deps.repos.items.listAllByOwner(userId);
-  const active = items.filter((i) => !['SHIPPED', 'ARCHIVED', 'EXPECTED'].includes(i.status));
+  const [items, shipments] = await Promise.all([deps.repos.items.listAllByOwner(userId), deps.repos.shipments.listAllByOwner(userId)]);
+  const byShipment = new Map(shipments.map((s) => [s.id, s]));
+  // The same grouping as the locker page's lists (itemDisplay), so the dashboard can never disagree with it.
+  const grouped = items.filter((i) => i.status !== 'ARCHIVED').map((i) => ({ item: i, display: itemDisplay(i, i.shipmentId ? byShipment.get(i.shipmentId) : undefined) }));
+  const ready = grouped.filter((g) => g.display.group === 'ready').map((g) => g.item);
   const now = deps.clock.now();
-  const oldest = active.filter((i) => i.receivedAt).map((i) => i.receivedAt!).sort()[0];
+  const oldest = ready.filter((i) => i.receivedAt).map((i) => i.receivedAt!).sort()[0];
   return {
     locker,
     address: lockerAddress(config, profile.fullName, locker.lockerId),
     summary: {
-      itemCount: active.length,
+      /** Items ready to ship (in the locker, not in a shipment): exactly the locker's "Ready to ship" list. */
+      itemCount: ready.length,
+      readyCount: ready.length,
+      /** Checking in, or part of a shipment that has not left yet (expected packages are counted apart). */
+      inProgressCount: grouped.filter((g) => g.display.group === 'progress' && g.item.status !== 'EXPECTED').length,
+      historyCount: grouped.filter((g) => g.display.group === 'history').length,
       expectedCount: items.filter((i) => i.status === 'EXPECTED').length,
-      totalWeightGrams: active.reduce((s, i) => s + (i.weightGrams ?? 0), 0),
+      totalWeightGrams: ready.reduce((s, i) => s + (i.weightGrams ?? 0), 0),
       oldestReceivedAt: oldest,
       storageDays: oldest ? Math.floor((now.getTime() - new Date(oldest).getTime()) / 86_400_000) : 0,
       freeStorageDays: config.freeStorageDays,
-      accruedStorageFeeInr: active.reduce(
+      accruedStorageFeeInr: ready.reduce(
         (s, i) => s + (i.receivedAt ? storageFeeInr(i.receivedAt, now, config.freeStorageDays, config.storageFeePerDayInr) : 0),
         0,
       ),
@@ -66,12 +75,15 @@ export async function getCustomerLocker(deps: Deps, userId: string) {
 }
 
 /** Customer view of an item: strips internal notes and adds next action + restriction check. */
-export function toCustomerItem(item: LockerItem, config: PlatformConfig, country?: string) {
+export function toCustomerItem(item: LockerItem, config: PlatformConfig, country?: string, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'>) {
   const { notes: _internal, storageLocation: _loc, photos, ...rest } = item;
+  // What the customer sees follows the item's shipment when it has one (see itemDisplay).
+  const display = itemDisplay(item, shipment);
   return {
     ...rest,
     photos: photos.map((p) => ({ id: p.id, kind: p.kind, uploadedAt: p.uploadedAt })),
-    nextAction: LOCKER_ITEM_NEXT_ACTION[item.status],
+    display,
+    nextAction: display.nextAction,
     restrictions: checkRestrictions({
       flags: item.restrictionFlags,
       eligibility: item.shippingEligibility,
@@ -84,16 +96,18 @@ export function toCustomerItem(item: LockerItem, config: PlatformConfig, country
 export async function listCustomerItems(deps: Deps, userId: string, status?: string) {
   const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
   const config = await deps.repos.config.get();
-  const items = await deps.repos.items.listAllByOwner(userId);
+  const [items, shipments] = await Promise.all([deps.repos.items.listAllByOwner(userId), deps.repos.shipments.listAllByOwner(userId)]);
+  const byShipment = new Map(shipments.map((s) => [s.id, s]));
   return items
     .filter((i) => (status ? i.status === status : i.status !== 'ARCHIVED'))
-    .map((i) => toCustomerItem(i, config, profile.country));
+    .map((i) => toCustomerItem(i, config, profile.country, i.shipmentId ? byShipment.get(i.shipmentId) : undefined));
 }
 
 export async function getCustomerItem(deps: Deps, userId: string, id: string) {
   const item = await deps.repos.items.getOwned(id, userId, 'Item');
   const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
-  return toCustomerItem(item, await deps.repos.config.get(), profile.country);
+  const shipment = item.shipmentId ? await deps.repos.shipments.get(item.shipmentId) : undefined;
+  return toCustomerItem(item, await deps.repos.config.get(), profile.country, shipment);
 }
 
 /** Short-lived pre-signed URLs; ownership is verified before signing. */

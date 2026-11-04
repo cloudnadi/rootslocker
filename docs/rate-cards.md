@@ -34,3 +34,15 @@ Currencies shown beside INR (JPY, USD, GBP, CAD, AUD, AED) are kept up to date b
 6. Set `validation.status` to `VALIDATED` (with name and date) once someone has checked the figures against the carrier's document; unvalidated data is never shown in production.
 
 **What customers see when a weight has no exact row:** if rows exist either side, an *Estimated range* between those two published prices; otherwise (no rows, or heavier than the last row) a message that there is no published rate yet, with a button to the pre-filled quote form.
+
+## Launch rate card template (`docs/templates/rate-card-launch.csv`)
+
+A ready-to-fill sheet: INDIA_POST, DHL, FEDEX and UPS × Japan, United States, United Kingdom, Canada, Australia, United Arab Emirates and Europe (27 EU countries) × 0.5 kg steps from 0.5 to 30 kg (1,680 rows). **No prices are pre-filled.**
+
+1. Open the CSV in a spreadsheet and fill `amount_inr` in **rupees** for each row. The price applies up to `up_to_kg` (a 1.2 kg parcel is charged at the 1.5 kg row).
+2. Leave a whole zone blank if a carrier does not serve it; it is left out. Do not leave gaps inside a zone.
+3. Replace `min_days`/`max_days` (website planning defaults) with the carrier's published transit times.
+4. Convert and check: `node scripts/rate-card-to-json.mjs filled.csv --strict > rate-cards.json` (`--strict` fails on any missing 0.5 kg step).
+5. Paste each carrier's array into Admin → Configuration → Carriers (`rateCard`). Set `volumetricDivisor` (5000) there.
+
+FedEx International Priority and Economy share one table. If their prices differ, use a separate carrier code for Economy with `serviceType` `ECONOMY`.

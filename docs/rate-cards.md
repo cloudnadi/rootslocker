@@ -37,7 +37,7 @@ Currencies shown beside INR (JPY, USD, GBP, CAD, AUD, AED) are kept up to date b
 
 ## Launch rate card template (`docs/templates/rate-card-launch.csv`)
 
-A ready-to-fill sheet: INDIA_POST, DHL, FEDEX and UPS × Japan, United States, United Kingdom, Canada, Australia, United Arab Emirates and Europe (27 EU countries) × 0.5 kg steps from 0.5 to 30 kg (1,680 rows). **No prices are pre-filled.**
+A ready-to-fill sheet: INDIA_POST, DHL, FEDEX and UPS × Japan, United States, United Kingdom, Canada, Australia, United Arab Emirates and Europe (27 EU countries) × 0.5 kg steps from 0.5 to 30 kg (1,680 rows). **Prices are placeholders** taken from a Shoppre pricing API snapshot (2026-11-02): Shoppre's Express tier on DHL, FEDEX and UPS, its Economy tier on INDIA_POST, Germany's price for the whole Europe zone, INDIA_POST/Japan blank. They are a competitor's customer prices, not carrier rates, so replace them with your tariffs before launch.
 
 1. Open the CSV in a spreadsheet and fill `amount_inr` in **rupees** for each row. The price applies up to `up_to_kg` (a 1.2 kg parcel is charged at the 1.5 kg row).
 2. Leave a whole zone blank if a carrier does not serve it; it is left out. Do not leave gaps inside a zone.

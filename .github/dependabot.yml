@@ -12,6 +12,6 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: terraform
-    directories: ['/infrastructure/envs/*', '/infrastructure/bootstrap']
+    directories: ['/infrastructure/envs/*', '/infrastructure/bootstrap', '/infrastructure/stack']
     schedule:
       interval: weekly

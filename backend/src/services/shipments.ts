@@ -13,6 +13,7 @@ import {
   estimateInternationalShipping,
   type LockerItem,
   type LockerItemStatus,
+  type Money,
   type Shipment,
   type ShipmentStatus,
   type TrackingEvent,
@@ -22,6 +23,7 @@ import { humanRef, newId } from '../lib/ids';
 import { dimensions, parse, text } from '../lib/validation';
 import { audit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
+import { publicTrackingUrl } from '../integrations/carriers';
 import { notify } from './notifications';
 import { getActiveProfile } from './profile';
 
@@ -29,6 +31,9 @@ const consolidationInput = z.object({
   itemIds: z.array(z.string().min(1)).min(1).max(50),
   addressId: z.string().min(1),
   repack: z.boolean().default(false),
+  /** Which kind of shipping the customer would like quoted. */
+  servicePreference: z.enum(['ECONOMY', 'EXPRESS', 'EITHER']).default('EITHER'),
+  insuranceInterest: z.boolean().default(false),
   notes: text(1000).optional(),
   acknowledgeWarnings: z.boolean().default(false),
 });
@@ -113,6 +118,8 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
     },
     customerNotes: data.notes,
     repackRequested: data.repack,
+    servicePreference: data.servicePreference,
+    insuranceInterest: data.insuranceInterest,
     totalWeightGrams: weight,
     estimate: cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode } : undefined,
     restrictionWarnings: [...flagged] as Shipment['restrictionWarnings'],
@@ -182,17 +189,38 @@ export async function listCustomerShipments(deps: Deps, userId: string) {
   return (await deps.repos.shipments.listAllByOwner(userId)).map((s) => ({ ...s, nextAction: SHIPMENT_NEXT_ACTION[s.status] }));
 }
 
+/**
+ * What the customer pays for this shipment, from the strongest source available: the payment actually
+ * received, else the order they approved, else the active quotation, else our estimate.
+ */
+export async function shipmentPrice(deps: Deps, shipment: Shipment): Promise<{ kind: 'PAID' | 'ORDERED' | 'QUOTED' | 'ESTIMATED'; amount: Money; paidAt?: string; reference?: string } | undefined> {
+  const orders = shipment.orderId ? [await deps.repos.orders.get(shipment.orderId)] : await deps.repos.orders.listAllByOwner(shipment.userId);
+  const order = orders.find((o) => o && (shipment.orderId ? true : o.subjectType === 'SHIPMENT' && o.subjectId === shipment.id));
+  if (order) {
+    const payments = (await deps.repos.payments.listAllByOwner(shipment.userId)).filter((p) => p.orderId === order.id && (p.status === 'PAID' || p.status === 'PARTIALLY_REFUNDED'));
+    const paid = payments.sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? ''))[0];
+    if (paid) return { kind: 'PAID', amount: paid.amount, paidAt: paid.paidAt, reference: paid.paymentId };
+    return { kind: 'ORDERED', amount: order.amount, reference: order.orderNumber };
+  }
+  const quotation = shipment.activeQuotationId ? await deps.repos.quotations.get(shipment.activeQuotationId) : undefined;
+  if (quotation) return { kind: 'QUOTED', amount: { amount: quotation.totalDisplay, currency: quotation.displayCurrency }, reference: quotation.quotationNumber };
+  if (shipment.estimate) return { kind: 'ESTIMATED', amount: { amount: shipment.estimate.amountInr, currency: 'INR' } };
+  return undefined;
+}
+
 export async function getShipmentDetail(deps: Deps, shipment: Shipment) {
   const config = await deps.repos.config.get();
   const events = await deps.repos.shipments.events.list(shipment.id, false);
   const items = await Promise.all(shipment.itemIds.map((id) => deps.repos.items.get(id)));
   const adapter = shipment.carrierCode ? deps.carriers.resolve(shipment.carrierCode, config.carriers) : undefined;
   const carrier = config.carriers.find((c) => c.code === shipment.carrierCode);
+  const price = await shipmentPrice(deps, shipment);
   return {
     ...shipment,
+    price,
     nextAction: SHIPMENT_NEXT_ACTION[shipment.status],
     carrierName: carrier?.name,
-    trackingUrl: shipment.trackingNumber ? adapter?.trackingUrl(shipment.trackingNumber) : undefined,
+    trackingUrl: shipment.trackingNumber ? adapter?.trackingUrl(shipment.trackingNumber) ?? publicTrackingUrl(shipment.carrierCode, shipment.trackingNumber) : undefined,
     items: items.filter(Boolean).map((i) => ({ id: i!.id, productName: i!.productName, weightGrams: i!.weightGrams, status: i!.status })),
     events: events.slice().reverse(),
     timeline: buildTimeline(events, shipment.status),

@@ -143,7 +143,7 @@ test('customer sees the item and requests consolidated shipping', async () => {
   await expect(customer.getByRole('heading', { name: 'Request consolidation & shipping' })).toBeVisible();
   await expect(customer.getByText(/Shipping eligibility has not yet been verified/)).toBeVisible();
   await customer.getByLabel('I understand the shipping warnings above').check();
-  await customer.getByRole('button', { name: 'Request Consolidation' }).click();
+  await customer.getByRole('button', { name: 'Request shipping quote', exact: true }).click();
   await expect(customer.getByText(/Shipping request SH-\w+ received/)).toBeVisible();
 
   // The item page names the shipment it now belongs to, with that shipment's own status.
@@ -199,11 +199,18 @@ test('operations packs, labels and ships; customer tracks to delivery', async ()
   await customer.getByRole('link', { name: /^SH-/ }).first().click();
   await expect(customer.getByText('Delivered — enjoy!')).toBeVisible();
   await expect(customer.getByText('JD014600003RU')).toBeVisible();
+  // What was paid, the carrier's tracking page, and times that name their time zone.
+  await expect(customer.getByTestId('shipment-price')).toContainText(/paid \d{1,2} \w{3} \d{4}, \d{2}:\d{2} \S+/);
+  await expect(customer.getByText('Amount paid')).toBeVisible();
+  await expect(customer.getByTestId('shipment-tracking').getByRole('link', { name: 'JD014600003RU' })).toHaveAttribute('href', /tracking-id=JD014600003RU/);
+  await expect(customer.locator('time').first()).toHaveText(/\d{2}:\d{2} (IST|GMT([+-]\d+(:\d+)?)?|UTC)$/);
   const timeline = customer.getByRole('list').filter({ hasText: 'Shipping label created' });
   await expect(timeline.getByText('Delivered')).toBeVisible();
 
   // …and the item follows: its page shows the delivered shipment.
   await customer.goto('/account/locker/');
+  await expect(customer.getByTestId('ready-section')).not.toContainText('Kanjivaram silk saree'); // shipped items leave "Ready to ship"…
+  await customer.getByTestId('history-section').locator('summary').click(); // …and wait in the collapsed History
   await customer.getByRole('link', { name: 'Kanjivaram silk saree' }).click();
   await expect(customer.getByTestId('item-shipment')).toContainText('Delivered');
 

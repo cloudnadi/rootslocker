@@ -23,11 +23,17 @@ export interface CarrierAdapter {
 }
 
 const PUBLIC_TRACKING_URLS: Record<string, (n: string) => string> = {
-  DHL: (n) => `https://www.dhl.com/global-en/home/tracking/tracking-express.html?tracking-id=${encodeURIComponent(n)}`,
+  DHL: (n) => `https://www.dhl.com/global-en/home/tracking/tracking-express.html?submit=1&tracking-id=${encodeURIComponent(n)}`,
   FEDEX: (n) => `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(n)}`,
   UPS: (n) => `https://www.ups.com/track?tracknum=${encodeURIComponent(n)}`,
-  INDIA_POST: () => 'https://www.indiapost.gov.in/',
+  // India Post's tracking page cannot be pre-filled with a number, so the customer pastes it there.
+  INDIA_POST: () => 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx',
 };
+
+/** Public tracking page for a carrier code, even when no adapter is registered (or the carrier is switched off). */
+export function publicTrackingUrl(carrierCode: string | undefined, trackingNumber: string | undefined): string | undefined {
+  return carrierCode && trackingNumber ? PUBLIC_TRACKING_URLS[carrierCode]?.(trackingNumber) : undefined;
+}
 
 export class ManualCarrierAdapter implements CarrierAdapter {
   readonly supportsApi = false;

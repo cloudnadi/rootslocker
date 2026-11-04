@@ -4,27 +4,33 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import type { CustomerItem } from '@/components/account/types';
-import type { ShipmentStatus } from '@rootslocker/shared';
-import { Alert, Button, Card, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
+import { Alert, Breadcrumb, Button, Card, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { NextActionPanel, RestrictionNotice } from '@/components/ui/workflow';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
-import { date, dims, money, weight } from '@/lib/format';
+import { date, dims, money, shortId, weight } from '@/lib/format';
 
 function ItemDetail() {
   const id = useSearchParams().get('id');
   const item = useApi<CustomerItem>(id ? `/me/locker/items/${id}` : null);
   const photos = useApi<{ items: { id: string; kind: string; url: string }[] }>(id ? `/me/locker/items/${id}/photos` : null);
-  // The shipment this item is part of, so its status is shown next to the item's own.
-  const shipment = useApi<{ id: string; shipmentNumber: string; status: ShipmentStatus }>(item.data?.shipmentId ? `/me/shipments/${item.data.shipmentId}` : null);
   if (item.loading) return <Loading />;
   if (item.error || !item.data) return <ErrorState error={item.error} onRetry={item.reload} />;
   const i = item.data;
+  const d = i.display;
   const f = 'locker.fields';
+  // A short reference people recognise (their order reference), with the long ID kept secondary.
+  const reference = i.orderReference || shortId(i.id);
   return (
     <>
-      <PageHeader title={i.productName} intro={`${t(`${f}.itemId`)}: ${i.id}`} />
+      <Breadcrumb items={[{ label: t('locker.title'), href: '/account/locker/' }, { label: i.productName }]} />
+      <PageHeader title={i.productName} />
+      <p className="-mt-4 mb-6 text-sm text-charcoal-600" data-testid="item-reference">
+        <span className="text-xs font-bold uppercase tracking-widest text-accent-700">{t(`${f}.reference`)}</span>{' '}
+        <span className="font-mono text-lg font-bold text-charcoal-900">{reference}</span>
+        <span className="ml-3 text-xs">{t(`${f}.itemId`)}: {i.id}</span>
+      </p>
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           {i.customerActionRequired && <Alert tone="warning" title={t('locker.actionFromTeam')}>{i.customerActionRequired}</Alert>}
@@ -38,16 +44,16 @@ function ItemDetail() {
                 [t(`${f}.weight`), weight(i.weightGrams)],
                 [t(`${f}.dimensions`), dims(i.dimensions)],
                 [t(`${f}.condition`), i.condition ? t(`status.condition.${i.condition}`) : '—'],
-                [t(`${f}.storageDeadline`), date(i.storageDeadline)],
+                ...(d.group === 'ready' ? ([[t(`${f}.storageDeadline`), date(i.storageDeadline)]] as Array<[string, React.ReactNode]>) : []),
                 [t(`${f}.declaredValue`), money(i.declaredValue)],
-                ...(i.shipmentId
-                  ? ([[t(`${f}.shipment`), shipment.data ? (
-                      <span className="flex flex-wrap items-center gap-2" data-testid="item-shipment">
-                        <Link href={`/account/shipments/view/?id=${shipment.data.id}`} className="font-semibold underline">{shipment.data.shipmentNumber}</Link>
-                        <StatusBadge entity="shipment" status={shipment.data.status} />
+                ...(d.shipment
+                  ? ([[t(`${f}.shipment`), (
+                      <span key="shipment" className="flex flex-wrap items-center gap-2" data-testid="item-shipment">
+                        <Link href={`/account/shipments/view/?id=${d.shipment.id}`} className="font-semibold underline">{d.shipment.shipmentNumber}</Link>
+                        <StatusBadge entity="shipment" status={d.shipment.status} />
                         <span className="text-xs text-charcoal-600">{t(`${f}.shipmentHint`)}</span>
                       </span>
-                    ) : '—']] as Array<[string, React.ReactNode]>)
+                    )]] as Array<[string, React.ReactNode]>)
                   : []),
                 [t(`${f}.eligibility`), t(`status.eligibility.${i.restrictions.canProceed ? i.shippingEligibility : 'NOT_ALLOWED'}`)],
               ]}
@@ -70,12 +76,19 @@ function ItemDetail() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-charcoal-600">{t('locker.noPhotos')}</p>
+              i.receivedAt ? (
+                <div className="text-sm text-charcoal-600" data-testid="no-photos">
+                  <p className="font-semibold text-charcoal-900">{t('locker.noPhotosReceived')}</p>
+                  <p className="mt-1">{t('locker.noPhotosReceivedHint')} <Link href="/account/support/new/" className="font-semibold text-navy-800 underline underline-offset-2">{t('locker.noPhotosAsk')}</Link></p>
+                </div>
+              ) : (
+                <p className="text-sm text-charcoal-600" data-testid="no-photos">{t('locker.noPhotos')}</p>
+              )
             )}
           </Card>
         </div>
         <div className="space-y-4">
-          <NextActionPanel entity="lockerItem" status={i.status} nextKey={i.nextAction.key} mustAct={i.nextAction.customerMustAct}>
+          <NextActionPanel entity={d.entity} status={d.status} nextKey={d.nextAction.key} mustAct={d.nextAction.customerMustAct}>
             {i.status === 'EXPECTED' && (
               <Button variant="secondary" onClick={async () => { await api(`/me/packages/${i.id}/cancel`, { body: {} }); void item.reload(); }}>
                 {t('locker.cancelExpected')}

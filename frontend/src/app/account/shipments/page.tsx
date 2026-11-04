@@ -11,8 +11,8 @@ export default function ShipmentsPage() {
   const { data, error, loading, reload } = useApi<{ items: (Shipment & { nextAction: NextAction })[] }>('/me/shipments');
   return (
     <>
-      <PageHeader title={t('shipments.title')} actions={<LinkButton href="/account/locker/" variant="accent">{t('locker.requestShipping')}</LinkButton>} />
-      {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? <EmptyState title={t('shipments.empty')} /> : (
+      <PageHeader title={t('shipments.title')} actions={<LinkButton href="/account/locker/?ship=1" variant="accent">{t('locker.requestShipping')}</LinkButton>} />
+      {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? <EmptyState title={t('shipments.empty')} action={<LinkButton href="/account/locker/?ship=1">{t('locker.requestShipping')}</LinkButton>} /> : (
         <DataTable head={[t('shipments.number'), t('shipments.destination'), t('shipments.totalWeight'), t('common.status'), t('common.whatNext'), t('common.date')]}>
           {data.items.map((s) => (
             <tr key={s.id}>

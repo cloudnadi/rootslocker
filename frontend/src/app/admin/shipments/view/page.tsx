@@ -45,7 +45,7 @@ function ShipmentAdmin() {
             <DefinitionList rows={[
               ['Destination', `${d.name}, ${d.line1}${d.line2 ? `, ${d.line2}` : ''}, ${d.city} ${d.region} ${d.postalCode}, ${countryLabel(d.country)} · ${d.phone}`],
               ['Items weight', weight(s.totalWeightGrams)], ['Packed weight', weight(s.packedWeightGrams)], ['Packed dimensions', dims(s.packedDimensions)],
-              ['Repack requested', s.repackRequested ? 'Yes' : 'No'], ['Customer notes', s.customerNotes],
+              ['Repack requested', s.repackRequested ? 'Yes' : 'No'], ['Speed asked for', s.servicePreference ? s.servicePreference.charAt(0) + s.servicePreference.slice(1).toLowerCase() : undefined], ['Insurance interest', s.insuranceInterest ? 'Yes' : undefined], ['Customer notes', s.customerNotes],
               ['System estimate', s.estimate ? `${inr(s.estimate.amountInr)} (${s.estimate.carrierCode})` : 'No rate card'],
               ['Carrier', s.carrierName], ['Tracking', s.trackingNumber],
             ]} />

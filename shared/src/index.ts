@@ -3,6 +3,7 @@ export * from './countries';
 export * from './statuses';
 export * from './rbac';
 export * from './workflows';
+export * from './item-display';
 export * from './types';
 export * from './config';
 export * from './pricing';

@@ -8,7 +8,7 @@ import { Alert, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeade
 import { MilestoneTimeline, NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
-import { date, dims, inr, weight } from '@/lib/format';
+import { date, dims, money, weight } from '@/lib/format';
 
 
 
@@ -31,8 +31,27 @@ function ShipmentView() {
                 [t('shipments.carrier'), s.carrierName],
                 [t('shipments.service'), s.serviceLevel],
                 [t('shipments.eta'), s.estimatedDeliveryDays ? t('shipments.etaValue', s.estimatedDeliveryDays) : undefined],
-                [t('shipments.price'), s.estimate ? `${inr(s.estimate.amountInr)} (${t('quotations.estimated')})` : undefined],
-                [t('shipments.tracking'), s.trackingNumber ? (s.trackingUrl ? <a className="font-mono text-accent-700 underline" href={s.trackingUrl} target="_blank" rel="noopener noreferrer">{s.trackingNumber}</a> : <span className="font-mono">{s.trackingNumber}</span>) : undefined],
+                [
+                  t(`shipments.priceLabel.${s.price?.kind ?? 'ESTIMATED'}`),
+                  s.price ? (
+                    <span data-testid="shipment-price">
+                      <span className="font-semibold">{money(s.price.amount)}</span>
+                      {s.price.kind === 'PAID' && s.price.paidAt && <span className="text-charcoal-600"> · {t('shipments.paidOn', { date: date(s.price.paidAt, true) })}</span>}
+                      {s.price.kind === 'ESTIMATED' && <span className="text-charcoal-600"> ({t('quotations.estimated')})</span>}
+                    </span>
+                  ) : undefined,
+                ],
+                [
+                  t('shipments.tracking'),
+                  s.trackingNumber ? (
+                    <span data-testid="shipment-tracking">
+                      {s.trackingUrl ? <a className="font-mono text-accent-700 underline" href={s.trackingUrl} target="_blank" rel="noopener noreferrer">{s.trackingNumber}</a> : <span className="font-mono">{s.trackingNumber}</span>}
+                      {s.carrierName && <span className="text-charcoal-600"> · {s.carrierName}</span>}
+                      {s.carrierCode === 'INDIA_POST' && <span className="mt-0.5 block text-xs text-charcoal-600">{t('shipments.indiaPostHint')}</span>}
+                    </span>
+                  ) : undefined,
+                ],
+                [t('shipments.yourChoices'), [s.servicePreference && t(`shipments.servicePreferenceOptions.${s.servicePreference}`), s.repackRequested && t('shipments.repackChosen'), s.insuranceInterest && t('shipments.insuranceChosen')].filter(Boolean).join(' · ') || undefined],
                 [t('shipments.destination'), `${d.name}, ${d.line1}, ${d.city} ${d.postalCode}, ${d.country}`],
                 [t('shipments.totalWeight'), weight(s.packedWeightGrams ?? s.totalWeightGrams)],
                 [t('shipments.estimatedDimensions'), dims(s.packedDimensions)],

@@ -1,9 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import type { CustomerItem } from '@/components/account/types';
-import { Alert, Button, Card, DefinitionList, ErrorState, Loading, PageHeader } from '@/components/ui';
+import type { ShipmentStatus } from '@rootslocker/shared';
+import { Alert, Button, Card, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { NextActionPanel, RestrictionNotice } from '@/components/ui/workflow';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { t } from '@/i18n';
@@ -14,6 +16,8 @@ function ItemDetail() {
   const id = useSearchParams().get('id');
   const item = useApi<CustomerItem>(id ? `/me/locker/items/${id}` : null);
   const photos = useApi<{ items: { id: string; kind: string; url: string }[] }>(id ? `/me/locker/items/${id}/photos` : null);
+  // The shipment this item is part of, so its status is shown next to the item's own.
+  const shipment = useApi<{ id: string; shipmentNumber: string; status: ShipmentStatus }>(item.data?.shipmentId ? `/me/shipments/${item.data.shipmentId}` : null);
   if (item.loading) return <Loading />;
   if (item.error || !item.data) return <ErrorState error={item.error} onRetry={item.reload} />;
   const i = item.data;
@@ -36,6 +40,15 @@ function ItemDetail() {
                 [t(`${f}.condition`), i.condition ? t(`status.condition.${i.condition}`) : '—'],
                 [t(`${f}.storageDeadline`), date(i.storageDeadline)],
                 [t(`${f}.declaredValue`), money(i.declaredValue)],
+                ...(i.shipmentId
+                  ? ([[t(`${f}.shipment`), shipment.data ? (
+                      <span className="flex flex-wrap items-center gap-2" data-testid="item-shipment">
+                        <Link href={`/account/shipments/view/?id=${shipment.data.id}`} className="font-semibold underline">{shipment.data.shipmentNumber}</Link>
+                        <StatusBadge entity="shipment" status={shipment.data.status} />
+                        <span className="text-xs text-charcoal-600">{t(`${f}.shipmentHint`)}</span>
+                      </span>
+                    ) : '—']] as Array<[string, React.ReactNode]>)
+                  : []),
                 [t(`${f}.eligibility`), t(`status.eligibility.${i.restrictions.canProceed ? i.shippingEligibility : 'NOT_ALLOWED'}`)],
               ]}
             />

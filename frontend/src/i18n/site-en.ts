@@ -14,6 +14,7 @@ const siteEn = {
     quoteCta: 'Get a Quote',
     createLocker: 'Create free locker',
     signIn: 'Sign in',
+    myAccount: 'My account',
   },
   status: { AVAILABLE: 'Available', ENQUIRE: 'Request a quote', COMING_SOON: 'Coming soon', DISABLED: 'Unavailable' },
   home: {

@@ -31,14 +31,15 @@ describe('Frankfurter provider', () => {
 });
 
 describe('daily exchange-rate update', () => {
-  it('also keeps the calculator\'s destination currencies up to date when they are not in the supported list', async () => {
+  it('also keeps the calculator\'s and the currency switcher\'s currencies up to date when they are not in the supported list', async () => {
     const { deps } = testDeps();
     // An older saved configuration without CAD (as on dev).
     await updateConfig(deps, { expectedVersion: 0, supportedCurrencies: ['INR', 'USD', 'GBP'] }, ADMIN);
     let asked: string[] = [];
     const provider: FxProvider = { fetch: async (c) => { asked = c; return { inrPerUnit: MARKET, asOf: '2026-10-15', source: 'test' }; } };
     const r = await updateExchangeRates(deps, provider);
-    expect(asked.sort()).toEqual(['AED', 'AUD', 'CAD', 'GBP', 'JPY', 'USD']);
+    // …and EUR, which the public currency switcher offers beside the six destination currencies.
+    expect(asked.sort()).toEqual(['AED', 'AUD', 'CAD', 'EUR', 'GBP', 'JPY', 'USD']);
     expect(r.status).toBe('UPDATED');
     const c = await deps.repos.config.get();
     expect(c.exchangeRates.CAD).toBe(59.78); // 61 × (1 − 2%)

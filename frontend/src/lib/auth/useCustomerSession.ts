@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api';
 import { authClient } from './client';
 
 export type SessionState = 'loading' | 'in' | 'out';
@@ -11,10 +12,15 @@ export type SessionState = 'loading' | 'in' | 'out';
  */
 export function useCustomerSession() {
   const [state, setState] = useState<SessionState>('loading');
+  const [lockerId, setLockerId] = useState<string>();
 
   const check = useCallback(async () => {
     try {
-      setState((await authClient('customer').currentSession()) ? 'in' : 'out');
+      const signedIn = !!(await authClient('customer').currentSession());
+      setState(signedIn ? 'in' : 'out');
+      if (!signedIn) return setLockerId(undefined);
+      // The locker ID is only for the "My account · ROOTS-xxxxxx" label: the header works without it.
+      api<{ profile: { lockerId?: string } | null }>('/me').then((me) => setLockerId(me.profile?.lockerId), () => undefined);
     } catch {
       setState('out');
     }
@@ -32,8 +38,9 @@ export function useCustomerSession() {
       await authClient('customer').signOut();
     } finally {
       setState('out');
+      setLockerId(undefined);
     }
   }, []);
 
-  return { state, signOut };
+  return { state, signOut, lockerId };
 }

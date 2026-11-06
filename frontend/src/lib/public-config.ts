@@ -23,6 +23,7 @@ export type PublicConfig = Pick<
   | 'supportedCountries'
   | 'supportedCurrencies'
   | 'exchangeRates'
+  | 'exchangeRatesUpdatedAt'
   | 'giftMinLeadDays'
 > & { carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'>; business: Pick<PlatformConfig['business'], 'legalName' | 'registeredAddress'> };
 

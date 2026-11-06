@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { BRAND, SUPPORT_CONTACT } from '@rootslocker/shared';
+import { BRAND, FEATURED_DESTINATIONS, SUPPORT_CONTACT, getCountry } from '@rootslocker/shared';
 import { Logo } from '@/components/brand/Logo';
 import { t } from '@/i18n';
-import { contactHref } from '@/lib/site';
+import { contactHref, siteConfig, SOCIAL_LINKS } from '@/lib/site';
+import { FooterCompany } from './FooterCompany';
 
 const PAGES = [
   ['/', 'site.nav.home'],
@@ -20,6 +21,7 @@ const MORE = [
   ['/india-locker/', 'nav.myLocker'],
   ['/gift-hampers/', 'nav.giftHampers'],
   ['/faq/', 'nav.faq'],
+  ['/about/', 'site.footer.about'],
 ] as const;
 
 const linkCls = 'text-mist-200 hover:text-white hover:underline';
@@ -38,6 +40,16 @@ export function SiteFooter() {
             <Link className={linkCls} href={contactHref()}>{t('site.quote.contactFallback')}</Link>
           </p>
           <p className="mt-1 text-sm text-mist-200">{SUPPORT_CONTACT.email}</p>
+          <FooterCompany />
+          <p className="mt-4 text-sm">
+            <span className="font-semibold text-mist-50">{t('site.trust.destinations')}: </span>
+            {FEATURED_DESTINATIONS.map((c) => getCountry(c)?.name).filter(Boolean).join(', ')}
+          </p>
+          {SOCIAL_LINKS.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={t('site.trust.social')}>
+              {SOCIAL_LINKS.map((l) => <li key={l.label}><a className={linkCls} href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a></li>)}
+            </ul>
+          )}
         </div>
         <nav aria-label={t('site.footer.pages')}>
           <h2 className={headingCls}>{t('site.footer.pages')}</h2>
@@ -65,6 +77,7 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="border-t border-white/10 px-4 py-6 text-center text-xs text-mist-300">
+        <p className="mb-2">{t('site.trust.paymentsLine', { provider: siteConfig.paymentProvider })}</p>
         {t('site.footer.rights', { year: new Date().getFullYear(), legalName: BRAND.legalName })}
       </div>
     </footer>

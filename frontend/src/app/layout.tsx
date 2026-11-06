@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
 import { LocalModeBanner } from '@/components/layout/LocalModeBanner';
+import { WhatsAppButton } from '@/components/layout/WhatsAppButton';
 import { env } from '@/lib/env';
 import { t } from '@/i18n';
 
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <LocalModeBanner />
         {children}
+        <WhatsAppButton />
       </body>
     </html>
   );

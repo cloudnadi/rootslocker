@@ -18,23 +18,23 @@ async function actions(page: Page, isMobile: boolean) {
 }
 
 test.describe('public header and the signed-in customer', () => {
-  test('signed out: Sign in and Create free locker', async ({ page, isMobile }) => {
+  test('signed out: Sign in and Get my free India address', async ({ page, isMobile }) => {
     await page.goto('/');
     const a = await actions(page, isMobile);
     await expect(a).toHaveAttribute('data-session', 'out');
     await expect(a.getByRole('link', { name: 'Sign in' })).toBeVisible();
-    await expect(a.getByRole('link', { name: 'Create free locker' })).toBeVisible();
-    await expect(a.getByRole('link', { name: 'My account' })).toHaveCount(0);
+    await expect(a.getByRole('link', { name: 'Get my free India address' })).toBeVisible();
+    await expect(a.getByRole('link', { name: /^My account/ })).toHaveCount(0);
   });
 
-  test('signed in: My account and Sign out replace them, and Sign out works', async ({ page, isMobile }) => {
+  test('signed in: My account (with locker ID) and Sign out replace them, and Sign out works', async ({ page, isMobile }) => {
     await signIn(page);
     await page.goto('/');
     let a = await actions(page, isMobile);
     await expect(a).toHaveAttribute('data-session', 'in');
-    await expect(a.getByRole('link', { name: 'My account' })).toHaveAttribute('href', '/account/');
+    await expect(a.getByRole('link', { name: /^My account · ROOTS-\d{6}$/ })).toHaveAttribute('href', '/account/');
     await expect(a.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
-    await expect(a.getByRole('link', { name: 'Create free locker' })).toHaveCount(0);
+    await expect(a.getByRole('link', { name: 'Get my free India address' })).toHaveCount(0);
 
     // Still signed in on another public page (the header is a client-side check, not a one-off).
     await page.goto('/plans-pricing/');

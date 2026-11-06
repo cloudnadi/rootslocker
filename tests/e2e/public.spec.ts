@@ -59,15 +59,15 @@ test.describe('public website', () => {
       if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
     };
     await openMenu();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Plans & Pricing' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Prices' }).click();
     await expect(page).toHaveURL(/\/plans-pricing\/$/);
     await openMenu();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Shipping Calculator' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Shipping calculator' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Estimate your shipping cost from India.' })).toBeVisible();
     await openMenu();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'How It Works' }).click();
-    await expect(page).toHaveURL(/\/#how-it-works$/);
-    await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport();
+    if (!isMobile) await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Help' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'How it works' }).click();
+    await expect(page).toHaveURL(/\/how-it-works\/$/);
     const footer = page.getByRole('contentinfo');
     for (const name of ['Shipping Policy', 'Privacy Policy', 'Terms & Conditions', 'Restricted Products Policy', 'Customs & Duties']) {
       await expect(footer.getByRole('link', { name })).toBeVisible();

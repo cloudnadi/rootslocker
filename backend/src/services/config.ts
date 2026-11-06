@@ -190,6 +190,7 @@ export async function getPublicConfig(deps: Deps) {
     supportedCountries: c.supportedCountries,
     supportedCurrencies: c.supportedCurrencies,
     exchangeRates: c.exchangeRates,
+    exchangeRatesUpdatedAt: c.exchangeRatesUpdatedAt,
     shipCheck: { whatsappNumber: c.shipCheck.whatsappNumber },
     // Public company details (also printed on the Terms page).
     business: { legalName: c.business.legalName, registeredAddress: c.business.registeredAddress },

@@ -1,4 +1,4 @@
-import { DISPLAY_CURRENCIES, type CurrencyCode, type PlatformConfig } from '@rootslocker/shared';
+import { DISPLAY_CURRENCIES, SWITCHER_CURRENCIES, type CurrencyCode, type PlatformConfig } from '@rootslocker/shared';
 import type { FxProvider } from '../integrations/fx';
 import { logger } from '../lib/logger';
 import { audit } from './audit';
@@ -32,7 +32,7 @@ export async function updateExchangeRates(deps: Deps, provider: FxProvider, opts
 
   // The supported list, plus the currencies the shipping calculator shows beside INR (JPY, USD, GBP, CAD, AUD, AED),
   // so a destination's rate is never missing just because it is not a customer-selectable currency.
-  const currencies = [...new Set<CurrencyCode>([...current.supportedCurrencies, ...DISPLAY_CURRENCIES])].filter((c) => c !== 'INR');
+  const currencies = [...new Set<CurrencyCode>([...current.supportedCurrencies, ...DISPLAY_CURRENCIES, ...SWITCHER_CURRENCIES])].filter((c) => c !== 'INR');
   let quote;
   try {
     quote = await provider.fetch(currencies);

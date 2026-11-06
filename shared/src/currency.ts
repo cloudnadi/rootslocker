@@ -69,6 +69,20 @@ export const DESTINATION_CURRENCY: Record<string, CurrencyCode> = { JP: 'JPY', U
 /** Every currency the calculator can show beside INR (one per launch destination). Their rates are always kept up to date. */
 export const DISPLAY_CURRENCIES: CurrencyCode[] = [...new Set(Object.values(DESTINATION_CURRENCY))];
 
+/** The currencies a visitor can pick on public pages (INR is the billed currency; the rest are approximate). */
+export const SWITCHER_CURRENCIES: CurrencyCode[] = ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'CAD', 'AED'];
+
+const EURO_REGIONS = new Set(['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE']);
+
+/** The switcher currency that suits a browser locale ("en-GB" → GBP, "de-DE" → EUR); INR when unknown or not offered. */
+export function currencyForLocale(locale?: string | null): CurrencyCode {
+  const region = locale?.split(/[-_]/)[1]?.toUpperCase();
+  if (!region) return BASE_CURRENCY;
+  if (EURO_REGIONS.has(region)) return 'EUR';
+  const code = region === 'IN' ? BASE_CURRENCY : DESTINATION_CURRENCY[region];
+  return code && SWITCHER_CURRENCIES.includes(code) ? code : BASE_CURRENCY;
+}
+
 /**
  * The currency to show next to INR: the signed-in customer's preferred currency, else the one
  * inferred from the destination (JP→JPY, US→USD, GB→GBP, CA→CAD, AU→AUD, AE→AED, otherwise the

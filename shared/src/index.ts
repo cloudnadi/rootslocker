@@ -15,3 +15,4 @@ export * from './rate-card';
 export * from './shipping-estimates';
 export * from './ship-check';
 export * from './ship-check-dataset';
+export * from './couriers';

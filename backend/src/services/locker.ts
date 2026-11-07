@@ -18,6 +18,8 @@ import { addDays } from '../lib/clock';
 import { AppError, badRequest, notFound } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { dimensions, isoDate, money, parse, requiredText, text } from '../lib/validation';
+import { COURIERS, INVOICE_TYPES, MAX_INVOICE_BYTES, MAX_PACKAGES_PER_SUBMISSION } from '@rootslocker/shared';
+import type { FileStorage } from '../integrations/storage';
 import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
 import { audit } from './audit';
 import type { AdminActor, Actor, Deps } from './context';
@@ -125,6 +127,9 @@ export const expectedPackageInput = z.object({
   seller: requiredText(120),
   orderNumber: text(100).optional(),
   trackingNumber: text(100).optional(),
+  courier: z.enum(COURIERS).optional(),
+  /** Key returned by POST /me/uploads/invoice. */
+  invoiceKey: z.string().max(300).optional(),
   expectedDeliveryDate: isoDate.optional(),
   productDescription: requiredText(300),
   estimatedValue: money.optional(),
@@ -134,43 +139,91 @@ export const expectedPackageInput = z.object({
   acknowledgeShipCheck: z.boolean().optional(),
 });
 
-export async function registerExpectedPackage(deps: Deps, userId: string, input: unknown, actor: Actor) {
-  const data = parse(expectedPackageInput, input);
+export const expectedPackagesInput = z.object({
+  packages: z.array(expectedPackageInput).min(1, 'Add at least one package').max(MAX_PACKAGES_PER_SUBMISSION, `At most ${MAX_PACKAGES_PER_SUBMISSION} packages at a time`),
+  acknowledgeShipCheck: z.boolean().optional(),
+});
+
+/** A customer may only attach invoices they uploaded themselves. */
+const invoicePrefix = (userId: string) => `customers/${userId}/invoices/`;
+
+/** Pre-signed upload for a purchase invoice: PDF, JPG or PNG, up to 10 MB. */
+export async function presignInvoice(deps: Deps, userId: string, input: unknown) {
+  const data = parse(
+    z.object({
+      contentType: z.string().refine((t) => !!INVOICE_TYPES[t], 'Invoices can be PDF, JPG or PNG files'),
+      contentLength: z.number().int().positive().max(MAX_INVOICE_BYTES, 'The invoice must be 10 MB or smaller'),
+    }),
+    input,
+  );
+  return (deps.storage as FileStorage).presignUpload(`${invoicePrefix(userId)}${newId()}.${INVOICE_TYPES[data.contentType]}`, data.contentType, data.contentLength);
+}
+
+/** A short-lived download link for the invoice on one of the customer's own items. */
+export async function getItemInvoiceUrl(deps: Deps, userId: string, id: string) {
+  const item = await deps.repos.items.getOwned(id, userId, 'Item');
+  if (!item.invoiceKey) throw notFound('Invoice');
+  return { url: await deps.storage.presignDownload(item.invoiceKey) };
+}
+
+/**
+ * Registers one or several expected packages in one submission: everything is checked first (the ship
+ * check, the invoice keys), and nothing is created unless every package is valid.
+ */
+export async function registerExpectedPackages(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const data = parse(expectedPackagesInput, input);
   const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
   if (!profile.lockerId) throw badRequest('Locker not yet assigned');
+  data.packages.forEach((p, i) => {
+    if (p.invoiceKey && !p.invoiceKey.startsWith(invoicePrefix(userId))) throw badRequest(`Invalid invoice for package ${i + 1}`);
+  });
   const dest = await customerDestination(deps, userId);
   const destination = dest.destination ?? dest.suggested;
-  const [shipCheck] = destination
-    ? await withinBudget([data], (d) => checkItem(deps, { productText: d.productDescription, destination, channel: 'EXPECTED_PACKAGE', provided: d.shipCheck }))
-    : [undefined];
-  const flagged = notShippableItems([{ productName: data.productDescription, shipCheck }]);
-  if (flagged.length && !data.acknowledgeShipCheck) throw shipCheckConfirmError(flagged);
+  const checks = destination
+    ? await withinBudget(data.packages, (d) => checkItem(deps, { productText: d.productDescription, destination, channel: 'EXPECTED_PACKAGE', provided: d.shipCheck }))
+    : [];
+  const flagged = notShippableItems(data.packages.map((d, i) => ({ productName: d.productDescription, shipCheck: checks[i] })));
+  if (flagged.length && !data.acknowledgeShipCheck) throw shipCheckConfirmError(flagged.map((f) => ({ ...f })));
   const now = deps.clock.now().toISOString();
-  const item: LockerItem = {
-    id: newId(),
-    lockerId: profile.lockerId,
-    userId,
-    source: 'CUSTOMER_REGISTERED',
-    status: 'EXPECTED',
-    productName: data.productDescription,
-    seller: data.seller,
-    orderReference: data.orderNumber,
-    trackingNumber: data.trackingNumber,
-    expectedDeliveryDate: data.expectedDeliveryDate,
-    expectedPackageCount: data.packageCount,
-    declaredValue: data.estimatedValue,
-    photos: [],
-    restrictionFlags: [],
-    shippingEligibility: 'UNVERIFIED',
-    ...(shipCheck ? { shipCheck } : {}),
-    createdAt: now,
-    updatedAt: now,
-    version: 1,
-  };
-  await deps.repos.items.create(item);
-  await audit(deps, actor, 'package.expected.registered', { type: 'LOCKER_ITEM', id: item.id, userId }, undefined, item);
-  await notify(deps, userId, 'PACKAGE_EXPECTED', { item: item.productName }, `/account/locker/item/?id=${item.id}`);
-  return item;
+  const created: LockerItem[] = [];
+  for (const [i, p] of data.packages.entries()) {
+    const shipCheck = checks[i];
+    const item: LockerItem = {
+      id: newId(),
+      lockerId: profile.lockerId,
+      userId,
+      source: 'CUSTOMER_REGISTERED',
+      status: 'EXPECTED',
+      productName: p.productDescription,
+      seller: p.seller,
+      orderReference: p.orderNumber,
+      trackingNumber: p.trackingNumber,
+      ...(p.courier ? { courier: p.courier } : {}),
+      ...(p.invoiceKey ? { invoiceKey: p.invoiceKey } : {}),
+      expectedDeliveryDate: p.expectedDeliveryDate,
+      expectedPackageCount: p.packageCount,
+      declaredValue: p.estimatedValue,
+      photos: [],
+      restrictionFlags: [],
+      shippingEligibility: 'UNVERIFIED',
+      ...(shipCheck ? { shipCheck } : {}),
+      createdAt: now,
+      updatedAt: now,
+      version: 1,
+    };
+    await deps.repos.items.create(item);
+    await audit(deps, actor, 'package.expected.registered', { type: 'LOCKER_ITEM', id: item.id, userId }, undefined, item);
+    await notify(deps, userId, 'PACKAGE_EXPECTED', { item: item.productName }, `/account/locker/item/?id=${item.id}`);
+    created.push(item);
+  }
+  return { items: created };
+}
+
+/** One expected package (the single-package form and older clients). */
+export async function registerExpectedPackage(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const { acknowledgeShipCheck, ...pkg } = (input ?? {}) as Record<string, unknown>;
+  const { items } = await registerExpectedPackages(deps, userId, { packages: [pkg], acknowledgeShipCheck }, actor);
+  return items[0]!;
 }
 
 export async function cancelExpectedPackage(deps: Deps, userId: string, id: string, actor: Actor) {

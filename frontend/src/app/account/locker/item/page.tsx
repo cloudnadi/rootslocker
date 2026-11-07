@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
+import { StorageBadge } from '@/components/account/StorageBadge';
 import type { CustomerItem } from '@/components/account/types';
 import { Alert, Breadcrumb, Button, Card, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { NextActionPanel, RestrictionNotice } from '@/components/ui/workflow';
@@ -40,11 +41,13 @@ function ItemDetail() {
                 [t(`${f}.seller`), i.seller],
                 [t(`${f}.orderReference`), i.orderReference],
                 [t(`${f}.trackingNumber`), i.trackingNumber],
+                ...(i.courier ? ([[t(`${f}.courier`), i.courier]] as Array<[string, React.ReactNode]>) : []),
+                ...(i.invoiceKey ? ([[t(`${f}.invoice`), <button key="invoice" type="button" className="font-semibold text-navy-800 underline underline-offset-2" onClick={async () => { const r = await api<{ url: string }>(`/me/locker/items/${i.id}/invoice`); window.open(r.url, '_blank', 'noopener,noreferrer'); }}>{t('locker.package.invoiceView')}</button>]] as Array<[string, React.ReactNode]>) : []),
                 [t(`${f}.receivedAt`), date(i.receivedAt)],
                 [t(`${f}.weight`), weight(i.weightGrams)],
                 [t(`${f}.dimensions`), dims(i.dimensions)],
                 [t(`${f}.condition`), i.condition ? t(`status.condition.${i.condition}`) : '—'],
-                ...(d.group === 'ready' ? ([[t(`${f}.storageDeadline`), date(i.storageDeadline)]] as Array<[string, React.ReactNode]>) : []),
+                ...(d.group === 'ready' ? ([[t(`${f}.storageDeadline`), <span key="deadline" className="flex flex-wrap items-center gap-2">{date(i.storageDeadline)} <StorageBadge deadline={i.storageDeadline} /></span>]] as Array<[string, React.ReactNode]>) : []),
                 [t(`${f}.declaredValue`), money(i.declaredValue)],
                 ...(d.shipment
                   ? ([[t(`${f}.shipment`), (

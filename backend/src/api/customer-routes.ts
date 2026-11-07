@@ -4,6 +4,7 @@ import { actorFrom, type Deps } from '../services/context';
 import { customerDashboard } from '../services/dashboard';
 import * as locker from '../services/locker';
 import { markAllRead, markRead } from '../services/notifications';
+import * as receipts from '../services/receipts';
 import * as payments from '../services/payments';
 import * as profile from '../services/profile';
 import * as quotations from '../services/quotations';
@@ -52,6 +53,9 @@ export function customerRouter(deps: () => Deps) {
     const item = await deps().repos.items.getOwned(req.params.id!, uid(req), 'Item');
     return { items: await locker.getItemPhotoUrls(deps(), item) };
   });
+  r.post('/me/uploads/invoice', active((req) => locker.presignInvoice(deps(), uid(req), req.body)));
+  r.post('/me/packages/bulk', active((req) => locker.registerExpectedPackages(deps(), uid(req), req.body, actor(req))), 201);
+  r.get('/me/locker/items/{id}/invoice', (req) => locker.getItemInvoiceUrl(deps(), uid(req), req.params.id!));
   r.post('/me/packages', active((req) => locker.registerExpectedPackage(deps(), uid(req), req.body, actor(req))), 201);
   r.post('/me/packages/{id}/cancel', active((req) => locker.cancelExpectedPackage(deps(), uid(req), req.params.id!, actor(req))));
 
@@ -86,6 +90,7 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/quotations/{id}/request-changes', active((req) => quotations.requestQuotationChanges(deps(), uid(req), req.params.id!, req.body, actor(req))));
 
   r.get('/me/payments', async (req) => ({ items: await payments.listCustomerPayments(deps(), uid(req)) }));
+  r.get('/me/payments/{id}/receipt', (req) => receipts.customerReceipt(deps(), uid(req), req.params.id!));
   r.post('/me/payments', active((req) => payments.retryPayment(deps(), uid(req), req.body)), 201);
   r.post('/me/payments/{id}/razorpay/confirm', (req) => payments.confirmRazorpayPayment(deps(), uid(req), req.params.id!, req.body));
   r.get('/me/orders', async (req) => ({ items: await deps().repos.orders.listAllByOwner(uid(req)) }));

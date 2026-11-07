@@ -59,6 +59,35 @@ function PayNow({ p, onDone }: { p: Row; onDone: (msg: Msg) => void }) {
   );
 }
 
+/** The receipt PDF for a payment that has been paid (or refunded). */
+function ReceiptButton({ p }: { p: Row }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  async function download() {
+    setState('busy');
+    try {
+      const r = await api<{ filename: string; contentType: string; contentBase64: string }>(`/me/payments/${p.id}/receipt`);
+      const bytes = Uint8Array.from(atob(r.contentBase64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: r.contentType }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = r.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setState('idle');
+    } catch {
+      setState('failed');
+    }
+  }
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <Button variant="secondary" onClick={download} loading={state === 'busy'} disabled={state === 'busy'} data-testid={`receipt-${p.paymentId}`}>{t('payments.downloadReceipt')}</Button>
+      {state === 'failed' && <span role="alert" className="text-sm font-semibold text-[#7A3522]">{t('payments.receiptFailed')}</span>}
+    </div>
+  );
+}
+
 export default function PaymentsPage() {
   const { data, error, loading, reload } = useApi<{ items: Row[] }>('/me/payments');
   const [notice, setNotice] = useState<Msg>();
@@ -92,6 +121,7 @@ export default function PaymentsPage() {
                     <Button variant="secondary" onClick={async () => { await api('/me/payments', { body: { orderId: p.order!.id } }); void reload(); }}>{t('payments.retry')}</Button>
                   </div>
                 )}
+                {(p.status === 'PAID' || p.status === 'REFUNDED' || p.status === 'PARTIALLY_REFUNDED') && <ReceiptButton p={p} />}
                 {p.refundedAmount > 0 && <p className="mt-3 text-sm">{t('payments.refunded')}: {money({ amount: p.refundedAmount, currency: p.amount.currency })}</p>}
               </Card>
             </li>

@@ -4,11 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "node scripts/snapshot-catalog.mjs && next build",
+    "build": "node scripts/snapshot-catalog.mjs && node scripts/snapshot-content.mjs && next build",
     "start": "npx serve out -l 3000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "build:e2e": "NEXT_PUBLIC_STAGE=test NEXT_PUBLIC_AUTH_MODE=local-dev NEXT_PUBLIC_API_URL=http://localhost:4100 NEXT_PUBLIC_SITE_URL=http://localhost:3100 sh -c 'node scripts/snapshot-catalog.mjs && next build'",
+    "build:e2e": "NEXT_PUBLIC_STAGE=test NEXT_PUBLIC_AUTH_MODE=local-dev NEXT_PUBLIC_API_URL=http://localhost:4100 NEXT_PUBLIC_SITE_URL=http://localhost:3100 sh -c 'node scripts/snapshot-catalog.mjs && node scripts/snapshot-content.mjs && next build'",
     "test": "vitest run"
   },
   "dependencies": {

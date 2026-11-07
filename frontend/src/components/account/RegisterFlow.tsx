@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Input, Select } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
+import { PasswordChecklist } from './PasswordChecklist';
 import { detectCountry } from '@/lib/country';
+import { passwordMeetsPolicy } from '@/lib/password';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth/client';
@@ -38,6 +40,7 @@ export function RegisterFlow() {
   async function submitDetails(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const confirm = String(new FormData(e.currentTarget).get('confirm'));
+    if (!passwordMeetsPolicy(form.password)) return setError(t('auth.passwordHint'));
     if (confirm !== form.password) return setError(t('auth.passwordsDontMatch'));
     setBusy(true);
     setError(undefined);
@@ -104,7 +107,7 @@ export function RegisterFlow() {
         <Select label={t('auth.currency')} value={form.currency} onChange={set('currency')} required>
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
-        <Input label={t('auth.password')} type="password" value={form.password} onChange={set('password')} autoComplete="new-password" minLength={12} hint={t('auth.passwordHint')} required />
+        <Input label={t('auth.password')} type="password" value={form.password} onChange={set('password')} autoComplete="new-password" minLength={12} hint={<PasswordChecklist id="register-password-checklist" password={form.password} />} required />
         <Input name="confirm" label={t('auth.confirmPassword')} type="password" autoComplete="new-password" minLength={12} required />
         <div className="sm:col-span-2">
           <Checkbox required label={<>{t('auth.acceptTerms')} (<Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link>, <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link>)</>} />

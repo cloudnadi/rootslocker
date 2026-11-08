@@ -659,6 +659,7 @@ const en = {
     formIntro: 'Describe each item as precisely as you can. Links and screenshots help us find exactly the right product.',
     item: 'Item {{n}}',
     addItem: 'Add another item',
+    flaggedHint: 'Our checker says some items below cannot be shipped to your country. Check them and confirm if you still want to send the request.',
     removeItem: 'Remove item',
     productName: 'Product name',
     productUrl: 'Product link',

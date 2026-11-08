@@ -164,7 +164,7 @@ test.describe('Personal Shopper page', () => {
     await expect(quote).toContainText('₹350');
     await expect(quote).toContainText('₹5,350');
     await expect(page.getByRole('heading', { name: 'Questions we hear often' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Request a purchase' }).first()).toHaveAttribute('href', '/account/shopping-requests/new/');
+    await expect(page.getByRole('link', { name: 'Request a purchase' }).first()).toHaveAttribute('href', '/personal-shopper/request/');
   });
 });
 

@@ -90,7 +90,7 @@ export function useApi<T>(path: string | null, realm: ApiOptions['realm'] = 'cus
 }
 
 /** Uploads a file to a pre-signed URL returned by the API. */
-export async function uploadToPresignedUrl(upload: { url: string; method: 'PUT'; headers: Record<string, string> }, file: File) {
+export async function uploadToPresignedUrl(upload: { url: string; method: 'PUT'; headers: Record<string, string> }, file: Blob) {
   const res = await fetch(upload.url, { method: upload.method, headers: upload.headers, body: file });
   if (!res.ok) throw new ApiError(res.status, 'UPLOAD_FAILED', 'Upload failed. Please try again.');
 }

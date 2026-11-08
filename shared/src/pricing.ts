@@ -26,7 +26,12 @@ export interface PricingInput {
   domesticShippingInr?: number;
   applyHandlingFee?: boolean;
   applyPackagingFee?: boolean;
+  /** Repacking: remove the seller boxes (the configured repacking fee, once). */
   repack?: boolean;
+  /** Repacking: how many items get extra protection (the configured fee per item). */
+  fragileProtectionItems?: number;
+  /** Repacking: gift preparation (the configured starting price). */
+  giftPreparation?: boolean;
   storageFeeInr?: number;
   internationalShippingInr?: number;
   internationalShippingEstimated?: boolean;
@@ -42,7 +47,7 @@ export interface PricingContext {
     PlatformConfig,
     'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
   > &
-    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr'>>;
+    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr'>>;
 }
 
 export type PricingRule = (input: PricingInput, ctx: PricingContext, linesSoFar: QuotationLine[]) => QuotationLine[];
@@ -84,6 +89,17 @@ export const packagingRule: PricingRule = (input, ctx) => {
   if (input.repack) out.push(line('PACKAGING', 'Repacking', ctx.config.repackFeeInr));
   return out;
 };
+
+/** Extra protection for fragile items: the configured price for each protected item. */
+export const fragileProtectionRule: PricingRule = (input, ctx) => {
+  const n = Math.max(0, Math.floor(input.fragileProtectionItems ?? 0));
+  const each = ctx.config.fragileProtectionPerItemInr ?? 0;
+  return n > 0 && each > 0 ? [line('PACKAGING', `Extra protection for fragile items (${n} × ${(each / 100).toLocaleString('en-IN')})`, n * each)] : [];
+};
+
+/** Gift preparation: the configured starting price (the team can adjust it on the quotation with an extra charge or discount). */
+export const giftPreparationRule: PricingRule = (input, ctx) =>
+  input.giftPreparation && (ctx.config.giftPackagingFromInr ?? 0) > 0 ? [line('PACKAGING', 'Gift preparation', ctx.config.giftPackagingFromInr!)] : [];
 
 export const storageRule: PricingRule = (input) =>
   input.storageFeeInr ? [line('STORAGE', 'Extended storage', nonNegative(input.storageFeeInr))] : [];
@@ -129,6 +145,8 @@ export const DEFAULT_RULES: PricingRule[] = [
   domesticShippingRule,
   handlingRule,
   packagingRule,
+  fragileProtectionRule,
+  giftPreparationRule,
   storageRule,
   internationalShippingRule,
   shippingHandlingRule,

@@ -8,7 +8,7 @@ import { Alert, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeade
 import { MilestoneTimeline, NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
-import { date, dims, money, weight } from '@/lib/format';
+import { date, dims, inr, money, weight } from '@/lib/format';
 
 
 
@@ -51,7 +51,7 @@ function ShipmentView() {
                     </span>
                   ) : undefined,
                 ],
-                [t('shipments.yourChoices'), [s.servicePreference && t(`shipments.servicePreferenceOptions.${s.servicePreference}`), s.repackRequested && t('shipments.repackChosen'), s.insuranceInterest && t('shipments.insuranceChosen')].filter(Boolean).join(' · ') || undefined],
+                [t('shipments.yourChoices'), [s.servicePreference && t(`shipments.servicePreferenceOptions.${s.servicePreference}`), s.repackRequested && repackSummary(s), s.insuranceInterest && t('shipments.insuranceChosen')].filter(Boolean).join(' · ') || undefined],
                 [t('shipments.destination'), `${d.name}, ${d.line1}, ${d.city} ${d.postalCode}, ${d.country}`],
                 [t('shipments.totalWeight'), weight(s.packedWeightGrams ?? s.totalWeightGrams)],
                 [t('shipments.estimatedDimensions'), dims(s.packedDimensions)],
@@ -94,6 +94,14 @@ function ShipmentView() {
       </div>
     </>
   );
+}
+
+/** "Repacking: Remove seller boxes, Extra protection for 2 fragile items (estimated ₹549)". */
+function repackSummary(s: ShipmentDetail): string {
+  const o = s.repackOptions;
+  if (!o) return t('shipments.repackChosen');
+  const parts = [o.removeSellerBoxes && t('shipments.repackChoice.REMOVE_SELLER_BOXES'), o.fragileItemIds.length > 0 && t('shipments.repackChoice.FRAGILE_PROTECTION', { count: o.fragileItemIds.length }), o.giftPreparation && t('shipments.repackChoice.GIFT_PREPARATION')].filter(Boolean);
+  return `${t('shipments.repackChoicesLabel')}: ${parts.join(', ')} (${t('shipments.repackEstimate', { fee: inr(o.estimatedFeeInr) })})`;
 }
 
 export default function Page() {

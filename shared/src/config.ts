@@ -1,6 +1,7 @@
 import { EU_MEMBER_STATES } from './countries';
 import { DEFAULT_COURIERS, type CourierConfig } from './couriers';
 import { DEFAULT_GST, type GstSettings } from './gst';
+import { DEFAULT_REPACK_EFFECTS, type RepackEffects } from './repack';
 import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
 import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
@@ -82,8 +83,12 @@ export interface PlatformConfig {
   handlingFeeInr: number;
   /** Parcel forwarding & consolidation fee, charged once per OUTBOUND shipment. */
   packagingFeeInr: number;
-  /** Special repacking (charged only when requested). */
+  /** Repacking: remove the seller boxes (charged only when requested, once per shipment). */
   repackFeeInr: number;
+  /** Repacking: extra protection for fragile items, per protected item. */
+  fragileProtectionPerItemInr: number;
+  /** How much each repacking option may change the estimated weight. */
+  repackEffects: RepackEffects;
   /** Local Sourcing & Concierge: starting price per request (complex requests are quoted). */
   conciergeFeeFromInr: number;
   /** Premium packaging / gift preparation: starting price. */
@@ -178,6 +183,9 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   handlingFeeInr: 0,
   packagingFeeInr: 29900,
   repackFeeInr: 25000,
+  // Proposed launch values, to be confirmed: the price per fragile item and the weight estimates below.
+  fragileProtectionPerItemInr: 14900,
+  repackEffects: DEFAULT_REPACK_EFFECTS,
   conciergeFeeFromInr: 99900,
   giftPackagingFromInr: 19900,
   shippingHandlingFeePct: 10,

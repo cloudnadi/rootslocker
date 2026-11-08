@@ -98,6 +98,14 @@ export const configUpdateInput = z
     handlingFeeInr: inr,
     packagingFeeInr: inr,
     repackFeeInr: inr,
+    fragileProtectionPerItemInr: inr,
+    repackEffects: z.object({
+      removeBoxesWeightPct: z
+        .object({ minPct: z.number().min(-60).max(0), maxPct: z.number().min(-60).max(0) })
+        .refine((r) => r.minPct <= r.maxPct, 'The larger saving (minimum) must not be above the smaller one'),
+      fragileWeightGramsPerItem: z.number().int().min(0).max(5000),
+      giftWeightGrams: z.number().int().min(0).max(5000),
+    }),
     conciergeFeeFromInr: inr,
     giftPackagingFromInr: inr,
     shippingHandlingFeePct: z.number().min(0).max(100),
@@ -210,6 +218,7 @@ export async function getPublicConfig(deps: Deps) {
     handlingFeeInr: c.handlingFeeInr,
     packagingFeeInr: c.packagingFeeInr,
     repackFeeInr: c.repackFeeInr,
+    fragileProtectionPerItemInr: c.fragileProtectionPerItemInr,
     conciergeFeeFromInr: c.conciergeFeeFromInr,
     giftPackagingFromInr: c.giftPackagingFromInr,
     shippingHandlingFeePct: c.shippingHandlingFeePct,

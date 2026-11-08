@@ -63,15 +63,18 @@ test('select two items, choose address, speed, repack and insurance, then reques
   await expect(page.getByText('Brass pooja lamp')).toBeVisible();
   await page.getByText('Express (faster)', { exact: true }).click();
   await page.getByLabel(/I am interested in insurance/).check();
-  await page.getByLabel(/Repack to remove bulky seller boxes/).check();
+  await page.getByRole('checkbox', { name: /Remove seller boxes/ }).check();
+  await page.getByRole('checkbox', { name: /Gift preparation/ }).check();
   const [req] = await Promise.all([
     page.waitForRequest((r) => r.url().includes('/me/consolidations')),
     page.getByRole('main').getByRole('button', { name: 'Request shipping quote' }).click(),
   ]);
-  expect(req.postDataJSON()).toMatchObject({ servicePreference: 'EXPRESS', insuranceInterest: true, repack: true });
+  expect(req.postDataJSON()).toMatchObject({ servicePreference: 'EXPRESS', insuranceInterest: true, repack: true, repackOptions: { removeSellerBoxes: true, fragileItemIds: [], giftPreparation: true } });
   await expect(page).toHaveURL(/\/account\/shipments\/view\/\?id=.*created=1/);
   await expect(page.getByText(/Shipping request SH-\w+ received/).or(page.getByText(/SH-\w+/)).first()).toBeVisible();
   await expect(page.getByText('Your choices')).toBeVisible();
+  // What was chosen, with the fee the customer was shown (250 + from 199)
+  await expect(page.getByText(/Repacking: Remove seller boxes, Gift preparation \(estimated ₹449\.00\)/)).toBeVisible();
   await expect(page.getByText(/Express/).first()).toBeVisible();
   const shipmentNumber = (await page.getByRole('heading', { level: 1 }).innerText()).match(/SH-\w+/)![0];
 

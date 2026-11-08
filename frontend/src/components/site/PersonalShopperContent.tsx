@@ -27,9 +27,10 @@ export function PersonalShopperContent() {
           <h1 className="mt-5 max-w-3xl font-display text-4xl font-semibold leading-[1.1] text-navy-900 sm:text-5xl">{t('site.shopper.title')}</h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted">{t('site.shopper.intro')}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <LinkButton href="/account/shopping-requests/new/" variant="accent" className="px-7 py-3.5 text-base">{t('site.shopper.cta')}</LinkButton>
+            <LinkButton href="/personal-shopper/request/" variant="accent" className="px-7 py-3.5 text-base">{t('site.shopper.cta')}</LinkButton>
             <Link href="/plans-pricing/" className="px-2 py-3 font-semibold text-navy-800 underline decoration-accent-500 underline-offset-4">{t('site.shopper.ctaSecondary')}</Link>
           </div>
+          <p className="mt-3 text-sm text-muted">{t('site.shopper.ctaNoAccount')}</p>
         </div>
       </section>
 
@@ -114,7 +115,7 @@ export function PersonalShopperContent() {
       <section className="bg-navy-800">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <h2 className="max-w-2xl font-display text-3xl font-semibold text-mist-50 sm:text-4xl">{t('site.shopper.finalTitle')}</h2>
-          <LinkButton href="/account/shopping-requests/new/" variant="accent" className="px-7 py-3.5 text-base">{t('site.shopper.cta')}</LinkButton>
+          <LinkButton href="/personal-shopper/request/" variant="accent" className="px-7 py-3.5 text-base">{t('site.shopper.cta')}</LinkButton>
         </div>
       </section>
     </>

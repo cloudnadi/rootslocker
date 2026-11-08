@@ -8,7 +8,7 @@ async function signIn(page: Page) {
   await page.waitForURL(/\/account\//);
 }
 
-const PUBLIC_PAGES = ['/', '/about/', '/plans-pricing/', '/shipping-calculator/', '/can-i-ship-this/', '/prohibited-items/', '/how-it-works/', '/personal-shopper/', '/india-locker/', '/gift-hampers/', '/festival-boxes/', '/diwali/', '/onam/', '/faq/', '/contact/', '/shop/', '/shop/cart/', '/shop/item/', '/login/', '/register/', '/forgot-password/', '/legal/terms/', '/legal/privacy/', '/legal/shipping-policy/', '/legal/refund-policy/', '/legal/cancellation-policy/', '/legal/restricted-products/', '/legal/customs-duties/', '/legal/personal-shopping-terms/', '/legal/locker-terms/', '/legal/data-processing/', '/pricing/', '/international-shipping/'];
+const PUBLIC_PAGES = ['/', '/about/', '/plans-pricing/', '/shipping-calculator/', '/can-i-ship-this/', '/prohibited-items/', '/how-it-works/', '/personal-shopper/', '/personal-shopper/request/', '/india-locker/', '/gift-hampers/', '/festival-boxes/', '/diwali/', '/onam/', '/faq/', '/contact/', '/shop/', '/shop/cart/', '/shop/item/', '/login/', '/register/', '/forgot-password/', '/legal/terms/', '/legal/privacy/', '/legal/shipping-policy/', '/legal/refund-policy/', '/legal/cancellation-policy/', '/legal/restricted-products/', '/legal/customs-duties/', '/legal/personal-shopping-terms/', '/legal/locker-terms/', '/legal/data-processing/', '/pricing/', '/international-shipping/'];
 
 test.describe('content is in the first HTML (no JavaScript needed)', () => {
   for (const slug of ['terms', 'privacy', 'shipping-policy', 'refund-policy', 'customs-duties', 'restricted-products']) {

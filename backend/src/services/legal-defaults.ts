@@ -201,7 +201,7 @@ Carriers charge by **chargeable weight** — the greater of the actual weight an
 Each carrier sets its own limits. As a guide, a single piece usually cannot exceed 70 kg or about 120 cm on its longest side. Larger consignments may need to be split into several parcels or shipped by a freight service on request.
 
 ## Consolidation and packing
-You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; special repacking, when you request it, is {{repackFee}}. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. Because we photograph every parcel on arrival, you can see what has arrived before you ship.
+You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; when you ask for them, removing the seller boxes is {{repackFee}} per shipment, extra protection for fragile items is {{fragileProtectionFee}} per item, and gift preparation starts from {{giftPreparationFee}}. Repacking may change the weight of your parcel (removing boxes usually lowers it, protection and gift materials add to it), so the estimate you see is only a guide. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. Because we photograph every parcel on arrival, you can see what has arrived before you ship.
 
 ## How long each step takes
 - **Arrival:** every parcel is photographed on arrival and added to your locker within 1–2 business days of reaching our hub.
@@ -473,6 +473,8 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
     handlingFee: inr(config.handlingFeeInr),
     packagingFee: inr(config.packagingFeeInr),
     repackFee: inr(config.repackFeeInr),
+    fragileProtectionFee: inr(config.fragileProtectionPerItemInr),
+    giftPreparationFee: inr(config.giftPackagingFromInr),
     freeStorageDays: String(config.freeStorageDays),
     storageFeePerDay: inr(config.storageFeePerDayInr),
     shippingHandlingFee: `${config.shippingHandlingFeePct}% of the international shipping cost (minimum ${inr(config.shippingHandlingFeeMinInr)})`,

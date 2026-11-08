@@ -8,10 +8,16 @@ import {
   SHIPMENT_TRANSITIONS,
   TRACKING_MILESTONES,
   assertTransition,
+  buildRepackPreview,
+  isRepackSelected,
+  repackFeeLines,
+  repackFeeTotal,
+  repackWeightDelta,
   checkRestrictions,
   estimateConsolidatedDimensions,
   estimateInternationalShipping,
   type LockerItem,
+  type RepackSelection,
   type LockerItemStatus,
   type Money,
   type Shipment,
@@ -27,10 +33,26 @@ import { publicTrackingUrl } from '../integrations/carriers';
 import { notify } from './notifications';
 import { getActiveProfile } from './profile';
 
+const repackOptionsInput = z.object({
+  removeSellerBoxes: z.boolean().optional(),
+  /** Locker items that get extra protection (a fee applies per item). */
+  fragileItemIds: z.array(z.string().min(1)).max(50).optional(),
+  giftPreparation: z.boolean().optional(),
+});
+
+/** What the customer chose: the options object, or the older single "repack" yes/no (which meant removing seller boxes). */
+const selectionOf = (d: { repack?: boolean; repackOptions?: z.infer<typeof repackOptionsInput> }): RepackSelection => ({
+  removeSellerBoxes: d.repackOptions?.removeSellerBoxes ?? d.repack ?? false,
+  fragileItemIds: [...new Set(d.repackOptions?.fragileItemIds ?? [])],
+  giftPreparation: d.repackOptions?.giftPreparation ?? false,
+});
+
 const consolidationInput = z.object({
   itemIds: z.array(z.string().min(1)).min(1).max(50),
   addressId: z.string().min(1),
+  /** Older clients: remove the seller boxes. */
   repack: z.boolean().default(false),
+  repackOptions: repackOptionsInput.optional(),
   /** Which kind of shipping the customer would like quoted. */
   servicePreference: z.enum(['ECONOMY', 'EXPRESS', 'EITHER']).default('EITHER'),
   insuranceInterest: z.boolean().default(false),
@@ -40,7 +62,7 @@ const consolidationInput = z.object({
 
 /** Customer: preview weight/dimensions/estimate for a selection of locker items. */
 export async function estimateSelection(deps: Deps, userId: string, input: unknown) {
-  const data = parse(consolidationInput.pick({ itemIds: true }).extend({ country: z.string().length(2).optional() }), input);
+  const data = parse(consolidationInput.pick({ itemIds: true, repack: true, repackOptions: true }).extend({ country: z.string().length(2).optional() }), input);
   const profile = await deps.repos.users.getOrThrow(userId);
   const config = await deps.repos.config.get();
   const items = await Promise.all(data.itemIds.map((id) => deps.repos.items.getOwned(id, userId, 'Item')));
@@ -52,6 +74,14 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
     productName: i.productName,
     ...withShipCheck(checkRestrictions({ flags: i.restrictionFlags, eligibility: i.shippingEligibility, destinationCountry: country, countryRestrictions: config.countryRestrictions }), i.shipCheck),
   }));
+  const repack = buildRepackPreview({
+    items: items.map((i) => ({ id: i.id, weightGrams: i.weightGrams, fragile: i.restrictionFlags.includes('FRAGILE') })),
+    selection: selectionOf(data),
+    config,
+    carriers: config.carriers,
+    country,
+    dimensions: dims,
+  });
   return {
     country,
     itemCount: items.length,
@@ -59,6 +89,7 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
     estimatedDimensions: dims,
     packagingFeeInr: config.packagingFeeInr,
     repackFeeInr: config.repackFeeInr,
+    repack,
     shippingOptions: estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country }, config.carriers),
     restrictions,
     disclaimerKey: 'shipping.estimate.disclaimer',
@@ -94,6 +125,10 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
   if (notShippable.length) warnings.add('restriction.warning.SHIP_CHECK_NOT_SHIPPABLE');
   if (warnings.size && !data.acknowledgeWarnings) return { requiresAcknowledgement: true, warningKeys: [...warnings], notShippable };
 
+  const selection = selectionOf(data);
+  const protectedIds = selection.fragileItemIds;
+  if (protectedIds.some((id) => !uniqueIds.includes(id))) throw badRequest('Extra protection can only be added to items in this shipment');
+
   const weight = items.reduce((s, i) => s + (i.weightGrams ?? 0), 0);
   const dims = estimateConsolidatedDimensions(items.flatMap((i) => (i.dimensions ? [i.dimensions] : [])));
   const [cheapest] = estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country: address.country }, config.carriers);
@@ -117,7 +152,17 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
       phone: address.phone,
     },
     customerNotes: data.notes,
-    repackRequested: data.repack,
+    repackRequested: isRepackSelected(selection),
+    ...(isRepackSelected(selection)
+      ? {
+          repackOptions: {
+            ...selection,
+            // What the customer was shown when they chose: the fees come from the pricing configuration at this moment.
+            estimatedFeeInr: repackFeeTotal(repackFeeLines(selection, uniqueIds, config)),
+            estimatedWeightDeltaGrams: repackWeightDelta(selection, items, config.repackEffects),
+          },
+        }
+      : {}),
     servicePreference: data.servicePreference,
     insuranceInterest: data.insuranceInterest,
     totalWeightGrams: weight,

@@ -45,7 +45,7 @@ function ShipmentAdmin() {
             <DefinitionList rows={[
               ['Destination', `${d.name}, ${d.line1}${d.line2 ? `, ${d.line2}` : ''}, ${d.city} ${d.region} ${d.postalCode}, ${countryLabel(d.country)} · ${d.phone}`],
               ['Items weight', weight(s.totalWeightGrams)], ['Packed weight', weight(s.packedWeightGrams)], ['Packed dimensions', dims(s.packedDimensions)],
-              ['Repack requested', s.repackRequested ? 'Yes' : 'No'], ['Speed asked for', s.servicePreference ? s.servicePreference.charAt(0) + s.servicePreference.slice(1).toLowerCase() : undefined], ['Insurance interest', s.insuranceInterest ? 'Yes' : undefined], ['Customer notes', s.customerNotes],
+              ['Repacking', s.repackOptions ? [s.repackOptions.removeSellerBoxes && 'Remove seller boxes', s.repackOptions.fragileItemIds.length > 0 && `Extra protection for ${s.repackOptions.fragileItemIds.length} fragile item${s.repackOptions.fragileItemIds.length === 1 ? '' : 's'}`, s.repackOptions.giftPreparation && 'Gift preparation'].filter(Boolean).join(' · ') + ` (customer was shown ${inr(s.repackOptions.estimatedFeeInr)}; weight may change ${s.repackOptions.estimatedWeightDeltaGrams.min} to ${s.repackOptions.estimatedWeightDeltaGrams.max} g)` : s.repackRequested ? 'Yes (older request)' : 'No'], ['Speed asked for', s.servicePreference ? s.servicePreference.charAt(0) + s.servicePreference.slice(1).toLowerCase() : undefined], ['Insurance interest', s.insuranceInterest ? 'Yes' : undefined], ['Customer notes', s.customerNotes],
               ['System estimate', s.estimate ? `${inr(s.estimate.amountInr)} (${s.estimate.carrierCode})` : 'No rate card'],
               ['Carrier', s.carrierName], ['Tracking', s.trackingNumber],
             ]} />
@@ -58,7 +58,7 @@ function ShipmentAdmin() {
             </ul>
           </Card>
           {can('quotations:write') && ['PREPARING', 'QUOTATION_PENDING'].includes(s.status) && (
-            <QuotationBuilder subjectType="SHIPMENT" subjectId={s.id} defaultCurrency={s.customer?.preferredCurrency ?? 'INR'} suggestedShippingInr={s.estimate?.amountInr} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
+            <QuotationBuilder subjectType="SHIPMENT" subjectId={s.id} repackPreset={s.repackOptions ? { removeSellerBoxes: s.repackOptions.removeSellerBoxes || undefined, fragileItems: s.repackOptions.fragileItemIds.length, giftPreparation: s.repackOptions.giftPreparation } : s.repackRequested ? { removeSellerBoxes: true, fragileItems: 0, giftPreparation: false } : undefined} defaultCurrency={s.customer?.preferredCurrency ?? 'INR'} suggestedShippingInr={s.estimate?.amountInr} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
           )}
           {can('shipments:write') && (
             <Card>

@@ -14,7 +14,8 @@ const MONEY_FIELDS: [keyof PlatformConfig, string][] = [
   ['minimumServiceFeeInr', 'Personal Shopper minimum fee per order (₹)'],
   ['packagingFeeInr', 'Forwarding & consolidation fee per outbound shipment (₹)'],
   ['handlingFeeInr', 'Receiving fee per item (₹, 0 = included in consolidation)'],
-  ['repackFeeInr', 'Special repacking fee (₹)'],
+  ['repackFeeInr', 'Repacking: remove seller boxes, per shipment (₹)'],
+  ['fragileProtectionPerItemInr', 'Repacking: extra protection for fragile items, per item (₹)'],
   ['shippingHandlingFeeMinInr', 'Shipping handling fee minimum (₹)'],
   ['conciergeFeeFromInr', 'Local Sourcing & Concierge from (₹ per request)'],
   ['giftPackagingFromInr', 'Premium packaging / gift preparation from (₹)'],
@@ -115,6 +116,11 @@ export default function ConfigPage() {
       for (const [k] of MONEY_FIELDS) body[k] = Math.round(Number(f.get(k)) * 100);
       for (const [k] of NUMBER_FIELDS) body[k] = Number(f.get(k));
       body.storagePolicyConfirmed = f.get('storagePolicyConfirmed') === 'on';
+      body.repackEffects = {
+        removeBoxesWeightPct: { minPct: Number(f.get('repackBoxesMinPct')), maxPct: Number(f.get('repackBoxesMaxPct')) },
+        fragileWeightGramsPerItem: Number(f.get('repackFragileGrams')),
+        giftWeightGrams: Number(f.get('repackGiftGrams')),
+      };
       body.fxAutoUpdate = {
         enabled: f.get('fxEnabled') === 'on',
         marginPct: Number(f.get('fxMarginPct')),
@@ -172,6 +178,16 @@ export default function ConfigPage() {
             </div>
             <div className="mt-4">
               <Checkbox name="storagePolicyConfirmed" defaultChecked={data.storagePolicyConfirmed} label="Storage policy confirmed — show the free-storage period on the website and legal pages" />
+            </div>
+          </Card>
+          <Card>
+            <h2 className="font-bold">Repacking: effect on weight (estimates shown to customers)</h2>
+            <p className="mt-1 text-sm text-charcoal-600">Used on the “ship selected” step to show how each repacking option may change the weight. Customers always see these as estimates; the fees are the repacking amounts above and the gift preparation starting price.</p>
+            <div className="mt-4 grid gap-4 md:grid-cols-4">
+              <Input name="repackBoxesMinPct" type="number" step="0.5" min="-60" max="0" label="Remove boxes: larger saving (%)" hint="Negative, e.g. -12" defaultValue={String(data.repackEffects.removeBoxesWeightPct.minPct)} required />
+              <Input name="repackBoxesMaxPct" type="number" step="0.5" min="-60" max="0" label="Remove boxes: smaller saving (%)" hint="Negative, e.g. -4" defaultValue={String(data.repackEffects.removeBoxesWeightPct.maxPct)} required />
+              <Input name="repackFragileGrams" type="number" step="1" min="0" label="Extra protection: grams added per item" defaultValue={String(data.repackEffects.fragileWeightGramsPerItem)} required />
+              <Input name="repackGiftGrams" type="number" step="1" min="0" label="Gift preparation: grams added" defaultValue={String(data.repackEffects.giftWeightGrams)} required />
             </div>
           </Card>
           <Card>

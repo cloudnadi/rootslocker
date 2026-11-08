@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURIERS } from '@rootslocker/shared';
+import { DEFAULT_COURIERS } from '@rootslocker/shared';
 import { PdfDocument, latin1, textWidth } from '../lib/pdf';
 import { dueReminderStage, sendStorageReminders } from '../services/jobs';
 import { getCustomerItem, presignInvoice, receivePackage, registerExpectedPackage, registerExpectedPackages } from '../services/locker';
@@ -22,10 +22,10 @@ describe('registering several expected packages at once', () => {
     const res = await registerExpectedPackages(deps, 'u1', { packages: [pkg(1, { courier: 'Delhivery', invoiceKey: invoice }), pkg(2, { courier: 'India Post' }), pkg(3)] }, actor('u1'));
     expect(res.items).toHaveLength(3);
     expect(res.items.map((i) => i.seller)).toEqual(['Seller 1', 'Seller 2', 'Seller 3']);
-    expect(res.items[0]).toMatchObject({ status: 'EXPECTED', courier: 'Delhivery', invoiceKey: invoice });
+    expect(res.items[0]).toMatchObject({ status: 'EXPECTED', courier: 'DELHIVERY', invoiceKey: invoice }); // stored as the master-list code
     expect(res.items[2]).not.toHaveProperty('courier');
     const view = await getCustomerItem(deps, 'u1', res.items[0]!.id);
-    expect(view.courier).toBe('Delhivery');
+    expect(view.courier).toBe('DELHIVERY');
   });
 
   it('creates nothing when one package is invalid (all or none)', async () => {
@@ -43,7 +43,7 @@ describe('registering several expected packages at once', () => {
   it('accepts only the listed couriers and at most 10 packages', async () => {
     const { deps } = testDeps();
     await customer(deps, 'u1');
-    expect(COURIERS).toEqual(['Delhivery', 'Blue Dart', 'DTDC', 'Ecom Express', 'India Post', 'Amazon', 'Flipkart/Ekart', 'Other']);
+    expect(DEFAULT_COURIERS.map((c) => c.name)).toEqual(['Delhivery', 'Blue Dart', 'DTDC', 'Ecom Express', 'India Post', 'Amazon', 'Flipkart/Ekart', 'Other']);
     await expect(registerExpectedPackages(deps, 'u1', { packages: [pkg(1, { courier: 'Pigeon Post' })] }, actor('u1'))).rejects.toMatchObject({ statusCode: 400 });
     await expect(registerExpectedPackages(deps, 'u1', { packages: Array.from({ length: 11 }, (_, i) => pkg(i)) }, actor('u1'))).rejects.toMatchObject({ statusCode: 400 });
     await expect(registerExpectedPackages(deps, 'u1', { packages: [] }, actor('u1'))).rejects.toMatchObject({ statusCode: 400 });

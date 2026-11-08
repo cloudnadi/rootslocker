@@ -18,7 +18,7 @@ import { addDays } from '../lib/clock';
 import { AppError, badRequest, notFound } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { dimensions, isoDate, money, parse, requiredText, text } from '../lib/validation';
-import { COURIERS, INVOICE_TYPES, MAX_INVOICE_BYTES, MAX_PACKAGES_PER_SUBMISSION } from '@rootslocker/shared';
+import { findCourier, INVOICE_TYPES, MAX_INVOICE_BYTES, MAX_PACKAGES_PER_SUBMISSION } from '@rootslocker/shared';
 import type { FileStorage } from '../integrations/storage';
 import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
 import { audit } from './audit';
@@ -127,7 +127,8 @@ export const expectedPackageInput = z.object({
   seller: requiredText(120),
   orderNumber: text(100).optional(),
   trackingNumber: text(100).optional(),
-  courier: z.enum(COURIERS).optional(),
+  /** A courier from the master list (code or name); stored as its code. */
+  courier: text(60).optional(),
   /** Key returned by POST /me/uploads/invoice. */
   invoiceKey: z.string().max(300).optional(),
   expectedDeliveryDate: isoDate.optional(),
@@ -177,6 +178,13 @@ export async function registerExpectedPackages(deps: Deps, userId: string, input
   data.packages.forEach((p, i) => {
     if (p.invoiceKey && !p.invoiceKey.startsWith(invoicePrefix(userId))) throw badRequest(`Invalid invoice for package ${i + 1}`);
   });
+  const couriers = (await deps.repos.config.get()).couriers.filter((c) => c.enabled);
+  const courierCodes = data.packages.map((p, i) => {
+    if (!p.courier) return undefined;
+    const found = findCourier(couriers, p.courier);
+    if (!found) throw badRequest(`Choose a courier from the list for package ${i + 1}`);
+    return found.code;
+  });
   const dest = await customerDestination(deps, userId);
   const destination = dest.destination ?? dest.suggested;
   const checks = destination
@@ -198,7 +206,7 @@ export async function registerExpectedPackages(deps: Deps, userId: string, input
       seller: p.seller,
       orderReference: p.orderNumber,
       trackingNumber: p.trackingNumber,
-      ...(p.courier ? { courier: p.courier } : {}),
+      ...(courierCodes[i] ? { courier: courierCodes[i] } : {}),
       ...(p.invoiceKey ? { invoiceKey: p.invoiceKey } : {}),
       expectedDeliveryDate: p.expectedDeliveryDate,
       expectedPackageCount: p.packageCount,

@@ -8,9 +8,24 @@ import type { CustomerItem } from '@/components/account/types';
 import { Alert, Breadcrumb, Button, Card, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { NextActionPanel, RestrictionNotice } from '@/components/ui/workflow';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
+import { courierTrackingUrl, findCourier } from '@rootslocker/shared';
+import { usePublicConfig } from '@/lib/public-config';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
 import { date, dims, money, shortId, weight } from '@/lib/format';
+
+/** The courier's name from the master list, with a tracking link when the courier has a tracking page. */
+function CourierValue({ value, tracking }: { value: string; tracking?: string }) {
+  const { config } = usePublicConfig();
+  const courier = findCourier(config.couriers, value);
+  const link = courierTrackingUrl(courier, tracking);
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {courier?.name ?? value}
+      {link && <a href={link} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy-800 underline underline-offset-2">{t('locker.package.trackWith', { courier: courier!.name })}</a>}
+    </span>
+  );
+}
 
 function ItemDetail() {
   const id = useSearchParams().get('id');
@@ -41,7 +56,7 @@ function ItemDetail() {
                 [t(`${f}.seller`), i.seller],
                 [t(`${f}.orderReference`), i.orderReference],
                 [t(`${f}.trackingNumber`), i.trackingNumber],
-                ...(i.courier ? ([[t(`${f}.courier`), i.courier]] as Array<[string, React.ReactNode]>) : []),
+                ...(i.courier ? ([[t(`${f}.courier`), <CourierValue key="courier" value={i.courier} tracking={i.trackingNumber} />]] as Array<[string, React.ReactNode]>) : []),
                 ...(i.invoiceKey ? ([[t(`${f}.invoice`), <button key="invoice" type="button" className="font-semibold text-navy-800 underline underline-offset-2" onClick={async () => { const r = await api<{ url: string }>(`/me/locker/items/${i.id}/invoice`); window.open(r.url, '_blank', 'noopener,noreferrer'); }}>{t('locker.package.invoiceView')}</button>]] as Array<[string, React.ReactNode]>) : []),
                 [t(`${f}.receivedAt`), date(i.receivedAt)],
                 [t(`${f}.weight`), weight(i.weightGrams)],

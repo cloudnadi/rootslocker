@@ -56,6 +56,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/quotations/{id}/approve` | `{confirm:true, acceptTerms:true, expectedTotal, expectedCurrency}` → order + payment |
 | POST | `/me/quotations/{id}/request-changes` | `{message}` |
 | GET / POST | `/me/payments` | List / restart payment for an unpaid order `{orderId}` |
+| GET | `/me/payments/{id}/invoice` | GST tax invoice PDF for a paid payment: `{filename, contentType, invoiceNumber, contentBase64}`. Issued on first request if it was not issued at payment time; 409 `GST_NOT_CONFIGURED` until the company's GST details are set |
 | GET | `/me/payments/{id}/receipt` | PDF receipt for a paid or refunded payment: `{filename, contentType, contentBase64}` (404 for pending or failed payments) |
 | POST | `/me/payments/{id}/razorpay/confirm` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` from Razorpay Checkout → verified server-side, marks the payment paid |
 | GET | `/me/orders` | Orders |
@@ -99,6 +100,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/gift-orders?status=` · `/{id}` (packing list, recipient, card text, shipping estimate) | `shipments:read` |
 | PATCH | `/admin/gift-orders/{id}` (status, carrier, tracking) | `shipments:write` |
 | GET | `/admin/payments?status=` · `/admin/orders` | `payments:read` |
+| GET | `/admin/invoices` · `/admin/invoices/{id}/pdf` | `payments:read` (GST invoices, newest first · one invoice as a PDF) |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
 | POST | `/admin/refunds` | `refunds:write` |
 | GET | `/admin/support/tickets?status=` · `/{id}` | `support:read` |
@@ -107,7 +109,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET / PUT | `/admin/categories` | `catalog:write` |
 | GET / PUT | `/admin/content` · `/admin/content/{slug}` | `content:write` |
 | GET | `/admin/config` | `config:read` |
-| PUT | `/admin/config` (`expectedVersion` required) | `config:write` |
+| PUT | `/admin/config` (`expectedVersion` required) | `config:write` (includes `couriers`, the courier master list, and `gst`, the invoice settings) |
 | GET | `/admin/ship-check/data` · `/to-verify` · `/to-reverify` | Everything (rules with internal notes) · unverified rules · verified > 6 months ago — `shipcheck:manage` |
 | POST · PUT · DELETE | `/admin/ship-check/rules` · `/rules/{id}` · POST `/rules/{id}/verify` `{expectedVersion}` | `shipcheck:manage` |
 | PUT · DELETE | `/admin/ship-check/categories` · `/destinations` · `/notices` · `/sources` (`…/{id}`) · PUT `/eu-members` | `shipcheck:manage` |

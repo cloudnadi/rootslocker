@@ -1,5 +1,6 @@
 import { CURRENCY_DECIMALS, type CurrencyCode, type Order, type Payment, type Quotation } from '@rootslocker/shared';
 import { notFound } from '../lib/errors';
+import { drawLogo } from '../lib/letterhead';
 import { PdfDocument } from '../lib/pdf';
 import type { Deps } from './context';
 
@@ -33,7 +34,8 @@ export function buildReceiptPdf(d: ReceiptData): Buffer {
   const doc = new PdfDocument();
   const L = 48;
   const R = doc.pageWidth - 48;
-  let y = 60;
+  let y = 96;
+  drawLogo(doc, L, 36, 34);
   const { payment: p, order: o } = d;
   const configured = d.company.registeredAddress && !/TO BE CONFIGURED/i.test(d.company.registeredAddress);
 
@@ -41,8 +43,8 @@ export function buildReceiptPdf(d: ReceiptData): Buffer {
   y += 16;
   if (configured) for (const line of d.company.registeredAddress.split(/\n|, (?=[A-Z0-9])/).slice(0, 4)) { doc.text(line.trim(), L, y, { size: 9, gray: 0.35 }); y += 12; }
   doc.text(d.company.supportEmail, L, y, { size: 9, gray: 0.35 });
-  doc.text('PAYMENT RECEIPT', R, 60, { size: 14, bold: true, align: 'right' });
-  doc.text(p.paymentId, R, 76, { size: 10, align: 'right' });
+  doc.text('PAYMENT RECEIPT', R, 56, { size: 14, bold: true, align: 'right' });
+  doc.text(p.paymentId, R, 72, { size: 10, align: 'right' });
   y += 26;
   doc.rule(L, R, y);
   y += 22;

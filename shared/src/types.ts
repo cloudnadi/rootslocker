@@ -472,3 +472,29 @@ export interface PaginatedResult<T> {
   items: T[];
   nextCursor?: string;
 }
+
+/** A GST tax invoice, issued once for a paid payment and never edited afterwards. */
+export interface Invoice extends BaseEntity {
+  /** "RL/26-27/000042": unique and sequential within the financial year. */
+  invoiceNumber: string;
+  financialYear: string;
+  userId: string;
+  paymentId: string;
+  orderId: string;
+  orderNumber: string;
+  paymentRef: string;
+  issuedAt: string;
+  status: 'ISSUED';
+  supplier: { legalName: string; gstin: string; address: string; stateCode: string; email: string };
+  customer: { name: string; email: string; lockerId?: string; country: string; stateCode?: string; address?: string };
+  supply: import('./gst').SupplyType;
+  placeOfSupply: string;
+  taxBasis: import('./gst').TaxBasis;
+  lines: import('./gst').InvoiceLine[];
+  totals: import('./gst').InvoiceTotals;
+  /** What the customer was actually charged (may be another currency) and the rate used. */
+  charged: Money;
+  exchangeRate: number;
+  lutNumber?: string;
+  notes?: string;
+}

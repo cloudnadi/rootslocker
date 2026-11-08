@@ -1,4 +1,6 @@
 import { EU_MEMBER_STATES } from './countries';
+import { DEFAULT_COURIERS, type CourierConfig } from './couriers';
+import { DEFAULT_GST, type GstSettings } from './gst';
 import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
 import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
@@ -127,6 +129,10 @@ export interface PlatformConfig {
    */
   fxAutoUpdate: { enabled: boolean; marginPct: number; maxDailyChangePct: number };
   carriers: CarrierConfig[];
+  /** Courier master data for the expected-package form (Admin → Couriers). */
+  couriers: CourierConfig[];
+  /** GST invoice settings (Admin → Configuration → GST). */
+  gst: GstSettings;
   /** Restriction flags that block shipping to specific countries. */
   countryRestrictions: Record<string, RestrictionFlag[]>;
   notificationTemplates: Partial<Record<NotificationEvent, NotificationTemplate>>;
@@ -220,6 +226,8 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     { code: 'UPS', name: 'UPS', enabled: true, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'INDIA_POST', name: 'India Post', enabled: true, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
   ],
+  couriers: DEFAULT_COURIERS,
+  gst: DEFAULT_GST,
   countryRestrictions: {},
   notificationTemplates: {},
   business: {

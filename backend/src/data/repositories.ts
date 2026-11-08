@@ -10,6 +10,7 @@ import {
   type Locker,
   type LockerItem,
   type Order,
+  type Invoice,
   type Payment,
   type PlatformConfig,
   type Product,
@@ -102,6 +103,17 @@ export class OrderRepository extends EntityRepository<Order> {
 export class PaymentRepository extends EntityRepository<Payment> {
   constructor(store: Store) {
     super(store, { type: 'PAYMENT', prefix: 'PAYMENT', owner: (p) => p.userId, status: (p) => p.status });
+  }
+}
+
+export class InvoiceRepository extends EntityRepository<Invoice> {
+  constructor(store: Store) {
+    super(store, { type: 'INVOICE', prefix: 'INVOICE', owner: (i) => i.userId, status: (i) => i.status });
+  }
+
+  /** The next invoice number in a financial year (atomic, sequential, restarts each April). */
+  nextSequence(financialYear: string) {
+    return this.store.increment(`COUNTER#INVOICE#${financialYear}`, 'COUNTER', 'value');
   }
 }
 
@@ -266,6 +278,7 @@ export interface Repositories extends ShipCheckRepos {
   quotations: QuotationRepository;
   orders: OrderRepository;
   payments: PaymentRepository;
+  invoices: InvoiceRepository;
   refunds: RefundRepository;
   shipments: ShipmentRepository;
   giftOrders: GiftOrderRepository;
@@ -289,6 +302,7 @@ export function createRepositories(store: Store): Repositories {
     quotations: new QuotationRepository(store),
     orders: new OrderRepository(store),
     payments: new PaymentRepository(store),
+    invoices: new InvoiceRepository(store),
     refunds: new RefundRepository(store),
     shipments: new ShipmentRepository(store),
     giftOrders: new GiftOrderRepository(store),

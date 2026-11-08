@@ -37,6 +37,47 @@ export function latin1(text: string): string {
 
 const escapePdf = (s: string) => latin1(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 
+/** Converts an SVG path (absolute or relative M, L, H, V, C, Z) to PDF path operators. Other commands throw. */
+export function svgPathToPdf(d: string): string {
+  const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) ?? [];
+  const out: string[] = [];
+  let i = 0;
+  let cmd = '';
+  let x = 0;
+  let y = 0;
+  let startX = 0;
+  let startY = 0;
+  const num = () => {
+    const v = Number(tokens[i++]);
+    if (Number.isNaN(v)) throw new Error('Bad SVG path number');
+    return v;
+  };
+  const pt = (px: number, py: number) => `${px.toFixed(3)} ${py.toFixed(3)}`;
+  while (i < tokens.length) {
+    if (/[a-zA-Z]/.test(tokens[i]!)) cmd = tokens[i++]!;
+    else if (cmd === 'M') cmd = 'L';
+    else if (cmd === 'm') cmd = 'l';
+    const rel = cmd === cmd.toLowerCase() && cmd !== 'Z' && cmd !== 'z';
+    switch (cmd.toUpperCase()) {
+      case 'M': { const nx = num() + (rel ? x : 0); const ny = num() + (rel ? y : 0); x = startX = nx; y = startY = ny; out.push(`${pt(x, y)} m`); break; }
+      case 'L': { x = num() + (rel ? x : 0); y = num() + (rel ? y : 0); out.push(`${pt(x, y)} l`); break; }
+      case 'H': { x = num() + (rel ? x : 0); out.push(`${pt(x, y)} l`); break; }
+      case 'V': { y = num() + (rel ? y : 0); out.push(`${pt(x, y)} l`); break; }
+      case 'C': {
+        const x1 = num() + (rel ? x : 0); const y1 = num() + (rel ? y : 0);
+        const x2 = num() + (rel ? x : 0); const y2 = num() + (rel ? y : 0);
+        const nx = num() + (rel ? x : 0); const ny = num() + (rel ? y : 0);
+        out.push(`${pt(x1, y1)} ${pt(x2, y2)} ${pt(nx, ny)} c`);
+        x = nx; y = ny;
+        break;
+      }
+      case 'Z': x = startX; y = startY; out.push('h'); break;
+      default: throw new Error(`Unsupported SVG path command ${cmd}`);
+    }
+  }
+  return out.join(' ');
+}
+
 interface Page {
   ops: string[];
 }
@@ -66,6 +107,11 @@ export class PdfDocument {
     const left = opts.align === 'right' ? x - width : x;
     const gray = opts.gray ?? 0;
     this.page.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${gray} g ${left.toFixed(2)} ${(A4.height - y).toFixed(2)} Td (${escapePdf(text)}) Tj ET`);
+  }
+
+  /** Draws an SVG path with its top-left at (x, y), scaled by `scale`, filled with an RGB colour (0-1 each). */
+  svgPath(d: string, x: number, y: number, scale: number, rgb: [number, number, number]) {
+    this.page.ops.push(`q ${scale} 0 0 ${-scale} ${x.toFixed(3)} ${(A4.height - y).toFixed(3)} cm ${rgb.join(' ')} rg ${svgPathToPdf(d)} f Q`);
   }
 
   /** A horizontal rule. */

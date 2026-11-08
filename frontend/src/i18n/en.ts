@@ -648,6 +648,7 @@ const en = {
       invoiceTooBig: 'The file is larger than 10 MB.',
       invoiceEmpty: 'The file is empty.',
       invoiceView: 'View invoice',
+      trackWith: 'Track on {{courier}}',
       submitMany: 'Register {{count}} packages',
     },
   },
@@ -719,6 +720,9 @@ const en = {
     manualInstructions: 'Our finance team will email you secure payment instructions for this amount. Once payment is confirmed, the status here changes to Paid.',
     retry: 'Start a new payment',
     downloadReceipt: 'Download receipt (PDF)',
+    downloadInvoice: 'Download GST invoice (PDF)',
+    invoiceFailed: 'We could not create the invoice. Please try again.',
+    invoicePending: 'The GST invoice will be available soon. Your receipt is available now.',
     receiptFailed: 'We could not create the receipt. Please try again.',
     payNow: 'Pay now',
     payNowHint: 'Pay securely by card, UPI, net banking or wallet through Razorpay. Card details are entered with Razorpay and never reach RootsLocker.',
@@ -951,7 +955,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices',
     },
     shipCheck: {
       title: 'Can I Ship This? — rules',
@@ -1130,6 +1134,7 @@ const en = {
       shippingRevenueInr: 'Shipping revenue', productSalesInr: 'Product sales', giftHamperSalesInr: 'Gift hamper sales', giftOrdersToPrepare: 'Gift orders to prepare', activeLockers: 'Active lockers', shipmentVolume: 'Shipment volume', paidOrders: 'Paid orders',
     },
     configWarnings: {
+      GST_NOT_CONFIGURED: 'GST details are not set (a valid GSTIN and state code), so tax invoices cannot be issued. Add them under “GST invoices”. Customers can still download receipts.',
       WAREHOUSE_ADDRESS_NOT_CONFIGURED: 'The India warehouse address is still a placeholder. Configure it before launch.',
       BUSINESS_DETAILS_NOT_CONFIGURED: 'Registered address or jurisdiction is still a placeholder. The legal pages show these — configure them before launch.',
       PAYMENT_PROVIDER_NOT_CONFIGURED: 'Razorpay is selected but its keys are still placeholders, so customers are shown manual payment instructions. Add the keys to the payment-providers secret in AWS Secrets Manager.',

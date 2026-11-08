@@ -35,7 +35,7 @@ Never give every employee Super Admin.
 ## Daily operations
 
 ### Brand assets
-The approved logo master is `docs/brand/rootslocker-logo-source.png`; vector versions for print, stickers and social media are in `frontend/public/brand/` (dark background, and dark/light transparent variants).
+The logo master is `frontend/public/brand/rootslocker-logo.svg`; mark-only vector versions (navy and white) for print, stickers and social media are in `frontend/public/brand/`.
 
 ### Receiving packages
 1. **Receive package** → scan/type the locker ID (e.g. `ROOTS-001234`) → *Find locker*.
@@ -142,3 +142,29 @@ checks. Customers see ❓ "We'll check this for you" until a rule is verified. W
 **To verify** tab (low confidence first) and [RULES_TO_REVIEW.md](../RULES_TO_REVIEW.md); use the
 **Review queue** for ❓ shopping-list items customers have asked us to buy. On a shopping request or
 locker item, use **Confirm result** or **Override…** before buying or shipping. Details: [ship-check.md](ship-check.md).
+
+## Couriers (master data)
+
+**Admin → Couriers** is the list customers choose from when they register an expected package.
+
+- Add a courier with its name; the code is made from the name and is fixed once saved (items keep it).
+- Switch a courier off to hide it from new registrations. Items that already use it keep its name.
+- The tracking page is optional. Use `{{tracking}}` where the tracking number goes, for example `https://example.com/track/{{tracking}}`; customers then see a "Track on …" link on the item. The default list has no tracking pages because none have been confirmed.
+- Use Up and Down to change the order customers see.
+
+## GST invoices
+
+A GST tax invoice is issued automatically when a payment is marked paid (online, by the payment provider's confirmation, or recorded by finance). It is issued once, numbered in sequence (for example `RL/26-27/000042`, restarting each April), and never edited. Customers download it from **Payments**; staff find every invoice under **Admin → GST Invoices**.
+
+Set it up under **Admin → Configuration → GST invoices**:
+
+1. Enter the company **GSTIN** and its **state of registration**. Until both are set the dashboard warns "GST details are not set", no invoice is issued and customers see a note that it will be available soon (their receipt works as before). Once you save them, invoices are issued when a customer next asks for one.
+2. Check the **SAC codes**, **rates** and **export treatment** with your tax adviser. The defaults (18%, SAC 998599, SAC 996812 for shipping, exports zero-rated under a Letter of Undertaking) are suggestions only.
+3. Add the **LUT reference** and any bank details or declaration to print on every invoice.
+
+How the tax is worked out, so the invoice always adds up to what the customer paid:
+
+- If the quotation carried **tax lines**, that tax is the GST: it is shared across the other lines and shown as CGST + SGST (customer in your state) or IGST.
+- If it did not, the amounts are treated as **including GST** at the configured rate and the tax is taken out of them. Customers outside India get a zero-rated export invoice (no GST) when that option is on.
+
+Refunds and credit notes are not generated yet.

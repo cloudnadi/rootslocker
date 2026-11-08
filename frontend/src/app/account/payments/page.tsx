@@ -4,7 +4,9 @@ import type { Payment } from '@rootslocker/shared';
 import { useState } from 'react';
 import { Alert, Button, Card, EmptyState, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { t } from '@/i18n';
-import { api, useApi } from '@/lib/api';
+import { api, ApiError, useApi } from '@/lib/api';
+import { downloadBase64 } from '@/lib/download';
+import { usePublicConfig } from '@/lib/public-config';
 import { useAuth } from '@/lib/auth/AuthProvider';
 import { date, money } from '@/lib/format';
 import { openRazorpayCheckout } from '@/lib/razorpay';
@@ -59,31 +61,25 @@ function PayNow({ p, onDone }: { p: Row; onDone: (msg: Msg) => void }) {
   );
 }
 
-/** The receipt PDF for a payment that has been paid (or refunded). */
-function ReceiptButton({ p }: { p: Row }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
-  async function download() {
-    setState('busy');
+/** Receipt and GST tax invoice downloads for a payment that has been paid (or refunded). */
+function Documents({ p }: { p: Row }) {
+  const { config } = usePublicConfig();
+  const [state, setState] = useState<{ doc?: 'receipt' | 'invoice'; failed?: string }>({});
+  async function download(doc: 'receipt' | 'invoice') {
+    setState({ doc });
     try {
-      const r = await api<{ filename: string; contentType: string; contentBase64: string }>(`/me/payments/${p.id}/receipt`);
-      const bytes = Uint8Array.from(atob(r.contentBase64), (c) => c.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: r.contentType }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = r.filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setState('idle');
-    } catch {
-      setState('failed');
+      downloadBase64(await api<{ filename: string; contentType: string; contentBase64: string }>(`/me/payments/${p.id}/${doc}`));
+      setState({});
+    } catch (err) {
+      setState({ failed: err instanceof ApiError && err.code === 'GST_NOT_CONFIGURED' ? t('payments.invoicePending') : t(doc === 'receipt' ? 'payments.receiptFailed' : 'payments.invoiceFailed') });
     }
   }
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3">
-      <Button variant="secondary" onClick={download} loading={state === 'busy'} disabled={state === 'busy'} data-testid={`receipt-${p.paymentId}`}>{t('payments.downloadReceipt')}</Button>
-      {state === 'failed' && <span role="alert" className="text-sm font-semibold text-[#7A3522]">{t('payments.receiptFailed')}</span>}
+      <Button variant="secondary" onClick={() => void download('invoice')} loading={state.doc === 'invoice'} disabled={!!state.doc || !config.invoicesEnabled} data-testid={`invoice-${p.paymentId}`}>{t('payments.downloadInvoice')}</Button>
+      <Button variant="secondary" onClick={() => void download('receipt')} loading={state.doc === 'receipt'} disabled={!!state.doc} data-testid={`receipt-${p.paymentId}`}>{t('payments.downloadReceipt')}</Button>
+      {!config.invoicesEnabled && <span className="text-sm text-charcoal-600">{t('payments.invoicePending')}</span>}
+      {state.failed && <span role="alert" className="text-sm font-semibold text-[#7A3522]">{state.failed}</span>}
     </div>
   );
 }
@@ -121,7 +117,7 @@ export default function PaymentsPage() {
                     <Button variant="secondary" onClick={async () => { await api('/me/payments', { body: { orderId: p.order!.id } }); void reload(); }}>{t('payments.retry')}</Button>
                   </div>
                 )}
-                {(p.status === 'PAID' || p.status === 'REFUNDED' || p.status === 'PARTIALLY_REFUNDED') && <ReceiptButton p={p} />}
+                {(p.status === 'PAID' || p.status === 'REFUNDED' || p.status === 'PARTIALLY_REFUNDED') && <Documents p={p} />}
                 {p.refundedAmount > 0 && <p className="mt-3 text-sm">{t('payments.refunded')}: {money({ amount: p.refundedAmount, currency: p.amount.currency })}</p>}
               </Card>
             </li>

@@ -28,6 +28,8 @@ export const LOCAL_PERSONAS = [
 const seedAdmin: AdminActor = { type: 'ADMIN', id: 'local-admin-super', email: 'super@rootslocker.local' };
 
 const SAMPLE_CONFIG: Partial<PlatformConfig> = {
+  // SAMPLE GST details (a well-formed but made-up GSTIN) so invoices can be tried locally. Never use in production.
+  gst: { gstin: '32AAAAA0000A1ZB', stateCode: '32', invoicePrefix: 'RL', defaultRatePct: 18, rateByCode: {}, sacByCode: { DEFAULT: '998599', DOMESTIC_SHIPPING: '996812', INTERNATIONAL_SHIPPING: '996812' }, exportZeroRated: true, lutNumber: 'SAMPLE-LUT-0000', invoiceNotes: 'SAMPLE invoice from local test data.' },
   exchangeRates: { JPY: 0.58, USD: 84, GBP: 106, EUR: 91, AUD: 55, CAD: 61, SGD: 62, AED: 22.9 },
   carriers: [
     {

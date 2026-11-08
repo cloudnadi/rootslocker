@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig, GST_STATES, gstReady, isValidGstin } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { parse, text } from '../lib/validation';
 import { audit } from './audit';
@@ -64,6 +64,32 @@ const carrierSchema = z.object({
   volumetricDivisor: z.number().int().min(1000).max(10000),
 });
 
+const courierSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,30}$/, 'Use 2-30 capital letters, digits or underscores'),
+  name: text(60).pipe(z.string().min(1)),
+  enabled: z.boolean(),
+  trackingUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((u) => u === '' || (/^https:\/\//.test(u) && u.includes('{{tracking}}')), 'Use an https:// link that contains {{tracking}}')
+    .optional(),
+});
+
+const gstSchema = z
+  .object({
+    gstin: z.string().trim().toUpperCase().refine((g) => g === '' || isValidGstin(g), 'Not a valid GSTIN (15 characters, with its check digit)'),
+    stateCode: z.string().trim().refine((s) => s === '' || GST_STATES.some((x) => x.code === s), 'Use the two-digit GST state code, e.g. 32 for Kerala'),
+    invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,3}$/, 'Use 1-3 letters or digits (invoice numbers are limited to 16 characters)'),
+    defaultRatePct: z.number().min(0).max(40),
+    rateByCode: z.partialRecord(z.enum(['PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT']), z.number().min(0).max(40)),
+    sacByCode: z.partialRecord(z.enum(['DEFAULT', 'PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT']), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits')),
+    exportZeroRated: z.boolean(),
+    lutNumber: text(60).optional(),
+    invoiceNotes: text(600).optional(),
+  })
+  .refine((g) => g.gstin === '' || g.stateCode === '' || g.gstin.slice(0, 2) === g.stateCode, { message: 'The first two digits of the GSTIN must match the state code', path: ['stateCode'] });
+
 export const configUpdateInput = z
   .object({
     expectedVersion: z.number().int().min(0),
@@ -105,6 +131,13 @@ export const configUpdateInput = z
       maxDailyChangePct: z.number().min(0.5).max(50),
     }),
     carriers: z.array(carrierSchema).max(20),
+    couriers: z
+      .array(courierSchema)
+      .min(1, 'Keep at least one courier')
+      .max(60)
+      .refine((l) => new Set(l.map((c) => c.code)).size === l.length, 'Courier codes must be unique')
+      .refine((l) => new Set(l.map((c) => c.name.toLowerCase())).size === l.length, 'Courier names must be unique'),
+    gst: gstSchema,
     countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
     notificationTemplates: z.partialRecord(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
     business: z.object({
@@ -141,6 +174,7 @@ export async function getConfig(deps: Deps) {
       ...(config.business.registeredAddress === DEFAULT_CONFIG.business.registeredAddress || config.business.jurisdiction === DEFAULT_CONFIG.business.jurisdiction ? ['BUSINESS_DETAILS_NOT_CONFIGURED'] : []),
       ...(config.enquiryAlertEmails.length ? [] : ['NO_ENQUIRY_ALERT_RECIPIENTS']),
       ...(config.carriers.every((c) => !c.rateCard.length) ? ['NO_CARRIER_RATE_CARDS'] : []),
+      ...(gstReady(config.gst) ? [] : ['GST_NOT_CONFIGURED']),
       ...(Object.keys(config.exchangeRates).length ? [] : ['NO_EXCHANGE_RATES']),
     ],
   };
@@ -191,6 +225,8 @@ export async function getPublicConfig(deps: Deps) {
     supportedCurrencies: c.supportedCurrencies,
     exchangeRates: c.exchangeRates,
     exchangeRatesUpdatedAt: c.exchangeRatesUpdatedAt,
+    couriers: c.couriers.filter((x) => x.enabled),
+    invoicesEnabled: gstReady(c.gst),
     shipCheck: { whatsappNumber: c.shipCheck.whatsappNumber },
     // Public company details (also printed on the Terms page).
     business: { legalName: c.business.legalName, registeredAddress: c.business.registeredAddress },

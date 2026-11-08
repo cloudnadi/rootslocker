@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { COURIERS, MAX_PACKAGES_PER_SUBMISSION, isNotShippable } from '@rootslocker/shared';
+import { MAX_PACKAGES_PER_SUBMISSION, isNotShippable } from '@rootslocker/shared';
 import { useRef, useState } from 'react';
 import { ItemShipCheckField, NotShippableConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { Alert, Button, Card, Input, LinkButton, PageHeader, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, uploadToPresignedUrl } from '@/lib/api';
+import { usePublicConfig } from '@/lib/public-config';
 import { emptyPackage, invoiceFileError, packagePayload, type PackageDraft } from '@/lib/packages';
 
 const f = 'locker.fields';
@@ -62,6 +63,8 @@ export default function ExpectedPackagePage() {
   const [busy, setBusy] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const destination = useShipCheckDestination();
+  const { config } = usePublicConfig();
+  const couriers = config.couriers.filter((c) => c.enabled);
 
   const update = (i: number, patch: Partial<PackageDraft>) => setDrafts((s) => s.map((d, n) => (n === i ? { ...d, ...patch } : d)));
   const setCheck = (i: number, c?: ChosenShipCheck) => setChecks((s) => s.map((x, n) => (n === i ? c : x)));
@@ -123,7 +126,7 @@ export default function ExpectedPackagePage() {
               <Input name={`trackingNumber-${i}`} label={t(`${f}.trackingNumber`)} optional maxLength={100} value={d.trackingNumber} onChange={(e) => update(i, { trackingNumber: e.target.value })} />
               <Select name={`courier-${i}`} label={t(`${f}.courier`)} optional value={d.courier} onChange={(e) => update(i, { courier: e.target.value })}>
                 <option value="">{t(`${f}.courierPlaceholder`)}</option>
-                {COURIERS.map((c) => <option key={c} value={c}>{c}</option>)}
+                {couriers.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
               </Select>
               <Input name={`expectedDeliveryDate-${i}`} type="date" label={t(`${f}.expectedDeliveryDate`)} optional value={d.expectedDeliveryDate} onChange={(e) => update(i, { expectedDeliveryDate: e.target.value })} />
               <Input name={`packageCount-${i}`} type="number" min="1" max="20" label={t(`${f}.packageCount`)} value={d.packageCount} onChange={(e) => update(i, { packageCount: e.target.value })} />

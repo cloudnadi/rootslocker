@@ -4,6 +4,7 @@ import { actorFrom, type Deps } from '../services/context';
 import { customerDashboard } from '../services/dashboard';
 import * as locker from '../services/locker';
 import { markAllRead, markRead } from '../services/notifications';
+import * as invoices from '../services/invoices';
 import * as receipts from '../services/receipts';
 import * as payments from '../services/payments';
 import * as profile from '../services/profile';
@@ -90,6 +91,7 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/quotations/{id}/request-changes', active((req) => quotations.requestQuotationChanges(deps(), uid(req), req.params.id!, req.body, actor(req))));
 
   r.get('/me/payments', async (req) => ({ items: await payments.listCustomerPayments(deps(), uid(req)) }));
+  r.get('/me/payments/{id}/invoice', (req) => invoices.customerInvoice(deps(), uid(req), req.params.id!));
   r.get('/me/payments/{id}/receipt', (req) => receipts.customerReceipt(deps(), uid(req), req.params.id!));
   r.post('/me/payments', active((req) => payments.retryPayment(deps(), uid(req), req.body)), 201);
   r.post('/me/payments/{id}/razorpay/confirm', (req) => payments.confirmRazorpayPayment(deps(), uid(req), req.params.id!, req.body));

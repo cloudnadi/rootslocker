@@ -19,6 +19,7 @@ import { notify } from './notifications';
 import { getActiveProfile } from './profile';
 import { transitionShipment } from './shipments';
 import { onGiftPaid } from './gifts';
+import { tryIssueInvoice } from './invoices';
 
 export async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
   const provider = await deps.payments.forCurrency(order.amount.currency);
@@ -220,6 +221,7 @@ export async function markPaymentPaid(
     await transitionShipment(deps, s, 'PAID', {}, 'Payment received — preparing your consolidated parcel');
   }
   if (order.subjectType === 'GIFT_ORDER' && order.subjectId) await onGiftPaid(deps, order.subjectId);
+  await tryIssueInvoice(deps, saved);
   await notify(
     deps,
     payment.userId,

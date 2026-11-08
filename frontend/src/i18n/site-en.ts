@@ -34,6 +34,7 @@ const siteEn = {
     accountWithId: 'My account · {{lockerId}}',
     mainLabel: 'Main',
     helpAndPrices: 'Help & prices',
+    helpShort: 'Help',
   },
   status: { AVAILABLE: 'Available', ENQUIRE: 'Request a quote', COMING_SOON: 'Coming soon', DISABLED: 'Unavailable' },
   home: {

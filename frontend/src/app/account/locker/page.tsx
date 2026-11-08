@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { StorageBadge } from '@/components/account/StorageBadge';
 import type { CustomerItem, LockerResponse } from '@/components/account/types';
 import { Alert, Badge, Button, Card, CopyButton, EmptyState, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, cx } from '@/components/ui';
 import { t } from '@/i18n';
@@ -23,6 +24,7 @@ function ItemCard({ i, checked, onToggle }: { i: CustomerItem; checked?: boolean
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge entity={d.entity} status={d.status} />
             {i.customerActionRequired && <Badge tone="accent">{t('common.actionRequired')}</Badge>}
+            {d.group === 'ready' && <StorageBadge deadline={i.storageDeadline} />}
             {i.restrictions.warningKeys.length > 0 && <Badge tone={i.restrictions.canProceed ? 'accent' : 'red'}>{t('shop.restrictions')}</Badge>}
           </div>
           <h3 className="mt-2 font-bold">

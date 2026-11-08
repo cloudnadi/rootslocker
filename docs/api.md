@@ -43,8 +43,10 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH / DELETE | `/me/addresses/{id}` | Update / delete |
 | GET | `/me/locker` | Locker ID, India locker address, summary (items, weight, storage days, fees) |
 | GET | `/me/locker/items?status=` | Items (internal notes and shelf location stripped) + next action + restriction check |
-| GET | `/me/locker/items/{id}` · `/photos` | Item detail · short-lived pre-signed photo URLs |
-| POST | `/me/packages` | Register expected package `{seller,orderNumber?,trackingNumber?,expectedDeliveryDate?,productDescription,estimatedValue?,packageCount}` |
+| GET | `/me/locker/items/{id}` · `/photos` · `/invoice` | Item detail · short-lived pre-signed photo URLs · short-lived link to the invoice the customer attached |
+| POST | `/me/packages` | Register one expected package `{seller,orderNumber?,trackingNumber?,courier?,invoiceKey?,expectedDeliveryDate?,productDescription,estimatedValue?,packageCount}` |
+| POST | `/me/packages/bulk` | Register 1–10 expected packages at once `{packages:[…as above], acknowledgeShipCheck?}`; all or none are created |
+| POST | `/me/uploads/invoice` | `{contentType,contentLength}` → pre-signed PUT for a purchase invoice (PDF, JPG or PNG, up to 10 MB); pass the returned `key` as `invoiceKey` |
 | POST | `/me/packages/{id}/cancel` | Cancel an expected package |
 | POST | `/me/uploads/reference-image` | `{contentType,contentLength}` → pre-signed PUT for a reference image |
 | GET / POST | `/me/shopping-requests` | List / submit (1–20 items) |
@@ -54,6 +56,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/quotations/{id}/approve` | `{confirm:true, acceptTerms:true, expectedTotal, expectedCurrency}` → order + payment |
 | POST | `/me/quotations/{id}/request-changes` | `{message}` |
 | GET / POST | `/me/payments` | List / restart payment for an unpaid order `{orderId}` |
+| GET | `/me/payments/{id}/receipt` | PDF receipt for a paid or refunded payment: `{filename, contentType, contentBase64}` (404 for pending or failed payments) |
 | POST | `/me/payments/{id}/razorpay/confirm` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` from Razorpay Checkout → verified server-side, marks the payment paid |
 | GET | `/me/orders` | Orders |
 | POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true}` |

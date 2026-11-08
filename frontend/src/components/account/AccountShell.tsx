@@ -9,6 +9,7 @@ import { Alert, Loading, cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
+import { AccountBottomNav } from './AccountBottomNav';
 
 interface MeResponse { profile: UserProfile | null; needsProfile: boolean }
 const ProfileContext = createContext<{ profile: UserProfile; reload: () => Promise<void> } | null>(null);
@@ -62,15 +63,15 @@ function Guarded({ children }: { children: ReactNode }) {
       <header className="border-b border-charcoal-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link href="/account/" aria-label="RootsLocker dashboard"><Logo /></Link>
-          <div className="flex items-center gap-3 text-sm">
-            <Link href="/plans-pricing/" className="font-semibold text-navy-800 underline-offset-4 hover:underline">{t('site.nav.helpAndPrices')}</Link>
+          <div className="flex items-center gap-3 text-sm max-sm:gap-4">
+            <Link href="/plans-pricing/" aria-label={t('site.nav.helpAndPrices')} className="whitespace-nowrap font-semibold text-navy-800 underline-offset-4 hover:underline"><span className="sm:hidden" aria-hidden="true">{t('site.nav.helpShort')}</span><span className="hidden sm:inline">{t('site.nav.helpAndPrices')}</span></Link>
             {profile?.lockerId && <span className="hidden rounded-full bg-navy-800 px-3 py-1 font-mono text-xs font-bold text-accent-300 sm:inline">{profile.lockerId}</span>}
-            <button className="font-semibold text-charcoal-700 underline-offset-4 hover:underline" onClick={async () => { await signOut(); router.replace('/'); }}>
+            <button className="whitespace-nowrap font-semibold text-charcoal-700 underline-offset-4 hover:underline" onClick={async () => { await signOut(); router.replace('/'); }}>
               {t('common.signOut')}
             </button>
           </div>
         </div>
-        <nav aria-label="Account" className="mx-auto max-w-7xl overflow-x-auto px-2 sm:px-4 lg:hidden">
+        <nav aria-label="Account" className="mx-auto hidden max-w-7xl overflow-x-auto px-2 sm:px-4 md:block lg:hidden">
           <ul className="flex gap-1 pb-2">
             {NAV.map(([href, key]) => (
               <li key={href}>
@@ -82,7 +83,7 @@ function Guarded({ children }: { children: ReactNode }) {
           </ul>
         </nav>
       </header>
-      <div className="mx-auto flex max-w-7xl gap-8 px-4 py-8 sm:px-6">
+      <div className="mx-auto flex max-w-7xl gap-8 px-4 py-8 pb-28 sm:px-6 md:pb-8">
         <nav aria-label="Account" className="hidden w-56 shrink-0 lg:block">
           <ul className="sticky top-8 space-y-1">
             {NAV.map(([href, key]) => (
@@ -103,6 +104,7 @@ function Guarded({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
+      <AccountBottomNav />
     </div>
   );
 }

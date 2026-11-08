@@ -51,3 +51,30 @@ export function itemDisplay(item: Pick<LockerItem, 'status' | 'shipmentId'>, shi
 /** The same test everywhere: the locker's "Ready to ship" list, the dashboard count and the shipping request. */
 export const isReadyToShip = (item: Pick<LockerItem, 'status' | 'shipmentId'>, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'>) =>
   itemDisplay(item, shipment).group === 'ready';
+
+/** How many days before the end of free storage a locker item is flagged (matches the first reminder e-mail). */
+export const STORAGE_WARNING_DAYS = 7;
+
+export interface StorageWarning {
+  /** 'soon': 2-7 days left; 'urgent': ends tomorrow or today; 'ended': the free period is over. */
+  level: 'soon' | 'urgent' | 'ended';
+  /** Whole calendar days (UTC) until the free period ends; 0 on the last day, negative once ended. */
+  daysLeft: number;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Warning for an item waiting in the locker whose free storage ends within `STORAGE_WARNING_DAYS` days (or already has).
+ * `undefined` when there is no deadline or plenty of time left. Uses the same calendar-day count as the reminder job.
+ */
+export function storageWarning(deadline: string | undefined, now: Date = new Date()): StorageWarning | undefined {
+  if (!deadline) return undefined;
+  const end = new Date(deadline);
+  if (Number.isNaN(end.getTime())) return undefined;
+  const daysLeft = Math.floor(end.getTime() / DAY_MS) - Math.floor(now.getTime() / DAY_MS);
+  if (end.getTime() < now.getTime()) return { level: 'ended', daysLeft: Math.min(daysLeft, -1) };
+  if (daysLeft <= 1) return { level: 'urgent', daysLeft };
+  if (daysLeft <= STORAGE_WARNING_DAYS) return { level: 'soon', daysLeft };
+  return undefined;
+}

@@ -310,3 +310,19 @@ About 130 occurrences in 58 files (incl. docs, infra and SVGs). The ones that ma
 13. **Not verified:** the live dev site (`dev.rootslocker.com`) was not visited; this audit is from source
     only. Playwright E2E, the production build, DynamoDB Local runs, and Terraform checks were not run.
     Account-module behaviour was mapped from routes and services, not exercised in a browser.
+
+## 9. Lighthouse (mobile), before and after Phase 5 (2026-11-07)
+
+Method: Lighthouse 12 (default mobile emulation and throttling), Chromium headless, median of 3 runs per page, against the static export (`npm run build:e2e`) served by `tests/e2e/serve-static.mjs` on localhost with the local API. That server does not compress responses and the test stage sends `noindex`, so absolute scores are lower than on a real host: the SEO score is stuck at 66 only because of the `is-crawlable` audit. Compare the columns, not the absolute numbers; re-measure on the dev site.
+
+"Before" is `develop` at the Phase 4 merge; "after" is this branch.
+
+| Page | Before: perf / a11y / best-practices / SEO | After: perf / a11y / best-practices / SEO | Before: FCP / LCP / TBT / CLS | After: FCP / LCP / TBT / CLS |
+| --- | --- | --- | --- | --- |
+| Home | 78 / 100 / 100 / 66 | 78 / 100 / 96 / 66 | 1.8 s / 5.6 s / 54 ms / 0.00 | 1.8 s / 5.5 s / 65 ms / 0.00 |
+| Plans & Pricing | 75 / 100 / 100 / 66 | 77 / 100 / 100 / 66 | 2.1 s / 6.7 s / 57 ms / 0.02 | 2.1 s / 5.9 s / 64 ms / 0.02 |
+| Calculator | 79 / 100 / 100 / 66 | 77 / 100 / 100 / 66 | 1.4 s / 4.9 s / 52 ms / 0.11 | 1.4 s / 5.2 s / 74 ms / 0.11 |
+| FAQ | 81 / 100 / 100 / 66 | 81 / 100 / 100 / 66 | 1.7 s / 5.0 s / 62 ms / 0.00 | 1.7 s / 5.0 s / 50 ms / 0.00 |
+| Legal (terms) | 56 / 98 / 100 / 66 | 82 / 98 / 100 / 66 | 1.4 s / 6.9 s / 132 ms / 0.43 | 1.5 s / 4.9 s / 58 ms / 0.00 |
+
+What moved: **/legal/terms/ went from 56 to 82** (LCP 6.9 s to 4.9 s, layout shift 0.43 to 0) because the text is now in the first HTML instead of appearing after a "Loading…" spinner. Home, Plans & Pricing, Calculator and FAQ were already server-rendered, so their scores are unchanged within run-to-run noise (about ±3). The Home best-practices dip (100 to 96) is the browser asking for `/favicon.ico`, which gets a 404 because the site only ships `app/icon.svg` (a Lighthouse `errors-in-console` item). It is not new in this branch and whether Lighthouse sees it depends on timing; adding a `favicon.ico` to `frontend/public` would remove it.

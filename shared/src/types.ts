@@ -113,6 +113,10 @@ export interface LockerItem extends BaseEntity {
   trackingNumber?: string;
   expectedDeliveryDate?: string;
   expectedPackageCount?: number;
+  /** Courier the seller is using (one of COURIERS), when the customer knows it. */
+  courier?: string;
+  /** Storage key of the purchase invoice the customer uploaded (PDF, JPG or PNG). */
+  invoiceKey?: string;
   declaredValue?: Money;
   receivedAt?: string;
   weightGrams?: number;

@@ -11,6 +11,7 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> 
   PACKAGE_RECEIVED: { subject: 'Your package has arrived', body: 'We received "{{item}}". Weight: {{weight}}. Next: add more items or request shipping.' },
   PACKAGE_PHOTOGRAPHED: { subject: 'New photos of your package', body: 'Photos of "{{item}}" are now available in your locker.' },
   PACKAGE_STORED: { subject: 'Package stored in your locker', body: '"{{item}}" is stored safely. Free storage until {{deadline}}.' },
+  STORAGE_PERIOD_ENDING_TOMORROW: { subject: 'Free storage ends tomorrow', body: 'Free storage for "{{item}}" ends tomorrow, {{deadline}}. Request shipping now to avoid daily storage fees.' },
   STORAGE_PERIOD_APPROACHING: { subject: 'Free storage ends soon', body: 'Free storage for "{{item}}" ends on {{deadline}}. Request shipping to avoid storage fees.' },
   CUSTOMER_ACTION_REQUIRED: { subject: 'We need your input', body: '{{message}}' },
   QUOTATION_READY: { subject: 'Your quotation {{quotationNumber}} is ready', body: 'Total: {{total}}. Please review and approve, or request changes.' },

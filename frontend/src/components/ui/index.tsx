@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useState, type ButtonHTMLAttributes, type Ref, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { Children, cloneElement, isValidElement, useId, useState, type ButtonHTMLAttributes, type ReactElement, type Ref, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { t } from '@/i18n';
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
@@ -151,7 +151,7 @@ export function EmptyState({ title, action }: { title: string; action?: ReactNod
 interface FieldProps {
   label: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
   optional?: boolean;
 }
 
@@ -162,7 +162,7 @@ function FieldShell({ id, label, error, hint, optional, children }: FieldProps &
         {label} {optional && <span className="font-normal text-charcoal-500">({t('common.optional')})</span>}
       </label>
       {children}
-      {hint && !error && <p id={`${id}-hint`} className="text-xs text-charcoal-600">{hint}</p>}
+      {hint && !error && (typeof hint === 'string' ? <p id={`${id}-hint`} className="text-xs text-charcoal-600">{hint}</p> : <div id={`${id}-hint`}>{hint}</div>)}
       {error && <p id={`${id}-error`} className="text-xs font-semibold text-[#7A3522]">{error}</p>}
     </div>
   );
@@ -171,7 +171,7 @@ function FieldShell({ id, label, error, hint, optional, children }: FieldProps &
 const inputCls =
   'w-full rounded-xl border border-charcoal-900/20 bg-white px-3.5 py-2.5 text-sm text-charcoal-900 placeholder:text-charcoal-500 focus:border-navy-700 focus:outline-none focus:ring-2 focus:ring-navy-200 aria-[invalid=true]:border-earth-clay';
 
-function describedBy(id: string, error?: string, hint?: string) {
+function describedBy(id: string, error?: string, hint?: ReactNode) {
   return error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 }
 
@@ -296,28 +296,47 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
   );
 }
 
+/**
+ * A data table that becomes a stack of cards below 768 px: every row is a card and every cell shows its
+ * column heading above its value, so Status and "What happens next" are always in view and nothing needs
+ * sideways scrolling. Explicit roles keep it a table for screen readers when the layout changes.
+ */
 export function DataTable({ head, children, caption }: { head: string[]; children: ReactNode; caption?: string }) {
+  const rows = Children.toArray(children).map((row) =>
+    isValidElement<{ children?: ReactNode }>(row) && row.type === 'tr'
+      ? cloneElement(
+          row as ReactElement<{ children?: ReactNode; className?: string; role?: string }>,
+          { role: 'row', className: 'mb-3 block rounded-2xl border border-charcoal-900/10 bg-white p-4 shadow-sm last:mb-0 md:mb-0 md:table-row md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none' },
+          Children.toArray(row.props.children).map((cell, i) => (isValidElement<{ label?: string }>(cell) ? cloneElement(cell, { label: head[i] }) : cell)),
+        )
+      : row,
+  );
   return (
-    <div className="overflow-x-auto rounded-2xl border border-charcoal-900/10 bg-white">
-      <table className="w-full min-w-[640px] text-left text-sm">
+    <div className="md:overflow-x-auto md:rounded-2xl md:border md:border-charcoal-900/10 md:bg-white">
+      <table role="table" className="block w-full text-left text-sm md:table md:min-w-[640px]">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="bg-mist-100 text-xs uppercase tracking-wider text-charcoal-600">
-          <tr>
+        <thead className="hidden bg-mist-100 text-xs uppercase tracking-wider text-charcoal-600 md:table-header-group">
+          <tr role="row">
             {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-3 font-semibold">
+              <th key={h} role="columnheader" scope="col" className="px-4 py-3 font-semibold">
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-charcoal-900/5">{children}</tbody>
+        <tbody className="block md:table-row-group md:divide-y md:divide-charcoal-900/5">{rows}</tbody>
       </table>
     </div>
   );
 }
 
-export function Td({ children, className }: { children?: ReactNode; className?: string }) {
-  return <td className={cx('px-4 py-3 align-top', className)}>{children}</td>;
+export function Td({ children, className, label }: { children?: ReactNode; className?: string; label?: string }) {
+  return (
+    <td role="cell" className={cx('block py-1.5 align-top md:table-cell md:px-4 md:py-3', className)}>
+      {label && <span className="block text-xs font-semibold uppercase tracking-wider text-charcoal-600 md:hidden">{label}</span>}
+      {children}
+    </td>
+  );
 }
 
 export function DefinitionList({ rows }: { rows: Array<[string, ReactNode]> }) {

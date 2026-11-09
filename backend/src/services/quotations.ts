@@ -80,7 +80,7 @@ export async function previewQuotation(deps: Deps, input: unknown) {
 export async function createQuotation(deps: Deps, input: unknown, actor: AdminActor) {
   const data = parse(createQuotationInput, input);
   const subject = await loadSubject(deps, data.subjectType, data.subjectId);
-  const customer = await deps.repos.users.getOrThrow(subject.userId, 'Customer');
+  await deps.repos.users.getOrThrow(subject.userId, 'Customer');
   const config = await deps.repos.config.get();
   const { lines, totalInr } = calculateQuotation(data.pricing, { config });
   if (!lines.length) throw badRequest('Quotation has no charges');

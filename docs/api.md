@@ -16,7 +16,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/public/health` | Liveness |
-| GET | `/public/config` | Public fees, supported countries/currencies, exchange rates, enabled carriers, country metadata |
+| GET | `/public/config` | Public fees, supported currencies, exchange rates, enabled carriers, country metadata |
 | GET | `/public/content/{slug}?locale=` | Published CMS page (legal pages, FAQ, banners) |
 | GET | `/public/products?category=&collection=&country=&kind=HAMPER&occasion=` | Published products with availability and restriction check for `country` |
 | GET | `/public/products/{slug}?country=` | Product detail |

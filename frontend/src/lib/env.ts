@@ -10,8 +10,6 @@ export const env = {
   customerClientId: process.env.NEXT_PUBLIC_CUSTOMER_CLIENT_ID ?? '',
   adminPoolId: process.env.NEXT_PUBLIC_ADMIN_POOL_ID ?? '',
   adminClientId: process.env.NEXT_PUBLIC_ADMIN_CLIENT_ID ?? '',
-  /** The live destination list as of the build (comma-separated ISO codes), or '' for the shared default. */
-  supportedCountries: process.env.NEXT_PUBLIC_SUPPORTED_COUNTRIES ?? '',
 };
 
 export const isLocalDevAuth = env.authMode === 'local-dev';

@@ -6,7 +6,7 @@ import { getCustomerItem, presignInvoice, presignReceivePhoto, receivePackage, r
 import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
 import { createShoppingRequest, adminUpdateRequest } from '../services/shopping';
 import { recordPayment } from '../services/payments';
-import { updateConfig } from '../services/config';
+import { getPublicConfig, updateConfig } from '../services/config';
 import { buildReceiptPdf, customerReceipt, plain } from '../services/receipts';
 import { ADMIN, customer, testDeps } from './helpers';
 
@@ -248,5 +248,15 @@ describe('receiving a parcel needs photos', () => {
     expect(await alertMissingPhotos(t.deps)).toEqual({ missing: 1, emailed: 1 });
     expect(t.email.outbox.some((m) => m.subject.includes('have no photos'))).toBe(true);
     expect(await alertMissingPhotos(t.deps)).toEqual({ missing: 0, emailed: 0 }); // once per parcel
+  });
+});
+
+describe('the destination list lives in one place only', () => {
+  it('is not an admin setting any more: it is absent from the configuration, even if an old copy was saved', async () => {
+    const t = testDeps();
+    const cfg = await t.deps.repos.config.get();
+    await t.deps.repos.config.save({ ...cfg, supportedCountries: ['JP'] } as never, cfg.version);
+    expect(await t.deps.repos.config.get()).not.toHaveProperty('supportedCountries');
+    expect(await getPublicConfig(t.deps)).not.toHaveProperty('supportedCountries');
   });
 });

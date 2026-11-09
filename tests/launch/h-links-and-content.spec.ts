@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEFAULT_CONFIG, groupDestinations } from '../../shared/src';
+import { SUPPORTED_DESTINATION_CODES, groupDestinations } from '../../shared/src';
 import { openMenuIfMobile } from './helpers';
 
 /**
@@ -190,7 +190,7 @@ test('H1. crawl every public page, then check its links, controls and wording', 
 // ── the destination list ────────────────────────────────────────────────────────────────
 
 // The expected list comes from the shared destinations (the same data every page is built from), never typed here.
-const GROUPS = groupDestinations(DEFAULT_CONFIG.supportedCountries);
+const GROUPS = groupDestinations(SUPPORTED_DESTINATION_CODES);
 const EU = GROUPS.europe.map((c) => c.name);
 const LAUNCH = [...GROUPS.other.map((c) => c.name), 'Europe'].sort();
 

@@ -250,7 +250,8 @@ export class ConfigRepository {
   async get(): Promise<PlatformConfig> {
     const item = await this.store.get('CONFIG', 'CURRENT');
     if (!item) return structuredClone(DEFAULT_CONFIG);
-    const { PK: _pk, SK: _sk, _type: _t, ...rest } = item;
+    // `supportedCountries` was once an admin setting; the destination list now lives only in shared/src/destinations.ts.
+    const { PK: _pk, SK: _sk, _type: _t, supportedCountries: _legacy, ...rest } = item;
     return { ...structuredClone(DEFAULT_CONFIG), ...(rest as unknown as PlatformConfig) };
   }
 

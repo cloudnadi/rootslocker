@@ -1,12 +1,12 @@
 /**
  * Where RootsLocker ships.
  *
- * The LIVE list is the admin setting "Supported destination countries" (`PlatformConfig.supportedCountries`):
- * add a country there and the calculator, Can I Ship This?, register, hampers, footer, FAQ and the shipping
- * policy all follow, with no code change. Every page reads it through the same helpers (groupDestinations,
- * describeDestinations). This file is the DEFAULT: it seeds a new environment and is the fallback while the
- * live list loads. The website build also saves the live list (frontend/scripts/snapshot-content.mjs), so the
- * parts that are written into the page HTML (footer, FAQ structured data…) show it from the first byte.
+ * THE one list of countries we ship to. Add or remove a country here and everything follows, with no other
+ * edit: the shipping calculator, Can I Ship This?, register and profile country selects, gift-hamper recipients,
+ * home tiles, footer, FAQ (text and structured data), the shipping policy and the server checks that refuse an
+ * address, quote or gift outside this list. There is no admin setting for it (it was removed on purpose, so
+ * two lists can never disagree). Every page reads it through the same helpers (groupDestinations,
+ * describeDestinations).
  *
  * `region` is an optional label that groups countries under one name ("Europe (11 countries: …)").
  */

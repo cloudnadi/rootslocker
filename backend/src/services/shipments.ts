@@ -23,6 +23,7 @@ import {
   type Shipment,
   type ShipmentStatus,
   type TrackingEvent,
+  SUPPORTED_DESTINATION_CODES,
 } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
@@ -106,7 +107,7 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
   const profile = await getActiveProfile(deps, userId);
   const config = await deps.repos.config.get();
   const address = await deps.repos.addresses.getOwned(data.addressId, userId, 'Address');
-  if (!config.supportedCountries.includes(address.country)) throw badRequest('We do not ship to this country yet');
+  if (!SUPPORTED_DESTINATION_CODES.includes(address.country)) throw badRequest('We do not ship to this country yet');
   const uniqueIds = [...new Set(data.itemIds)];
   const items = await Promise.all(uniqueIds.map((id) => deps.repos.items.getOwned(id, userId, 'Item')));
   const notReady = items.filter((i) => i.status !== 'STORED');

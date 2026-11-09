@@ -5,7 +5,7 @@ import { regionLabel } from './destinations';
  * Country metadata drives the country-aware experience (currency, address format, services).
  * RootsLocker serves customers worldwide: no country is privileged in code. The visitor's
  * country is detected from the browser (or chosen) and which destinations are actually
- * *enabled* for shipping is controlled by admin configuration (`supportedCountries`).
+ * *enabled* for shipping is the list in destinations.ts.
  * Countries whose currency is not yet supported default to USD or EUR.
  */
 export interface CountryInfo {

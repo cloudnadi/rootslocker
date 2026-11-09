@@ -8,6 +8,7 @@ import {
   type ServiceEstimate,
   type ShipmentEstimateInput,
   type SupportTicket,
+  SUPPORTED_DESTINATION_CODES,
 } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
@@ -55,7 +56,7 @@ export async function createQuoteRequest(deps: Deps, input: unknown) {
   const data = parse(quoteRequestInput, input);
   const config = await deps.repos.config.get();
   // Destinations come from Admin → Configuration ("Supported destination countries").
-  if (!config.supportedCountries.includes(data.destinationCountry)) throw badRequest('We do not ship to this destination yet', { destinationCountry: 'unsupported' });
+  if (!SUPPORTED_DESTINATION_CODES.includes(data.destinationCountry)) throw badRequest('We do not ship to this destination yet', { destinationCountry: 'unsupported' });
   const shipment: ShipmentEstimateInput = {
     originPin: data.originPin,
     destinationCountry: data.destinationCountry,

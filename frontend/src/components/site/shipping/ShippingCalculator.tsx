@@ -7,6 +7,7 @@ import {
   CURRENCIES,
   estimateShipment,
   getCountry,
+  SUPPORTED_DESTINATION_CODES,
   groupDestinations,
   ORIGIN_DEFAULTS,
   approxFromInr,
@@ -113,11 +114,11 @@ export function ShippingCalculator() {
   const [state, setState] = useState<FormState>({ ...EMPTY, country: initialCountry });
   const [submitted, setSubmitted] = useState(false);
   const { config } = usePublicConfig();
-  // Destinations are the countries enabled in Admin → Configuration ("Supported destination countries").
+  // Destinations are the shared destination list (shared/src/destinations.ts), the same everywhere.
   const destinations = useMemo(() => {
-    const g = groupDestinations(config.supportedCountries);
+    const g = groupDestinations(SUPPORTED_DESTINATION_CODES);
     return europeOnly ? { europe: g.europe, other: [] } : g;
-  }, [config.supportedCountries, europeOnly]);
+  }, [europeOnly]);
   const formTop = useRef<HTMLHeadingElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);

@@ -1,4 +1,4 @@
-import { describeDestinations, formatMoney, type PlatformConfig } from '@rootslocker/shared';
+import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, type PlatformConfig } from '@rootslocker/shared';
 
 /**
  * Built-in legal pages, served until an administrator saves their own version under
@@ -484,7 +484,7 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
       : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),
-    destinations: describeDestinations(config.supportedCountries),
+    destinations: describeDestinations(SUPPORTED_DESTINATION_CODES),
     giftLocalDeliveryFee: inr(config.giftLocalDeliveryFeeInr),
     giftLocalDeliveryDays: `${config.giftLocalDeliveryDays.min}–${config.giftLocalDeliveryDays.max}`,
   };

@@ -3,7 +3,6 @@
 import { COUNTRIES, GST_STATES, type PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
-import { CountryChecklist } from '@/components/admin/CountryChecklist';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, Checkbox, ErrorState, Input, Loading, PageHeader, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
@@ -128,7 +127,6 @@ export default function ConfigPage() {
       };
       body.enquiryAcknowledgements = f.get('enquiryAcknowledgements') === 'on';
       body.enquiryAlertEmails = String(f.get('enquiryAlertEmails')).split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
-      body.supportedCountries = f.getAll('supportedCountries').map((s) => String(s).toUpperCase());
       body.supportedCurrencies = String(f.get('supportedCurrencies')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       const gstJson = (name: string, label: string) => {
         try {
@@ -247,11 +245,8 @@ export default function ConfigPage() {
             </div>
           </Card>
           <Card>
-            <h2 className="mb-4 font-bold">Markets</h2>
+            <h2 className="mb-4 font-bold">Currencies</h2>
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="md:col-span-2">
-                <CountryChecklist name="supportedCountries" label="Supported destination countries (these are the shipping calculator's destinations)" defaultValue={data.supportedCountries} />
-              </div>
               <Input name="supportedCurrencies" label="Supported currencies" defaultValue={data.supportedCurrencies.join(', ')} />
             </div>
             <details className="mt-4 text-sm">

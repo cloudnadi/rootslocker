@@ -4,7 +4,7 @@
 > (so the quoted strings and line numbers are the old ones): brand text is now "RootsLocker" everywhere except
 > the registered company name `ROOTSLOCKER GLOBAL PRIVATE LIMITED` and infrastructure names; "Contact us" links
 > always go to `/contact/` (`NEXT_PUBLIC_CONTACT_EMAIL` removed); the calculator's destinations now come from
-> Admin → Configuration "Supported destination countries", which groups the European countries under "Europe"
+> the one shared list `shared/src/destinations.ts` (no admin setting), which groups the European countries under "Europe"
 > (`EU_MEMBER_STATES` in `shared/src/countries.ts`); admin screens show country names instead of 2-letter codes.
 > Dev check: `GET /public/content/faq` and `/home-banner` return 404 on dev, so the FAQ comes from the code dictionary.
 

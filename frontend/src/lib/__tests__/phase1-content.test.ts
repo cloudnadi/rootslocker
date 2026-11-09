@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTACT_TOPICS, DEFAULT_CONFIG, FEATURED_DESTINATIONS, describeDestinations, fillDestinations, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, isContactTopic } from '@rootslocker/shared';
+import { CONTACT_TOPICS, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, isContactTopic } from '@rootslocker/shared';
 import { messages, t } from '@/i18n';
 import { CALCULATOR_EUROPE_HREF, SERVICE_HREF, calculatorHref, contactHref } from '@/lib/site';
 
@@ -64,10 +64,10 @@ describe('result headlines per failing rule type', () => {
 });
 
 describe('launch statements are consistent', () => {
-  const dest = `We currently ship to ${describeDestinations(DEFAULT_CONFIG.supportedCountries)}. Ask us about other countries.`;
+  const dest = `We currently ship to ${describeDestinations(SUPPORTED_DESTINATION_CODES)}. Ask us about other countries.`;
   const faq = messages<{ q: string; a: string }[]>('faq.items');
   it('FAQ destinations answer', () => {
-    expect(fillDestinations(faq.find((f) => f.q === 'Which countries do you ship to?')?.a ?? '', DEFAULT_CONFIG.supportedCountries)).toBe(dest);
+    expect(fillDestinations(faq.find((f) => f.q === 'Which countries do you ship to?')?.a ?? '', SUPPORTED_DESTINATION_CODES)).toBe(dest);
     expect(dest).toContain('Europe (11 countries: Belgium,');
   });
   it('FAQ and locker storage promise', () => {

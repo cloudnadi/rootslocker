@@ -16,6 +16,7 @@ import {
   type Order,
   type Payment,
   type Product,
+  SUPPORTED_DESTINATION_CODES,
 } from '@rootslocker/shared';
 import { AppError, badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
@@ -124,7 +125,7 @@ export async function createGiftOrder(deps: Deps, userId: string, input: unknown
   if (p.stock < data.quantity) throw badRequest(`Only ${p.stock} of this hamper left`);
   if (data.mode === 'LOCAL' && p.localDelivery === false) throw badRequest('This hamper is not available for delivery within India');
   if (data.mode === 'INTERNATIONAL' && p.internationalDelivery === false) throw badRequest('This hamper cannot be shipped internationally');
-  validateRecipient(data.mode, data.recipient, config.supportedCountries);
+  validateRecipient(data.mode, data.recipient, [...SUPPORTED_DESTINATION_CODES]);
   if (data.giftMessage && data.giftMessage.length > config.giftMessageMaxLength) {
     throw badRequest(`Gift message can be at most ${config.giftMessageMaxLength} characters`);
   }

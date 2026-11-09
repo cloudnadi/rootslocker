@@ -18,6 +18,7 @@ import {
   type ShipNotice,
   type ShipRule,
   type ShipSource,
+  SUPPORTED_DESTINATION_CODES,
 } from '@rootslocker/shared';
 import { ClassifierUnavailableError } from '../integrations/hs-classifier';
 import { AppError, badRequest } from '../lib/errors';
@@ -66,12 +67,12 @@ export function countryOptions(data: ShipData) {
   return selectableCountries(data.destinations, data.euMembers).map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Destinations come from the supported-countries configuration (the same list every page shows). */
+/** Destinations come from the shared destination list (the same list every page shows). */
 function supportedOptions(supported: readonly string[]) {
   return [...new Set(supported.map((c) => c.toUpperCase()))].filter((c) => c !== 'IN').map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function assertDestination(data: ShipData, destination: string, supported: readonly string[]) {
+function assertDestination(data: ShipData, destination: string, supported: readonly string[] = SUPPORTED_DESTINATION_CODES) {
   if (!supported.includes(destination) && !selectableCountries(data.destinations, data.euMembers).includes(destination)) throw badRequest('We don’t check this destination yet');
 }
 
@@ -178,7 +179,7 @@ export type ClassifyOutcome =
 export async function classifyProduct(deps: Deps, input: unknown, who: RateSubject[], channel: ShipCheckChannel = 'PUBLIC'): Promise<ClassifyOutcome> {
   const data = parse(classifyInput, input);
   const ship = await loadShipData(deps);
-  assertDestination(ship, data.destination, (await deps.repos.config.get()).supportedCountries);
+  assertDestination(ship, data.destination);
   await rateLimit(deps, who);
   const notices = publicNotices(ship, data.destination);
 
@@ -204,7 +205,7 @@ export async function classifyProduct(deps: Deps, input: unknown, who: RateSubje
 export async function checkSelection(deps: Deps, input: unknown, channel: ShipCheckChannel = 'PUBLIC') {
   const data = parse(checkInput, input);
   const ship = await loadShipData(deps);
-  assertDestination(ship, data.destination, (await deps.repos.config.get()).supportedCountries);
+  assertDestination(ship, data.destination);
   const hsCode = data.hsCode ? normalizeHsCode(data.hsCode) : undefined;
   if (data.hsCode && !hsCode) throw badRequest('Enter a 6-digit HS code');
   if (data.category && !ship.categories.some((c) => c.id === data.category)) throw badRequest('Unknown category');
@@ -228,7 +229,7 @@ export async function previewCheck(deps: Deps, input: unknown) {
 export async function publicOptions(deps: Deps) {
   const [ship, config] = await Promise.all([loadShipData(deps), deps.repos.config.get()]);
   return {
-    countries: supportedOptions(config.supportedCountries),
+    countries: supportedOptions(SUPPORTED_DESTINATION_CODES),
     categories: ship.categories.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     whatsappNumber: config.shipCheck.whatsappNumber,
   };

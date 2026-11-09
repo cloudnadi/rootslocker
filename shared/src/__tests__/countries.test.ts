@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTRIES, DESTINATION_COUNTRIES, EU_MEMBER_STATES, countryLabel, getCountry, groupDestinations, isEuMember } from '../countries';
 import { CURRENCIES, approxFromInr, visitorCurrency } from '../currency';
-import { DEFAULT_CONFIG } from '../config';
+import { SUPPORTED_DESTINATION_CODES } from '../destinations';
 
 describe('countries', () => {
   it('has unique ISO codes with supported default currencies', () => {
@@ -16,8 +16,8 @@ describe('countries', () => {
   });
 
   it('default supported countries all exist and cover every region', () => {
-    for (const code of DEFAULT_CONFIG.supportedCountries) expect(getCountry(code)).toBeDefined();
-    for (const code of ['AE', 'JP', 'GB', 'DE', 'US', 'CA', 'AU']) expect(DEFAULT_CONFIG.supportedCountries).toContain(code);
+    for (const code of SUPPORTED_DESTINATION_CODES) expect(getCountry(code)).toBeDefined();
+    for (const code of ['AE', 'JP', 'GB', 'DE', 'US', 'CA', 'AU']) expect(SUPPORTED_DESTINATION_CODES).toContain(code);
   });
 
   it('validates postal codes with country patterns', () => {
@@ -37,7 +37,7 @@ describe('Europe (European Union)', () => {
   });
 
   it('groups the default European destinations under Europe, and not the UK or Switzerland', () => {
-    const { europe, other } = groupDestinations(DEFAULT_CONFIG.supportedCountries);
+    const { europe, other } = groupDestinations(SUPPORTED_DESTINATION_CODES);
     expect(europe.map((c) => c.code).sort()).toEqual(['BE', 'DE', 'ES', 'FR', 'IE', 'IT', 'LU', 'MT', 'NL', 'PL', 'SE']);
     expect(other.some((c) => c.code === 'GB')).toBe(true);
     expect(europe.some((c) => c.code === 'GB')).toBe(false);
@@ -47,7 +47,7 @@ describe('Europe (European Union)', () => {
   it('the default list is the 28 agreed destinations', () => {
     const agreed = ['AU', 'BH', 'CA', 'HK', 'JP', 'KW', 'MY', 'NZ', 'OM', 'QA', 'SA', 'SG', 'KR', 'CH', 'AE', 'GB', 'US', 'BE', 'FR', 'DE', 'IE', 'IT', 'LU', 'MT', 'NL', 'PL', 'ES', 'SE'];
     expect(agreed).toHaveLength(28);
-    expect([...DEFAULT_CONFIG.supportedCountries].sort()).toEqual([...agreed].sort());
+    expect([...SUPPORTED_DESTINATION_CODES].sort()).toEqual([...agreed].sort());
   });
 
   it('shows names rather than codes', () => {
@@ -85,7 +85,7 @@ describe('visitor currency', () => {
 
 describe('supported destinations (one list, named the same everywhere)', () => {
   it('groups the European countries under Europe and names every one', async () => {
-    const { SUPPORTED_DESTINATIONS, SUPPORTED_DESTINATION_CODES } = await import('../destinations');
+    const { SUPPORTED_DESTINATIONS } = await import('../destinations');
     const { describeDestinations } = await import('../countries');
     // Every destination marked Europe really is an EU member (that is what groups it), and nothing else is.
     expect(SUPPORTED_DESTINATIONS.filter((d) => d.region === 'Europe').every((d) => EU_MEMBER_STATES.includes(d.code as never))).toBe(true);

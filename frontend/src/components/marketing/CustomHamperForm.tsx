@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CURRENCIES, OCCASIONS, SUPPORT_CONTACT, countryLabel, groupDestinations } from '@rootslocker/shared';
+import { CURRENCIES, OCCASIONS, SUPPORTED_DESTINATION_CODES, SUPPORT_CONTACT, countryLabel, groupDestinations } from '@rootslocker/shared';
 import { Alert, Button, Input, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
@@ -24,7 +24,7 @@ export function CustomHamperForm({ defaults }: { defaults?: { name?: string; ema
 
   const set = <K extends keyof HamperRequest>(k: K, v: HamperRequest[K]) => setValues((s) => ({ ...s, [k]: v }));
   const minDate = earliestDeliveryDate(config.giftMinLeadDays);
-  const destinations = groupDestinations(config.supportedCountries);
+  const destinations = groupDestinations(SUPPORTED_DESTINATION_CODES);
   const field = (k: keyof HamperRequest) => ({ name: k, value: values[k], error: errors[k] });
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {

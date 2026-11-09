@@ -1,17 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { groupDestinations, regionLabel } from '@rootslocker/shared';
+import { SUPPORTED_DESTINATION_CODES, groupDestinations, regionLabel } from '@rootslocker/shared';
 import { t } from '@/i18n';
-import { usePublicConfig } from '@/lib/public-config';
 import { CALCULATOR_EUROPE_HREF, calculatorHref } from '@/lib/site';
 
 const tile = 'group flex h-full flex-col justify-between rounded-2xl border border-line bg-mist-50 p-5 transition hover:border-navy-700';
 
 /** Home-page destination tiles, built from the supported-destinations configuration. Europe is one tile naming its countries. */
 export function DestinationTiles() {
-  const { config } = usePublicConfig();
-  const { europe, other } = groupDestinations(config.supportedCountries);
+  const { europe, other } = groupDestinations(SUPPORTED_DESTINATION_CODES);
   return (
     <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
       {other.map((c) => (

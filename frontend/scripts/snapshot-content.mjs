@@ -12,22 +12,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** Must match LEGAL_SLUGS in src/lib/legal.ts (a unit test checks this). */
 export const CONTENT_SLUGS = ['terms', 'privacy', 'shipping-policy', 'refund-policy', 'cancellation-policy', 'restricted-products', 'customs-duties', 'personal-shopping-terms', 'locker-terms', 'data-processing'];
 
-/** Saves the live destination list (Admin → Configuration) so pages can write it into their HTML at build time. */
-export async function snapshotDestinations({ apiUrl, lenient, dir, log = console, fetchImpl = fetch }) {
-  try {
-    const res = await fetchImpl(`${apiUrl.replace(/\/$/, '')}/public/config`, { signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) throw new Error(`GET /public/config → ${res.status}`);
-    const { supportedCountries } = await res.json();
-    if (!Array.isArray(supportedCountries) || !supportedCountries.length) throw new Error('no supportedCountries in /public/config');
-    await writeFile(join(dir, 'destinations.json'), JSON.stringify({ supportedCountries }));
-    log.warn(`[content] ${supportedCountries.length} destination countries saved for the build`);
-  } catch (err) {
-    // The shared default list is used instead; in a real deployment that would silently publish a stale list.
-    if (!lenient) throw new Error(`Could not snapshot the destination list from ${apiUrl}: ${err.message}`);
-    log.warn(`[content] ${err.message} — the default destination list is used`);
-  }
-}
-
 /** `root` is the frontend folder (the snapshot goes in root/.content). */
 export async function snapshotContent({ apiUrl, stage, root = ROOT, log = console, fetchImpl = fetch }) {
   const dir = join(root, '.content');
@@ -50,7 +34,6 @@ export async function snapshotContent({ apiUrl, stage, root = ROOT, log = consol
     }
   }
   log.warn(`[content] ${saved} of ${CONTENT_SLUGS.length} legal pages will be pre-rendered`);
-  await snapshotDestinations({ apiUrl, lenient, dir, log, fetchImpl });
   return saved;
 }
 

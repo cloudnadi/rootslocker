@@ -1,13 +1,8 @@
-'use client';
+import { SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations } from '@rootslocker/shared';
 
-import { describeDestinations, fillDestinations } from '@rootslocker/shared';
-import { useMemo } from 'react';
-import { usePublicConfig } from '@/lib/public-config';
-
-/** The supported destinations, named the same way on every page, from the live configuration. */
+/** The supported destinations, named the same way on every page, from the one shared list. */
 export function useDestinationsText() {
-  const { config } = usePublicConfig();
-  return useMemo(() => ({ text: describeDestinations(config.supportedCountries), fill: (copy: string) => fillDestinations(copy, config.supportedCountries) }), [config.supportedCountries]);
+  return { text: describeDestinations(SUPPORTED_DESTINATION_CODES), fill: (copy: string) => fillDestinations(copy, SUPPORTED_DESTINATION_CODES) };
 }
 
 /** Plain text of the destinations list, or of `template` with {{destinations}} filled in. */

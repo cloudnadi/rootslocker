@@ -1,8 +1,7 @@
 import { JsonLd } from '@/components/JsonLd';
 import { FaqBrowser } from '@/components/marketing/FaqBrowser';
 import { SimplePage } from '@/components/marketing/Sections';
-import { fillDestinations } from '@rootslocker/shared';
-import { BUILD_SUPPORTED_COUNTRIES } from '@/lib/destinations';
+import { SUPPORTED_DESTINATION_CODES, fillDestinations } from '@rootslocker/shared';
 import { messages, t } from '@/i18n';
 import type { FaqItem } from '@/lib/faq';
 import { pageMetadata } from '@/lib/seo';
@@ -18,7 +17,7 @@ export default function FaqPage() {
         data={{
           '@context': 'https://schema.org',
           '@type': 'FAQPage',
-          mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: fillDestinations(i.a, BUILD_SUPPORTED_COUNTRIES) } })),
+          mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: fillDestinations(i.a, SUPPORTED_DESTINATION_CODES) } })),
         }}
       />
       <FaqBrowser groups={groups} items={items} />

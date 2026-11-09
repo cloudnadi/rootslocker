@@ -1,4 +1,3 @@
-import { SUPPORTED_DESTINATION_CODES } from './destinations';
 import { DEFAULT_COURIERS, type CourierConfig } from './couriers';
 import { DEFAULT_GST, type GstSettings } from './gst';
 import { DEFAULT_REPACK_EFFECTS, type RepackEffects } from './repack';
@@ -120,7 +119,6 @@ export interface PlatformConfig {
   giftMinLeadDays: number;
   giftLocalDeliveryDays: { min: number; max: number };
   giftMessageMaxLength: number;
-  supportedCountries: string[];
   supportedCurrencies: CurrencyCode[];
   /** INR per 1 unit of currency. Snapshot onto every quotation. */
   exchangeRates: Partial<Record<CurrencyCode, number>>;
@@ -222,8 +220,6 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   giftMinLeadDays: 3,
   giftLocalDeliveryDays: { min: 3, max: 7 },
   giftMessageMaxLength: 300,
-  // Seeded from SUPPORTED_DESTINATIONS (destinations.ts), the single source of truth. Administrators can change this list in Configuration.
-  supportedCountries: [...SUPPORTED_DESTINATION_CODES].sort(),
   supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'CAD', 'SGD', 'AED'],
   exchangeRates: {},
   fxAutoUpdate: { enabled: true, marginPct: 2, maxDailyChangePct: 5 },

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, getCountry, type PlatformConfig, GST_STATES, gstReady, isValidGstin } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstReady, isValidGstin } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { parse, text } from '../lib/validation';
 import { audit } from './audit';
@@ -130,7 +130,6 @@ export const configUpdateInput = z
     giftMinLeadDays: z.number().int().min(0).max(60),
     giftLocalDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }),
     giftMessageMaxLength: z.number().int().min(50).max(1000),
-    supportedCountries: z.array(z.string().length(2).toUpperCase()).min(1),
     supportedCurrencies: z.array(z.enum(CURRENCIES)).min(1),
     exchangeRates: z.partialRecord(z.enum(CURRENCIES), z.number().positive().max(100_000)),
     fxAutoUpdate: z.object({
@@ -193,7 +192,6 @@ export async function updateConfig(deps: Deps, input: unknown, actor: AdminActor
   const data = parse(configUpdateInput, input);
   const current = await deps.repos.config.get();
   if (current.version !== data.expectedVersion) throw badRequest('Configuration was changed by someone else. Reload and retry.');
-  if (data.supportedCountries?.some((c) => !getCountry(c))) throw badRequest('Unknown country in supported countries');
   const { expectedVersion: _v, ...changes } = data;
   const ratesEdited = changes.exchangeRates !== undefined && JSON.stringify(changes.exchangeRates) !== JSON.stringify(current.exchangeRates);
   const next: PlatformConfig = {
@@ -230,7 +228,6 @@ export async function getPublicConfig(deps: Deps) {
     giftLocalDeliveryFeeInr: c.giftLocalDeliveryFeeInr,
     giftLocalDeliveryDays: c.giftLocalDeliveryDays,
     giftMinLeadDays: c.giftMinLeadDays,
-    supportedCountries: c.supportedCountries,
     supportedCurrencies: c.supportedCurrencies,
     exchangeRates: c.exchangeRates,
     exchangeRatesUpdatedAt: c.exchangeRatesUpdatedAt,

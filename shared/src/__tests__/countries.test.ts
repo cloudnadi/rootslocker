@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRIES, DESTINATION_COUNTRIES, LAUNCH_DESTINATIONS, EU_MEMBER_STATES, countryLabel, getCountry, groupDestinations, isEuMember } from '../countries';
+import { COUNTRIES, DESTINATION_COUNTRIES, EU_MEMBER_STATES, countryLabel, getCountry, groupDestinations, isEuMember } from '../countries';
 import { CURRENCIES, approxFromInr, visitorCurrency } from '../currency';
 import { DEFAULT_CONFIG } from '../config';
 
@@ -13,12 +13,6 @@ describe('countries', () => {
     expect(DESTINATION_COUNTRIES.some((c) => c.code === 'IN')).toBe(false);
     expect(COUNTRIES.every((c) => !('priority' in c))).toBe(true);
     expect(DESTINATION_COUNTRIES.length).toBeGreaterThanOrEqual(20);
-  });
-
-  it('sign-up offers only the launch destinations: Japan, US, UK, Canada, Australia, UAE and the 27 EU states', () => {
-    const codes = LAUNCH_DESTINATIONS.map((c) => c.code).sort();
-    expect(codes).toEqual(['AE', 'AU', 'CA', 'GB', 'JP', 'US', ...EU_MEMBER_STATES].sort());
-    for (const code of ['BH', 'HK', 'KW', 'MY', 'NZ', 'OM', 'QA', 'SA', 'SG', 'KR', 'CH', 'IN']) expect(codes).not.toContain(code);
   });
 
   it('default supported countries all exist and cover every region', () => {
@@ -42,16 +36,18 @@ describe('Europe (European Union)', () => {
     expect(isEuMember('GB')).toBe(false);
   });
 
-  it('enables every member state by default and groups them under Europe', () => {
-    for (const code of EU_MEMBER_STATES) expect(DEFAULT_CONFIG.supportedCountries).toContain(code);
+  it('groups the default European destinations under Europe, and not the UK or Switzerland', () => {
     const { europe, other } = groupDestinations(DEFAULT_CONFIG.supportedCountries);
-    expect(europe.map((c) => c.code).sort()).toEqual([...EU_MEMBER_STATES].sort());
+    expect(europe.map((c) => c.code).sort()).toEqual(['BE', 'DE', 'ES', 'FR', 'IE', 'IT', 'LU', 'MT', 'NL', 'PL', 'SE']);
     expect(other.some((c) => c.code === 'GB')).toBe(true);
     expect(europe.some((c) => c.code === 'GB')).toBe(false);
+    expect(europe.some((c) => c.code === 'CH')).toBe(false);
   });
 
-  it('launches with exactly Japan, the US, the UK, Canada, Australia, the UAE and the 27 EU countries', () => {
-    expect([...DEFAULT_CONFIG.supportedCountries].sort()).toEqual(['AE', 'AU', 'CA', 'GB', 'JP', 'US', ...EU_MEMBER_STATES].sort());
+  it('the default list is the 28 agreed destinations', () => {
+    const agreed = ['AU', 'BH', 'CA', 'HK', 'JP', 'KW', 'MY', 'NZ', 'OM', 'QA', 'SA', 'SG', 'KR', 'CH', 'AE', 'GB', 'US', 'BE', 'FR', 'DE', 'IE', 'IT', 'LU', 'MT', 'NL', 'PL', 'ES', 'SE'];
+    expect(agreed).toHaveLength(28);
+    expect([...DEFAULT_CONFIG.supportedCountries].sort()).toEqual([...agreed].sort());
   });
 
   it('shows names rather than codes', () => {
@@ -87,18 +83,19 @@ describe('visitor currency', () => {
   });
 });
 
-describe('supported destinations (single source of truth)', () => {
-  it('names every EU country and groups them under Europe', async () => {
+describe('supported destinations (one list, named the same everywhere)', () => {
+  it('groups the European countries under Europe and names every one', async () => {
     const { SUPPORTED_DESTINATIONS, SUPPORTED_DESTINATION_CODES } = await import('../destinations');
     const { describeDestinations } = await import('../countries');
-    expect(SUPPORTED_DESTINATIONS.filter((d) => d.region === 'Europe').map((d) => d.code).sort()).toEqual([...EU_MEMBER_STATES].sort());
+    // Every destination marked Europe really is an EU member (that is what groups it), and nothing else is.
+    expect(SUPPORTED_DESTINATIONS.filter((d) => d.region === 'Europe').every((d) => EU_MEMBER_STATES.includes(d.code as never))).toBe(true);
+    expect(SUPPORTED_DESTINATIONS.filter((d) => d.region !== 'Europe').every((d) => !EU_MEMBER_STATES.includes(d.code as never))).toBe(true);
     const text = describeDestinations(SUPPORTED_DESTINATION_CODES);
-    expect(text).toContain('Europe (27 countries: Austria, ');
-    expect(text).toContain('Sweden)');
-    expect(text.startsWith('Australia, Canada, Japan, United Arab Emirates, United Kingdom, United States and Europe')).toBe(true);
+    expect(text).toBe('Australia, Bahrain, Canada, Hong Kong, Japan, Kuwait, Malaysia, New Zealand, Oman, Qatar, Saudi Arabia, Singapore, South Korea, Switzerland, United Arab Emirates, United Kingdom, United States and Europe (11 countries: Belgium, France, Germany, Ireland, Italy, Luxembourg, Malta, Netherlands, Poland, Spain, Sweden)');
   });
-  it('follows the list: removing a country removes it from the text', async () => {
+  it('follows the list: removing a country removes it from the text, adding one adds it', async () => {
     const { describeDestinations } = await import('../countries');
     expect(describeDestinations(['JP', 'DE', 'FR'])).toBe('Japan and Europe (2 countries: France, Germany)');
+    expect(describeDestinations(['JP', 'DE', 'FR', 'AT'])).toBe('Japan and Europe (3 countries: Austria, France, Germany)');
   });
 });

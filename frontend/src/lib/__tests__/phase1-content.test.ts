@@ -16,7 +16,7 @@ describe('home page service cards lead somewhere useful', () => {
   });
 
   it('destination tiles open the calculator with that country preselected', () => {
-    expect(FEATURED_DESTINATIONS).toEqual(['JP', 'US', 'GB', 'CA', 'AU', 'AE']);
+    expect(FEATURED_DESTINATIONS).toEqual(['JP', 'US', 'GB', 'CA', 'AU', 'AE']); // the six with their own tile and pricing row
     expect(calculatorHref('JP')).toBe('/shipping-calculator/?country=JP');
     expect(CALCULATOR_EUROPE_HREF).toBe('/shipping-calculator/?region=eu');
   });
@@ -68,7 +68,7 @@ describe('launch statements are consistent', () => {
   const faq = messages<{ q: string; a: string }[]>('faq.items');
   it('FAQ destinations answer', () => {
     expect(fillDestinations(faq.find((f) => f.q === 'Which countries do you ship to?')?.a ?? '', DEFAULT_CONFIG.supportedCountries)).toBe(dest);
-    expect(dest).toContain('Europe (27 countries: Austria,');
+    expect(dest).toContain('Europe (11 countries: Belgium,');
   });
   it('FAQ and locker storage promise', () => {
     const storage = 'Free for 30 days per item, then ₹75 per item per day. We remind you before the free period ends.';

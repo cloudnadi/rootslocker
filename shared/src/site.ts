@@ -21,7 +21,7 @@ export const BRAND = {
  * Destinations featured on the landing page and offered by the shipping calculator.
  * Availability, prices, transit times and permitted items still depend on destination and carrier.
  */
-export const FEATURED_DESTINATIONS: readonly string[] = SUPPORTED_DESTINATIONS.filter((d) => !d.region).map((d) => d.code);
+export const FEATURED_DESTINATIONS: readonly string[] = SUPPORTED_DESTINATIONS.filter((d) => d.featured).map((d) => d.code);
 export type FeaturedDestination = string;
 
 /** Countries without a postcode system: the destination postcode is optional for these. */

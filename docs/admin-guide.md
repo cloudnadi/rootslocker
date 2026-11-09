@@ -118,7 +118,7 @@ service availability flags and whether the storage policy is confirmed. Website 
 **Support** as "Shipping quote request" tickets; set **Website enquiry e-mails → Team alert recipients** so
 the team is e-mailed about each new quote request and contact message (reply goes straight to the customer).
 
-Supported destination countries (launch destinations by default: Japan, United States, United Kingdom, Canada, Australia, UAE and the 27 EU countries; the calculator's destination list follows this), fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
+Supported destination countries (the one list every page uses: the calculator, Can I Ship This?, register, gift hampers, footer, FAQ and the shipping policy follow it; the default is in `shared/src/destinations.ts`, and the website build saves the live list so page HTML shows it after the next deploy), fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
 country restriction rules, notification templates, business & legal details (legal name,
 registered address, grievance officer, jurisdiction — shown on the legal pages) and the warehouse address. Changes are
 versioned; if someone else saved first you'll be asked to reload.

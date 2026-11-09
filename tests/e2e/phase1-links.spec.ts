@@ -41,12 +41,12 @@ test.describe('home page service cards and destination tiles', () => {
     }
   });
 
-  test('the Europe tile lists the 27 EU countries in the calculator', async ({ page }) => {
+  test('the Europe tile lists the European destinations in the calculator', async ({ page }) => {
     await page.goto('/');
     await page.locator('#destinations').getByRole('link', { name: /Europe/ }).click();
     await expect(page).toHaveURL(/region=eu$/);
     const options = page.getByLabel('Destination country').locator('option');
-    await expect(options).toHaveCount(28); // "Choose…" + 27
+    await expect(options).toHaveCount(12); // "Choose…" + the 11 European destinations
     await expect(page.getByLabel('Destination country')).toContainText('Germany');
     await expect(page.getByLabel('Destination country')).toBeFocused();
     await expect(page.getByTestId('eu-hint')).toContainText('Choose your EU country');

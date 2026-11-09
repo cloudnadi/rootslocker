@@ -52,7 +52,7 @@ export function CountryChecklist({ name, label, defaultValue }: { name: string; 
       <legend className="text-sm font-semibold">{label}</legend>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span>Europe (European Union): {euCount} of {EU_MEMBER_STATES.length} selected</span>
-        <button type="button" className="font-semibold underline" onClick={() => setEurope(true)}>Select all 27 EU countries</button>
+        <button type="button" className="font-semibold underline" onClick={() => setEurope(true)}>Select all {EU_MEMBER_STATES.length} EU countries</button>
         <button type="button" className="font-semibold underline" onClick={() => setEurope(false)}>Clear EU</button>
       </div>
       {group('Europe (European Union)', europe)}

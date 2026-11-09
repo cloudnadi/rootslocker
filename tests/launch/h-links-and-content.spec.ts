@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DEFAULT_CONFIG, groupDestinations } from '../../shared/src';
 import { openMenuIfMobile } from './helpers';
 
 /**
@@ -188,10 +189,12 @@ test('H1. crawl every public page, then check its links, controls and wording', 
 
 // ── the destination list ────────────────────────────────────────────────────────────────
 
-const EU = ['Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czechia', 'Denmark', 'Estonia', 'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Ireland', 'Italy', 'Latvia', 'Lithuania', 'Luxembourg', 'Malta', 'Netherlands', 'Poland', 'Portugal', 'Romania', 'Slovakia', 'Slovenia', 'Spain', 'Sweden'];
-const LAUNCH = ['Australia', 'Canada', 'Europe', 'Japan', 'United Arab Emirates', 'United Kingdom', 'United States'];
+// The expected list comes from the shared destinations (the same data every page is built from), never typed here.
+const GROUPS = groupDestinations(DEFAULT_CONFIG.supportedCountries);
+const EU = GROUPS.europe.map((c) => c.name);
+const LAUNCH = [...GROUPS.other.map((c) => c.name), 'Europe'].sort();
 
-/** Country names as a set of destinations: all 27 EU countries together read as "Europe". */
+/** Country names as a set of destinations: all the European countries together read as "Europe". */
 function asDestinations(names: string[]): string[] {
   const set = new Set(names);
   const allEu = EU.every((c) => set.has(c));
@@ -199,7 +202,7 @@ function asDestinations(names: string[]): string[] {
   return [...new Set([...rest, ...(allEu ? ['Europe'] : [])])].sort();
 }
 
-/** "…to Australia, …, Europe (27 countries: Austria, …)." → destination names. */
+/** "…to Australia, …, Europe (11 countries: Belgium, …)." → destination names. */
 function fromSentence(text: string): string[] {
   const m = /ship (?:from our India hub )?to ([^.]+)\./.exec(text.replace(/\s+/g, ' ').replace(/Europe \(\d+ countries: [^)]*\)/g, 'Europe'));
   expect(m, 'a sentence listing the destinations').toBeTruthy();
@@ -232,5 +235,29 @@ test.describe('the destination list is the same everywhere', () => {
     await page.goto('/register/');
     const options = (await page.getByLabel('Country you live in').locator('option').allTextContents()).map((o) => o.trim()).filter((o) => !/^Select/.test(o));
     expect(asDestinations(options)).toEqual(LAUNCH);
+  });
+  test('Can I ship this?: the "Shipping to" list', async ({ page }) => {
+    await page.goto('/can-i-ship-this/');
+    const options = (await page.getByLabel('Shipping to').locator('option').allTextContents()).map((o) => o.trim()).filter((o) => !/^Choose|^Select/.test(o));
+    expect(asDestinations(options)).toEqual(LAUNCH);
+  });
+  test('Gift hampers: the recipient list (plus India) and the "Shipped abroad" text', async ({ page }) => {
+    await page.goto('/gift-hampers/');
+    const options = (await page.getByLabel('Recipient country').locator('option').allTextContents()).map((o) => o.trim()).filter((o) => o && !/^Choose/.test(o) && o !== 'India');
+    expect(asDestinations(options)).toEqual(LAUNCH);
+    expect(fromSentence((await page.getByText('We currently ship to').first().textContent()) ?? '')).toEqual(LAUNCH);
+  });
+  test('Footer: "We ship to"', async ({ page }) => {
+    await page.goto('/');
+    const text = (await page.locator('footer').textContent()) ?? '';
+    expect(asDestinations(text.replace(/\s+/g, ' ').replace(/Europe \(\d+ countries: [^)]*\)/, 'Europe (x)').match(/We ship to:\s*(.*?)(?:Follow|Payments|Registered|$)/)?.[1]?.split(/,\s*|\s+and\s+/).map((n) => n.replace(/\s*\(x\)/, '').trim()).filter(Boolean) ?? [])).toEqual(LAUNCH);
+  });
+  test('FAQ structured data says the same as the visible answer', async ({ page }) => {
+    await page.goto('/faq/');
+    const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
+    const faq = ld.map((x) => JSON.parse(x)).find((d) => d['@type'] === 'FAQPage');
+    const answer = faq.mainEntity.find((q: { name: string }) => q.name === 'Which countries do you ship to?').acceptedAnswer.text as string;
+    expect(fromSentence(answer)).toEqual(LAUNCH);
+    expect(answer).toBe(((await page.locator('#which-countries-do-you-ship-to').textContent()) ?? '').replace(/\s+/g, ' ').trim().replace(/^.*?(We currently ship to)/, '$1'));
   });
 });

@@ -488,7 +488,7 @@ describe('HTTP routes', () => {
   it('public options, classify and check work without sign-in', async () => {
     const { deps, publicApi } = apis();
     await admin.loadStarterDataset(deps, ADMIN);
-    expect(JSON.parse((await publicApi(event('GET', '/public/ship-check/options'))).body).countries.length).toBe(6 + 27);
+    expect(JSON.parse((await publicApi(event('GET', '/public/ship-check/options'))).body).countries.length).toBe(28);
     const res = await publicApi(event('POST', '/public/ship-check/classify', { body: { query: 'Khus khus 200g', destination: 'ae', quantity: 1 } }));
     expect(JSON.parse(res.body)).toMatchObject({ status: 'OK', classification: { hsCode: '120791', category: 'poppy_seeds' }, result: { destination: 'AE' } });
   });

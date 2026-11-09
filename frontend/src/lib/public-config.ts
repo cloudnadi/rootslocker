@@ -3,6 +3,7 @@
 import { DEFAULT_CONFIG, type CarrierConfig, type PlatformConfig } from '@rootslocker/shared';
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import { BUILD_SUPPORTED_COUNTRIES } from './destinations';
 
 /** The public subset of PlatformConfig served by GET /public/config. */
 export type PublicConfig = Pick<
@@ -29,7 +30,7 @@ export type PublicConfig = Pick<
 > & { invoicesEnabled: boolean; carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'>; business: Pick<PlatformConfig['business'], 'legalName' | 'registeredAddress'> };
 
 /** Launch defaults, used only until the live configuration has loaded (static export). */
-export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, invoicesEnabled: false, carriers: [], business: { legalName: DEFAULT_CONFIG.business.legalName, registeredAddress: DEFAULT_CONFIG.business.registeredAddress } };
+export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, supportedCountries: BUILD_SUPPORTED_COUNTRIES, invoicesEnabled: false, carriers: [], business: { legalName: DEFAULT_CONFIG.business.legalName, registeredAddress: DEFAULT_CONFIG.business.registeredAddress } };
 
 let cache: Promise<PublicConfig> | undefined;
 

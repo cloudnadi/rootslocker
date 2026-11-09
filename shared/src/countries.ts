@@ -1,5 +1,5 @@
 import type { CurrencyCode } from './currency';
-import { SUPPORTED_DESTINATION_CODES, regionLabel } from './destinations';
+import { regionLabel } from './destinations';
 
 /**
  * Country metadata drives the country-aware experience (currency, address format, services).
@@ -101,15 +101,9 @@ export function getCountry(code: string): CountryInfo | undefined {
   return COUNTRIES.find((c) => c.code === code.toUpperCase());
 }
 
-/** ISO codes of the launch destinations: Japan, United States, United Kingdom, Canada, Australia, United Arab Emirates and the 27 EU member states ("Europe"). */
-export const LAUNCH_DESTINATION_CODES: readonly string[] = SUPPORTED_DESTINATION_CODES;
-
-/** The countries a new customer can pick when signing up or editing a profile: the launch destinations only. */
-export const LAUNCH_DESTINATIONS: CountryInfo[] = DESTINATION_COUNTRIES.filter((c) => LAUNCH_DESTINATION_CODES.includes(c.code));
-
 /**
  * Names the destinations in one consistent sentence fragment, used by every page:
- * "Australia, Canada, Japan, United Arab Emirates, United Kingdom, United States and Europe (27 countries: Austria, Belgium, …)".
+ * "Australia, Bahrain, …, United States and Europe (11 countries: Belgium, France, …)".
  * The European Union member states are grouped under "Europe" and all named.
  */
 export function describeDestinations(codes: readonly string[]): string {

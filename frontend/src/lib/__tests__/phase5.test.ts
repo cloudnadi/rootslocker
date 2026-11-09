@@ -81,9 +81,10 @@ describe('legal page snapshot', () => {
 
   it('writes one file per page', async () => {
     const root = mkdtempSync(join(tmpdir(), 'snap-'));
-    const saved = await snapshotContent({ apiUrl: 'http://api.test/', stage: 'production', root, log: quiet, fetchImpl: async (url: string) => page(String(url).split('/').pop()!) });
+    const saved = await snapshotContent({ apiUrl: 'http://api.test/', stage: 'production', root, log: quiet, fetchImpl: async (url: string) => (String(url).endsWith('/public/config') ? ({ ok: true, json: async () => ({ supportedCountries: ['JP', 'DE'] }) } as Response) : page(String(url).split('/').pop()!)) });
     expect(saved).toBe(CONTENT_SLUGS.length);
-    expect(readdirSync(join(root, '.content')).length).toBe(CONTENT_SLUGS.length);
+    expect(readdirSync(join(root, '.content')).length).toBe(CONTENT_SLUGS.length + 1); // + the destination list
+    expect(JSON.parse(readFileSync(join(root, '.content', 'destinations.json'), 'utf8'))).toEqual({ supportedCountries: ['JP', 'DE'] });
     expect(JSON.parse(readFileSync(join(root, '.content', 'terms.json'), 'utf8'))).toMatchObject({ slug: 'terms', body: '# terms' });
   });
   it('stops a real deployment when a page cannot be fetched, but lets a local build go on', async () => {

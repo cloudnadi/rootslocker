@@ -14,7 +14,7 @@
 | Service fees (Personal Shopper %, minimum, forwarding & consolidation per outbound shipment, concierge "from", gift packaging "from", shipping handling fee % and minimum, storage) | `PlatformConfig` — the same values the quotation engine charges | **Admin → Configuration** (versioned, audited). Defaults in `shared/src/config.ts` |
 | Service availability (Available / Enquire / Coming soon / Disabled) for the five services and optional services | `PlatformConfig.serviceAvailability` | Admin → Configuration ("Website service availability") |
 | Free-storage promise | Hidden until `storagePolicyConfirmed` is ticked | Admin → Configuration |
-| Calculator destination list | `PlatformConfig.supportedCountries` (Admin → Configuration → Markets; the 27 EU countries are grouped under "Europe") | **Admin → Configuration** |
+| Calculator destination list | `PlatformConfig.supportedCountries` (Admin → Configuration → Markets; European countries are grouped under "Europe (N countries)"; the website build saves this list so the footer and FAQ data show it in the page HTML) | **Admin → Configuration** |
 | Brand, featured destinations, transit planning ranges, parcel content categories, weight presets, origin (India / Kerala) | `shared/src/site.ts` | Code change (reviewed) |
 | Carrier rate data (benchmarks / verified rates), volumetric divisors, rounding and fuel surcharge | `shared/src/data/rate-card.json` (one row per carrier, service, destination and 0.5 kg step, each with `source` and `checked_on`) | `npm run rates:import` then `npm run rates:validate` — see `docs/rate-cards.md` |
 | Admin-entered carrier rate cards ("configured estimates") | `PlatformConfig.carriers[].rateCard` | Admin → Configuration |

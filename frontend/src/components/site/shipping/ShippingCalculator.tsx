@@ -151,7 +151,8 @@ export function ShippingCalculator() {
   }
 
   const country = getCountry(state.country);
-  const postcodeLabel = country?.postalCodeLabel ?? 'Postcode';
+  // One label for every country (never "Postcode" in one place and "Postal code" in another).
+  const postcodeLabel = t('site.calc.postalCode');
   const postcodeOptional = !!country && POSTCODE_OPTIONAL.has(country.code);
 
   function onSubmit(e: React.FormEvent) {

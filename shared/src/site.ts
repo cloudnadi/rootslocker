@@ -90,6 +90,7 @@ export const CONTACT_TOPICS = [
   { id: 'personal-shopping', label: 'Personal shopping' },
   { id: 'sourcing', label: 'Sourcing' },
   { id: 'gift-hampers', label: 'Gift hampers' },
+  { id: 'packaging', label: 'Packaging & gift preparation' },
   { id: 'storage', label: 'Storage' },
   { id: 'insurance', label: 'Insurance' },
   { id: 'repacking', label: 'Repacking' },
@@ -101,7 +102,7 @@ export const isContactTopic = (v: string | null | undefined): v is ContactTopic 
 
 /** Which Contact topic each optional service's "Request a quote" link opens. */
 export const OPTIONAL_SERVICE_TOPIC: Record<OptionalServiceKey, ContactTopic> = {
-  GIFT_PACKAGING: 'gift-hampers',
+  GIFT_PACKAGING: 'packaging',
   EXTRA_STORAGE: 'storage',
   SPECIAL_REPACKING: 'repacking',
   INSURANCE: 'insurance',

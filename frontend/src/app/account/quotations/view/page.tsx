@@ -1,5 +1,6 @@
 'use client';
 
+import { useDocumentTitle } from '@/lib/page-title';
 import { BilledMoney } from '@/components/account/BilledMoney';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -13,6 +14,7 @@ function QuotationDetail() {
   const id = useSearchParams().get('id');
   const router = useRouter();
   const { data: q, error, loading, reload } = useApi<Quotation>(id ? `/me/quotations/${id}` : null);
+  useDocumentTitle(q ? `Quotation ${q.quotationNumber}` : undefined);
   const [mode, setMode] = useState<'idle' | 'confirm' | 'changes'>('idle');
   const [accepted, setAccepted] = useState(false);
   const [message, setMessage] = useState('');

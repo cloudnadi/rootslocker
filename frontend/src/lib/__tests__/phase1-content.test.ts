@@ -27,8 +27,8 @@ describe('home page service cards lead somewhere useful', () => {
 });
 
 describe('contact topics', () => {
-  it('offers the nine agreed topics', () => {
-    expect(CONTACT_TOPICS.map((c) => c.label)).toEqual(['General', 'Shipping quote', 'Personal shopping', 'Sourcing', 'Gift hampers', 'Storage', 'Insurance', 'Repacking', 'Partnership']);
+  it('offers the agreed topics', () => {
+    expect(CONTACT_TOPICS.map((c) => c.label)).toEqual(['General', 'Shipping quote', 'Personal shopping', 'Sourcing', 'Gift hampers', 'Packaging & gift preparation', 'Storage', 'Insurance', 'Repacking', 'Partnership']);
   });
   it('accepts only known ?topic= values (so a prefill can never select a missing option)', () => {
     expect(isContactTopic('sourcing')).toBe(true);

@@ -39,7 +39,7 @@ describe('daily exchange-rate update', () => {
     const provider: FxProvider = { fetch: async (c) => { asked = c; return { inrPerUnit: MARKET, asOf: '2026-10-15', source: 'test' }; } };
     const r = await updateExchangeRates(deps, provider);
     // …and EUR, which the public currency switcher offers beside the six destination currencies.
-    expect(asked.sort()).toEqual(['AED', 'AUD', 'CAD', 'EUR', 'GBP', 'JPY', 'USD']);
+    expect(asked.sort()).toEqual(['AED', 'AUD', 'CAD', 'EUR', 'GBP', 'JPY', 'SGD', 'USD']);
     expect(r.status).toBe('UPDATED');
     const c = await deps.repos.config.get();
     expect(c.exchangeRates.CAD).toBe(59.78); // 61 × (1 − 2%)

@@ -54,7 +54,7 @@ test.describe('inline form errors', () => {
   test('an account form shows our message under the field, focuses it, and clears it when you type', async ({ page }) => {
     await signIn(page);
     await page.goto('/account/packages/new/');
-    await page.getByRole('main').getByRole('button', { name: 'Submit' }).click();
+    await page.getByRole('main').getByRole('button', { name: 'Register package' }).click();
     const seller = page.getByLabel('Seller');
     await expect(page.getByText('This field is required.').first()).toBeVisible();
     await expect(seller).toBeFocused();

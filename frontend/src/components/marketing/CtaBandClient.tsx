@@ -4,7 +4,7 @@ import { LinkButton } from '@/components/ui';
 import { t } from '@/i18n';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 
-/** "Create your free locker": for visitors only, it has no purpose for someone who is already signed in. */
+/** "Get my free India address": for visitors only, it has no purpose for someone who is already signed in. */
 export function CtaBandClient() {
   const { state } = useCustomerSession();
   if (state === 'in') return null;

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDocumentTitle } from '@/lib/page-title';
 import { BilledMoney } from '@/components/account/BilledMoney';
 import { ShipmentTimeline } from '@/components/account/ShipmentTimeline';
 import Link from 'next/link';
@@ -34,6 +35,7 @@ function ShipmentView() {
   const params = useSearchParams();
   const id = params.get('id');
   const { data: s, error, loading, reload } = useApi<ShipmentDetail>(id ? `/me/shipments/${id}` : null);
+  useDocumentTitle(s ? `Shipment ${s.shipmentNumber}` : undefined);
   if (loading) return <Loading />;
   if (error || !s) return <ErrorState error={error} onRetry={reload} />;
   const d = s.destinationAddress;

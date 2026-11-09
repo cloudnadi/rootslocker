@@ -69,8 +69,8 @@ export const DESTINATION_CURRENCY: Record<string, CurrencyCode> = { JP: 'JPY', U
 /** Every currency the calculator can show beside INR (one per launch destination). Their rates are always kept up to date. */
 export const DISPLAY_CURRENCIES: CurrencyCode[] = [...new Set(Object.values(DESTINATION_CURRENCY))];
 
-/** The currencies a visitor can pick on public pages (INR is the billed currency; the rest are approximate). */
-export const SWITCHER_CURRENCIES: CurrencyCode[] = ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'CAD', 'AED'];
+/** The one currency list: the switcher, forms and sign-up all offer exactly these (INR is the billed currency; the rest are approximate). */
+export const SWITCHER_CURRENCIES: CurrencyCode[] = [...CURRENCIES];
 
 const EURO_REGIONS = new Set(['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE']);
 

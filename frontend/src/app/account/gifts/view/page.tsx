@@ -1,5 +1,6 @@
 'use client';
 
+import { useDocumentTitle } from '@/lib/page-title';
 import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -18,6 +19,7 @@ function GiftView() {
   const params = useSearchParams();
   const id = params.get('id');
   const { data: g, error, loading, reload } = useApi<Detail>(id ? `/me/gift-orders/${id}` : null);
+  useDocumentTitle(g ? `Gift order ${g.giftOrderNumber}` : undefined);
   if (loading) return <Loading />;
   if (error || !g) return <ErrorState error={error} onRetry={reload} />;
   const r = g.recipient;

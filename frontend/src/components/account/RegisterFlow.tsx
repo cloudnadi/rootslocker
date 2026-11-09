@@ -22,12 +22,14 @@ export function RegisterFlow() {
   const router = useRouter();
   const client = authClient('customer');
   const [step, setStep] = useState<'details' | 'verify'>('details');
-  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', country: '', currency: 'USD', password: '' });
+  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', country: '', currency: 'INR', password: '' });
 
-  // Pre-fill from the browser locale when it matches a destination; never assume a market.
+  // Pre-fill from the browser language when it clearly names a destination (ja-JP → Japan). "en-US" is the factory
+  // default of most browsers wherever they are used, so it is not trusted: the country then stays on the
+  // "Select your country" prompt and the visitor chooses. Picking a country suggests its usual currency.
   useEffect(() => {
     const detected = detectCountry();
-    if (detected) setForm((f) => (f.country ? f : { ...f, country: detected, currency: getCountry(detected)?.defaultCurrency ?? f.currency }));
+    if (detected && detected !== 'US') setForm((f) => (f.country ? f : { ...f, country: detected, currency: getCountry(detected)?.defaultCurrency ?? f.currency }));
   }, []);
   const [error, setError] = useState<string>();
   const [info, setInfo] = useState<string>();

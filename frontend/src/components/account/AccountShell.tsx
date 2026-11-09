@@ -8,6 +8,7 @@ import { Logo } from '@/components/brand/Logo';
 import { Alert, cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
+import { ACCOUNT_TITLES, SITE_NAME } from '@/lib/page-title';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
 import { AccountBottomNav } from './AccountBottomNav';
 
@@ -58,6 +59,12 @@ function Guarded({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!loading && !session) router.replace(`/login/?next=${encodeURIComponent(pathname)}`);
   }, [loading, session, router, pathname]);
+
+  // Pages named after a record (a shipment, an item…) set their own title; the rest are named here.
+  useEffect(() => {
+    const title = ACCOUNT_TITLES[pathname.endsWith('/') ? pathname : `${pathname}/`];
+    if (title) document.title = `${title} | ${SITE_NAME}`;
+  }, [pathname]);
 
   const needsProfile = !!me.data && (me.data.needsProfile || !me.data.profile);
   const onOnboarding = pathname.startsWith('/account/onboarding');

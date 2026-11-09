@@ -22,7 +22,7 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [consent, setConsent] = useState(false);
 
-  // A confirmed quote needs the origin PIN, destination postcode and full dimensions.
+  // A confirmed quote needs the origin PIN, destination postal code and full dimensions.
   const shipmentIssues = [
     ...validateShipmentInput(shipment, { requirePostcode: true }),
     ...(!shipment.dimensionsCm ? [{ field: 'dimensionsCm', code: 'required' }] : []),

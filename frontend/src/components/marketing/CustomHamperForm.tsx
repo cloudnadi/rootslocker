@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { OCCASIONS, SUPPORT_CONTACT, countryLabel, groupDestinations } from '@rootslocker/shared';
+import { CURRENCIES, OCCASIONS, SUPPORT_CONTACT, countryLabel, groupDestinations } from '@rootslocker/shared';
 import { Alert, Button, Input, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
@@ -89,7 +89,7 @@ export function CustomHamperForm({ defaults }: { defaults?: { name?: string; ema
         <div className="grid grid-cols-[1fr_auto] items-start gap-2">
           <Input {...field('budget')} type="number" inputMode="decimal" min="1" step="1" label={t('gifts.custom.budget')} required onChange={(e) => set('budget', e.target.value)} />
           <Select name="currency" label={t('gifts.custom.currency')} value={values.currency} onChange={(e) => set('currency', e.target.value)}>
-            {config.supportedCurrencies.map((c) => <option key={c} value={c}>{c}</option>)}
+            {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
         </div>
         <Input {...field('deliveryDate')} type="date" min={minDate} label={t('gifts.custom.deliveryDate')} hint={t('gifts.custom.deliveryHint', { days: config.giftMinLeadDays })} required onChange={(e) => set('deliveryDate', e.target.value)} />

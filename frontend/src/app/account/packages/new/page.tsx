@@ -145,7 +145,7 @@ export default function ExpectedPackagePage() {
         </div>
         <NotShippableConfirm items={prohibited} destination={destination} checked={acknowledged} onChange={setAcknowledged} />
         {error && <Alert tone="error">{error}</Alert>}
-        <Button type="submit" loading={busy} disabled={prohibited.length > 0 && !acknowledged}>{drafts.length > 1 ? t('locker.package.submitMany', { count: drafts.length }) : t('common.submit')}</Button>
+        <Button type="submit" loading={busy} disabled={prohibited.length > 0 && !acknowledged}>{drafts.length > 1 ? t('locker.package.submitMany', { count: drafts.length }) : t('locker.package.submit')}</Button>
       </form>
     </>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDocumentTitle } from '@/lib/page-title';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
@@ -30,6 +31,7 @@ function CourierValue({ value, tracking }: { value: string; tracking?: string })
 function ItemDetail() {
   const id = useSearchParams().get('id');
   const item = useApi<CustomerItem>(id ? `/me/locker/items/${id}` : null);
+  useDocumentTitle(item.data?.productName);
   const photos = useApi<{ items: { id: string; kind: string; url: string }[] }>(id ? `/me/locker/items/${id}/photos` : null);
   if (item.loading) return <Loading />;
   if (item.error || !item.data) return <ErrorState error={item.error} onRetry={item.reload} />;

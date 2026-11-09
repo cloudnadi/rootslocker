@@ -6,9 +6,6 @@ import { usePublicConfig } from '@/lib/public-config';
 import { contactHref, isConfigured } from '@/lib/site';
 import { SiteSection } from './Landing';
 
-/** Hub photos are placeholders until real images are supplied [CONFIRM images]. */
-const HUB_PHOTO_SLOTS = 3;
-
 export function AboutContent() {
   const { config } = usePublicConfig();
   const { legalName, registeredAddress } = config.business;
@@ -45,16 +42,8 @@ export function AboutContent() {
         </ul>
       </SiteSection>
 
-      <SiteSection id="hub" title={t('site.about.hubTitle')} intro={t('site.about.hubIntro')} tone="tint">
-        <ul className="grid gap-5 sm:grid-cols-3">
-          {Array.from({ length: HUB_PHOTO_SLOTS }, (_, i) => (
-            <li key={i}>
-              <figure data-testid="hub-photo-placeholder" className="flex aspect-[4/3] items-center justify-center rounded-3xl border border-dashed border-accent-500 bg-mist-50 p-6 text-center text-sm text-muted">
-                <figcaption>{t('site.about.photoSoon')}</figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
+      <SiteSection id="hub" title={t('site.about.hubTitle')} tone="tint">
+        <p className="max-w-3xl text-charcoal-800">{t('site.about.hubIntro')}</p>
       </SiteSection>
     </>
   );

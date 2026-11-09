@@ -64,7 +64,7 @@ test.describe('Plans & Pricing', () => {
 
   test('optional services are real links to the Contact page with their topic', async ({ page }) => {
     await page.goto('/plans-pricing/');
-    const expected: [RegExp, string][] = [[/packaging|gift/i, 'gift-hampers'], [/storage/i, 'storage'], [/repacking/i, 'repacking'], [/insurance/i, 'insurance'], [/sourcing/i, 'sourcing']];
+    const expected: [RegExp, string][] = [[/packaging|gift/i, 'packaging'], [/storage/i, 'storage'], [/repacking/i, 'repacking'], [/insurance/i, 'insurance'], [/sourcing/i, 'sourcing']];
     const links = page.getByRole('link', { name: /^Request a quote for / });
     const count = await links.count();
     expect(count).toBeGreaterThanOrEqual(5);

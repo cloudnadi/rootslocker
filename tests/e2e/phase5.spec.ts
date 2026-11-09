@@ -121,7 +121,7 @@ test.describe('account forms show our messages, linked to the field', () => {
   test('expected package: inline errors with aria-describedby, first field focused, cleared as you type', async ({ page }) => {
     await signIn(page);
     await page.goto('/account/packages/new/');
-    await page.getByRole('button', { name: 'Submit' }).click();
+    await page.getByRole('button', { name: 'Register package' }).click();
     const seller = page.getByLabel('Seller');
     await expect(seller).toBeFocused();
     await expect(seller).toHaveAttribute('aria-invalid', 'true');

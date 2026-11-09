@@ -89,7 +89,7 @@ test('validates inputs and can be reset', async ({ page }) => {
   await expect(page.getByLabel('Width')).toHaveAttribute('aria-invalid', 'true'); // partial dimensions are not ignored
   await page.getByLabel('Destination country').selectOption('US');
   await page.getByLabel('ZIP code').fill('ABC');
-  await expect(page.getByText('Check the format of this postcode.')).toBeVisible();
+  await expect(page.getByText('Check the format of this postal code.')).toBeVisible();
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(page.getByLabel('Destination country')).toHaveValue('');
   await expect(page.getByLabel('Length')).toHaveValue('');
@@ -108,15 +108,15 @@ test('quote request: requires full shipment details and consent, then stores the
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await express(page).getByRole('button', { name: 'Request a Confirmed Quote' }).click();
   await expect(page.getByRole('heading', { name: 'Request a confirmed quote' })).toBeFocused();
-  await expect(page.getByTestId('quote-missing')).toContainText('Destination postcode, Parcel dimensions (cm)');
+  await expect(page.getByTestId('quote-missing')).toContainText('Destination postal code, Parcel dimensions (cm)');
   await expect(page.getByTestId('quote-missing')).not.toContainText('Origin');
 
   await page.getByRole('button', { name: 'Send quote request' }).click();
   await expect(page.getByText('This field is required.').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Add Destination postcode' }).click();
-  await expect(page.getByLabel('Postcode')).toBeFocused(); // jumps straight to the missing field
-  await page.getByLabel('Postcode').fill('SW1A 1AA');
+  await page.getByRole('button', { name: 'Add Destination postal code' }).click();
+  await expect(page.getByLabel('Postal code')).toBeFocused(); // jumps straight to the missing field
+  await page.getByLabel('Postal code').fill('SW1A 1AA');
   await page.getByText('Medium · 35×30×25').click(); // standard box size fills the dimensions
   await expect(page.getByLabel('Length')).toHaveValue('35');
   await expect(page.getByTestId('quote-missing')).toHaveCount(0);

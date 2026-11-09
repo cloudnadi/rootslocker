@@ -61,7 +61,7 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const linkCls = 'whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium hover:bg-navy-800/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800';
+  const linkCls = 'whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium xl:px-2.5 hover:bg-navy-800/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800';
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-mist-100/95 backdrop-blur">
@@ -69,7 +69,7 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
         <Link href="/" aria-label="RootsLocker home" className="shrink-0">
           <Logo />
         </Link>
-        <nav aria-label={t('site.nav.mainLabel')} className="hidden xl:block">
+        <nav aria-label={t('site.nav.mainLabel')} className="hidden lg:block">
           <ul className="flex items-center gap-1">
             <NavDropdown label={t('site.nav.services')} items={services} active={groupActive(services)} />
             {TOP_LINKS.map(([href, key]) => (
@@ -82,7 +82,7 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
             <NavDropdown label={t('site.nav.help')} items={help} active={groupActive(help)} />
           </ul>
         </nav>
-        <div className={cx('hidden items-center gap-2 xl:flex', session.state === 'loading' && 'invisible')} data-testid="header-actions" data-session={session.state}>
+        <div className={cx('hidden items-center gap-1 xl:gap-2 lg:flex', session.state === 'loading' && 'invisible')} data-testid="header-actions" data-session={session.state}>
           <CurrencySwitcher />
           {session.state === 'in' ? (
             <>
@@ -103,7 +103,7 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
         <button
           ref={toggle}
           type="button"
-          className="rounded-full p-2 text-navy-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-800 xl:hidden"
+          className="rounded-full p-2 text-navy-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy-800 lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           onClick={() => setOpen((o) => !o)}
@@ -115,7 +115,7 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
         </button>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label={t('site.nav.mainLabel')} className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-mist-100 px-4 pb-5 xl:hidden">
+        <nav id="mobile-nav" aria-label={t('site.nav.mainLabel')} className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-line bg-mist-100 px-4 pb-5 lg:hidden">
           <MobileGroup title={t('site.nav.services')} items={services} isActive={isActive} />
           <ul className="flex flex-col py-1">
             {TOP_LINKS.map(([href, key]) => (

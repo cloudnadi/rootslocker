@@ -63,7 +63,7 @@ export async function fillRegistration(page: Page, o: { email: string; fullName:
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Confirm password').fill(PASSWORD);
   await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('button', { name: 'Get my free India address' }).click();
 }
 
 /** The local verification code is fixed (123456); a real verification e-mail needs staging (see the manual checks). */

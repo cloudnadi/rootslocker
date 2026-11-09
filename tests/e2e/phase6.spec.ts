@@ -88,7 +88,7 @@ test.describe('courier master data', () => {
     await customer.getByLabel('Courier').selectOption('SPEED_COURIERS');
     await customer.getByLabel('Tracking number').fill('AB 123');
     await customer.getByLabel('Product description').fill('Courier master data test parcel');
-    await customer.getByRole('button', { name: 'Submit' }).click();
+    await customer.getByRole('button', { name: 'Register package' }).click();
     await expect(customer.getByText('We will let you know when it arrives.')).toBeVisible();
     await customer.goto('/account/locker/');
     await customer.getByRole('link', { name: 'Courier master data test parcel' }).click();

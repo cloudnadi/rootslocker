@@ -1,5 +1,6 @@
 'use client';
 
+import { useDocumentTitle } from '@/lib/page-title';
 import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -18,6 +19,7 @@ function RequestDetail() {
   const params = useSearchParams();
   const id = params.get('id');
   const { data: r, error, loading, reload } = useApi<Detail>(id ? `/me/shopping-requests/${id}` : null);
+  useDocumentTitle(r ? `Request ${r.requestNumber}` : undefined);
   if (loading) return <Loading />;
   if (error || !r) return <ErrorState error={error} onRetry={reload} />;
   const openQuote = r.quotations.find((q) => q.status === 'SENT');

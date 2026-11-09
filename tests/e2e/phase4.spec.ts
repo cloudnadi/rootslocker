@@ -204,7 +204,7 @@ test.describe('trust', () => {
     // Both come from the admin business settings (the local seed has sample values; the default company name is ROOTSLOCKER GLOBAL PRIVATE LIMITED).
     await expect(page.locator('#who')).toContainText('RootsLocker is operated by ROOTSLOCKER');
     await expect(page.getByTestId('registered-address')).toContainText('Sample Building');
-    await expect(page.getByTestId('hub-photo-placeholder')).toHaveCount(3);
+    await expect(page.getByText(/coming soon/i)).toHaveCount(0); // no photo placeholders
     await expect(page.getByText('TO BE CONFIGURED')).toHaveCount(0);
     await expect(page.locator('#testimonials')).toHaveCount(0);
   });

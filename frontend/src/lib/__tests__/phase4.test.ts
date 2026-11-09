@@ -11,7 +11,7 @@ describe('currency from the browser locale', () => {
   it('only ever picks a currency the switcher offers', () => {
     for (const l of ['en-GB', 'de-DE', 'ja-JP', 'xx-ZZ']) expect(SWITCHER_CURRENCIES).toContain(currencyForLocale(l));
   });
-  it('offers exactly the eight requested currencies', () => expect([...SWITCHER_CURRENCIES].sort()).toEqual(['AED', 'AUD', 'CAD', 'EUR', 'GBP', 'INR', 'JPY', 'USD']));
+  it('offers one shared currency list: the switcher, forms and sign-up all use it', () => expect([...SWITCHER_CURRENCIES].sort()).toEqual(['AED', 'AUD', 'CAD', 'EUR', 'GBP', 'INR', 'JPY', 'SGD', 'USD']));
 });
 
 describe('WhatsApp button', () => {

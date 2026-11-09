@@ -35,7 +35,7 @@ test('customer registers, verifies email and completes onboarding', async () => 
   await customer.getByLabel('Password', { exact: true }).fill(password);
   await customer.getByLabel('Confirm password').fill(password);
   await customer.getByLabel(/I agree to the Terms/).check();
-  await customer.getByRole('button', { name: 'Create account' }).click();
+  await customer.getByRole('button', { name: 'Get my free India address' }).click();
 
   await expect(customer.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
   await customer.getByLabel('Verification code').fill('123456');

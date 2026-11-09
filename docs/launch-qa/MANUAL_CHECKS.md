@@ -16,7 +16,7 @@ Mark each box **Pass** or **Fail**. Note the evidence (screenshot, email, ticket
 | M6 | Receipts and GST invoice PDFs open | Download a payment receipt and a GST invoice. Each opens in a phone PDF viewer and on desktop, and shows the logo, the GST number, the correct amounts and the customer's name. | ☐ | ☐ | |
 | M7 | Test-mode payment on staging (launch-critical) | Pay a shipment quotation with a Razorpay test card. Payment succeeds, the status becomes Paid everywhere, and a receipt is issued. Also try a failed card and a closed checkout. | ☐ | ☐ | |
 | M8 | Emails render on mobile | Open a verification, quotation and payment email in Gmail and Apple Mail on a phone. Nothing is cut off, buttons are tappable and the images load. | ☐ | ☐ | |
-| M9 | Status emails and reminders | Move a test shipment through its statuses. Each customer email says the same status the app shows (see DEF-01), and the storage reminder arrives. | ☐ | ☐ | |
+| M9 | Status emails and reminders | Move a test shipment through its statuses. Each customer email says the same status the app shows (the dashboard now says "Paid", as the shipment does), and the storage reminder arrives. | ☐ | ☐ | |
 | M10 | Japanese customer payment path | As a customer in Japan, request a quotation and pay. The JPY and manual payment instructions are clear and the team can record the payment. | ☐ | ☐ | |
 | M11 | Real-device pass | On an actual phone (iOS Safari and Android Chrome), walk through scenarios A, B, D and E. Tap targets work, the keyboard does not hide fields, and the bottom navigation stays usable. | ☐ | ☐ | |
 

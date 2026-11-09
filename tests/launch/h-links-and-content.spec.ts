@@ -229,7 +229,6 @@ test.describe('the destination list is the same everywhere', () => {
     expect(fromSentence((await page.getByRole('main').textContent()) ?? '')).toEqual(LAUNCH);
   });
   test('Register: the country list', async ({ page }) => {
-    test.fail(true, 'DEF-03: the sign-up country list also offers Bahrain, Hong Kong, Kuwait, Malaysia, New Zealand, Oman, Qatar, Saudi Arabia, Singapore, South Korea and Switzerland, which are not launch destinations');
     await page.goto('/register/');
     const options = (await page.getByLabel('Country you live in').locator('option').allTextContents()).map((o) => o.trim()).filter((o) => !/^Select/.test(o));
     expect(asDestinations(options)).toEqual(LAUNCH);

@@ -132,13 +132,12 @@ test('D. the three items are consolidated, quoted, approved and paid with a test
   await page.goto('/account/');
   await expect(page.getByText('Ready to ship', { exact: true })).toBeVisible();
   await expect(page.getByText('3 in progress')).toBeVisible();
-  // The dashboard counts this one shipment and this one payment. It groups Paid, Packed and Label created under "Preparing",
-  // while the shipment and its items say "Paid": the counts agree, the words do not (reported as DEF-01 in docs/LAUNCH_QA_REPORT.md).
+  // The dashboard counts this one paid shipment as "Paid", the same word the shipment and its items use (was DEF-01).
   const shipments = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Shipments', exact: true }) }).first();
-  await expect(shipments).toContainText('Preparing1');
+  await expect(shipments).toContainText('Paid1');
+  await expect(shipments).toContainText('Preparing0');
   await expect(shipments).toContainText('Quotation pending0');
   await expect(shipments).toContainText('Payment pending0');
   await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'Payments', exact: true }) }).first()).toContainText('Paid1');
-  info.annotations.push({ type: 'defect', description: 'DEF-01: the dashboard shows a Paid shipment under "Preparing" while the shipment and its items say "Paid"' });
   await shot(page, info, 'D-consolidation');
 });

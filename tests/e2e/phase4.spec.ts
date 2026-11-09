@@ -86,6 +86,20 @@ test.describe('header (desktop)', () => {
     await expect(actions.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expect(actions.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
 
+    // No sign-up wording or /register/ link anywhere for a signed-in customer.
+    await expect(page.locator('#forwarding').getByRole('link', { name: 'View my India address' })).toHaveAttribute('href', '/account/locker/');
+    for (const path of ['/', '/plans-pricing/', '/gift-hampers/', '/india-locker/', '/personal-shopper/request/']) {
+      await page.goto(path);
+      await expect(page.getByTestId('header-actions')).toHaveAttribute('data-session', 'in');
+      await expect(page.locator('a[href="/register/"]')).toHaveCount(0);
+      await expect(page.getByText(/Create your free locker|Get my free India address/)).toHaveCount(0);
+    }
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Go to my locker' })).toHaveAttribute('href', '/account/locker/');
+    await page.goto('/personal-shopper/request/');
+    await expect(page.getByText(/We’ll send this request from your account/)).toBeVisible();
+    await expect(page.getByText('you create your free account only when you send the request')).toHaveCount(0);
+
     await page.goto('/login/');
     await page.waitForURL(/\/account\/$/);
     await page.goto('/register/');

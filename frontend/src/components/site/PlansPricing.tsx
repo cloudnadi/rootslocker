@@ -15,6 +15,7 @@ import {
 import { Badge, LinkButton, cx } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { env } from '@/lib/env';
+import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 import { date, inrShort } from '@/lib/format';
 import { usePublicConfig, type PublicConfig } from '@/lib/public-config';
 import { transitLabel } from '@/lib/transit';
@@ -54,12 +55,13 @@ function Label({ children }: { children: ReactNode }) {
 }
 
 function Plans({ c }: { c: PublicConfig }) {
+  const signedIn = useCustomerSession().state === 'in';
   const exampleProducts = 500000;
   const example = calculateQuotation({ productValueInr: exampleProducts, applyServiceFee: true }, { config: c });
   const exampleFee = example.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <PlanCard id="forwarding" name={t('site.plans.forwarding.name')} summary={t('site.plans.forwarding.summary')} price={<>{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></>} unit={t('site.plans.perShipment')} featured cta={{ href: '/register/', label: t('site.plans.planCta.forwarding') }}>
+      <PlanCard id="forwarding" name={t('site.plans.forwarding.name')} summary={t('site.plans.forwarding.summary')} price={<>{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></>} unit={t('site.plans.perShipment')} featured cta={signedIn ? { href: '/account/locker/', label: t('site.plans.planCta.forwardingSignedIn') } : { href: '/register/', label: t('site.plans.planCta.forwarding') }}>
         <div>
           <Label>{t('site.plans.includesLabel')}</Label>
           <Bullets items={messages<string[]>('site.plans.forwarding.includes')} />

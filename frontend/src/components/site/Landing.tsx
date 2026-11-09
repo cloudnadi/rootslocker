@@ -6,6 +6,7 @@ import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { siteConfig } from '@/lib/site';
 import { DestinationTiles } from './DestinationTiles';
+import { LockerCta } from './LockerCta';
 import { ParcelIllustration } from './ParcelIllustration';
 
 // Server component: local class joiner (the ui module's cx is client-only).
@@ -60,7 +61,7 @@ export function HeroSection() {
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{t('site.home.heroText')}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <LinkButton href="/shipping-calculator/" className="px-7 py-3.5 text-base">{t('site.home.heroPrimary')}</LinkButton>
-            <LinkButton href="/register/" variant="accent" className="px-7 py-3.5 text-base">{t('site.home.heroLocker')}</LinkButton>
+            <LockerCta variant="accent" className="px-7 py-3.5 text-base" label={t('site.home.heroLocker')} signedInLabel={t('site.home.heroLockerSignedIn')} />
           </div>
           <p className="mt-4 text-sm">
             <Link href="/plans-pricing/" className="font-semibold text-navy-800 underline underline-offset-2">{t('site.home.heroSecondary')}</Link>

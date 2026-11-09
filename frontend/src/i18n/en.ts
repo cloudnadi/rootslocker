@@ -136,6 +136,7 @@ const en = {
     intro: 'Get an Indian delivery address with your own locker ID. Shop on any Indian website, ship to us, and we will store your purchases until you are ready to ship.',
     points: ['Free for 30 days per item, then ₹75 per item per day. We remind you before the free period ends.', 'We photograph every parcel on arrival.', 'Register expected packages so we can match them quickly', 'Combining parcels often lowers the total, but not always. We show you the price before you decide.'],
     cta: 'Get My Locker Address',
+    ctaSignedIn: 'View my India address',
     consolidationTitle: 'Consolidation',
     consolidationText: 'Combining parcels often lowers the total, but not always. We show you the price before you decide.',
     consolidationLink: 'Estimate your shipping cost',

@@ -1,3 +1,4 @@
+import { LockerCta } from './LockerCta';
 import Link from 'next/link';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
@@ -49,7 +50,7 @@ export function LockerContent() {
               ))}
             </ul>
             <div className="mt-8">
-              <LinkButton href="/register/" variant="accent" className="px-7 py-3.5 text-base">{t('lockerPage.cta')}</LinkButton>
+              <LockerCta variant="accent" className="px-7 py-3.5 text-base" label={t('lockerPage.cta')} signedInLabel={t('lockerPage.ctaSignedIn')} />
             </div>
           </div>
           <SampleAddressCard />

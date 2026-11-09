@@ -449,7 +449,7 @@ describe('shipment requests and other checks', () => {
     const { createAddress } = await import('../services/profile');
     const address = await createAddress(deps, 'c1', { type: 'SHIPPING', name: 'C One', line1: '1 Street', city: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000', isDefault: true });
     const { receivePackage } = await import('../services/locker');
-    const pkg = await receivePackage(deps, { lockerId: profile.lockerId, productName: 'Power bank', weightGrams: 400 }, ADMIN);
+    const pkg = await receivePackage(deps, { lockerId: profile.lockerId, noPhotosReason: 'test fixture', productName: 'Power bank', weightGrams: 400 }, ADMIN);
     const stored = await deps.repos.items.getOrThrow(pkg.id);
     await deps.repos.items.save({ ...stored, status: 'STORED', shipCheck: { category: 'electronics_battery', categoryName: 'Electronics', confidence: 'high', destination: 'JP', status: 'restricted', checkedAt: '', source: 'AUTO' } });
     const { estimateSelection, requestConsolidation } = await import('../services/shipments');

@@ -94,10 +94,18 @@ function ItemDetail() {
                 ))}
               </ul>
             ) : (
-              i.receivedAt ? (
+              i.receivedAt && i.status !== 'RECEIVED' ? (
+                // Past "received" and still no photos: say so plainly and make it one click to ask us.
+                <div className="text-sm text-charcoal-600" data-testid="no-photos">
+                  <p className="font-semibold text-charcoal-900">{t('locker.noPhotosMissing')}</p>
+                  <p className="mt-1">
+                    <Link href={`/account/support/new/?item=${encodeURIComponent(i.id)}&ref=${encodeURIComponent(reference)}&name=${encodeURIComponent(i.productName)}`} className="font-semibold text-navy-800 underline underline-offset-2" data-testid="no-photos-support">{t('locker.noPhotosContact', { ref: reference })}</Link>
+                  </p>
+                </div>
+              ) : i.receivedAt ? (
                 <div className="text-sm text-charcoal-600" data-testid="no-photos">
                   <p className="font-semibold text-charcoal-900">{t('locker.noPhotosReceived')}</p>
-                  <p className="mt-1">{t('locker.noPhotosReceivedHint')} <Link href="/account/support/new/" className="font-semibold text-navy-800 underline underline-offset-2">{t('locker.noPhotosAsk')}</Link></p>
+                  <p className="mt-1">{t('locker.noPhotosReceivedHint')}</p>
                 </div>
               ) : (
                 <p className="text-sm text-charcoal-600" data-testid="no-photos">{t('locker.noPhotos')}</p>

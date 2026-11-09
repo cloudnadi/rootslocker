@@ -57,7 +57,7 @@ test('C. three expected packages from different sellers become "Ready to ship" o
 
   // Test fixture: the warehouse team receives each parcel (the admin API with a local test token)
   for (const [i, p] of PACKAGES.entries()) {
-    await adminApi(request, 'POST', '/admin/locker-items', { lockerId: account.lockerId, expectedItemId: itemIds[i], productName: p.what, weightGrams: p.grams, condition: 'GOOD', dimensions: { lengthCm: 30, widthCm: 20, heightCm: 10 } });
+    await adminApi(request, 'POST', '/admin/locker-items', { noPhotosReason: 'launch QA fixture', lockerId: account.lockerId, expectedItemId: itemIds[i], productName: p.what, weightGrams: p.grams, condition: 'GOOD', dimensions: { lengthCm: 30, widthCm: 20, heightCm: 10 } });
   }
   await page.goto('/account/locker/');
   await expect(page.getByTestId('ready-count')).toHaveText('(3)');

@@ -125,6 +125,8 @@ export interface LockerItem extends BaseEntity {
   storageLocation?: string;
   storageDeadline?: string;
   photos: ItemPhoto[];
+  /** Set when staff received the parcel without photos: why, by whom and when. */
+  photoOverride?: { reason: string; by: string; at: string };
   restrictionFlags: RestrictionFlag[];
   shippingEligibility: ShippingEligibility;
   customerActionRequired?: string;

@@ -87,6 +87,7 @@ describe('critical path', () => {
 
   it('operations receives the package into the locker', async () => {
     const item = await h.ok(ops, 'POST', '/admin/locker-items', {
+      noPhotosReason: 'test fixture',
       lockerId: state.lockerId,
       shoppingRequestId: state.srId,
       productName: 'Handloom silk saree',

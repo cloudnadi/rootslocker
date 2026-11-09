@@ -260,7 +260,24 @@ export const receivePackageInput = z.object({
   condition: z.enum(ITEM_CONDITIONS).default('NOT_INSPECTED'),
   storageLocation: text(60).optional(),
   notes: text(2000).optional(),
+  /** Photos uploaded for this parcel (see presignReceivePhoto). Every received parcel needs at least one. */
+  photos: z.array(z.object({ photoId: z.string().min(10), kind: z.enum(PHOTO_KINDS), key: z.string().min(1) })).max(12).default([]),
+  /** Only when no photo can be taken: why. Recorded on the item and in the audit log. */
+  noPhotosReason: text(300).optional(),
+}).refine((d) => d.photos.length > 0 || (d.noPhotosReason ?? '').trim().length >= 5, {
+  path: ['photos'],
+  message: 'Add at least one photo of the parcel, or give a reason (at least 5 characters) why none can be taken.',
 });
+
+/** Upload URL for a photo taken while receiving a parcel (the item does not exist yet). */
+export async function presignReceivePhoto(deps: Deps, lockerId: string, input: unknown) {
+  const data = parse(photoUploadInput, input);
+  await deps.repos.lockers.getOrThrow(lockerId, 'Locker');
+  const photoId = newId();
+  const key = `lockers/${lockerId}/incoming/${data.kind.toLowerCase()}-${photoId}.${ALLOWED_UPLOAD_TYPES[data.contentType]}`;
+  const upload = await deps.storage.presignUpload(key, data.contentType, data.contentLength);
+  return { photoId, ...upload };
+}
 
 export async function receivePackage(deps: Deps, input: unknown, actor: AdminActor) {
   const data = parse(receivePackageInput, input);
@@ -271,6 +288,9 @@ export async function receivePackage(deps: Deps, input: unknown, actor: AdminAct
   const iso = now.toISOString();
   const deadline = addDays(now, config.freeStorageDays).toISOString();
   const status = data.condition === 'NOT_INSPECTED' ? 'INSPECTION_PENDING' : 'STORED';
+  if (data.photos.some((p) => !p.key.startsWith(`lockers/${locker.lockerId}/incoming/`))) throw badRequest('A photo does not belong to this locker');
+  const photos = data.photos.map((p) => ({ id: p.photoId, kind: p.kind, s3Key: p.key, uploadedAt: iso, uploadedBy: actor.id }));
+  const photoOverride = photos.length ? undefined : { reason: data.noPhotosReason!.trim(), by: actor.id, at: iso };
 
   // Staff who type a shopper request id without picking the expected package still get the match:
   // the request's expected package whose name fits, or its only one left.
@@ -302,6 +322,8 @@ export async function receivePackage(deps: Deps, input: unknown, actor: AdminAct
       notes: data.notes,
       receivedAt: iso,
       storageDeadline: deadline,
+      photos: [...prev.photos, ...photos],
+      ...(photoOverride ? { photoOverride } : {}),
     });
   } else {
     item = {
@@ -321,7 +343,8 @@ export async function receivePackage(deps: Deps, input: unknown, actor: AdminAct
       notes: data.notes,
       receivedAt: iso,
       storageDeadline: deadline,
-      photos: [],
+      photos,
+      ...(photoOverride ? { photoOverride } : {}),
       restrictionFlags: [],
       shippingEligibility: 'UNVERIFIED',
       shoppingRequestId: data.shoppingRequestId,
@@ -345,6 +368,7 @@ export async function receivePackage(deps: Deps, input: unknown, actor: AdminAct
   }
 
   await audit(deps, actor, 'package.received', { type: 'LOCKER_ITEM', id: item.id, userId: item.userId }, prev, item);
+  if (photoOverride) await audit(deps, actor, 'package.received_without_photos', { type: 'LOCKER_ITEM', id: item.id, userId: item.userId }, undefined, { reason: photoOverride.reason });
   await notify(
     deps,
     item.userId,

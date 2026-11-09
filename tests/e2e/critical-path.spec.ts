@@ -134,6 +134,11 @@ test('finance records payment; agent purchases; operations receives the package'
   await admin.getByLabel('Width (cm)').fill('28');
   await admin.getByLabel('Height (cm)').fill('6');
   await admin.getByLabel('Condition').selectOption('GOOD');
+  // A parcel cannot be received without a photo (or a reason).
+  await admin.getByRole('button', { name: 'Receive package' }).click();
+  await expect(admin.getByText('Add at least one photo of the parcel')).toBeVisible();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await admin.getByTestId('receive-photos').locator('input[type=file]').setInputFiles({ name: 'parcel.png', mimeType: 'image/png', buffer: png });
   await admin.getByRole('button', { name: 'Receive package' }).click();
   await expect(admin.getByText('Package received. The customer has been notified.')).toBeVisible();
 });

@@ -15,7 +15,7 @@ async function setup() {
   const u = await customer(t.deps, 'u1');
   const addr = await createAddress(t.deps, 'u1', { type: 'SHIPPING', name: 'A', line1: 'x', city: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000' });
   const make = async (productName: string, weightGrams: number, flags: string[] = []) => {
-    const i = await receivePackage(t.deps, { lockerId: u.lockerId, productName, weightGrams, condition: 'GOOD' }, ADMIN);
+    const i = await receivePackage(t.deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', productName, weightGrams, condition: 'GOOD' }, ADMIN);
     return adminUpdateItem(t.deps, i.id, { expectedVersion: i.version, status: 'STORED', shippingEligibility: 'ALLOWED', ...(flags.length ? { restrictionFlags: flags } : {}) }, ADMIN);
   };
   const vase = await make('Brass vase', 1000, ['FRAGILE']);

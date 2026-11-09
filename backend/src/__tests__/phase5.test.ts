@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_COURIERS } from '@rootslocker/shared';
 import { PdfDocument, latin1, textWidth } from '../lib/pdf';
-import { dueReminderStage, sendStorageReminders } from '../services/jobs';
-import { getCustomerItem, presignInvoice, receivePackage, registerExpectedPackage, registerExpectedPackages } from '../services/locker';
+import { alertMissingPhotos, dueReminderStage, sendStorageReminders } from '../services/jobs';
+import { getCustomerItem, presignInvoice, presignReceivePhoto, receivePackage, registerExpectedPackage, registerExpectedPackages } from '../services/locker';
 import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
 import { createShoppingRequest, adminUpdateRequest } from '../services/shopping';
 import { recordPayment } from '../services/payments';
@@ -166,7 +166,7 @@ describe('storage reminders (mocked clock)', () => {
   async function storedItem() {
     const t = testDeps('2026-09-01T03:30:00.000Z');
     const u = await customer(t.deps, 'u1');
-    const item = await receivePackage(t.deps, { lockerId: u.lockerId, productName: 'Kurta', weightGrams: 400, condition: 'GOOD' }, ADMIN);
+    const item = await receivePackage(t.deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', productName: 'Kurta', weightGrams: 400, condition: 'GOOD' }, ADMIN);
     const deadline = (await t.deps.repos.items.getOrThrow(item.id)).storageDeadline!;
     return { ...t, item, deadline };
   }
@@ -199,5 +199,54 @@ describe('storage reminders (mocked clock)', () => {
     advance(4);
     expect((await sendStorageReminders(deps)).sent).toBe(1);
     expect(subjects(email)).toEqual(['Free storage ends tomorrow']);
+  });
+});
+
+describe('receiving a parcel needs photos', () => {
+  const base = (lockerId: string | undefined) => ({ lockerId, productName: 'Kurta', weightGrams: 400, condition: 'GOOD' });
+
+  it('refuses a parcel with no photo and no reason', async () => {
+    const t = testDeps();
+    const u = await customer(t.deps, 'u1');
+    await expect(receivePackage(t.deps, base(u.lockerId), ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('stores the photos taken while receiving', async () => {
+    const t = testDeps();
+    const u = await customer(t.deps, 'u1');
+    const up = await presignReceivePhoto(t.deps, u.lockerId!, { kind: 'EXTERIOR', contentType: 'image/png', contentLength: 100 });
+    const item = await receivePackage(t.deps, { ...base(u.lockerId), photos: [{ photoId: up.photoId, kind: 'EXTERIOR', key: up.key }] }, ADMIN);
+    expect(item.photos).toHaveLength(1);
+    expect(item.photoOverride).toBeUndefined();
+  });
+
+  it('rejects a photo that belongs to another locker', async () => {
+    const t = testDeps();
+    const u = await customer(t.deps, 'u1');
+    await expect(receivePackage(t.deps, { ...base(u.lockerId), photos: [{ photoId: 'photo-id-0001', kind: 'EXTERIOR', key: 'lockers/ROOTS-999999/incoming/exterior-x.png' }] }, ADMIN)).rejects.toThrow(/does not belong/);
+  });
+
+  it('records an override reason, and the audit log says it was received without photos', async () => {
+    const t = testDeps();
+    const u = await customer(t.deps, 'u1');
+    const item = await receivePackage(t.deps, { ...base(u.lockerId), noPhotosReason: 'Camera broken' }, ADMIN);
+    expect(item.photoOverride).toMatchObject({ reason: 'Camera broken' });
+    const log = await t.deps.repos.audit.forEntity('LOCKER_ITEM', item.id);
+    expect(log.some((a) => a.action === 'package.received_without_photos')).toBe(true);
+  });
+
+  it('tells staff once about a parcel still without photos after 24 hours', async () => {
+    const t = testDeps('2026-09-01T03:30:00.000Z');
+    await updateConfig(t.deps, { expectedVersion: 0, enquiryAlertEmails: ['ops@rootslocker.com'] }, ADMIN);
+    const u = await customer(t.deps, 'u1');
+    // An older parcel received before photos were required: no photos, no override.
+    const old = await receivePackage(t.deps, { ...base(u.lockerId), noPhotosReason: 'fixture' }, ADMIN);
+    const { photoOverride: _drop, ...bare } = await t.deps.repos.items.getOrThrow(old.id);
+    await t.deps.repos.items.save(bare);
+    expect(await alertMissingPhotos(t.deps)).toEqual({ missing: 0, emailed: 0 }); // not 24 hours yet
+    t.advance(2);
+    expect(await alertMissingPhotos(t.deps)).toEqual({ missing: 1, emailed: 1 });
+    expect(t.email.outbox.some((m) => m.subject.includes('have no photos'))).toBe(true);
+    expect(await alertMissingPhotos(t.deps)).toEqual({ missing: 0, emailed: 0 }); // once per parcel
   });
 });

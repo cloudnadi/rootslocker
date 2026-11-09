@@ -11,7 +11,7 @@ describe('authorization: customers cannot access each other’s data', () => {
   beforeAll(async () => {
     const a = await h.ok(alice, 'POST', '/auth/profile', { fullName: 'Alice', country: 'JP', preferredCurrency: 'JPY' });
     await h.ok(bob, 'POST', '/auth/profile', { fullName: 'Bob', country: 'GB', preferredCurrency: 'GBP' });
-    ids.item = (await h.ok(ops, 'POST', '/admin/locker-items', { lockerId: a.lockerId, productName: 'Private', weightGrams: 100, condition: 'GOOD' })).id;
+    ids.item = (await h.ok(ops, 'POST', '/admin/locker-items', { noPhotosReason: 'test fixture', lockerId: a.lockerId, productName: 'Private', weightGrams: 100, condition: 'GOOD' })).id;
     ids.sr = (await h.ok(alice, 'POST', '/me/shopping-requests', { items: [{ productName: 'Secret', quantity: 1 }] })).id;
     ids.address = (await h.ok(alice, 'POST', '/me/addresses', { type: 'SHIPPING', name: 'A', line1: 'x', city: 'Tokyo', postalCode: '1000001', country: 'JP', phone: '+81 90 0000 0000' })).id;
     ids.ticket = (await h.ok(alice, 'POST', '/me/support/tickets', { category: 'GENERAL', subject: 'Hi', message: 'Private message' })).id;

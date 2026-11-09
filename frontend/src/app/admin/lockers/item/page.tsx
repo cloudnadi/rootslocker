@@ -74,7 +74,7 @@ function ItemAdmin() {
   return (
     <>
       <PageHeader title={item.productName} intro={`${item.id} · ${item.source}`} actions={<StatusBadge entity="lockerItem" status={item.status} />} />
-      {params.get('received') && <div className="mb-4"><Alert tone="success">Package received. The customer has been notified. Add photos below.</Alert></div>}
+      {params.get('received') && <div className="mb-4"><Alert tone="success">Package received. The customer has been notified. Add more photos below if needed.</Alert></div>}
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>

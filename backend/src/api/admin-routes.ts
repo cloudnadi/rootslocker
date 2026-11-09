@@ -69,6 +69,7 @@ export function adminRouter(deps: () => Deps) {
   r.patch('/admin/locker-items/{id}', can('lockers:write', (req) => locker.adminUpdateItem(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/locker-items/{id}/ship-check', can('lockers:write', (req) => locker.adminRecheckLockerItem(deps(), req.params.id!, actor(req))));
   r.post('/admin/locker-items/{id}/ship-check/review', can('lockers:write', (req) => locker.adminReviewLockerItemCheck(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/lockers/{lockerId}/photos/upload-url', can('lockers:write', (req) => locker.presignReceivePhoto(deps(), req.params.lockerId!, req.body)));
   r.post('/admin/locker-items/{id}/photos/upload-url', can('lockers:write', (req) => locker.presignItemPhoto(deps(), req.params.id!, req.body)));
   r.post('/admin/locker-items/{id}/photos', can('lockers:write', (req) => locker.confirmItemPhoto(deps(), req.params.id!, req.body, actor(req))), 201);
 

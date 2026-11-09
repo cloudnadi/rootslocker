@@ -60,7 +60,7 @@ describe('item lifecycle: locker, item page, shipment page and dashboard agree',
     const a = await h.ok(customer, 'POST', '/me/addresses', { type: 'SHIPPING', name: 'Lifecycle Customer', line1: '1-2-3 Roppongi', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81312345678', isDefault: true });
     state.addressId = a.id;
     for (const [key, name] of [['itemA', 'Kanjivaram saree'], ['itemB', 'Brass lamp']] as const) {
-      const item = await h.ok(ops, 'POST', '/admin/locker-items', { lockerId: state.lockerId, productName: name, seller: 'Sample', weightGrams: 900, dimensions: { lengthCm: 30, widthCm: 20, heightCm: 10 }, condition: 'NOT_INSPECTED' });
+      const item = await h.ok(ops, 'POST', '/admin/locker-items', { noPhotosReason: 'test fixture', lockerId: state.lockerId, productName: name, seller: 'Sample', weightGrams: 900, dimensions: { lengthCm: 30, widthCm: 20, heightCm: 10 }, condition: 'NOT_INSPECTED' });
       await h.ok(ops, 'PATCH', `/admin/locker-items/${item.id}`, { expectedVersion: item.version, status: 'STORED', condition: 'GOOD', shippingEligibility: 'ALLOWED' });
       state[key] = item.id;
     }

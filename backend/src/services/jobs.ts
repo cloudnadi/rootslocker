@@ -60,3 +60,55 @@ export async function sendStorageReminders(deps: Deps) {
   } while (cursor);
   return { sent };
 }
+
+/** How long after receiving a parcel without photos before staff are told. */
+export const PHOTO_ALERT_AFTER_HOURS = 24;
+
+/**
+ * Daily job: parcels received more than PHOTO_ALERT_AFTER_HOURS ago that still have no photos (and were not
+ * received with a recorded reason) are listed in one e-mail to the staff alert addresses. Each item is
+ * alerted once (a `locker_item.photos_missing.alerted` audit entry), so the job never repeats itself.
+ */
+export async function alertMissingPhotos(deps: Deps) {
+  const config = await deps.repos.config.get();
+  const cutoff = deps.clock.now().getTime() - PHOTO_ALERT_AFTER_HOURS * 3_600_000;
+  const missing: { id: string; productName: string; lockerId: string; receivedAt: string }[] = [];
+  for (const status of ['RECEIVED', 'INSPECTION_PENDING', 'STORED'] as const) {
+    let cursor: string | undefined;
+    do {
+      const page = await deps.repos.items.listByStatus(status, { limit: 100, cursor });
+      for (const item of page.items) {
+        if (item.photos.length || item.photoOverride || !item.receivedAt || Date.parse(item.receivedAt) > cutoff) continue;
+        const history = await deps.repos.audit.forEntity('LOCKER_ITEM', item.id);
+        if (history.some((a) => a.action === 'locker_item.photos_missing.alerted')) continue;
+        missing.push({ id: item.id, productName: item.productName, lockerId: item.lockerId, receivedAt: item.receivedAt });
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
+  }
+  if (!missing.length) return { missing: 0, emailed: 0 };
+  let emailed = 0;
+  for (const to of config.enquiryAlertEmails) {
+    try {
+      await deps.email.send({
+        to,
+        subject: `[RootsLocker] ${missing.length} received parcel(s) have no photos`,
+        text: [
+          `These parcels were received more than ${PHOTO_ALERT_AFTER_HOURS} hours ago and still have no photos. We tell customers we photograph every parcel on arrival.`,
+          '',
+          ...missing.map((m) => `${m.lockerId} · ${m.productName} · received ${m.receivedAt.slice(0, 10)} · /admin/lockers/item/?id=${m.id}`),
+          '',
+          'Add photos on the item page, or record why none can be taken.',
+        ].join('\n'),
+      });
+      emailed++;
+    } catch {
+      /* one bad address must not stop the others or the job */
+    }
+  }
+  const now = deps.clock.now().toISOString();
+  for (const m of missing) {
+    await deps.repos.audit.add({ id: `${m.id}-photos-missing`, actorId: 'system', actorType: 'SYSTEM', action: 'locker_item.photos_missing.alerted', entityType: 'LOCKER_ITEM', entityId: m.id, newValue: { receivedAt: m.receivedAt }, timestamp: now });
+  }
+  return { missing: missing.length, emailed };
+}

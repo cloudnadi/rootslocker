@@ -34,7 +34,7 @@ describe('profile & locker', () => {
   it('strips internal fields from customer item views', async () => {
     const { deps } = testDeps();
     const u = await customer(deps, 'u1');
-    const item = await receivePackage(deps, { lockerId: u.lockerId, productName: 'Saree', weightGrams: 800, condition: 'GOOD', notes: 'internal only', storageLocation: 'A-1' }, ADMIN);
+    const item = await receivePackage(deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', productName: 'Saree', weightGrams: 800, condition: 'GOOD', notes: 'internal only', storageLocation: 'A-1' }, ADMIN);
     const view = await getCustomerItem(deps, 'u1', item.id);
     expect(view).not.toHaveProperty('notes');
     expect(view).not.toHaveProperty('storageLocation');
@@ -48,7 +48,7 @@ describe('tenant isolation', () => {
     const { deps } = testDeps();
     const a = await customer(deps, 'alice');
     await customer(deps, 'bob');
-    const item = await receivePackage(deps, { lockerId: a.lockerId, productName: 'Books', weightGrams: 500, condition: 'GOOD' }, ADMIN);
+    const item = await receivePackage(deps, { lockerId: a.lockerId, noPhotosReason: 'test fixture', productName: 'Books', weightGrams: 500, condition: 'GOOD' }, ADMIN);
     const sr = await createShoppingRequest(deps, 'alice', { items: [{ productName: 'Sweets', quantity: 1 }] }, actor('alice'));
     await expect(getCustomerItem(deps, 'bob', item.id)).rejects.toMatchObject({ statusCode: 404 });
     await expect(getCustomerRequest(deps, 'bob', sr.id)).rejects.toMatchObject({ statusCode: 404 });
@@ -124,9 +124,9 @@ describe('personal shopping workflow', () => {
     expect(saree).toMatchObject({ status: 'EXPECTED', source: 'PERSONAL_SHOPPER', shoppingRequestId: sr.id, lockerId: u.lockerId });
     expect((await getCustomerRequest(t.deps, 'u1', sr.id)).lockerItems).toHaveLength(2);
 
-    await receivePackage(t.deps, { lockerId: u.lockerId, expectedItemId: saree!.id, productName: 'Saree', weightGrams: 800, condition: 'GOOD' }, ADMIN);
+    await receivePackage(t.deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', expectedItemId: saree!.id, productName: 'Saree', weightGrams: 800, condition: 'GOOD' }, ADMIN);
     expect((await t.deps.repos.shoppingRequests.getOrThrow(sr.id)).status).toBe('PURCHASED');
-    await receivePackage(t.deps, { lockerId: u.lockerId, expectedItemId: spices!.id, productName: 'Spices', weightGrams: 300, condition: 'GOOD' }, ADMIN);
+    await receivePackage(t.deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', expectedItemId: spices!.id, productName: 'Spices', weightGrams: 300, condition: 'GOOD' }, ADMIN);
     expect((await t.deps.repos.shoppingRequests.getOrThrow(sr.id)).status).toBe('RECEIVED');
   });
 
@@ -151,8 +151,8 @@ describe('consolidation & shipping', () => {
     await updateConfig(deps, { expectedVersion: 0, exchangeRates: { JPY: 0.5 } }, ADMIN);
     const u = await customer(deps, 'u1');
     const addr = await createAddress(deps, 'u1', { type: 'SHIPPING', name: 'A', line1: 'x', city: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000' });
-    const i1 = await receivePackage(deps, { lockerId: u.lockerId, productName: 'Saree', weightGrams: 900, condition: 'GOOD' }, ADMIN);
-    const i2 = await receivePackage(deps, { lockerId: u.lockerId, productName: 'Books', weightGrams: 1100, condition: 'NOT_INSPECTED' }, ADMIN);
+    const i1 = await receivePackage(deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', productName: 'Saree', weightGrams: 900, condition: 'GOOD' }, ADMIN);
+    const i2 = await receivePackage(deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', productName: 'Books', weightGrams: 1100, condition: 'NOT_INSPECTED' }, ADMIN);
 
     await expect(requestConsolidation(deps, 'u1', { itemIds: [i1.id, i2.id], addressId: addr.id }, actor('u1'))).rejects.toThrow(/Only items stored/);
     await adminUpdateItem(deps, i2.id, { expectedVersion: i2.version, status: 'STORED', shippingEligibility: 'ALLOWED' }, ADMIN);
@@ -192,7 +192,7 @@ describe('consolidation & shipping', () => {
     await updateConfig(deps, { expectedVersion: 0, countryRestrictions: { AU: ['PERISHABLE'] } }, ADMIN);
     const u = await customer(deps, 'u1', 'AU', 'AUD');
     const addr = await createAddress(deps, 'u1', { type: 'SHIPPING', name: 'A', line1: 'x', city: 'Sydney', postalCode: '2000', country: 'AU', phone: '+61 400 000 000' });
-    const i = await receivePackage(deps, { lockerId: u.lockerId, productName: 'Sweets', weightGrams: 500, condition: 'GOOD' }, ADMIN);
+    const i = await receivePackage(deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', productName: 'Sweets', weightGrams: 500, condition: 'GOOD' }, ADMIN);
     await adminUpdateItem(deps, i.id, { expectedVersion: i.version, restrictionFlags: ['FOOD', 'PERISHABLE'], shippingEligibility: 'ALLOWED' }, ADMIN);
     await expect(requestConsolidation(deps, 'u1', { itemIds: [i.id], addressId: addr.id, acknowledgeWarnings: true }, actor('u1'))).rejects.toThrow(/cannot be shipped/);
   });
@@ -203,7 +203,7 @@ describe('expected packages & reminders', () => {
     const { deps, advance, email } = testDeps();
     const u = await customer(deps, 'u1');
     const expected = await registerExpectedPackage(deps, 'u1', { seller: 'Amazon India', productDescription: 'Kurta', packageCount: 1 }, actor('u1'));
-    const received = await receivePackage(deps, { lockerId: u.lockerId, expectedItemId: expected.id, productName: 'Kurta', weightGrams: 400, condition: 'GOOD' }, ADMIN);
+    const received = await receivePackage(deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', expectedItemId: expected.id, productName: 'Kurta', weightGrams: 400, condition: 'GOOD' }, ADMIN);
     expect(received.id).toBe(expected.id);
     expect(received.status).toBe('STORED');
     advance(40);

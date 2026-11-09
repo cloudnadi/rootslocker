@@ -14,9 +14,9 @@ const EMPTY: HamperRequest = { name: '', email: '', occasion: '', budget: '', cu
  * "Request a custom hamper": shown on the Gift Hampers page while there are no ready-made hampers.
  * Submits to the existing contact handler (POST /public/contact, topic "Gift hampers").
  */
-export function CustomHamperForm() {
+export function CustomHamperForm({ defaults }: { defaults?: { name?: string; email?: string } } = {}) {
   const { config } = usePublicConfig();
-  const [values, setValues] = useState<HamperRequest>(EMPTY);
+  const [values, setValues] = useState<HamperRequest>({ ...EMPTY, name: defaults?.name ?? '', email: defaults?.email ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ ref: string; acknowledged: boolean }>();
@@ -66,7 +66,7 @@ export function CustomHamperForm() {
 
   return (
     <div data-testid="custom-hamper-form" className="rounded-3xl border border-line bg-white p-6 sm:p-8">
-      <p className="text-charcoal-800">{t('gifts.empty')} {t('gifts.custom.intro', { reply: SUPPORT_CONTACT.replyTime })}</p>
+      <p className="text-charcoal-800">{t('gifts.custom.intro', { reply: SUPPORT_CONTACT.replyTime })}</p>
       <form onSubmit={submit} noValidate className="mt-6 grid gap-4 sm:grid-cols-2" aria-label={t('gifts.custom.title')}>
         <Input {...field('name')} label={t('contact.name')} autoComplete="name" required maxLength={120} onChange={(e) => set('name', e.target.value)} />
         <Input {...field('email')} type="email" label={t('contact.email')} autoComplete="email" required maxLength={200} onChange={(e) => set('email', e.target.value)} />

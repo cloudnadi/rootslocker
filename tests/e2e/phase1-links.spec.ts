@@ -181,7 +181,12 @@ test.describe('custom hamper request', () => {
     await page.goto('/gift-hampers/');
     await expect(page.getByRole('heading', { name: 'Request a custom hamper' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Our hampers' })).toHaveCount(0);
-    await expect(page.getByTestId('custom-hamper-form')).toContainText('We’re preparing new hampers. Check back soon.');
+    await expect(page.getByTestId('custom-hamper-form')).not.toContainText('preparing new hampers');
+    // Nothing refers to products that do not exist: the steps are the request flow and there is no checkout.
+    await expect(page.getByText('Tell us the occasion, your budget and where it is going')).toBeVisible();
+    await expect(page.getByText('Choose a hamper', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Price confirmed at checkout')).toHaveCount(0);
+    await expect(page.getByRole('img', { name: /Deepavali/ })).toHaveCount(0);
     for (const label of ['Occasion', 'Budget', 'Recipient country', 'Delivery date', 'Message']) await expect(page.getByTestId('custom-hamper-form').getByLabel(label).first()).toBeVisible();
   });
 

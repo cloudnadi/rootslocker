@@ -4,9 +4,10 @@ import { OCCASIONS, getCountry, type QuotationLine } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
+import { CustomHamperForm } from '@/components/marketing/CustomHamperForm';
 import { GiftCardPreview } from '@/components/account/GiftCardPreview';
 import type { PublicProduct } from '@/components/marketing/ProductGrid';
-import { Alert, Button, Card, Checkbox, EmptyState, Input, LinkButton, Loading, PageHeader, Select, Textarea, cx } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, Input, Loading, PageHeader, Select, Textarea, cx } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { RestrictionNotice, type RestrictionInfo } from '@/components/ui/workflow';
 import { t } from '@/i18n';
@@ -56,7 +57,15 @@ function GiftForm() {
   }, [productId, quantity, mode, country]);
 
   if (hampers.loading) return <Loading />;
-  if (!available.length) return <EmptyState title={t('gifts.empty')} action={<LinkButton href="/gift-hampers/">{t('nav.giftHampers')}</LinkButton>} />;
+  // No ready-made hampers yet: the same custom-hamper request as the public page, with the account's details filled in.
+  if (!available.length) {
+    return (
+      <>
+        <PageHeader title={t('gifts.custom.title')} />
+        <CustomHamperForm defaults={{ name: profile.fullName, email: profile.email }} />
+      </>
+    );
+  }
 
   const info = getCountry(destination || 'IN');
   const warnings = preview?.mode === 'INTERNATIONAL' && country ? preview.restrictions : undefined;

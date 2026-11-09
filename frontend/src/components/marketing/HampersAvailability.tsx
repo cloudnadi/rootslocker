@@ -27,3 +27,9 @@ export function SendAsGiftButton() {
   if (!hasHampers) return null;
   return <div className="mt-8"><LinkButton href="/account/gifts/new/" className="px-7 py-3 text-base">{t('gifts.sendAsGift')}</LinkButton></div>;
 }
+
+/** Shows `ready` while ready-made hampers exist and `custom` (the request-a-hamper flow) while there are none. */
+export function WhenHampers({ ready, custom }: { ready: ReactNode; custom: ReactNode }) {
+  const { hasHampers } = useHampers();
+  return <>{hasHampers ? ready : custom}</>;
+}

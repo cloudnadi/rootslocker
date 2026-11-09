@@ -152,10 +152,12 @@ const en = {
   },
   gifts: {
     pageTitle: 'Gift Hampers — delivered in India or shipped abroad',
-    pageIntro: 'Send a little box of Indian happiness to the people you love — to family in India, or to friends abroad. Curated festive hampers, beautifully packed with your personal message.',
+    pageIntro: 'Send a little box of Indian happiness to the people you love — to family in India, or to friends abroad. Tell us the occasion and your budget, and we will put together a hamper, beautifully packed with your personal message.',
     campaignAlt: 'Shubh Deepavali gift hamper by RootsLocker: Kaju Katli, Motichoor Ladoo, Besan Ladoo, roasted cashews and almonds, two traditional diyas with tealights, and a festive greeting card in a premium maroon keepsake box.',
+    neutralAlt: 'A RootsLocker gift box tied with a gold ribbon.',
     localTitle: 'Delivered within India',
     localText: 'Surprise parents, family and friends anywhere in India. Price confirmed at checkout — hamper plus a flat delivery fee.',
+    localTextCustom: 'Surprise parents, family and friends anywhere in India. We propose a hamper and send you a quotation with the hamper and delivery price. You pay only after you approve it.',
     intlTitle: 'Shipped abroad',
     intlText: 'Send a hamper to a friend abroad or to yourself. Because hampers contain food, we check eligibility for the destination and send a shipping quotation before you pay. We currently ship to {{destinations}}. Ask us about other countries.',
     stepsTitle: 'How gifting works',
@@ -164,6 +166,13 @@ const en = {
       'Choose delivery within India or abroad',
       'Add the recipient, delivery date and your gift message',
       'We pack it beautifully and deliver it — you get updates at every step',
+    ],
+    // Used while there are no ready-made hampers: the request-a-hamper flow.
+    customSteps: [
+      'Tell us the occasion, your budget and where it is going',
+      'We propose a hamper and send you a quotation',
+      'You approve the quotation and pay',
+      'We pack it beautifully and deliver it, with updates at every step',
     ],
     hampersTitle: 'Our hampers',
     custom: {

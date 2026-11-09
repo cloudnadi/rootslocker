@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
+import { CtaBandClient } from './CtaBandClient';
 
 export function Section({ title, intro, children, tone = 'light', id }: { title?: string; intro?: string; children: ReactNode; tone?: 'light' | 'tint' | 'dark'; id?: string }) {
   const bg = tone === 'dark' ? 'bg-navy-800 text-mist-100' : tone === 'tint' ? 'bg-mist-100' : 'bg-mist-50';
@@ -84,14 +85,7 @@ export function TrustGrid() {
 }
 
 export function CtaBand() {
-  return (
-    <section className="bg-accent-100">
-      <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">
-        <h2 className="max-w-2xl font-display text-2xl font-semibold text-charcoal-950 sm:text-3xl">{t('home.closingTitle')}</h2>
-        <LinkButton href="/register/" className="px-7 py-3 text-base">{t('home.closingCta')}</LinkButton>
-      </div>
-    </section>
-  );
+  return <CtaBandClient />;
 }
 
 export function SimplePage({ title, intro, children }: { title: string; intro?: string; children?: ReactNode }) {

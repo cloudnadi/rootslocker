@@ -1,7 +1,7 @@
 import { DestinationsText } from '@/components/site/DestinationsText';
-import Image from 'next/image';
 import { JsonLd } from '@/components/JsonLd';
-import { HampersAvailability, SendAsGiftButton } from '@/components/marketing/HampersAvailability';
+import { HamperHeroImage } from '@/components/marketing/HamperHeroImage';
+import { HampersAvailability, SendAsGiftButton, WhenHampers } from '@/components/marketing/HampersAvailability';
 import { HampersSection } from '@/components/marketing/HampersSection';
 import { CheckList, CtaBand, Section } from '@/components/marketing/Sections';
 import { messages, t } from '@/i18n';
@@ -25,7 +25,7 @@ export default function GiftHampersPage() {
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-charcoal-900/10 bg-white p-5">
                 <h2 className="font-bold">🇮🇳 {t('gifts.localTitle')}</h2>
-                <p className="mt-2 text-sm text-charcoal-700">{t('gifts.localText')}</p>
+                <p className="mt-2 text-sm text-charcoal-700"><WhenHampers ready={t('gifts.localText')} custom={t('gifts.localTextCustom')} /></p>
               </div>
               <div className="rounded-2xl border border-charcoal-900/10 bg-white p-5">
                 <h2 className="font-bold">🌍 {t('gifts.intlTitle')}</h2>
@@ -35,12 +35,12 @@ export default function GiftHampersPage() {
             <SendAsGiftButton />
           </div>
           <figure className="mx-auto w-full max-w-md overflow-hidden rounded-3xl shadow-card">
-            <Image src="/campaigns/diwali-2026-hamper.jpg" alt={t('gifts.campaignAlt')} width={1086} height={1448} priority className="h-auto w-full" />
+            <HamperHeroImage />
           </figure>
         </div>
       </section>
       <Section title={t('gifts.stepsTitle')} tone="tint">
-        <CheckList items={messages<string[]>('gifts.steps')} />
+        <WhenHampers ready={<CheckList items={messages<string[]>('gifts.steps')} />} custom={<CheckList items={messages<string[]>('gifts.customSteps')} />} />
       </Section>
       <HampersSection catalog={catalog} />
       <CtaBand />

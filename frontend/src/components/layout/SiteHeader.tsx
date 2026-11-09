@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Logo } from '@/components/brand/Logo';
+import { Logo, LogoFull } from '@/components/brand/Logo';
 import { LinkButton, cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { track } from '@/lib/analytics';
@@ -67,7 +67,8 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
     <header className="sticky top-0 z-40 border-b border-line bg-mist-100/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6 xl:gap-4 max-xl:lg:px-3">
         <Link href="/" aria-label="RootsLocker home" className="shrink-0">
-          <Logo className="max-xl:gap-2" />
+          <LogoFull className="hidden h-14 w-auto lg:block" />
+          <Logo className="lg:hidden" />
         </Link>
         <nav aria-label={t('site.nav.mainLabel')} className="hidden lg:block">
           <ul className="flex items-center gap-0 xl:gap-1">

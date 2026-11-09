@@ -1,4 +1,4 @@
-import { LOGO_DOT_PATH, LOGO_KEY_PATH, LOGO_MARK_BOX, LOGO_NAVY, LOGO_ORANGE, LOGO_WORDMARK_BOX, LOGO_WORDMARK_PATH } from './logo-paths';
+import { LOGO_DOT_PATH, LOGO_GRAY, LOGO_KEY_PATH, LOGO_MARK_BOX, LOGO_NAVY, LOGO_ORANGE, LOGO_TAGLINE_PATH, LOGO_WORDMARK_BOX, LOGO_WORDMARK_PATH } from './logo-paths';
 
 /**
  * RootsLocker logo: the "R" key mark with an orange dot, and the ROOTSLOCKER wordmark. The artwork is the
@@ -45,5 +45,19 @@ export function Logo({ className = '', light = false }: { className?: string; li
       <LogoWordmark tone={tone} className="h-[17px] w-auto" />
       <span className="sr-only">RootsLocker</span>
     </span>
+  );
+}
+
+/**
+ * The complete approved logo (public/brand/rootslocker-logo.svg): mark, ROOTSLOCKER wordmark and the tagline
+ * "From India to Your Doorstep". The tagline is small, so give it enough height (about 56px or more).
+ */
+export function LogoFull({ className = 'h-14 w-auto', tone = 'light' }: { className?: string; tone?: 'light' | 'dark' }) {
+  return (
+    <svg viewBox="0 0 938 315" className={className} role="img" aria-label="RootsLocker: From India to Your Doorstep" focusable="false">
+      <LogoPaths tone={tone} />
+      <path d={LOGO_WORDMARK_PATH} fill={INK[tone]} />
+      <path d={LOGO_TAGLINE_PATH} fill={LOGO_GRAY} />
+    </svg>
   );
 }

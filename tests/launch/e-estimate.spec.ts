@@ -19,11 +19,12 @@ test('E. a visitor estimates 5 kg to Japan in a medium box and carries it into a
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(page.getByRole('heading', { name: 'Your estimate' })).toBeFocused();
 
-  // A range between two published rates (5.5 kg billed), in rupees and in yen, labelled as an estimate
+  // One exact price for the 5.5 kg billed step, in rupees and in yen, labelled as a benchmark
   const express = page.getByTestId('result-EXPRESS');
-  await expect(express.getByTestId('estimate-badge')).toHaveText('Estimated range');
-  await expect(express.getByTestId('range-headline')).toContainText(/About ₹[\d,]+–₹[\d,]+/);
-  await expect(express).toContainText(/≈ ¥[\d,]+–¥[\d,]+ \(approximate\)/);
+  await expect(express.getByTestId('estimate-badge')).toHaveText('Public tariff benchmark — not a carrier quote');
+  await expect(express.getByTestId('range-headline')).toHaveCount(0);
+  await expect(express).toContainText('₹18,161');
+  await expect(express).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
   await expect(page.getByTestId('rounding-note')).toContainText('billed as 5.5 kg');
   await expect(page.getByTestId('result-ECONOMY').getByTestId('no-rate')).toBeVisible(); // honest: no economy rate published
 

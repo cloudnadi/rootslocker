@@ -59,8 +59,13 @@ describe('the shipped rate card', () => {
   });
   it('becomes the calculator\'s DHL dataset (rows by destination and weight)', () => {
     const [dhl] = datasetsFromRateCard(card);
-    expect(dhl!.rates.JP!.byWeightKg).toEqual({ 2: 997500, 5: 1582800, 10: 2264800 });
-    expect(dhl!.lastUpdated).toBe('2026-10-16');
+    const jp = dhl!.rates.JP!.byWeightKg;
+    // The published anchor weights are untouched; every other 0.5 kg step from 0.5 to 30 kg is filled.
+    expect([jp[2], jp[5], jp[10]]).toEqual([997500, 1582800, 2264800]);
+    expect(Object.keys(jp)).toHaveLength(60);
+    expect(jp[5.5]).toBeGreaterThan(jp[5]!);
+    expect(jp[5.5]).toBeLessThan(jp[6]!);
+    expect(dhl!.lastUpdated).toBe('2026-11-09');
   });
 });
 

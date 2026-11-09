@@ -27,13 +27,13 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public tariff benchmark — not a carrier quote');
   await expect(express(page)).toContainText('Carrier shipping charge₹9,975');
   await expect(express(page)).toContainText('RootsLocker handling fee');
-  await expect(express(page)).toContainText('₹997.50');
-  await expect(express(page)).toContainText('₹10,972.50');
+  await expect(express(page)).toContainText('₹998'); // ₹997.50, rounded to whole rupees like every amount
+  await expect(express(page)).toContainText('₹10,973');
   await expect(express(page)).toContainText(/not an all-in or confirmed price/);
   await expect(express(page)).toContainText('3–7 business days');
   await expect(express(page)).toContainText('Customs duties, destination taxes and GST');
-  // Fuel surcharge: DHL's published percentage is 0% as of 2 Nov 2026, shown as its own line.
-  await expect(express(page)).toContainText('Fuel surcharge (0% as of 2 Nov 2026)₹0');
+  // Fuel surcharge: DHL's published percentage is 0% as of 9 Nov 2026, shown as its own line.
+  await expect(express(page)).toContainText('Fuel surcharge (0% as of 9 Nov 2026)₹0');
   await expect(express(page).getByTestId('fuel-note')).toHaveCount(0);
   // The same total in the destination's currency (Japan → yen), labelled approximate.
   await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
@@ -56,21 +56,20 @@ test('a bulky box is priced at its chargeable weight, never at the lighter row',
   await expect(economy(page)).toHaveCount(0);
 });
 
-test('a weight between published rates shows a labelled range, never one invented figure', async ({ page }) => {
+test('every 0.5 kg step has one exact price, never a range', async ({ page }) => {
   await open(page, 'AE');
   await page.getByText('Other', { exact: true }).click();
   await page.getByLabel('Weight (kg)').fill('3');
   await page.getByRole('button', { name: 'Show estimate' }).click();
-  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Estimated range');
-  await expect(express(page).getByTestId('range-headline')).toContainText('About ₹');
-  await expect(express(page)).toContainText('2 kg rate to the 5 kg rate');
-  await expect(express(page)).toContainText('₹7,002–₹10,934'); // the 2 kg and 5 kg DHL rows for the UAE
+  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public tariff benchmark — not a carrier quote');
+  await expect(express(page).getByTestId('range-headline')).toHaveCount(0);
+  await expect(express(page)).not.toContainText('This range runs from');
 });
 
 test('a weight beyond every published rate asks for a quote and fills in the quote form', async ({ page }) => {
   await open(page, 'AE');
   await page.getByText('Other', { exact: true }).click();
-  await page.getByLabel('Weight (kg)').fill('23');
+  await page.getByLabel('Weight (kg)').fill('31');
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Quote required');
   await expect(express(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet.');
@@ -153,7 +152,7 @@ test('quote request failures are reported honestly', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Contact us' }).first()).toBeVisible();
 });
 
-test('Japan, 5 kg, Medium box: explains the rounding, shows a range and a clear no-rate message', async ({ page, isMobile }) => {
+test('Japan, 5 kg, Medium box: explains the rounding, shows one exact price and a clear no-rate message', async ({ page, isMobile }) => {
   await open(page, 'JP');
   // Origin is plain text, not a form field.
   await expect(page.getByTestId('origin')).toContainText('India, Kerala');
@@ -167,11 +166,13 @@ test('Japan, 5 kg, Medium box: explains the rounding, shows a range and a clear 
   await expect(page.getByRole('heading', { name: 'Your estimate' })).toBeFocused();
   await expect(page.getByTestId('rounding-note')).toHaveText('Volumetric 5.25 kg → billed as 5.5 kg (carriers bill in 0.5 kg steps).');
 
-  // Express: between the 5 kg and 10 kg published rates, labelled as a range with the exact billed step.
-  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Estimated range');
-  await expect(express(page).getByTestId('range-headline')).toContainText('About ₹17,411–₹24,913'); // carrier + handling, each end
-  await expect(express(page)).toContainText('We don’t have a published rate for exactly 5.5 kg. This range runs from the 5 kg rate to the 10 kg rate.');
-  await expect(express(page)).toContainText(/≈ ¥[\d,]+–¥[\d,]+ \(approximate\)/);
+  // Express: 5.5 kg has its own row, so there is one price (carrier ₹16,510 + handling ₹1,651), never a range.
+  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public tariff benchmark — not a carrier quote');
+  await expect(express(page)).toContainText('Carrier shipping charge₹16,510');
+  await expect(express(page)).toContainText('₹18,161');
+  await expect(express(page).getByTestId('range-headline')).toHaveCount(0);
+  await expect(express(page)).toContainText('Fuel surcharge (0% as of 9 Nov 2026)₹0');
+  await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
   // Economy: nothing published, so a message and a button to the quote form; and the old refusal wording is gone.
   await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet.');
   await expect(page.getByText('will not guess')).toHaveCount(0);

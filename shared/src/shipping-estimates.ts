@@ -161,6 +161,9 @@ export function validateShipmentInput(input: Partial<ShipmentEstimateInput>, opt
 }
 
 /** Handling fee = max(carrier cost × pct, minimum). INR paise in and out. */
+/** Rounds INR paise to the nearest whole rupee (still expressed in paise). */
+export const wholeRupees = (paise: number) => Math.round(paise / 100) * 100;
+
 export function shippingHandlingFee(carrierAmountInr: number, rule: HandlingFeeRule): number {
   if (!(carrierAmountInr >= 0)) throw new Error('Carrier amount must be a non-negative number');
   return Math.max(Math.round((carrierAmountInr * rule.pct) / 100), rule.minInr);
@@ -224,8 +227,11 @@ function priced(
   extra: Partial<ServiceEstimate>,
   opts: { maxCarrierAmountInr?: number; fuel?: { pct: number; asOf: string } } = {},
 ): ServiceEstimate {
-  const handlingFeeInr = shippingHandlingFee(carrierAmountInr, ctx.handlingFee);
-  const fuelOf = (amount: number) => (opts.fuel ? Math.round((amount * opts.fuel.pct) / 100) : 0);
+  // Every amount in an estimate is whole rupees (paise are kept as a multiple of 100), so the same price
+  // reads the same everywhere and a total is exactly the sum of the lines above it.
+  carrierAmountInr = wholeRupees(carrierAmountInr);
+  const handlingFeeInr = wholeRupees(shippingHandlingFee(carrierAmountInr, ctx.handlingFee));
+  const fuelOf = (amount: number) => (opts.fuel ? wholeRupees((wholeRupees(amount) * opts.fuel.pct) / 100) : 0);
   const fuelInr = fuelOf(carrierAmountInr);
   const out: ServiceEstimate = {
     serviceType,
@@ -243,8 +249,8 @@ function priced(
   };
   if (opts.fuel) out.fuelSurcharge = { pct: opts.fuel.pct, asOf: opts.fuel.asOf, amountInr: fuelInr };
   if (opts.maxCarrierAmountInr !== undefined) {
-    const max = opts.maxCarrierAmountInr;
-    const handlingMax = shippingHandlingFee(max, ctx.handlingFee);
+    const max = wholeRupees(opts.maxCarrierAmountInr);
+    const handlingMax = wholeRupees(shippingHandlingFee(max, ctx.handlingFee));
     const fuelMax = fuelOf(max);
     out.carrierAmountMaxInr = max;
     out.handlingFeeMaxInr = handlingMax;

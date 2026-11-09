@@ -25,7 +25,7 @@ import { t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { env } from '@/lib/env';
 import { usePublicConfig } from '@/lib/public-config';
-import { inrShort } from '@/lib/format';
+import { inrWhole } from '@/lib/format';
 import { useVisitorCurrency } from '@/lib/visitor-currency';
 import { ChoiceGroup } from '../ChoiceGroup';
 import { QuoteRequestForm } from './QuoteRequestForm';
@@ -101,7 +101,7 @@ function fromAmount(services: ServiceEstimate[], money: MoneyView): string | und
   if (!totals.length) return undefined;
   const low = Math.min(...totals);
   const other = money.currency ? approxFromInr(low, money.currency, money.rates) : undefined;
-  return other ? formatMoney(other) : inrShort(low);
+  return other ? formatMoney(other) : inrWhole(low);
 }
 
 export function ShippingCalculator() {

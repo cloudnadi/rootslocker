@@ -3,7 +3,7 @@
 import { approxFromInr, formatMoney, SUPPORT_CONTACT, type CurrencyCode, type ServiceEstimate } from '@rootslocker/shared';
 import { cx } from '@/components/ui';
 import { t } from '@/i18n';
-import { date, inrShort, inrWhole } from '@/lib/format';
+import { date, inrWhole } from '@/lib/format';
 import { transitRangeLabel } from '@/lib/transit';
 
 const BADGE_STYLE: Record<ServiceEstimate['estimateType'], string> = {
@@ -65,7 +65,7 @@ export function ShippingResultCard({
 }) {
   const priced = s.estimateType !== 'quote_required' && s.carrierAmountInr !== undefined;
   const isRange = s.estimateType === 'estimated_range' && s.carrierAmountMaxInr !== undefined;
-  const range = (lo?: number, hi?: number) => (lo !== undefined && hi !== undefined && hi !== lo ? `${inrWhole(lo)}–${inrWhole(hi)}` : inrShort(lo));
+  const range = (lo?: number, hi?: number) => (lo !== undefined && hi !== undefined && hi !== lo ? `${inrWhole(lo)}–${inrWhole(hi)}` : inrWhole(lo));
   const totalApprox = priced ? (isRange ? approxRangeLabel(s.totalBeforeTaxesInr!, s.totalBeforeTaxesMaxInr!, money) : approxLabel(s.totalBeforeTaxesInr!, money)) : undefined;
   return (
     <article className="rounded-3xl border border-line bg-white p-6" aria-labelledby={`result-${s.serviceType}`} data-testid={`result-${s.serviceType}`} data-estimate-type={s.estimateType}>
@@ -90,18 +90,18 @@ export function ShippingResultCard({
             </div>
           )}
           <dl className="mt-5">
-            <Row label={t('site.calc.carrierCharge')} value={isRange ? range(s.carrierAmountInr, s.carrierAmountMaxInr) : inrShort(s.carrierAmountInr)} />
+            <Row label={t('site.calc.carrierCharge')} value={isRange ? range(s.carrierAmountInr, s.carrierAmountMaxInr) : inrWhole(s.carrierAmountInr)} />
             {s.fuelSurcharge && (
               <Row
                 label={t('site.calc.fuelSurcharge', { pct: s.fuelSurcharge.pct, date: date(s.fuelSurcharge.asOf) })}
-                value={isRange ? range(s.fuelSurcharge.amountInr, s.fuelSurcharge.amountMaxInr) : inrShort(s.fuelSurcharge.amountInr)}
+                value={isRange ? range(s.fuelSurcharge.amountInr, s.fuelSurcharge.amountMaxInr) : inrWhole(s.fuelSurcharge.amountInr)}
               />
             )}
-            <Row label={t('site.calc.handlingFee')} sub={t('site.calc.handlingRule', { pct: handling.pct, min: inrShort(handling.minInr) })} value={isRange ? range(s.handlingFeeInr, s.handlingFeeMaxInr) : inrShort(s.handlingFeeInr)} />
+            <Row label={t('site.calc.handlingFee')} sub={t('site.calc.handlingRule', { pct: handling.pct, min: inrWhole(handling.minInr) })} value={isRange ? range(s.handlingFeeInr, s.handlingFeeMaxInr) : inrWhole(s.handlingFeeInr)} />
             <Row
               label={isRange ? t('site.calc.rangeTotalLabel') : t('site.calc.totalBeforeTaxes')}
               sub={totalApprox}
-              value={isRange ? range(s.totalBeforeTaxesInr, s.totalBeforeTaxesMaxInr) : inrShort(s.totalBeforeTaxesInr)}
+              value={isRange ? range(s.totalBeforeTaxesInr, s.totalBeforeTaxesMaxInr) : inrWhole(s.totalBeforeTaxesInr)}
               strong
             />
           </dl>

@@ -54,8 +54,8 @@ describe('estimate classification', () => {
     expect(s).toMatchObject({
       estimateType: 'published_tariff_benchmark',
       carrierAmountInr: 997500,
-      handlingFeeInr: 99750,
-      totalBeforeTaxesInr: 1097250,
+      handlingFeeInr: 99800, // ₹997.50 rounded to whole rupees
+      totalBeforeTaxesInr: 1097300,
       illustrative: true,
       chargeableWeightKg: 2,
       chargeableWeightConfirmed: false,
@@ -73,12 +73,15 @@ describe('estimate classification', () => {
     expect(amount('GB', 2)).toBe(862300);
   });
 
-  it('never gives one made-up price to a weight between rows, and asks for a quote where there is no data', () => {
-    const between = estimateShipment(parcel({ actualWeightKg: 3, dimensionsCm: undefined }), dev).services[0]!;
-    expect(between.estimateType).toBe('estimated_range'); // a labelled range, not a single figure
-    // Above the heaviest published row there is no upper neighbour, so no range either.
-    const heavy = estimateShipment(parcel({ actualWeightKg: 23, dimensionsCm: undefined }), dev).services[0]!;
-    expect(heavy).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED', chargeableWeightKg: 23 });
+  it('gives one exact price for every 0.5 kg step up to 30 kg, and asks for a quote beyond or where there is no data', () => {
+    // Every step from 0.5 to 30 kg has a row, so there is never a range inside that span.
+    for (let kg = 0.5; kg <= 30; kg += 0.5) {
+      const s = estimateShipment(parcel({ actualWeightKg: kg, dimensionsCm: undefined }), dev).services[0]!;
+      expect(s.estimateType, `${kg} kg`).toBe('published_tariff_benchmark');
+    }
+    // Above the heaviest row there is no upper neighbour, so no range either.
+    const heavy = estimateShipment(parcel({ actualWeightKg: 31, dimensionsCm: undefined }), dev).services[0]!;
+    expect(heavy).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED', chargeableWeightKg: 31 });
     expect(heavy.carrierAmountInr).toBeUndefined();
     // A big box makes a 2 kg parcel bill as 4.8 → 5 kg: priced at the 5 kg row, not the 2 kg row.
     const bulky = estimateShipment(parcel({ dimensionsCm: { lengthCm: 40, widthCm: 30, heightCm: 20 } }), dev).services[0]!;
@@ -247,14 +250,21 @@ describe('Japan, 5 kg, Medium box (35 × 30 × 25 cm)', () => {
     expect(r.services[1]!.chargeableWeightKg).toBe(5.5);
   });
 
-  it('shows Express as a range between the 5 kg and 10 kg published rates, never an empty result', () => {
+  it('shows Express as one exact price for 5.5 kg, not a range', () => {
     const express = run().services.find((s) => s.serviceType === 'EXPRESS')!;
-    expect(express).toMatchObject({ estimateType: 'estimated_range', rangeFromKg: 5, rangeToKg: 10, carrierAmountInr: 1582800, carrierAmountMaxInr: 2264800, illustrative: true });
-    // Handling is worked out on each end, and shown apart from the carrier charge.
-    expect(express.handlingFeeInr).toBe(158280);
-    expect(express.handlingFeeMaxInr).toBe(226480);
-    expect(express.totalBeforeTaxesInr).toBe(1582800 + 158280);
-    expect(express.totalBeforeTaxesMaxInr).toBe(2264800 + 226480);
+    expect(express).toMatchObject({ estimateType: 'published_tariff_benchmark', carrierAmountInr: 1651000, illustrative: true });
+    expect(express.carrierAmountMaxInr).toBeUndefined();
+    expect(express.rangeFromKg).toBeUndefined();
+    // Handling is shown apart from the carrier charge; the fuel line is present (0%) and dated.
+    expect(express.handlingFeeInr).toBe(165100);
+    expect(express.fuelSurcharge).toEqual({ pct: 0, asOf: '2026-11-09', amountInr: 0 });
+    expect(express.totalBeforeTaxesInr).toBe(1651000 + 165100);
+  });
+
+  it('uses whole rupees for every amount, so a total is exactly the sum of its lines', () => {
+    const e = estimateShipment(parcel({ actualWeightKg: 1, dimensionsCm: undefined }), { ...dev, datasets: [{ ...DHL_EXPRESS_2026_BENCHMARK, id: 'paise', rates: { JP: { byWeightKg: { 0.5: 1234567, 1: 1234567 } } }, fuelSurcharge: { pct: 7, asOf: '2026-11-09', source: 'test' } }] }).services[0]!;
+    for (const v of [e.carrierAmountInr, e.handlingFeeInr, e.fuelSurcharge?.amountInr, e.totalBeforeTaxesInr]) expect((v ?? 0) % 100, `${v}`).toBe(0);
+    expect(e.totalBeforeTaxesInr).toBe(e.carrierAmountInr! + e.handlingFeeInr! + e.fuelSurcharge!.amountInr);
   });
 
   it('asks for a quote for Economy, which has no data at all, and still explains the billing', () => {
@@ -286,24 +296,25 @@ describe('fuel surcharge', () => {
   it('is its own line and part of the total when the carrier percentage is on file', () => {
     const s = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), { ...dev, datasets: [withFuel] }).services[0]!;
     expect(s.fuelSurcharge).toEqual({ pct: 20, asOf: '2026-11-01', amountInr: 199500 });
-    expect(s.totalBeforeTaxesInr).toBe(997500 + 99750 + 199500);
+    expect(s.totalBeforeTaxesInr).toBe(997500 + 99800 + 199500);
     expect(s.included).toContain('fuelSurcharge');
   });
   it('is absent (and says so) when no percentage is on file', () => {
     const none: RateDataset = { ...DHL_EXPRESS_2026_BENCHMARK, id: 'nofuel', fuelSurcharge: undefined };
     const s = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), { ...dev, datasets: [none] }).services[0]!;
     expect(s.fuelSurcharge).toBeUndefined();
-    expect(s.totalBeforeTaxesInr).toBe(997500 + 99750);
+    expect(s.totalBeforeTaxesInr).toBe(997500 + 99800);
   });
-  it('is 0% as of 2 Nov 2026 in the shipped DHL data: shown as a ₹0 line, total unchanged', () => {
-    expect(DHL_EXPRESS_2026_BENCHMARK.fuelSurcharge).toMatchObject({ pct: 0, asOf: '2026-11-02' });
+  it('is 0% as of 9 Nov 2026 in the shipped DHL data: shown as a ₹0 line, total unchanged', () => {
+    expect(DHL_EXPRESS_2026_BENCHMARK.fuelSurcharge).toMatchObject({ pct: 0, asOf: '2026-11-09' });
     const s = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), dev).services[0]!;
-    expect(s.fuelSurcharge).toEqual({ pct: 0, asOf: '2026-11-02', amountInr: 0 });
-    expect(s.totalBeforeTaxesInr).toBe(997500 + 99750);
+    expect(s.fuelSurcharge).toEqual({ pct: 0, asOf: '2026-11-09', amountInr: 0 });
+    expect(s.totalBeforeTaxesInr).toBe(997500 + 99800);
     expect(s.included).toContain('fuelSurcharge');
   });
   it('applies to both ends of a range', () => {
-    const s = estimateShipment(parcel({ actualWeightKg: 5.5, dimensionsCm: undefined }), { ...dev, datasets: [withFuel] }).services[0]!;
-    expect(s.fuelSurcharge).toMatchObject({ amountInr: Math.round(1582800 * 0.2), amountMaxInr: Math.round(2264800 * 0.2) });
+    const sparse: RateDataset = { ...withFuel, rates: { JP: { byWeightKg: { 5: 1582800, 10: 2264800 } } } };
+    const s = estimateShipment(parcel({ actualWeightKg: 5.5, dimensionsCm: undefined }), { ...dev, datasets: [sparse] }).services[0]!;
+    expect(s.fuelSurcharge).toMatchObject({ amountInr: 316600, amountMaxInr: 453000 });
   });
 });

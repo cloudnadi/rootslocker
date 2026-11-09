@@ -49,6 +49,16 @@ test('"Request shipping" on the Shipments page leads to the selection', async ({
   await expect(page.getByRole('heading', { name: /Ready to ship/ })).toBeFocused();
 });
 
+test('with nothing ready to ship, the Shipments page hides "Request shipping" and explains why', async ({ page }) => {
+  await signIn(page);
+  await page.route('**/me/locker/items', (route) => route.fulfill({ json: { items: [] } }));
+  await page.goto('/account/shipments/');
+  const note = page.getByTestId('nothing-ready');
+  await expect(note).toContainText('Nothing is ready to ship yet – items appear here after they reach our hub.');
+  await expect(note.getByRole('link', { name: 'Register an expected package' })).toHaveAttribute('href', '/account/packages/new/');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Request shipping' })).toHaveCount(0);
+});
+
 test('select two items, choose address, speed, repack and insurance, then request the quote (no payment)', async ({ page }) => {
   await signIn(page);
   await page.goto('/account/locker/?ship=1');

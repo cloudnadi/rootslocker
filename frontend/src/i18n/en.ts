@@ -748,6 +748,7 @@ const en = {
     confirmPending: 'We could not confirm the payment yet. If you were charged, it will update here automatically within a few minutes.',
   },
   shipments: {
+    nothingReady: 'Nothing is ready to ship yet – items appear here after they reach our hub.',
     title: 'Shipments',
     empty: 'No shipments yet. Choose the items to ship in your locker, then request a shipping quote.',
     newTitle: 'Request consolidation & shipping',

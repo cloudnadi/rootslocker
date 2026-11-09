@@ -2,17 +2,32 @@
 
 import Link from 'next/link';
 import type { NextAction, Shipment } from '@rootslocker/shared';
-import { DataTable, EmptyState, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, Td } from '@/components/ui';
+import type { CustomerItem } from '@/components/account/types';
+import { Alert, DataTable, EmptyState, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, Td } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { date, weight } from '@/lib/format';
 
 export default function ShipmentsPage() {
   const { data, error, loading, reload } = useApi<{ items: (Shipment & { nextAction: NextAction })[] }>('/me/shipments');
+  // "Request shipping" only leads somewhere when the locker has items ready to ship; otherwise say why and what to do.
+  const lockerItems = useApi<{ items: CustomerItem[] }>('/me/locker/items');
+  const readyKnown = !lockerItems.loading && !lockerItems.error;
+  const hasReady = readyKnown && !!lockerItems.data?.items.some((i) => i.display.group === 'ready');
+  const nothingReady = readyKnown && !hasReady;
+  const requestButton = (variant?: 'accent') => (hasReady ? <LinkButton href="/account/locker/?ship=1" variant={variant}>{t('locker.requestShipping')}</LinkButton> : undefined);
   return (
     <>
-      <PageHeader title={t('shipments.title')} actions={<LinkButton href="/account/locker/?ship=1" variant="accent">{t('locker.requestShipping')}</LinkButton>} />
-      {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? <EmptyState title={t('shipments.empty')} action={<LinkButton href="/account/locker/?ship=1">{t('locker.requestShipping')}</LinkButton>} /> : (
+      <PageHeader title={t('shipments.title')} actions={requestButton('accent')} />
+      {nothingReady && (
+        <div className="mb-6" data-testid="nothing-ready">
+          <Alert tone="info">
+            {t('shipments.nothingReady')}{' '}
+            <Link href="/account/packages/new/" className="font-semibold underline">{t('locker.expectPackage')}</Link>
+          </Alert>
+        </div>
+      )}
+      {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? <EmptyState title={t('shipments.empty')} action={requestButton()} /> : (
         <DataTable head={[t('shipments.number'), t('shipments.destination'), t('shipments.totalWeight'), t('common.status'), t('common.whatNext'), t('common.date')]}>
           {data.items.map((s) => (
             <tr key={s.id}>

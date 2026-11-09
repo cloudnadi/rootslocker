@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from '@/components/ui';
 import { t } from '@/i18n';
+import { usePublishHeight } from '@/lib/floating-ui';
 
 /** The four sections on the bar; everything else is under "More". */
 export const MAIN_TABS = [
@@ -35,6 +36,8 @@ export function AccountBottomNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  usePublishHeight(bar, '--rl-tabbar');
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const moreActive = MORE_LINKS.some(([href]) => isIn(pathname, href));
@@ -74,7 +77,7 @@ export function AccountBottomNav() {
           ))}
         </ul>
       )}
-      <nav aria-label={t('account.nav.mobileLabel')} className="fixed inset-x-0 bottom-0 z-40 border-t border-charcoal-900/10 bg-white pb-[env(safe-area-inset-bottom)]">
+      <nav ref={bar} aria-label={t('account.nav.mobileLabel')} className="fixed inset-x-0 bottom-0 z-40 border-t border-charcoal-900/10 bg-white pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-xl">
           {MAIN_TABS.map(([href, key, icon]) => (
             <li key={href} className="flex flex-1">

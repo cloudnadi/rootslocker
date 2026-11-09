@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { SUPPORT_CONTACT } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StorageBadge } from '@/components/account/StorageBadge';
 import type { CustomerItem, LockerResponse } from '@/components/account/types';
 import { Alert, Badge, Button, Card, CopyButton, EmptyState, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, cx } from '@/components/ui';
 import { EligibilityBadge, restrictionReasonText } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
+import { usePublishHeight } from '@/lib/floating-ui';
 import { date, inrShort, weight } from '@/lib/format';
 import { usePublicConfig } from '@/lib/public-config';
 import { whatsappHref } from '@/lib/site';
@@ -173,14 +174,28 @@ function Locker() {
       )}
 
       {chosen.length > 0 && (
-        <div role="region" aria-label={t('locker.shipBarLabel')} data-testid="ship-bar" className="sticky bottom-4 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-navy-800 px-5 py-4 text-mist-50 shadow-card">
+        <ShipBar label={t('locker.shipBarLabel')}>
           <span className="font-semibold">
             {t(chosen.length === 1 ? 'locker.shipBarOne' : 'locker.shipBarMany', { count: chosen.length, weight: weight(chosenWeight), fee: inrShort(config.packagingFeeInr) })}
           </span>
           <Button variant="accent" onClick={() => router.push(`/account/shipments/new/?items=${chosen.map((i) => i.id).join(',')}`)}>{t('locker.requestShippingQuote')}</Button>
-        </div>
+        </ShipBar>
       )}
     </>
+  );
+}
+
+/**
+ * The "Ship N items" bar. It sticks above the phone tab bar, and tells the rest of the page its height (`--rl-selbar`)
+ * so the WhatsApp button sits above it and the page leaves room for it (see floating-ui.ts and globals.css).
+ */
+function ShipBar({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  usePublishHeight(ref, '--rl-selbar', 16, 'has-selection-bar');
+  return (
+    <div ref={ref} role="region" aria-label={label} data-testid="ship-bar" className="rl-above-tabbar sticky z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-navy-800 px-5 py-4 text-mist-50 shadow-card">
+      {children}
+    </div>
   );
 }
 

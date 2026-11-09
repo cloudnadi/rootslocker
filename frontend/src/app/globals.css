@@ -17,6 +17,17 @@
 }
 
 @layer utilities {
+  /* The space the phone tab bar takes at the bottom (its own height already includes the safe area); with no tab bar
+     (desktop) only the device's safe-area inset is kept clear. */
+  :root { --rl-floor: max(var(--rl-tabbar, 0px), env(safe-area-inset-bottom, 0px)); }
+  /* Something that sticks to the bottom of the screen: just above the tab bar, 1rem clear of the edge. */
+  .rl-above-tabbar { bottom: calc(var(--rl-floor) + 1rem); }
+  /* The floating WhatsApp button: above the tab bar and above the "Ship N items" bar when one is showing. */
+  .rl-fab { bottom: calc(var(--rl-floor) + var(--rl-selbar, 0px) + 1rem); }
+  @media (min-width: 768px) { .rl-fab { bottom: calc(var(--rl-floor) + var(--rl-selbar, 0px) + 1.5rem); } }
+  /* While the selection bar is open the page gets room for it and for the WhatsApp button, so the last card can scroll clear. */
+  body.has-selection-bar #main { padding-bottom: calc(var(--rl-selbar, 0px) + 5rem); }
+
   /* Inter headings (brand sheet): slightly tighter tracking at display sizes. */
   .font-display { letter-spacing: -0.015em; }
 }

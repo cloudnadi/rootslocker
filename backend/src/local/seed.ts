@@ -113,8 +113,8 @@ export async function seedLocalData(deps: Deps) {
   const u1 = (await deps.repos.users.get(c1.sub))!;
   const actor = { type: 'CUSTOMER' as const, id: c1.sub };
   await registerExpectedPackage(deps, c1.sub, { seller: 'Amazon India', orderNumber: '402-0000000-0000000', productDescription: 'Cotton kurta set', packageCount: 1 }, actor);
-  const saree = await receivePackage(deps, { lockerId: u1.lockerId, productName: 'Kanjivaram silk saree', seller: 'Sample Silks', weightGrams: 900, dimensions: { lengthCm: 35, widthCm: 28, heightCm: 6 }, condition: 'GOOD', storageLocation: 'A-01-03' }, seedAdmin);
-  const books = await receivePackage(deps, { lockerId: u1.lockerId, productName: 'Malayalam novels (3 books)', seller: 'Sample Books', weightGrams: 1400, dimensions: { lengthCm: 25, widthCm: 20, heightCm: 12 }, condition: 'NOT_INSPECTED', storageLocation: 'A-01-04' }, seedAdmin);
+  const saree = await receivePackage(deps, { lockerId: u1.lockerId, noPhotosReason: 'Sample data', productName: 'Kanjivaram silk saree', seller: 'Sample Silks', weightGrams: 900, dimensions: { lengthCm: 35, widthCm: 28, heightCm: 6 }, condition: 'GOOD', storageLocation: 'A-01-03' }, seedAdmin);
+  const books = await receivePackage(deps, { lockerId: u1.lockerId, noPhotosReason: 'Sample data', productName: 'Malayalam novels (3 books)', seller: 'Sample Books', weightGrams: 1400, dimensions: { lengthCm: 25, widthCm: 20, heightCm: 12 }, condition: 'NOT_INSPECTED', storageLocation: 'A-01-04' }, seedAdmin);
   void saree;
   // Two more parcels in the locker, so Aiko has three items "ready to ship" (the saree and these) and one still
   // being checked in (the books): enough to try selecting several and requesting a shipping quote.
@@ -122,7 +122,7 @@ export async function seedLocalData(deps: Deps) {
     ['Brass pooja lamp', 'Sample Handicrafts', 1200, { lengthCm: 24, widthCm: 24, heightCm: 20 }, 'A-01-05'],
     ['Handloom cotton towels (set of 4)', 'Sample Weavers', 700, { lengthCm: 30, widthCm: 22, heightCm: 12 }, 'A-01-06'],
   ] as const) {
-    const it = await receivePackage(deps, { lockerId: u1.lockerId, productName: name, seller, weightGrams: grams, dimensions: dims, condition: 'GOOD', storageLocation: where }, seedAdmin);
+    const it = await receivePackage(deps, { lockerId: u1.lockerId, noPhotosReason: 'Sample data', productName: name, seller, weightGrams: grams, dimensions: dims, condition: 'GOOD', storageLocation: where }, seedAdmin);
     await adminUpdateItem(deps, it.id, { expectedVersion: it.version, restrictionFlags: [], shippingEligibility: 'ALLOWED' }, seedAdmin);
   }
   await adminUpdateItem(deps, books.id, { expectedVersion: books.version, restrictionFlags: [], shippingEligibility: 'ALLOWED' }, seedAdmin);

@@ -148,7 +148,7 @@ export const LOCKER_ITEM_NEXT_ACTION: Record<LockerItemStatus, NextAction> = {
   EXPECTED: { key: 'next.lockerItem.EXPECTED', customerMustAct: false },
   RECEIVED: { key: 'next.lockerItem.RECEIVED', customerMustAct: false },
   INSPECTION_PENDING: { key: 'next.lockerItem.INSPECTION_PENDING', customerMustAct: false },
-  STORED: { key: 'next.lockerItem.STORED', customerMustAct: true },
+  STORED: { key: 'next.lockerItem.STORED', customerMustAct: false }, // adding more items or requesting shipping is optional
   CONSOLIDATION_REQUESTED: { key: 'next.lockerItem.CONSOLIDATION_REQUESTED', customerMustAct: false },
   PACKED: { key: 'next.lockerItem.PACKED', customerMustAct: false },
   READY_TO_SHIP: { key: 'next.lockerItem.READY_TO_SHIP', customerMustAct: false },
@@ -164,7 +164,7 @@ export const SHOPPING_REQUEST_NEXT_ACTION: Record<ShoppingRequestStatus, NextAct
   APPROVED: { key: 'next.shopping.APPROVED', customerMustAct: false },
   PURCHASE_IN_PROGRESS: { key: 'next.shopping.PURCHASE_IN_PROGRESS', customerMustAct: false },
   PURCHASED: { key: 'next.shopping.PURCHASED', customerMustAct: false },
-  RECEIVED: { key: 'next.shopping.RECEIVED', customerMustAct: true },
+  RECEIVED: { key: 'next.shopping.RECEIVED', customerMustAct: false }, // "request shipping when ready" is optional
   COMPLETED: { key: 'next.shopping.COMPLETED', customerMustAct: false },
   CANCELLED: { key: 'next.shopping.CANCELLED', customerMustAct: false },
 };

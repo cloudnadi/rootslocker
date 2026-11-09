@@ -7,6 +7,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { StorageBadge } from '@/components/account/StorageBadge';
 import type { CustomerItem, LockerResponse } from '@/components/account/types';
 import { Alert, Badge, Button, Card, CopyButton, EmptyState, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, cx } from '@/components/ui';
+import { EligibilityBadge, restrictionReasonText } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { date, inrShort, weight } from '@/lib/format';
@@ -27,7 +28,7 @@ function ItemCard({ i, checked, onToggle }: { i: CustomerItem; checked?: boolean
             <StatusBadge entity={d.entity} status={d.status} />
             {i.customerActionRequired && <Badge tone="accent">{t('common.actionRequired')}</Badge>}
             {d.group === 'ready' && <StorageBadge deadline={i.storageDeadline} />}
-            {i.restrictions.warningKeys.length > 0 && <Badge tone={i.restrictions.canProceed ? 'accent' : 'red'}>{t('shop.restrictions')}</Badge>}
+            <EligibilityBadge restrictions={i.restrictions} />
           </div>
           <h3 className="mt-2 font-bold">
             <Link href={`/account/locker/item/?id=${i.id}`} className="hover:underline">{i.productName}</Link>
@@ -44,6 +45,9 @@ function ItemCard({ i, checked, onToggle }: { i: CustomerItem; checked?: boolean
             </p>
           )}
           <p className="mt-2 text-sm font-semibold text-charcoal-800">{t('common.next')}: {t(d.nextAction.key)}</p>
+          {restrictionReasonText(i.restrictions) && (
+            <p className="mt-1 text-sm text-earth-clay" data-testid="restriction-reason">{restrictionReasonText(i.restrictions)}</p>
+          )}
           {d.group === 'ready' && !i.restrictions.canProceed && <p className="mt-1 text-sm text-earth-clay">{t('restriction.blocked')}</p>}
         </div>
       </div>
@@ -62,11 +66,16 @@ function Locker() {
 
   // Arriving from "Request shipping" (?ship=1): bring the ready list into view and explain what to do.
   useEffect(() => {
-    if (shipMode && items.data) {
+    // The heading only exists once the list has finished loading, so wait for that, not just for the data.
+    if (!(shipMode && items.data && !items.loading)) return;
+    // A moment later, so the browser's own focus handling after a page change (when the list is already cached)
+    // cannot take the focus back.
+    const timer = window.setTimeout(() => {
       readyHeading.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       readyHeading.current?.focus({ preventScroll: true });
-    }
-  }, [shipMode, items.data]);
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [shipMode, items.data, items.loading]);
 
   if (locker.loading) return <Loading />;
   if (locker.error || !locker.data) return <ErrorState error={locker.error} onRetry={locker.reload} />;

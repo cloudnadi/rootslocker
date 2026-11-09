@@ -7,7 +7,7 @@ import { Suspense } from 'react';
 import { StorageBadge } from '@/components/account/StorageBadge';
 import type { CustomerItem } from '@/components/account/types';
 import { Alert, Breadcrumb, Button, Card, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
-import { NextActionPanel, RestrictionNotice } from '@/components/ui/workflow';
+import { NextActionPanel, RestrictionNotice, stateOf } from '@/components/ui/workflow';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { courierTrackingUrl, findCourier } from '@rootslocker/shared';
 import { usePublicConfig } from '@/lib/public-config';
@@ -26,6 +26,14 @@ function CourierValue({ value, tracking }: { value: string; tracking?: string })
       {link && <a href={link} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy-800 underline underline-offset-2">{t('locker.package.trackWith', { courier: courier!.name })}</a>}
     </span>
   );
+}
+
+/** The "Shipping eligibility" field: plain words for each state ("Check pending" is not a restriction). */
+function eligibilityLabel(i: CustomerItem): string {
+  const state = stateOf(i.restrictions);
+  if (state === 'PENDING') return t('restriction.pendingShort');
+  if (state === 'RESTRICTED') return i.restrictions.canProceed ? t('restriction.badge') : t('status.eligibility.NOT_ALLOWED');
+  return t('restriction.eligible');
 }
 
 function ItemDetail() {
@@ -74,7 +82,7 @@ function ItemDetail() {
                       </span>
                     )]] as Array<[string, React.ReactNode]>)
                   : []),
-                [t(`${f}.eligibility`), t(`status.eligibility.${i.restrictions.canProceed ? i.shippingEligibility : 'NOT_ALLOWED'}`)],
+                [t(`${f}.eligibility`), eligibilityLabel(i)],
               ]}
             />
           </Card>

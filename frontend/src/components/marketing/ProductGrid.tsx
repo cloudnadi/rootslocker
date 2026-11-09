@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { Badge, EmptyState, ErrorState, Loading } from '@/components/ui';
+import { restrictionReasonText } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { useCountry } from '@/lib/country';
@@ -51,7 +52,7 @@ export function ProductGrid({ collection, category, kind, catalog = [], empty, o
             <div className="mt-4 flex flex-wrap gap-2">
               <Badge tone={p.availability === 'OUT_OF_STOCK' ? 'red' : 'green'}>{t(`shop.availabilityValue.${p.availability}`)}</Badge>
               {!p.restrictions.canProceed && <Badge tone="red">{t('restriction.blocked')}</Badge>}
-              {p.restrictions.canProceed && p.restrictions.warningKeys.length > 0 && <Badge tone="accent">{t('shop.restrictions')}</Badge>}
+              {p.restrictions.canProceed && restrictionReasonText(p.restrictions) && <Badge tone="accent">{t('shop.restrictions')}</Badge>}
             </div>
             {p.kind === 'HAMPER' && p.hamperContents?.length ? (
               <ul className="mt-3 space-y-0.5 text-xs text-charcoal-700">

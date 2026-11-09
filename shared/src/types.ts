@@ -194,6 +194,14 @@ export interface QuotationLine {
   estimated?: boolean;
 }
 
+/** What a shipment quotation commits to, copied onto the shipment when the customer accepts it. */
+export interface ShipmentTerms {
+  carrierCode?: string;
+  serviceLevel?: string;
+  estimatedDeliveryDays?: { min: number; max: number };
+  packageDimensions?: Dimensions;
+}
+
 export interface Quotation extends BaseEntity {
   quotationNumber: string;
   userId: string;
@@ -208,6 +216,8 @@ export interface Quotation extends BaseEntity {
   /** INR per 1 unit of displayCurrency, snapshot used for this quotation. */
   exchangeRate: number;
   totalDisplay: number;
+  /** Shipment quotations: carrier, service, transit estimate and package size being quoted. */
+  shipmentTerms?: ShipmentTerms;
   validUntil?: string;
   notesToCustomer?: string;
   changeRequest?: string;

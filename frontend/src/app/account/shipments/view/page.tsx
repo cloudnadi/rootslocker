@@ -29,9 +29,9 @@ function ShipmentView() {
           <Card>
             <DefinitionList
               rows={[
-                [t('shipments.carrier'), s.carrierName],
-                [t('shipments.service'), s.serviceLevel],
-                [t('shipments.eta'), s.estimatedDeliveryDays ? t('shipments.etaValue', s.estimatedDeliveryDays) : undefined],
+                [t('shipments.carrier'), s.carrierName ?? s.carrierCode ?? <span className="text-charcoal-600">{t('shipments.pending.carrier')}</span>],
+                [t('shipments.service'), s.serviceLevelName ?? s.serviceLevel ?? <span className="text-charcoal-600">{t('shipments.pending.service')}</span>],
+                [t('shipments.eta'), s.estimatedDeliveryDays ? t('shipments.etaValue', s.estimatedDeliveryDays) : <span className="text-charcoal-600">{t('shipments.pending.eta')}</span>],
                 [
                   t(`shipments.priceLabel.${s.price?.kind ?? 'ESTIMATED'}`),
                   s.price ? (
@@ -55,7 +55,7 @@ function ShipmentView() {
                 [t('shipments.yourChoices'), [s.servicePreference && t(`shipments.servicePreferenceOptions.${s.servicePreference}`), s.repackRequested && repackSummary(s), s.insuranceInterest && t('shipments.insuranceChosen')].filter(Boolean).join(' · ') || undefined],
                 [t('shipments.destination'), `${d.name}, ${d.line1}, ${d.city} ${d.postalCode}, ${d.country}`],
                 [t('shipments.totalWeight'), weight(s.packedWeightGrams ?? s.totalWeightGrams)],
-                [t('shipments.estimatedDimensions'), dims(s.packedDimensions)],
+                [t('shipments.estimatedDimensions'), s.packedDimensions ? dims(s.packedDimensions) : <span className="text-charcoal-600">{t('shipments.pending.dimensions')}</span>],
               ]}
             />
           </Card>

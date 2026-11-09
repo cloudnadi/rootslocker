@@ -18,6 +18,7 @@ export interface LockerResponse {
 export type ShipmentDetail = Shipment & {
   nextAction: NextAction;
   carrierName?: string;
+  serviceLevelName?: string;
   trackingUrl?: string;
   /** The strongest price we have: what was paid, ordered, quoted or estimated. */
   price?: { kind: 'PAID' | 'ORDERED' | 'QUOTED' | 'ESTIMATED'; amount: Money; paidAt?: string; reference?: string };

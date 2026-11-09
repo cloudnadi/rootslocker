@@ -105,6 +105,8 @@ describe('item lifecycle: locker, item page, shipment page and dashboard agree',
     state.currency = cq.displayCurrency;
     const v = await views('approved');
     expect(v.shipment.status).toBe('PAYMENT_PENDING');
+    // What the customer accepted is copied onto the shipment.
+    expect(v.shipment).toMatchObject({ carrierCode: 'DHL', serviceLevel: 'EXPRESS', estimatedDeliveryDays: { min: 3, max: 5 }, packedDimensions: { lengthCm: 30, widthCm: expect.any(Number), heightCm: expect.any(Number) } });
     expect(v.shipment.price).toMatchObject({ kind: 'ORDERED', amount: { amount: cq.totalDisplay, currency: cq.displayCurrency } });
   });
 
@@ -114,6 +116,8 @@ describe('item lifecycle: locker, item page, shipment page and dashboard agree',
     expect(v.shipment.status).toBe('PAID');
     expect(v.page.display).toMatchObject({ entity: 'shipment', status: 'PAID', group: 'progress' });
     expect(v.page.nextAction.key).toBe('next.shipment.PAID');
+    expect(v.shipment).toMatchObject({ carrierCode: 'DHL', serviceLevel: 'EXPRESS', estimatedDeliveryDays: { min: 3, max: 5 } });
+    expect(v.shipment.carrierName).toBeTruthy();
     // The stored item status is stale (admin never moved it), and that no longer matters.
     const stored = await h.ok(ops, 'GET', `/admin/locker-items/${state.itemA}`);
     expect(stored.status).toBe('CONSOLIDATION_REQUESTED');

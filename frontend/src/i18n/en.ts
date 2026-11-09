@@ -805,6 +805,13 @@ const en = {
     service: 'Service level',
     eta: 'Estimated delivery',
     etaValue: '{{min}}–{{max}} days',
+    // Shown instead of "—" when a value is not known yet.
+    pending: {
+      carrier: 'Assigned when your parcel is packed',
+      service: 'Confirmed on your shipping quotation',
+      eta: 'Given once the carrier collects your parcel',
+      dimensions: 'Measured when your parcel is packed',
+    },
     price: 'Shipping price',
     tracking: 'Tracking number',
     trackOnCarrier: 'Track on carrier website',

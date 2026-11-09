@@ -265,6 +265,7 @@ export async function getShipmentDetail(deps: Deps, shipment: Shipment) {
     price,
     nextAction: SHIPMENT_NEXT_ACTION[shipment.status],
     carrierName: carrier?.name,
+    serviceLevelName: carrier?.serviceLevels.find((l) => l.code === shipment.serviceLevel)?.name,
     trackingUrl: shipment.trackingNumber ? adapter?.trackingUrl(shipment.trackingNumber) ?? publicTrackingUrl(shipment.carrierCode, shipment.trackingNumber) : undefined,
     items: items.filter(Boolean).map((i) => ({ id: i!.id, productName: i!.productName, weightGrams: i!.weightGrams, status: i!.status })),
     events: events.slice().reverse(),

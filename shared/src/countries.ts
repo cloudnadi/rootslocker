@@ -1,4 +1,5 @@
 import type { CurrencyCode } from './currency';
+import { SUPPORTED_DESTINATION_CODES, regionLabel } from './destinations';
 
 /**
  * Country metadata drives the country-aware experience (currency, address format, services).
@@ -101,7 +102,22 @@ export function getCountry(code: string): CountryInfo | undefined {
 }
 
 /** ISO codes of the launch destinations: Japan, United States, United Kingdom, Canada, Australia, United Arab Emirates and the 27 EU member states ("Europe"). */
-export const LAUNCH_DESTINATION_CODES: readonly string[] = ['JP', 'US', 'GB', 'CA', 'AU', 'AE', ...EU_MEMBER_STATES];
+export const LAUNCH_DESTINATION_CODES: readonly string[] = SUPPORTED_DESTINATION_CODES;
 
 /** The countries a new customer can pick when signing up or editing a profile: the launch destinations only. */
 export const LAUNCH_DESTINATIONS: CountryInfo[] = DESTINATION_COUNTRIES.filter((c) => LAUNCH_DESTINATION_CODES.includes(c.code));
+
+/**
+ * Names the destinations in one consistent sentence fragment, used by every page:
+ * "Australia, Canada, Japan, United Arab Emirates, United Kingdom, United States and Europe (27 countries: Austria, Belgium, …)".
+ * The European Union member states are grouped under "Europe" and all named.
+ */
+export function describeDestinations(codes: readonly string[]): string {
+  const { europe, other } = groupDestinations(codes);
+  const parts = other.map((c) => c.name);
+  if (europe.length) parts.push(`${regionLabel('Europe', europe.length).replace(/\)$/, '')}: ${europe.map((c) => c.name).join(', ')})`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
+}
+
+/** Replaces {{destinations}} in copy with the described list. */
+export const fillDestinations = (text: string, codes: readonly string[]) => text.replace(/\{\{destinations\}\}/g, describeDestinations(codes));

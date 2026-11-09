@@ -1,11 +1,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { FEATURED_DESTINATIONS, getCountry } from '@rootslocker/shared';
 import { JsonLd } from '@/components/JsonLd';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
-import { CALCULATOR_EUROPE_HREF, calculatorHref, siteConfig } from '@/lib/site';
+import { siteConfig } from '@/lib/site';
+import { DestinationTiles } from './DestinationTiles';
 import { ParcelIllustration } from './ParcelIllustration';
 
 // Server component: local class joiner (the ui module's cx is client-only).
@@ -22,7 +22,7 @@ export function SiteSection({
 }: {
   id?: string;
   title?: string;
-  intro?: string;
+  intro?: ReactNode;
   tone?: 'light' | 'tint' | 'dark';
   children: ReactNode;
   headingLevel?: 1 | 2;
@@ -153,35 +153,7 @@ export function WhySection() {
 export function DestinationsSection() {
   return (
     <SiteSection id="destinations" title={t('site.home.destinationsTitle')} intro={t('site.home.destinationsIntro')} tone="tint">
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
-        {FEATURED_DESTINATIONS.map((code) => {
-          const name = getCountry(code)?.name ?? code;
-          return (
-            <li key={code}>
-              <Link
-                href={calculatorHref(code)}
-                className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-mist-50 p-5 transition hover:border-navy-700"
-                aria-label={t('site.home.destinationsCta', { country: name })}
-              >
-                <span className="text-xs font-bold tracking-widest text-accent-700">{code}</span>
-                <span className="mt-6 font-semibold text-navy-900">{name}</span>
-                <span className="mt-1 text-xs text-muted group-hover:text-navy-800" aria-hidden="true">→</span>
-              </Link>
-            </li>
-          );
-        })}
-        <li>
-          <Link
-            href={CALCULATOR_EUROPE_HREF}
-            className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-mist-50 p-5 transition hover:border-navy-700"
-            aria-label={t('site.home.destinationsCta', { country: t('site.home.destinationsEurope') })}
-          >
-            <span className="text-xs font-bold tracking-widest text-accent-700">EU</span>
-            <span className="mt-6 font-semibold text-navy-900">{t('site.home.destinationsEurope')}</span>
-            <span className="mt-1 text-xs text-muted">{t('site.home.destinationsEuropeNote')}</span>
-          </Link>
-        </li>
-      </ul>
+      <DestinationTiles />
     </SiteSection>
   );
 }

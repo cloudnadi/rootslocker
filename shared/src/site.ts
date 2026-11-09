@@ -7,6 +7,7 @@
  * FEES are NOT here: they live in the admin-editable PlatformConfig (see config.ts) because
  * the quotation engine charges them; the pricing page and calculator read them from there.
  */
+import { SUPPORTED_DESTINATIONS } from './destinations';
 
 export const BRAND = {
   name: 'RootsLocker',
@@ -20,8 +21,8 @@ export const BRAND = {
  * Destinations featured on the landing page and offered by the shipping calculator.
  * Availability, prices, transit times and permitted items still depend on destination and carrier.
  */
-export const FEATURED_DESTINATIONS = ['JP', 'US', 'GB', 'CA', 'AU', 'AE'] as const;
-export type FeaturedDestination = (typeof FEATURED_DESTINATIONS)[number];
+export const FEATURED_DESTINATIONS: readonly string[] = SUPPORTED_DESTINATIONS.filter((d) => !d.region).map((d) => d.code);
+export type FeaturedDestination = string;
 
 /** Countries without a postcode system: the destination postcode is optional for these. */
 export const POSTCODE_OPTIONAL = new Set<string>(['AE']);

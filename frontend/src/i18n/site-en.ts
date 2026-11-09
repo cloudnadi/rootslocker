@@ -106,8 +106,6 @@ const siteEn = {
     destinationsTitle: 'Shipping destinations',
     destinationsIntro: 'We currently quote shipments to these countries. Availability, prices, transit times and permitted items depend on the destination and carrier.',
     destinationsCta: 'Check shipping to {{country}}',
-    destinationsEurope: 'Europe',
-    destinationsEuropeNote: 'All 27 EU countries',
     faqTitle: 'Frequently asked questions',
     faq: [
       { q: 'How does RootsLocker work?', a: 'You tell us what you want to buy or send. We buy it for you or receive purchases you have sent to our address in India, check and register each parcel, combine eligible items where it makes sense, and arrange international shipping once you have approved the quote.' },
@@ -234,7 +232,7 @@ const siteEn = {
     originRegion: 'Region',
     destination: 'Destination',
     destinationCountry: 'Destination country',
-    destinationEurope: 'Europe (European Union)',
+    destinationEurope: 'Europe ({{count}} countries)',
     destinationOther: 'Rest of the world',
     choose: 'Choose…',
     postcodeHint: 'Needed for a confirmed quote.',

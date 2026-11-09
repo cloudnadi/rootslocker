@@ -1,3 +1,4 @@
+import { DestinationsText } from '@/components/site/DestinationsText';
 import Image from 'next/image';
 import { JsonLd } from '@/components/JsonLd';
 import { HampersAvailability, SendAsGiftButton } from '@/components/marketing/HampersAvailability';
@@ -28,7 +29,7 @@ export default function GiftHampersPage() {
               </div>
               <div className="rounded-2xl border border-charcoal-900/10 bg-white p-5">
                 <h2 className="font-bold">🌍 {t('gifts.intlTitle')}</h2>
-                <p className="mt-2 text-sm text-charcoal-700">{t('gifts.intlText')}</p>
+                <p className="mt-2 text-sm text-charcoal-700"><DestinationsText template={t('gifts.intlText')} /></p>
               </div>
             </div>
             <SendAsGiftButton />

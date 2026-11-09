@@ -1,4 +1,4 @@
-import { formatMoney, type PlatformConfig } from '@rootslocker/shared';
+import { describeDestinations, formatMoney, type PlatformConfig } from '@rootslocker/shared';
 
 /**
  * Built-in legal pages, served until an administrator saves their own version under
@@ -189,7 +189,7 @@ See also the [Data Processing & Privacy Notice](/legal/data-processing/).`,
   'shipping-policy': {
     title: 'Shipping Policy',
     body: `## Where we ship
-We ship from our India hub to Japan, the United States, the United Kingdom, Canada, Europe, Australia and the UAE. Ask us about other countries. Some items cannot be sent to some countries — see [Restricted Products](/legal/restricted-products/).
+We ship from our India hub to {{destinations}}. Ask us about other countries. Some items cannot be sent to some countries — see [Restricted Products](/legal/restricted-products/).
 
 ## Carriers and service levels
 We work with international express couriers and postal services. When you request a shipment you choose from the options available for your parcel and destination, each with its price and estimated delivery time. The carrier's conditions of carriage apply to your shipment.
@@ -484,6 +484,7 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
       : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),
+    destinations: describeDestinations(config.supportedCountries),
     giftLocalDeliveryFee: inr(config.giftLocalDeliveryFeeInr),
     giftLocalDeliveryDays: `${config.giftLocalDeliveryDays.min}–${config.giftLocalDeliveryDays.max}`,
   };

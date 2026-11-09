@@ -199,9 +199,9 @@ function asDestinations(names: string[]): string[] {
   return [...new Set([...rest, ...(allEu ? ['Europe'] : [])])].sort();
 }
 
-/** "…to Japan, the United States, …, Europe, Australia and the UAE." → destination names. */
+/** "…to Australia, …, Europe (27 countries: Austria, …)." → destination names. */
 function fromSentence(text: string): string[] {
-  const m = /ship (?:from our India hub )?to ([^.]+)\./.exec(text.replace(/\s+/g, ' '));
+  const m = /ship (?:from our India hub )?to ([^.]+)\./.exec(text.replace(/\s+/g, ' ').replace(/Europe \(\d+ countries: [^)]*\)/g, 'Europe'));
   expect(m, 'a sentence listing the destinations').toBeTruthy();
   return m![1]!.split(/,\s*|\s+and\s+/).map((s) => s.replace(/^the\s+/i, '').trim()).map((s) => (s === 'UAE' ? 'United Arab Emirates' : s)).filter(Boolean).sort();
 }
@@ -210,7 +210,7 @@ test.describe('the destination list is the same everywhere', () => {
   test('Home: the destination tiles', async ({ page }) => {
     await page.goto('/');
     const tiles = await page.locator('#destinations li').allInnerTexts();
-    const names = tiles.map((t) => t.split('\n').map((x) => x.trim()).filter((x) => x && !/^[A-Z]{2}$/.test(x) && x !== '→')[0]!);
+    const names = tiles.map((t) => t.split('\n').map((x) => x.trim()).filter((x) => x && !/^[A-Z]{2}$/.test(x) && x !== '→')[0]!.replace(/^Europe \(\d+ countries\)$/, 'Europe'));
     expect(asDestinations(names)).toEqual(LAUNCH);
   });
   test('Calculator: the destination country list', async ({ page }) => {

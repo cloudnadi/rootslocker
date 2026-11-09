@@ -1,3 +1,4 @@
+import { DestinationsText } from '@/components/site/DestinationsText';
 import Link from 'next/link';
 import { JsonLd } from '@/components/JsonLd';
 import { CtaBand } from '@/components/marketing/Sections';
@@ -108,7 +109,7 @@ export default function ProhibitedItemsPage() {
         </ul>
       </SiteSection>
 
-      <SiteSection id="by-country" title={t('prohibited.countryTitle')} intro={t('prohibited.countryText')}>
+      <SiteSection id="by-country" title={t('prohibited.countryTitle')} intro={<DestinationsText template={t('prohibited.countryText')} />}>
         <ol className="grid gap-5 md:grid-cols-3">
           {layers.map((l, i) => (
             <li key={l.title} className="rounded-2xl border border-line bg-white p-5">

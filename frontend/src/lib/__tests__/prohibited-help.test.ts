@@ -29,7 +29,7 @@ describe('prohibited items page', () => {
   });
 
   it('agrees with the rest of the site on destinations', () => {
-    expect(t('prohibited.countryText')).toContain('Japan, the United States, the United Kingdom, Canada, Europe, Australia and the UAE');
+    expect(t('prohibited.countryText')).toContain('{{destinations}}');
   });
 
   it('every link on the page leads to a real page or an anchor on it', () => {

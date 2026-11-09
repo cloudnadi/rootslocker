@@ -80,7 +80,7 @@ const prohibitedEn = {
   ],
   countryTitle: 'Why the answer depends on the country',
   countryText:
-    'Your destination’s customs authority decides what is admitted, and it can be different for Japan, the United States, the United Kingdom, Canada, Europe, Australia and the UAE. Where we know a country blocks a category, we mark the item as not shippable to that country. The checker shows the result for your destination and which rule decided it: India’s export rules, the destination’s customs rules, or our carriers’ rules.',
+    'Your destination’s customs authority decides what is admitted, and it can be different for {{destinations}}. Where we know a country blocks a category, we mark the item as not shippable to that country. The checker shows the result for your destination and which rule decided it: India’s export rules, the destination’s customs rules, or our carriers’ rules.',
   layers: [
     { title: 'India export', text: 'What may leave India, and in what quantity.' },
     { title: 'Destination customs', text: 'What your country lets in, and what duty applies.' },

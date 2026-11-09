@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@/i18n';
+import { useDestinationsText } from '@/components/site/DestinationsText';
 import { faqSlug, filterFaq, type FaqItem } from '@/lib/faq';
 
 interface Group {
@@ -13,7 +14,9 @@ interface Group {
  * The FAQ: questions in groups, a search box, and a link for every question (#question-slug).
  * Server-rendered with everything collapsed; the browser opens the question a link points to.
  */
-export function FaqBrowser({ groups, items }: { groups: Group[]; items: FaqItem[] }) {
+export function FaqBrowser({ groups, items: rawItems }: { groups: Group[]; items: FaqItem[] }) {
+  const { fill } = useDestinationsText();
+  const items = useMemo(() => rawItems.map((i) => ({ ...i, a: fill(i.a) })), [rawItems, fill]);
   const [query, setQuery] = useState('');
   const [openSlug, setOpenSlug] = useState<string>();
   const searchRef = useRef<HTMLInputElement>(null);

@@ -86,3 +86,19 @@ describe('visitor currency', () => {
     expect(approxFromInr(1_000_000, 'CAD', { CAD: 0 })).toBeUndefined();
   });
 });
+
+describe('supported destinations (single source of truth)', () => {
+  it('names every EU country and groups them under Europe', async () => {
+    const { SUPPORTED_DESTINATIONS, SUPPORTED_DESTINATION_CODES } = await import('../destinations');
+    const { describeDestinations } = await import('../countries');
+    expect(SUPPORTED_DESTINATIONS.filter((d) => d.region === 'Europe').map((d) => d.code).sort()).toEqual([...EU_MEMBER_STATES].sort());
+    const text = describeDestinations(SUPPORTED_DESTINATION_CODES);
+    expect(text).toContain('Europe (27 countries: Austria, ');
+    expect(text).toContain('Sweden)');
+    expect(text.startsWith('Australia, Canada, Japan, United Arab Emirates, United Kingdom, United States and Europe')).toBe(true);
+  });
+  it('follows the list: removing a country removes it from the text', async () => {
+    const { describeDestinations } = await import('../countries');
+    expect(describeDestinations(['JP', 'DE', 'FR'])).toBe('Japan and Europe (2 countries: France, Germany)');
+  });
+});

@@ -206,7 +206,7 @@ export function ShippingCalculator() {
               <Select label={t('site.calc.destinationCountry')} value={state.country} onChange={(e) => set('country', e.target.value)} required error={show('destinationCountry')}>
                 <option value="">{t('site.calc.choose')}</option>
                 {destinations.europe.length > 0 && (
-                  <optgroup label={t('site.calc.destinationEurope')}>
+                  <optgroup label={t('site.calc.destinationEurope', { count: destinations.europe.length })}>
                     {destinations.europe.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                   </optgroup>
                 )}

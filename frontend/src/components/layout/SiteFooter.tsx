@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { BRAND, FEATURED_DESTINATIONS, SUPPORT_CONTACT, getCountry } from '@rootslocker/shared';
+import { BRAND, SUPPORT_CONTACT } from '@rootslocker/shared';
+import { DestinationsText } from '@/components/site/DestinationsText';
 import { Logo } from '@/components/brand/Logo';
 import { t } from '@/i18n';
 import { contactHref, siteConfig, SOCIAL_LINKS } from '@/lib/site';
@@ -43,7 +44,7 @@ export function SiteFooter() {
           <FooterCompany />
           <p className="mt-4 text-sm">
             <span className="font-semibold text-mist-50">{t('site.trust.destinations')}: </span>
-            {FEATURED_DESTINATIONS.map((c) => getCountry(c)?.name).filter(Boolean).join(', ')}
+            <DestinationsText />
           </p>
           {SOCIAL_LINKS.length > 0 && (
             <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={t('site.trust.social')}>

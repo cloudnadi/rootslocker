@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTACT_TOPICS, FEATURED_DESTINATIONS, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, isContactTopic } from '@rootslocker/shared';
+import { CONTACT_TOPICS, DEFAULT_CONFIG, FEATURED_DESTINATIONS, describeDestinations, fillDestinations, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, isContactTopic } from '@rootslocker/shared';
 import { messages, t } from '@/i18n';
 import { CALCULATOR_EUROPE_HREF, SERVICE_HREF, calculatorHref, contactHref } from '@/lib/site';
 
@@ -64,10 +64,11 @@ describe('result headlines per failing rule type', () => {
 });
 
 describe('launch statements are consistent', () => {
-  const dest = 'We currently ship to Japan, the United States, the United Kingdom, Canada, Europe, Australia and the UAE. Ask us about other countries.';
+  const dest = `We currently ship to ${describeDestinations(DEFAULT_CONFIG.supportedCountries)}. Ask us about other countries.`;
   const faq = messages<{ q: string; a: string }[]>('faq.items');
   it('FAQ destinations answer', () => {
-    expect(faq.find((f) => f.q === 'Which countries do you ship to?')?.a).toBe(dest);
+    expect(fillDestinations(faq.find((f) => f.q === 'Which countries do you ship to?')?.a ?? '', DEFAULT_CONFIG.supportedCountries)).toBe(dest);
+    expect(dest).toContain('Europe (27 countries: Austria,');
   });
   it('FAQ and locker storage promise', () => {
     const storage = 'Free for 30 days per item, then ₹75 per item per day. We remind you before the free period ends.';

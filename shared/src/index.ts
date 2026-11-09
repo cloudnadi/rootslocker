@@ -1,4 +1,5 @@
 export * from './currency';
+export * from './destinations';
 export * from './countries';
 export * from './statuses';
 export * from './rbac';

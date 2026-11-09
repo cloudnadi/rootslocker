@@ -144,7 +144,7 @@ const en = {
   },
   shippingPage: {
     title: 'International shipping from India',
-    intro: 'We currently ship to Japan, the United States, the United Kingdom, Canada, Europe, Australia and the UAE. We work with multiple carriers — including express couriers and India Post — and recommend the best option for your parcel. Every shipment is quoted before you pay.',
+    intro: 'We currently ship to {{destinations}}. We work with multiple carriers — including express couriers and India Post — and recommend the best option for your parcel. Every shipment is quoted before you pay.',
     calculatorTitle: 'Estimate shipping',
     weightLabel: 'Parcel weight (kg)',
     estimate: 'Get estimate',
@@ -157,7 +157,7 @@ const en = {
     localTitle: 'Delivered within India',
     localText: 'Surprise parents, family and friends anywhere in India. Price confirmed at checkout — hamper plus a flat delivery fee.',
     intlTitle: 'Shipped abroad',
-    intlText: 'Send a hamper to a friend abroad or to yourself. Because hampers contain food, we check eligibility for the destination and send a shipping quotation before you pay. We currently ship to Japan, the United States, the United Kingdom, Canada, Europe, Australia and the UAE. Ask us about other countries.',
+    intlText: 'Send a hamper to a friend abroad or to yourself. Because hampers contain food, we check eligibility for the destination and send a shipping quotation before you pay. We currently ship to {{destinations}}. Ask us about other countries.',
     stepsTitle: 'How gifting works',
     steps: [
       'Choose a hamper',
@@ -334,7 +334,7 @@ const en = {
     linkLabel: 'Link to this question',
     items: [
       { g: 'getting-started', q: 'What is RootsLocker?', a: 'An India-based personal shopping, locker, consolidation and international shipping service for people living outside India. We also deliver Indian gift hampers within India and abroad.' },
-      { g: 'shipping-delivery', q: 'Which countries do you ship to?', a: 'We currently ship to Japan, the United States, the United Kingdom, Canada, Europe, Australia and the UAE. Ask us about other countries.' },
+      { g: 'shipping-delivery', q: 'Which countries do you ship to?', a: 'We currently ship to {{destinations}}. Ask us about other countries.' },
       { g: 'getting-started', q: 'How do I get an Indian address?', a: 'Create a free account. You will receive your RootsLocker locker ID and our India hub address — use both when you check out on Indian websites, with your locker ID in the address.' },
       { g: 'prices-fees', q: 'Is there a membership or subscription fee?', a: 'No. The locker is free. You pay only for the services you use, and every charge appears on a quotation before you pay.' },
       { g: 'getting-started', q: 'Will you buy things for me?', a: 'Yes. Submit a Personal Shopper request with product links or descriptions. We send a quotation first and only purchase after you approve and pay. This helps when a seller does not accept international cards.' },
@@ -447,6 +447,7 @@ const en = {
     email: 'Email',
     phone: 'Phone number',
     country: 'Country you live in',
+    shipsToNote: 'We currently ship to:',
     currency: 'Preferred currency',
     password: 'Password',
     passwordHint: 'At least 12 characters, with upper and lower case letters, a number and a symbol.',

@@ -16,7 +16,7 @@ test.describe('public website', () => {
     const gifting = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Festival Hampers & Gifting' }) });
     await expect(gifting.getByText('Request a quote', { exact: true }).first()).toBeVisible();
     for (const c of ['Japan', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates']) {
-      await expect(page.locator('#destinations').getByText(c, { exact: true })).toBeVisible();
+      await expect(page.locator('#destinations').getByRole('link', { name: `Check shipping to ${c}` })).toBeVisible();
     }
     await expect(page.locator('#faq details')).toHaveCount(10);
     await page.getByText('Are customs duties and destination taxes included?').click();

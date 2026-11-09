@@ -11,7 +11,7 @@ import { date, inr, money, weight } from '@/lib/format';
 interface Dashboard {
   locker: { lockerId: string; status: string; itemCount: number; readyCount: number; inProgressCount: number; expectedCount: number; totalWeightGrams: number; storageDays: number; freeStorageDays: number; accruedStorageFeeInr: number };
   shoppingRequests: Record<'pending' | 'inProgress' | 'purchased' | 'completed', number>;
-  shipments: Record<'preparing' | 'quotationPending' | 'paymentPending' | 'shipped' | 'delivered', number>;
+  shipments: Record<'preparing' | 'paid' | 'quotationPending' | 'paymentPending' | 'shipped' | 'delivered', number>;
   payments: Record<'pending' | 'paid' | 'failed' | 'refunded', number>;
   actionRequired: { quotationsToReview: { id: string; quotationNumber: string }[]; paymentsDue: { id: string; paymentId: string; amount: Money }[] };
   notifications: AppNotification[];

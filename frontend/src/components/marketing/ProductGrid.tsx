@@ -16,7 +16,7 @@ export type { PublicProduct };
  * static HTML (so search engines see them) and shown until the live list, with the visitor's
  * country restrictions, has loaded.
  */
-export function ProductGrid({ collection, category, kind, catalog = [], empty, onEmpty }: { collection?: string; category?: string; kind?: 'HAMPER'; catalog?: PublicProduct[]; empty?: ReactNode; onEmpty?: (isEmpty: boolean) => void }) {
+export function ProductGrid({ collection, category, kind, catalog = [], empty, onEmpty, onCount }: { collection?: string; category?: string; kind?: 'HAMPER'; catalog?: PublicProduct[]; empty?: ReactNode; onEmpty?: (isEmpty: boolean) => void; onCount?: (count: number | undefined) => void }) {
   const { country } = useCountry();
   const qs = new URLSearchParams({ ...(country ? { country } : {}), ...(collection ? { collection } : {}), ...(category ? { category } : {}), ...(kind ? { kind } : {}) });
   const { data, error, loading, reload } = useApi<{ items: PublicProduct[] }>(`/public/products?${qs}`, 'public');
@@ -25,6 +25,9 @@ export function ProductGrid({ collection, category, kind, catalog = [], empty, o
   const items = data?.items ?? (initial.length ? initial : undefined);
   const isEmpty = !!items && !items.length;
   useEffect(() => onEmpty?.(isEmpty), [isEmpty, onEmpty]);
+  // The number of products once known (live list, or a non-empty snapshot); undefined while still unknown.
+  const count = items?.length;
+  useEffect(() => onCount?.(count), [count, onCount]);
   if (!items && loading) return <Loading />;
   if (!items && error) return <ErrorState error={error} onRetry={reload} />;
   if (!items?.length) return empty ?? <EmptyState title={kind ? t('gifts.empty') : t('shop.empty')} />;

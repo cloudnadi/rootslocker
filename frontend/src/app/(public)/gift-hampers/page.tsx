@@ -1,8 +1,8 @@
 import Image from 'next/image';
 import { JsonLd } from '@/components/JsonLd';
+import { HampersAvailability, SendAsGiftButton } from '@/components/marketing/HampersAvailability';
 import { HampersSection } from '@/components/marketing/HampersSection';
 import { CheckList, CtaBand, Section } from '@/components/marketing/Sections';
-import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { env } from '@/lib/env';
 import { catalogProducts } from '@/lib/catalog';
@@ -11,8 +11,9 @@ import { pageMetadata } from '@/lib/seo';
 export const metadata = pageMetadata({ title: t('nav.giftHampers'), description: t('gifts.pageIntro'), path: '/gift-hampers/' });
 
 export default function GiftHampersPage() {
+  const catalog = catalogProducts();
   return (
-    <>
+    <HampersAvailability catalog={catalog}>
       <JsonLd data={{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: t('gifts.pageTitle'), description: t('gifts.pageIntro'), url: `${env.siteUrl}/gift-hampers/` }} />
       <section className="bg-mist-100">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:py-20">
@@ -30,7 +31,7 @@ export default function GiftHampersPage() {
                 <p className="mt-2 text-sm text-charcoal-700">{t('gifts.intlText')}</p>
               </div>
             </div>
-            <div className="mt-8"><LinkButton href="/account/gifts/new/" className="px-7 py-3 text-base">{t('gifts.sendAsGift')}</LinkButton></div>
+            <SendAsGiftButton />
           </div>
           <figure className="mx-auto w-full max-w-md overflow-hidden rounded-3xl shadow-card">
             <Image src="/campaigns/diwali-2026-hamper.jpg" alt={t('gifts.campaignAlt')} width={1086} height={1448} priority className="h-auto w-full" />
@@ -40,8 +41,8 @@ export default function GiftHampersPage() {
       <Section title={t('gifts.stepsTitle')} tone="tint">
         <CheckList items={messages<string[]>('gifts.steps')} />
       </Section>
-      <HampersSection catalog={catalogProducts()} />
+      <HampersSection catalog={catalog} />
       <CtaBand />
-    </>
+    </HampersAvailability>
   );
 }

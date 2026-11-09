@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { authClient } from '@/lib/auth/client';
 import { safeNext } from './SignInForm';
@@ -12,13 +12,11 @@ import { safeNext } from './SignInForm';
  */
 export function RedirectIfSignedIn() {
   const router = useRouter();
-  const params = useSearchParams();
-  const next = params.get('next');
   useEffect(() => {
     let live = true;
     authClient('customer')
       .currentSession()
-      .then((s) => live && s && router.replace(safeNext(next, '/account/')))
+      .then((s) => live && s && router.replace(safeNext(new URLSearchParams(window.location.search).get('next'), '/account/')))
       .catch(() => undefined);
     return () => {
       live = false;

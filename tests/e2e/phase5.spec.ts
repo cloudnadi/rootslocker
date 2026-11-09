@@ -19,6 +19,18 @@ test.describe('content is in the first HTML (no JavaScript needed)', () => {
       expect(html.length).toBeGreaterThan(8000);
     });
   }
+  test('/login/ has its form in the first HTML, with no loading screen', async ({ request }) => {
+    const html = await (await request.get('/login/')).text();
+    expect(html).toContain('type="password"');
+    expect(html).not.toMatch(/Loading…<\/|aria-label="Loading"/);
+  });
+  test('/account/ draws its frame at once and sends signed-out visitors to /login/ without waiting for the app', async ({ page }) => {
+    const started = Date.now();
+    await page.goto('/account/', { waitUntil: 'commit' });
+    await page.waitForFunction(() => location.pathname.startsWith('/login'), undefined, { timeout: 5000 });
+    expect(Date.now() - started).toBeLessThan(2000);
+    await expect(page.getByLabel('Password').first()).toBeVisible();
+  });
   test('the FAQ questions and answers are in the HTML', async ({ request }) => {
     const html = await (await request.get('/faq/')).text();
     expect(html).toContain('Which countries do you ship to?');

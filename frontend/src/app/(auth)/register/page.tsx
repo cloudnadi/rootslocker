@@ -1,4 +1,3 @@
-import { Suspense } from 'react';
 import { RedirectIfSignedIn } from '@/components/account/RedirectIfSignedIn';
 import { RegisterFlow } from '@/components/account/RegisterFlow';
 
@@ -9,9 +8,7 @@ export const metadata = pageMetadata({ title: 'Create your account', description
 export default function RegisterPage() {
   return (
     <>
-      <Suspense fallback={null}>
-        <RedirectIfSignedIn />
-      </Suspense>
+      <RedirectIfSignedIn />
       <RegisterFlow />
     </>
   );

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { UserProfile } from '@rootslocker/shared';
 import { Logo } from '@/components/brand/Logo';
-import { Alert, Loading, cx } from '@/components/ui';
+import { Alert, cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
@@ -35,6 +35,20 @@ const NAV = [
   ['/account/profile/', 'profile'],
 ] as const;
 
+/** Empty cards in the shape of a page, shown while sign-in and the profile are checked. */
+function PageSkeleton() {
+  return (
+    <div role="status" aria-label={t('common.loading')} className="space-y-6" data-testid="account-skeleton">
+      <div className="h-9 w-64 animate-pulse rounded-lg bg-charcoal-900/10" />
+      <div className="h-40 animate-pulse rounded-2xl bg-white shadow-card" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="h-32 animate-pulse rounded-2xl bg-white shadow-card" />
+        <div className="h-32 animate-pulse rounded-2xl bg-white shadow-card" />
+      </div>
+    </div>
+  );
+}
+
 function Guarded({ children }: { children: ReactNode }) {
   const { session, loading, signOut } = useAuth();
   const router = useRouter();
@@ -51,11 +65,9 @@ function Guarded({ children }: { children: ReactNode }) {
     if (needsProfile && !onOnboarding) router.replace('/account/onboarding/');
   }, [needsProfile, onOnboarding, router]);
 
-  if (loading || !session || me.loading || !me.data) {
-    return me.error ? <div className="p-8"><Alert tone="error">{me.error.message}</Alert></div> : <div className="p-8"><Loading /></div>;
-  }
-  if (needsProfile && !onOnboarding) return <div className="p-8"><Loading /></div>;
-  const profile = me.data.profile;
+  // The frame (header, sidebar, bottom bar) is always drawn at once; only the page itself waits for sign-in and profile.
+  const ready = !loading && !!session && !me.loading && !!me.data && !(needsProfile && !onOnboarding);
+  const profile = me.data?.profile;
   const isActive = (href: string) => (href === '/account/' ? pathname === '/account/' : pathname.startsWith(href));
 
   return (
@@ -97,7 +109,11 @@ function Guarded({ children }: { children: ReactNode }) {
         </nav>
         <main id="main" className="min-w-0 flex-1">
           {profile?.status === 'SUSPENDED' && <div className="mb-6"><Alert tone="error">This account is suspended. Please contact support.</Alert></div>}
-          {profile ? (
+          {me.error && !me.data ? (
+            <Alert tone="error">{me.error.message}</Alert>
+          ) : !ready ? (
+            <PageSkeleton />
+          ) : profile ? (
             <ProfileContext.Provider value={{ profile, reload: me.reload }}>{children}</ProfileContext.Provider>
           ) : (
             children

@@ -48,6 +48,8 @@ test.describe('home page service cards and destination tiles', () => {
     const options = page.getByLabel('Destination country').locator('option');
     await expect(options).toHaveCount(28); // "Choose…" + 27
     await expect(page.getByLabel('Destination country')).toContainText('Germany');
+    await expect(page.getByLabel('Destination country')).toBeFocused();
+    await expect(page.getByTestId('eu-hint')).toContainText('Choose your EU country');
     await expect(page.getByLabel('Destination country')).not.toContainText('Japan');
   });
 });

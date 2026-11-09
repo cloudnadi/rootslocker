@@ -235,6 +235,8 @@ const siteEn = {
     destinationEurope: 'Europe ({{count}} countries)',
     destinationOther: 'Rest of the world',
     choose: 'Choose…',
+    chooseEu: 'Choose your EU country',
+    allDestinations: 'Show all destinations',
     postcodeHint: 'Needed for a confirmed quote.',
     postcodeNone: 'Not needed for this country.',
     fixErrors: 'Please correct the highlighted fields.',

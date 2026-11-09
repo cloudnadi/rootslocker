@@ -119,6 +119,8 @@ describe('item lifecycle: locker, item page, shipment page and dashboard agree',
     expect(stored.status).toBe('CONSOLIDATION_REQUESTED');
     expect(v.shipment.price).toMatchObject({ kind: 'PAID', amount: { amount: state.total, currency: state.currency } });
     expect(v.shipment.price.paidAt).toBeTruthy();
+    // The dashboard counts a paid shipment as "Paid", the word every other screen uses, not under "Preparing".
+    expect(v.dash.shipments).toMatchObject({ paid: 1, preparing: 0 });
   });
 
   it('6. packed, 7. label created: tracking is linked to the carrier\'s page', async () => {

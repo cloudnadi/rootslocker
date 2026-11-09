@@ -1,6 +1,6 @@
 'use client';
 
-import { CURRENCIES, DESTINATION_COUNTRIES, type Address } from '@rootslocker/shared';
+import { CURRENCIES, DESTINATION_COUNTRIES, LAUNCH_DESTINATIONS, type Address } from '@rootslocker/shared';
 import { useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
 import { AddressForm } from '@/components/account/AddressForm';
@@ -48,7 +48,7 @@ export default function ProfilePage() {
             <Input label={t('auth.email')} value={profile.email} readOnly disabled />
             <Input name="phone" type="tel" label={t('auth.phone')} defaultValue={profile.phone} optional />
             <Select name="country" label={t('auth.country')} defaultValue={profile.country}>
-              {DESTINATION_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              {[...LAUNCH_DESTINATIONS, ...DESTINATION_COUNTRIES.filter((c) => c.code === profile.country && !LAUNCH_DESTINATIONS.includes(c))].map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
             </Select>
             <Select name="currency" label={t('auth.currency')} defaultValue={profile.preferredCurrency}>
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}

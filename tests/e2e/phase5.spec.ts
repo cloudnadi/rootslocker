@@ -112,6 +112,7 @@ test.describe('FAQ', () => {
 
   test('following a link while on the page also opens the question', async ({ page }) => {
     await page.goto('/faq/');
+    await page.waitForLoadState('networkidle'); // let the page hydrate first: Next resets the address while it does
     await page.evaluate(() => { window.location.hash = '#how-is-shipping-calculated'; });
     await expect(page.locator('#how-is-shipping-calculated')).toHaveAttribute('open', '');
   });

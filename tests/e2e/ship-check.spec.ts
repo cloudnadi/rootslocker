@@ -169,9 +169,11 @@ test('the shopping list checks items, updates badges on destination and rule cha
     await customer.getByLabel('Product name or link').fill(name);
     await customer.getByRole('button', { name: 'Add to list' }).click();
   };
-  await add('Malayalam novel book');
-  await add('Patanjali cow ghee 1L');
   const item = (name: string) => customer.getByTestId('list-item').filter({ hasText: name });
+  await add('Malayalam novel book');
+  await expect(item('Malayalam novel book')).toBeVisible(); // the form clears when the first add finishes: wait before typing the next
+  await add('Patanjali cow ghee 1L');
+  await expect(item('Patanjali cow ghee 1L')).toBeVisible();
   await expect(item('Malayalam novel book').getByTestId('item-badge')).toContainText('Allowed'); // verified in the previous test
   await expect(item('Patanjali cow ghee 1L').getByTestId('item-badge')).toContainText(REVIEW);
   await expect(customer.getByTestId('list-summary')).toContainText('allowed');
@@ -252,6 +254,7 @@ test('customers check shopping-request items and the team confirms the result', 
   await panel.getByRole('button', { name: 'Override…' }).click();
   await panel.getByLabel('Correct result').selectOption({ label: 'Allowed with limits' });
   await panel.getByLabel('Note').fill('Fine in a sealed tin');
+  await panel.getByLabel(/Visible to the customer/).check(); // staff notes stay internal unless switched on
   await panel.getByRole('button', { name: 'Save' }).click();
   await expect(panel).toContainText('Reviewed by our team');
   await expect(panel).toContainText('Note from our team: Fine in a sealed tin');

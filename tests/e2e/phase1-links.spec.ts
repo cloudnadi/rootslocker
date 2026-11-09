@@ -90,7 +90,7 @@ test.describe('Contact page', () => {
   test('topic select lists all topics and defaults to General', async ({ page }) => {
     await page.goto('/contact/');
     await expect(page.getByLabel('Topic')).toHaveValue('general');
-    await expect(page.getByLabel('Topic').locator('option')).toHaveText(['General', 'Shipping quote', 'Personal shopping', 'Sourcing', 'Gift hampers', 'Storage', 'Insurance', 'Repacking', 'Partnership']);
+    await expect(page.getByLabel('Topic').locator('option')).toHaveText(['General', 'Shipping quote', 'Personal shopping', 'Sourcing', 'Gift hampers', 'Packaging & gift preparation', 'Storage', 'Insurance', 'Repacking', 'Partnership']);
   });
 
   test('?topic= prefills the select; unknown topics fall back to General', async ({ page }) => {

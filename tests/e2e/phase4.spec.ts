@@ -146,7 +146,7 @@ test.describe('currency on Plans & Pricing', () => {
     await page.getByTestId('currency-switcher').first().selectOption('JPY');
     await expect(page.getByTestId('shopper-example').getByTestId('approx').first()).toContainText(/≈\s*[¥￥]/);
     await expect(page.getByTestId('currency-note').first()).toContainText(/approx\., rate as of \d{1,2} \w{3} \d{4}/);
-    await expect(page.getByTestId('currency-note').first()).toContainText('INR is the amount you are billed');
+    await expect(page.getByTestId('currency-note').first()).toContainText('You are billed in INR');
     expect(await page.getByTestId('approx').count()).toBeGreaterThan(5); // fees, example and rate table
     // INR is still the billed figure shown first.
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,000');

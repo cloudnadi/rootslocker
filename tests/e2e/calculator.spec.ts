@@ -88,7 +88,7 @@ test('validates inputs and can be reset', async ({ page }) => {
   await expect(page.getByLabel('Length')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByLabel('Width')).toHaveAttribute('aria-invalid', 'true'); // partial dimensions are not ignored
   await page.getByLabel('Destination country').selectOption('US');
-  await page.getByLabel('ZIP code').fill('ABC');
+  await page.getByLabel('Postal code').fill('ABC');
   await expect(page.getByText('Check the format of this postal code.')).toBeVisible();
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(page.getByLabel('Destination country')).toHaveValue('');

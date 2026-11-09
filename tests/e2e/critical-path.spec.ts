@@ -149,7 +149,7 @@ test('customer sees the item and requests consolidated shipping', async () => {
   await customer.getByRole('checkbox', { name: /Kanjivaram silk saree/ }).check();
   await customer.getByRole('button', { name: 'Request shipping' }).click();
   await expect(customer.getByRole('heading', { name: 'Request consolidation & shipping' })).toBeVisible();
-  await expect(customer.getByText(/Shipping eligibility has not yet been verified/)).toBeVisible();
+  await expect(customer.getByText(/Eligibility check pending/).first()).toBeVisible();
   await customer.getByLabel('I understand the shipping warnings above').check();
   await customer.getByRole('button', { name: 'Request shipping quote', exact: true }).click();
   await expect(customer.getByText(/Shipping request SH-\w+ received/)).toBeVisible();
@@ -159,7 +159,7 @@ test('customer sees the item and requests consolidated shipping', async () => {
   await customer.getByRole('link', { name: 'Kanjivaram silk saree' }).click();
   const shipmentRow = customer.getByTestId('item-shipment');
   await expect(shipmentRow).toContainText(/SH-\w+/);
-  await expect(shipmentRow).toContainText('Consolidation requested');
+  await expect(shipmentRow).toContainText('Shipping requested');
   await expect(shipmentRow).toContainText('This item moves with its shipment.');
 });
 
@@ -201,6 +201,8 @@ test('operations packs, labels and ships; customer tracks to delivery', async ()
     await admin.getByLabel('Move to').selectOption(status);
     await admin.getByRole('button', { name: 'Update', exact: true }).click();
     await expect(admin.getByText('Shipment updated.')).toBeVisible();
+    // The "updated" message of the previous step may still be showing: wait until this step is in the event list.
+    await expect(admin.getByText(`Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`)).toBeVisible();
   }
 
   await customer.goto('/account/shipments/');
@@ -212,8 +214,11 @@ test('operations packs, labels and ships; customer tracks to delivery', async ()
   await expect(customer.getByText('Amount paid')).toBeVisible();
   await expect(customer.getByTestId('shipment-tracking').getByRole('link', { name: 'JD014600003RU' })).toHaveAttribute('href', /tracking-id=JD014600003RU/);
   await expect(customer.locator('time').first()).toHaveText(/\d{2}:\d{2} (IST|GMT([+-]\d+(:\d+)?)?|UTC)$/);
-  const timeline = customer.getByRole('list').filter({ hasText: 'Shipping label created' });
-  await expect(timeline.getByText('Delivered')).toBeVisible();
+  // One timeline, latest first, each step once.
+  const timeline = customer.getByTestId('shipment-timeline');
+  await expect(timeline).toContainText('Label created');
+  await expect(timeline.getByText(/^Delivered/)).toHaveCount(1);
+  await expect(timeline.getByRole('listitem').first()).toContainText('Delivered');
 
   // …and the item follows: its page shows the delivered shipment.
   await customer.goto('/account/locker/');

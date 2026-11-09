@@ -11,7 +11,7 @@ test('customer sends a Diwali hamper to India; operations delivers it', async ({
 
   await customer.goto('/gift-hampers/');
   await expect(customer.getByRole('heading', { level: 1, name: /Gift Hampers/ })).toBeVisible();
-  await expect(customer.getByRole('img', { name: /Shubh Deepavali gift hamper/ })).toBeVisible();
+  await expect(customer.getByRole('img', { name: /gift box tied with a gold ribbon/ })).toBeVisible();
   const card = customer.getByRole('listitem').filter({ hasText: 'Shubh Deepavali Gift Hamper' });
   await expect(card.getByText('Kaju Katli (100 g)')).toBeVisible();
   await card.getByRole('link', { name: 'Send as a gift' }).click();

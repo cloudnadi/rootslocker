@@ -19,9 +19,16 @@ resource "aws_dynamodb_table" "main" {
     for_each = ["GSI1", "GSI2", "GSI3"]
     content {
       name            = global_secondary_index.value
-      hash_key        = "${global_secondary_index.value}PK"
-      range_key       = "${global_secondary_index.value}SK"
       projection_type = "ALL"
+
+      key_schema {
+        attribute_name = "${global_secondary_index.value}PK"
+        key_type       = "HASH"
+      }
+      key_schema {
+        attribute_name = "${global_secondary_index.value}SK"
+        key_type       = "RANGE"
+      }
     }
   }
 

@@ -584,6 +584,8 @@ const en = {
     copyAddress: 'Copy Address',
     copyLockerId: 'Copy Locker ID',
     recipient: 'Recipient name',
+    hubPhone: 'Hub phone (couriers only)',
+    hubPhoneNote: 'This number is for couriers delivering to our hub. For help, use WhatsApp',
     pin: 'PIN',
     state: 'State',
     country: 'Country',

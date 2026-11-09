@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { SUPPORT_CONTACT } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { StorageBadge } from '@/components/account/StorageBadge';
@@ -10,6 +11,7 @@ import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { date, inrShort, weight } from '@/lib/format';
 import { usePublicConfig } from '@/lib/public-config';
+import { whatsappHref } from '@/lib/site';
 
 function ItemCard({ i, checked, onToggle }: { i: CustomerItem; checked?: boolean; onToggle?: () => void }) {
   const d = i.display;
@@ -96,8 +98,12 @@ function Locker() {
               <div><dt className="text-mist-300">{t('locker.pin')}</dt><dd className="font-semibold">{a.pin}</dd></div>
               <div><dt className="text-mist-300">{t('locker.state')}</dt><dd className="font-semibold">{a.state}</dd></div>
               <div><dt className="text-mist-300">{t('locker.country')}</dt><dd className="font-semibold">{a.country}</dd></div>
-              <div><dt className="text-mist-300">{t('locker.phone')}</dt><dd className="font-semibold">{a.phone}</dd></div>
+              <div><dt className="text-mist-300">{t('locker.hubPhone')}</dt><dd className="font-semibold">{a.phone}</dd></div>
             </dl>
+            <p className="mt-2 text-xs text-mist-300" data-testid="hub-phone-note">
+              {t('locker.hubPhoneNote')}{' '}
+              <a className="font-semibold text-mist-50 underline" href={whatsappHref(SUPPORT_CONTACT.whatsappNumber, t('site.trust.whatsappMessage'))} target="_blank" rel="noopener noreferrer">{SUPPORT_CONTACT.phoneDisplay}</a>.
+            </p>
             <p className="mt-4 text-xs text-mist-300">{t('locker.addressHint')}</p>
           </div>
           <div className="flex flex-col gap-2 [&_button]:bg-mist-50">

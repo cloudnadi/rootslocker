@@ -21,9 +21,10 @@ export async function customerDashboard(deps: Deps, userId: string) {
       completed: count(requests, ['COMPLETED']),
     },
     shipments: {
-      preparing: count(shipments, ['CONSOLIDATION_REQUESTED', 'PREPARING', 'PAID', 'PACKED', 'LABEL_CREATED']),
+      preparing: count(shipments, ['CONSOLIDATION_REQUESTED', 'PREPARING', 'PACKED', 'LABEL_CREATED']),
       quotationPending: count(shipments, ['QUOTATION_PENDING']),
       paymentPending: count(shipments, ['PAYMENT_PENDING']),
+      paid: count(shipments, ['PAID']),
       shipped: count(shipments, ['PICKED_UP', 'IN_TRANSIT', 'CUSTOMS', 'OUT_FOR_DELIVERY', 'EXCEPTION']),
       delivered: count(shipments, ['DELIVERED']),
     },

@@ -99,3 +99,9 @@ export function countryLabel(code: string | undefined | null): string {
 export function getCountry(code: string): CountryInfo | undefined {
   return COUNTRIES.find((c) => c.code === code.toUpperCase());
 }
+
+/** ISO codes of the launch destinations: Japan, United States, United Kingdom, Canada, Australia, United Arab Emirates and the 27 EU member states ("Europe"). */
+export const LAUNCH_DESTINATION_CODES: readonly string[] = ['JP', 'US', 'GB', 'CA', 'AU', 'AE', ...EU_MEMBER_STATES];
+
+/** The countries a new customer can pick when signing up or editing a profile: the launch destinations only. */
+export const LAUNCH_DESTINATIONS: CountryInfo[] = DESTINATION_COUNTRIES.filter((c) => LAUNCH_DESTINATION_CODES.includes(c.code));

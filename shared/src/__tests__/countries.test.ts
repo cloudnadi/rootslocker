@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRIES, DESTINATION_COUNTRIES, EU_MEMBER_STATES, countryLabel, getCountry, groupDestinations, isEuMember } from '../countries';
+import { COUNTRIES, DESTINATION_COUNTRIES, LAUNCH_DESTINATIONS, EU_MEMBER_STATES, countryLabel, getCountry, groupDestinations, isEuMember } from '../countries';
 import { CURRENCIES, approxFromInr, visitorCurrency } from '../currency';
 import { DEFAULT_CONFIG } from '../config';
 
@@ -13,6 +13,12 @@ describe('countries', () => {
     expect(DESTINATION_COUNTRIES.some((c) => c.code === 'IN')).toBe(false);
     expect(COUNTRIES.every((c) => !('priority' in c))).toBe(true);
     expect(DESTINATION_COUNTRIES.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it('sign-up offers only the launch destinations: Japan, US, UK, Canada, Australia, UAE and the 27 EU states', () => {
+    const codes = LAUNCH_DESTINATIONS.map((c) => c.code).sort();
+    expect(codes).toEqual(['AE', 'AU', 'CA', 'GB', 'JP', 'US', ...EU_MEMBER_STATES].sort());
+    for (const code of ['BH', 'HK', 'KW', 'MY', 'NZ', 'OM', 'QA', 'SA', 'SG', 'KR', 'CH', 'IN']) expect(codes).not.toContain(code);
   });
 
   it('default supported countries all exist and cover every region', () => {

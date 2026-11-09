@@ -185,6 +185,20 @@ test.describe('custom hamper request', () => {
     for (const label of ['Occasion', 'Budget', 'Recipient country', 'Delivery date', 'Message']) await expect(page.getByTestId('custom-hamper-form').getByLabel(label).first()).toBeVisible();
   });
 
+  test('with no hampers, "Send as a gift" is hidden; with hampers, it is offered', async ({ page }) => {
+    await emptyCatalogue(page);
+    await page.goto('/gift-hampers/');
+    await expect(page.getByRole('heading', { name: 'Request a custom hamper' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Send as a gift' })).toHaveCount(0);
+
+    const withHampers = await page.context().newPage();
+    await withHampers.goto('/gift-hampers/');
+    await expect(withHampers.getByTestId('product-grid')).toHaveAttribute('data-live', 'true');
+    await expect(withHampers.getByRole('link', { name: 'Send as a gift' }).first()).toBeVisible();
+    // the hero button and each hamper card offer it
+    expect(await withHampers.getByRole('link', { name: 'Send as a gift' }).count()).toBeGreaterThan(1);
+  });
+
   test('shows inline errors, then sends the request through the contact handler', async ({ page }) => {
     await emptyCatalogue(page);
     await page.goto('/gift-hampers/');

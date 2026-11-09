@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { UserProfile } from '@rootslocker/shared';
-import { Logo } from '@/components/brand/Logo';
+import { LogoFull } from '@/components/brand/Logo';
 import { Alert, cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
@@ -81,7 +81,7 @@ function Guarded({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-mist-50">
       <header className="border-b border-charcoal-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/account/" aria-label="RootsLocker dashboard"><Logo /></Link>
+          <Link href="/account/" aria-label="RootsLocker dashboard"><LogoFull className="h-12 w-auto sm:h-14" /></Link>
           <div className="flex items-center gap-3 text-sm max-sm:gap-4">
             <Link href="/plans-pricing/" aria-label={t('site.nav.helpAndPrices')} className="whitespace-nowrap font-semibold text-navy-800 underline-offset-4 hover:underline"><span className="sm:hidden" aria-hidden="true">{t('site.nav.helpShort')}</span><span className="hidden sm:inline">{t('site.nav.helpAndPrices')}</span></Link>
             {profile?.lockerId && <span className="hidden rounded-full bg-navy-800 px-3 py-1 font-mono text-xs font-bold text-accent-300 sm:inline">{profile.lockerId}</span>}

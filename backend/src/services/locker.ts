@@ -13,6 +13,7 @@ import {
   type LockerItem,
   type PlatformConfig,
   type Shipment,
+  customerShipCheck,
 } from '@rootslocker/shared';
 import { addDays } from '../lib/clock';
 import { AppError, badRequest, notFound } from '../lib/errors';
@@ -77,12 +78,13 @@ export async function getCustomerLocker(deps: Deps, userId: string) {
 }
 
 /** Customer view of an item: strips internal notes and adds next action + restriction check. */
-export function toCustomerItem(item: LockerItem, config: PlatformConfig, country?: string, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'>) {
-  const { notes: _internal, storageLocation: _loc, photos, ...rest } = item;
+export function toCustomerItem(item: LockerItem, config: PlatformConfig, country?: string, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'> & { itemIds?: string[] }) {
+  const { notes: _internal, storageLocation: _loc, photos, shipCheck, ...rest } = item;
   // What the customer sees follows the item's shipment when it has one (see itemDisplay).
   const display = itemDisplay(item, shipment);
   return {
     ...rest,
+    ...(shipCheck ? { shipCheck: customerShipCheck(shipCheck) } : {}),
     photos: photos.map((p) => ({ id: p.id, kind: p.kind, uploadedAt: p.uploadedAt })),
     display,
     nextAction: display.nextAction,

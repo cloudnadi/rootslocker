@@ -1,17 +1,34 @@
 'use client';
 
 import { BilledMoney } from '@/components/account/BilledMoney';
+import { ShipmentTimeline } from '@/components/account/ShipmentTimeline';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
 import { Alert, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
-import { MilestoneTimeline, NextActionPanel } from '@/components/ui/workflow';
+import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
 import { date, dims, inr, money, weight } from '@/lib/format';
 
 
+
+/**
+ * The weights add up for the customer: what the items weigh, and (once packed) the packed weight, which includes
+ * packaging, so a 1 kg item in a 2 kg parcel is explained instead of looking like a mistake.
+ */
+function weightRows(s: ShipmentDetail): Array<[string, string | undefined]> {
+  const known = s.items.every((i) => i.weightGrams !== undefined);
+  const itemsGrams = known ? s.items.reduce((sum, i) => sum + (i.weightGrams ?? 0), 0) : s.totalWeightGrams;
+  if (s.packedWeightGrams && s.packedWeightGrams !== itemsGrams) {
+    return [
+      [t(s.items.length === 1 ? 'shipments.itemWeight' : 'shipments.itemsWeight'), weight(itemsGrams)],
+      [t('shipments.packedWeight'), weight(s.packedWeightGrams)],
+    ];
+  }
+  return [[t('shipments.totalWeight'), weight(s.packedWeightGrams ?? itemsGrams)]];
+}
 
 function ShipmentView() {
   const params = useSearchParams();
@@ -54,7 +71,7 @@ function ShipmentView() {
                 ],
                 [t('shipments.yourChoices'), [s.servicePreference && t(`shipments.servicePreferenceOptions.${s.servicePreference}`), s.repackRequested && repackSummary(s), s.insuranceInterest && t('shipments.insuranceChosen')].filter(Boolean).join(' · ') || undefined],
                 [t('shipments.destination'), `${d.name}, ${d.line1}, ${d.city} ${d.postalCode}, ${d.country}`],
-                [t('shipments.totalWeight'), weight(s.packedWeightGrams ?? s.totalWeightGrams)],
+                ...weightRows(s),
                 [t('shipments.estimatedDimensions'), s.packedDimensions ? dims(s.packedDimensions) : <span className="text-charcoal-600">{t('shipments.pending.dimensions')}</span>],
               ]}
             />
@@ -70,26 +87,15 @@ function ShipmentView() {
               ))}
             </ul>
           </Card>
-          <Card>
-            <h2 className="mb-3 font-bold">{t('shipments.history')}</h2>
-            <ul className="space-y-3 text-sm">
-              {s.events.map((e) => (
-                <li key={e.id} className="flex flex-wrap justify-between gap-2 border-b border-charcoal-900/5 pb-2">
-                  <span><StatusBadge entity="shipment" status={e.status} /> <span className="ml-2">{e.description}</span>{e.location && <span className="text-charcoal-600"> · {e.location}</span>}</span>
-                  <time className="text-charcoal-600" dateTime={e.occurredAt}>{date(e.occurredAt, true)}</time>
-                </li>
-              ))}
-            </ul>
-          </Card>
         </div>
         <div className="space-y-6">
-          <NextActionPanel entity="shipment" status={s.status} nextKey={s.nextAction.key} mustAct={s.nextAction.customerMustAct}>
+          <NextActionPanel entity="shipment" itemCount={s.items.length} status={s.status} nextKey={s.nextAction.key} mustAct={s.nextAction.customerMustAct}>
             {s.status === 'QUOTATION_PENDING' && s.activeQuotationId && <LinkButton variant="accent" href={`/account/quotations/view/?id=${s.activeQuotationId}`}>{t('quotations.approvePay')}</LinkButton>}
             {s.status === 'PAYMENT_PENDING' && <LinkButton variant="accent" href="/account/payments/">{t('account.nav.payments')}</LinkButton>}
           </NextActionPanel>
           <Card>
             <h2 className="mb-4 font-bold">{t('shipments.timeline')}</h2>
-            <MilestoneTimeline timeline={s.timeline} />
+            <ShipmentTimeline events={s.events} itemCount={s.items.length} />
           </Card>
         </div>
       </div>

@@ -6,6 +6,7 @@ import {
   assertTransition,
   type LockerItem,
   type ShoppingRequest,
+  customerShipCheck,
 } from '@rootslocker/shared';
 import { AppError, badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
@@ -108,7 +109,8 @@ export async function getCustomerRequest(deps: Deps, userId: string, id: string)
   const lockerItems = (await deps.repos.items.listAllByOwner(userId))
     .filter((i) => i.shoppingRequestId === id && i.shoppingRequestItemId)
     .map((i) => ({ itemId: i.shoppingRequestItemId!, lockerItemId: i.id, status: i.status }));
-  return { ...withNextAction(r), quotations, referenceImages, lockerItems };
+  const safe = { ...r, items: r.items.map((i) => (i.shipCheck ? { ...i, shipCheck: customerShipCheck(i.shipCheck) } : i)) };
+  return { ...withNextAction(safe), quotations, referenceImages, lockerItems };
 }
 
 export async function cancelCustomerRequest(deps: Deps, userId: string, id: string, actor: Actor) {

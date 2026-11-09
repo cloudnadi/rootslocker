@@ -86,8 +86,14 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 /** Renders a status via the dictionary (status.<entity>.<VALUE>) — never raw codes. */
-export function StatusBadge({ entity, status }: { entity: string; status: string }) {
-  return <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{t(`status.${entity}.${status}`)}</Badge>;
+/** The words for a shipment status: a one-item shipment is "Shipping requested", never "Consolidation requested". */
+export function shipmentStatusLabel(status: string, itemCount?: number) {
+  const single = itemCount === 1 ? t(`status.shipmentSingle.${status}`) : undefined;
+  return single && single !== `status.shipmentSingle.${status}` ? single : t(`status.shipment.${status}`);
+}
+
+export function StatusBadge({ entity, status, itemCount }: { entity: string; status: string; /** Shipments: how many items, so one item is not called a consolidation. */ itemCount?: number }) {
+  return <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{entity === 'shipment' ? shipmentStatusLabel(status, itemCount) : t(`status.${entity}.${status}`)}</Badge>;
 }
 
 /** "My Locker › Item name": every link but the last; the last is the current page. */

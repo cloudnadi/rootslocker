@@ -474,6 +474,7 @@ const siteEn = {
       checkedBy: { CUSTOMER: 'Checked by you', AUTO: 'Checked automatically', STAFF: 'Checked by our team' },
       reviewed: 'Reviewed by our team',
       teamNote: 'Note from our team: {{note}}',
+      categoryTbc: 'Category to be confirmed',
       prohibitedTitle: 'Some items may not be shippable',
       prohibitedBody: 'Our checker says {{items}} can’t be shipped to {{country}}. We’ll confirm before buying anything.',
       acknowledge: 'I understand, and still want to send this request.',

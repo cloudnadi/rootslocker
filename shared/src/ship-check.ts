@@ -297,8 +297,19 @@ export interface ItemShipCheck {
   status: ShipStatus;
   checkedAt: string;
   source: 'CUSTOMER' | 'AUTO' | 'STAFF';
-  review?: { status: 'CONFIRMED' | 'OVERRIDDEN'; result: ShipStatus; note?: string; by: string; at: string };
+  review?: { status: 'CONFIRMED' | 'OVERRIDDEN'; result: ShipStatus; note?: string; /** The note is shown to the customer only when this is true (off by default). */ noteForCustomer?: boolean; by: string; at: string };
 }
+
+/** What a customer may see of a check: staff notes stay internal unless staff switched "visible to customer" on. */
+export function customerShipCheck<T extends ItemShipCheck | undefined>(check: T): T {
+  if (!check?.review?.note || check.review.noteForCustomer) return check;
+  const { note: _internal, ...review } = check.review;
+  return { ...check, review } as T;
+}
+
+/** The placeholder code and category the checker uses when it could not classify a product. */
+export const UNCLASSIFIED_HS_CODE = '999999';
+export const isUnclassified = (c: Pick<ItemShipCheck, 'hsCode' | 'category'>) => !c.hsCode || c.hsCode === UNCLASSIFIED_HS_CODE || c.category === OTHER_CATEGORY;
 
 /** The status the team works with: the staff review when there is one. */
 export const effectiveStatus = (c: ItemShipCheck | undefined): ShipStatus | undefined => (c ? (c.review?.result ?? c.status) : undefined);

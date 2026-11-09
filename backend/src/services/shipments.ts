@@ -190,6 +190,7 @@ export async function addTrackingEvent(
   source: TrackingEvent['source'],
   location?: string,
   occurredAt?: string,
+  flags: Pick<TrackingEvent, 'customerVisible' | 'noteOnly'> = {},
 ) {
   const ev: TrackingEvent = {
     id: newId(),
@@ -200,6 +201,8 @@ export async function addTrackingEvent(
     location,
     occurredAt: occurredAt ?? deps.clock.now().toISOString(),
     source,
+    ...(flags.customerVisible ? { customerVisible: true } : {}),
+    ...(flags.noteOnly ? { noteOnly: true } : {}),
   };
   await deps.repos.shipments.events.add(shipment.id, ev);
   return ev;
@@ -253,7 +256,17 @@ export async function shipmentPrice(deps: Deps, shipment: Shipment): Promise<{ k
   return undefined;
 }
 
-export async function getShipmentDetail(deps: Deps, shipment: Shipment) {
+/** What a customer may see of a shipment's events: staff-written notes only when switched on for customers. */
+export function customerEvents(events: TrackingEvent[]): TrackingEvent[] {
+  return events.flatMap((e) => {
+    if (e.source !== 'ADMIN' || e.customerVisible) return [e];
+    if (e.noteOnly) return []; // a staff note that was not marked for the customer
+    const { description: _d, location: _l, ...rest } = e;
+    return [{ ...rest, description: '' } as TrackingEvent]; // the status step stays, the staff text does not
+  });
+}
+
+export async function getShipmentDetail(deps: Deps, shipment: Shipment, audience: 'customer' | 'staff' = 'staff') {
   const config = await deps.repos.config.get();
   const events = await deps.repos.shipments.events.list(shipment.id, false);
   const items = await Promise.all(shipment.itemIds.map((id) => deps.repos.items.get(id)));
@@ -268,13 +281,13 @@ export async function getShipmentDetail(deps: Deps, shipment: Shipment) {
     serviceLevelName: carrier?.serviceLevels.find((l) => l.code === shipment.serviceLevel)?.name,
     trackingUrl: shipment.trackingNumber ? adapter?.trackingUrl(shipment.trackingNumber) ?? publicTrackingUrl(shipment.carrierCode, shipment.trackingNumber) : undefined,
     items: items.filter(Boolean).map((i) => ({ id: i!.id, productName: i!.productName, weightGrams: i!.weightGrams, status: i!.status })),
-    events: events.slice().reverse(),
+    events: (audience === 'customer' ? customerEvents(events) : events).slice().reverse(),
     timeline: buildTimeline(events, shipment.status),
   };
 }
 
 export async function getCustomerShipment(deps: Deps, userId: string, id: string) {
-  return getShipmentDetail(deps, await deps.repos.shipments.getOwned(id, userId, 'Shipment'));
+  return getShipmentDetail(deps, await deps.repos.shipments.getOwned(id, userId, 'Shipment'), 'customer');
 }
 
 // ---------------------------------------------------------------------------
@@ -299,6 +312,8 @@ export const adminUpdateShipmentInput = z.object({
   estimatedDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }).optional(),
   eventDescription: text(300).optional(),
   eventLocation: text(120).optional(),
+  /** Show the description and location to the customer (off by default; the status step itself always shows). */
+  eventVisibleToCustomer: z.boolean().optional(),
 });
 
 export async function adminUpdateShipment(deps: Deps, id: string, input: unknown, actor: AdminActor) {
@@ -307,7 +322,7 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
   if (s.version !== data.expectedVersion) throw badRequest('Shipment was modified by someone else. Reload and retry.');
   const config = await deps.repos.config.get();
   if (data.carrierCode && !deps.carriers.resolve(data.carrierCode, config.carriers)) throw badRequest('Unknown or disabled carrier');
-  const { expectedVersion: _v, eventDescription, eventLocation, status, ...changes } = data;
+  const { expectedVersion: _v, eventDescription, eventLocation, eventVisibleToCustomer, status, ...changes } = data;
   const next: Shipment = { ...s, ...changes };
 
   if (status && status !== s.status) {
@@ -331,12 +346,12 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
         await deps.repos.items.save({ ...item, status: itemStatus, shipmentId: status === 'CANCELLED' ? undefined : item.shipmentId });
       }
     }
-    await addTrackingEvent(deps, saved, status, eventDescription || `Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`, 'ADMIN', eventLocation);
+    await addTrackingEvent(deps, saved, status, eventDescription || `Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`, 'ADMIN', eventLocation, undefined, { customerVisible: eventVisibleToCustomer });
     const link = `/account/shipments/view/?id=${id}`;
     const carrierName = config.carriers.find((c) => c.code === saved.carrierCode)?.name ?? saved.carrierCode;
     if (status === 'PACKED') await notify(deps, s.userId, 'CONSOLIDATION_COMPLETED', { shipmentNumber: s.shipmentNumber }, link);
     if (status === 'PICKED_UP') await notify(deps, s.userId, 'SHIPMENT_DISPATCHED', { shipmentNumber: s.shipmentNumber, carrier: carrierName, trackingNumber: saved.trackingNumber }, link);
-    if (status === 'CUSTOMS') await notify(deps, s.userId, 'CUSTOMS_UPDATE', { shipmentNumber: s.shipmentNumber, message: eventDescription ?? 'Your shipment is being processed by customs.' }, link);
+    if (status === 'CUSTOMS') await notify(deps, s.userId, 'CUSTOMS_UPDATE', { shipmentNumber: s.shipmentNumber, message: (eventVisibleToCustomer && eventDescription) || 'Your shipment is being processed by customs.' }, link);
     if (status === 'DELIVERED') await notify(deps, s.userId, 'SHIPMENT_DELIVERED', { shipmentNumber: s.shipmentNumber }, link);
   }
   await audit(deps, actor, 'shipment.updated', { type: 'SHIPMENT', id, userId: s.userId }, s, saved);
@@ -347,13 +362,15 @@ export const trackingEventInput = z.object({
   description: text(300).pipe(z.string().min(2)),
   location: text(120).optional(),
   occurredAt: z.string().datetime().optional(),
+  /** Show this note to the customer (off by default). */
+  customerVisible: z.boolean().optional(),
 });
 
 /** Adds an informational event without changing status (e.g. "Arrived at hub"). */
 export async function adminAddTrackingEvent(deps: Deps, id: string, input: unknown, actor: AdminActor) {
   const data = parse(trackingEventInput, input);
   const s = await deps.repos.shipments.getOrThrow(id, 'Shipment');
-  const ev = await addTrackingEvent(deps, s, s.status, data.description, 'ADMIN', data.location, data.occurredAt);
+  const ev = await addTrackingEvent(deps, s, s.status, data.description, 'ADMIN', data.location, data.occurredAt, { customerVisible: data.customerVisible, noteOnly: true });
   await audit(deps, actor, 'shipment.tracking_event.added', { type: 'SHIPMENT', id, userId: s.userId }, undefined, { description: data.description });
   return { ...ev, milestone: undefined };
 }

@@ -34,7 +34,7 @@ export default function ShipmentsPage() {
               <Td><Link className="font-semibold underline" href={`/account/shipments/view/?id=${s.id}`}>{s.shipmentNumber}</Link></Td>
               <Td>{s.destinationAddress.city}, {s.destinationAddress.country}</Td>
               <Td>{weight(s.packedWeightGrams ?? s.totalWeightGrams)}</Td>
-              <Td><StatusBadge entity="shipment" status={s.status} /></Td>
+              <Td><StatusBadge entity="shipment" status={s.status} itemCount={s.itemIds.length} /></Td>
               <Td className={s.nextAction.customerMustAct ? 'font-semibold text-accent-800' : 'text-charcoal-600'}>{t(s.nextAction.key)}</Td>
               <Td>{date(s.createdAt)}</Td>
             </tr>

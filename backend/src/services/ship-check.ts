@@ -360,12 +360,12 @@ export function shipCheckConfirmError(flagged: ReturnType<typeof notShippableIte
 }
 
 export const reviewInput = z
-  .object({ status: z.enum(['CONFIRMED', 'OVERRIDDEN']), result: z.enum(SHIP_STATUSES).optional(), note: text(500).optional() })
+  .object({ status: z.enum(['CONFIRMED', 'OVERRIDDEN']), result: z.enum(SHIP_STATUSES).optional(), note: text(500).optional(), noteForCustomer: z.boolean().optional() })
   .refine((r) => r.status === 'CONFIRMED' || (r.result && r.note), { message: 'An override needs the correct result and a note' });
 
 /** Staff confirm the checker's result or override it with their own (with a note). */
 export function reviewedCheck(check: ItemShipCheck | undefined, input: unknown, actor: AdminActor, now: string): ItemShipCheck {
   if (!check) throw badRequest('Run the check first');
   const data = parse(reviewInput, input);
-  return { ...check, review: { status: data.status, result: data.status === 'CONFIRMED' ? check.status : data.result!, note: data.note, by: actor.email ?? actor.id, at: now } };
+  return { ...check, review: { status: data.status, result: data.status === 'CONFIRMED' ? check.status : data.result!, note: data.note, ...(data.note && data.noteForCustomer ? { noteForCustomer: true } : {}), by: actor.email ?? actor.id, at: now } };
 }

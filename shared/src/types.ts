@@ -337,6 +337,10 @@ export interface TrackingEvent {
   location?: string;
   occurredAt: string;
   source: 'ADMIN' | 'CARRIER' | 'SYSTEM';
+  /** Staff-written events: the description and location reach the customer only when this is true (off by default). */
+  customerVisible?: boolean;
+  /** A note added without a status change; hidden from customers unless customerVisible. */
+  noteOnly?: boolean;
 }
 
 export interface AppNotification extends BaseEntity {

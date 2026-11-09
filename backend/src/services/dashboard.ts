@@ -21,10 +21,12 @@ export async function customerDashboard(deps: Deps, userId: string) {
       completed: count(requests, ['COMPLETED']),
     },
     shipments: {
-      preparing: count(shipments, ['CONSOLIDATION_REQUESTED', 'PREPARING', 'PACKED', 'LABEL_CREATED']),
+      // The same words as the shipments list: Preparing covers "Shipping requested" and "Preparing"; once it is paid
+      // a shipment is "Paid / being packed" (Paid, Packed, Label created) and never counts as Preparing.
+      preparing: count(shipments, ['CONSOLIDATION_REQUESTED', 'PREPARING']),
       quotationPending: count(shipments, ['QUOTATION_PENDING']),
       paymentPending: count(shipments, ['PAYMENT_PENDING']),
-      paid: count(shipments, ['PAID']),
+      beingPacked: count(shipments, ['PAID', 'PACKED', 'LABEL_CREATED']),
       shipped: count(shipments, ['PICKED_UP', 'IN_TRANSIT', 'CUSTOMS', 'OUT_FOR_DELIVERY', 'EXCEPTION']),
       delivered: count(shipments, ['DELIVERED']),
     },

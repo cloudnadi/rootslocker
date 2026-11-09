@@ -564,6 +564,7 @@ const en = {
       purchased: 'Purchased',
       completed: 'Completed',
       preparing: 'Preparing',
+      beingPacked: 'Paid / being packed',
       quotationPending: 'Quotation pending',
       paymentPending: 'Payment pending',
       shipped: 'Shipped',
@@ -759,6 +760,9 @@ const en = {
     insuranceInterest: 'I am interested in insurance for this shipment (we will include a price in your quotation)',
     selectedItems: 'Selected items',
     totalWeight: 'Total weight',
+    itemWeight: 'Item weight',
+    itemsWeight: 'Weight of items',
+    packedWeight: 'Packed weight (includes packaging)',
     estimatedDimensions: 'Estimated dimensions',
     priceLabel: { PAID: 'Amount paid', ORDERED: 'Order total (payment due)', QUOTED: 'Quoted price', ESTIMATED: 'Shipping price' },
     paidOn: 'paid {{date}}',
@@ -916,6 +920,8 @@ const en = {
       PAID: 'Paid', PACKED: 'Packed', LABEL_CREATED: 'Label created', PICKED_UP: 'Picked up', IN_TRANSIT: 'In transit', CUSTOMS: 'Customs',
       OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered', EXCEPTION: 'Delivery exception', CANCELLED: 'Cancelled',
     },
+    // Shipments with a single item (no consolidation involved).
+    shipmentSingle: { CONSOLIDATION_REQUESTED: 'Shipping requested' },
     milestone: {
       ORDER_CREATED: 'Order created', ITEMS_CONSOLIDATED: 'Items consolidated', PACKED: 'Packed', LABEL_CREATED: 'Shipping label created', PICKED_UP: 'Picked up',
       IN_TRANSIT: 'In transit', CUSTOMS: 'Customs', OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered',
@@ -1012,6 +1018,7 @@ const en = {
     NETWORK: 'Could not reach RootsLocker. Check your connection and try again.',
   },
   admin: {
+    visibleToCustomer: 'Visible to the customer (off = internal only)',
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',

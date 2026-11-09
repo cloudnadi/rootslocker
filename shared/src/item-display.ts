@@ -26,10 +26,10 @@ export interface ItemDisplay {
   nextAction: NextAction;
   group: ItemGroup;
   /** The shipment the item is in, when it follows one. */
-  shipment?: { id: string; shipmentNumber: string; status: ShipmentStatus };
+  shipment?: { id: string; shipmentNumber: string; status: ShipmentStatus; /** Items in the shipment: one item is not a "consolidation". */ itemCount?: number };
 }
 
-export function itemDisplay(item: Pick<LockerItem, 'status' | 'shipmentId'>, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'>): ItemDisplay {
+export function itemDisplay(item: Pick<LockerItem, 'status' | 'shipmentId'>, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'> & { itemIds?: string[] }): ItemDisplay {
   if (item.status === 'ARCHIVED') return { entity: 'lockerItem', status: item.status, nextAction: LOCKER_ITEM_NEXT_ACTION.ARCHIVED, group: 'history' };
 
   // Follow the shipment (a cancelled one has released its items back to the locker).
@@ -39,7 +39,7 @@ export function itemDisplay(item: Pick<LockerItem, 'status' | 'shipmentId'>, shi
       status: shipment.status,
       nextAction: SHIPMENT_NEXT_ACTION[shipment.status],
       group: SHIPPED_SHIPMENT_STATUSES.includes(shipment.status) ? 'history' : 'progress',
-      shipment: { id: shipment.id, shipmentNumber: shipment.shipmentNumber, status: shipment.status },
+      shipment: { id: shipment.id, shipmentNumber: shipment.shipmentNumber, status: shipment.status, ...(shipment.itemIds ? { itemCount: shipment.itemIds.length } : {}) },
     };
   }
 

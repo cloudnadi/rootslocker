@@ -95,12 +95,13 @@ function ShipmentAdmin() {
           {can('shipments:write') && next.length > 0 && (
             <Card>
               <h2 className="mb-3 font-bold">Update status</h2>
-              <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void update({ status: f.get('status'), eventDescription: f.get('desc') || undefined, eventLocation: f.get('loc') || undefined }); }}>
+              <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void update({ status: f.get('status'), eventDescription: f.get('desc') || undefined, eventLocation: f.get('loc') || undefined, eventVisibleToCustomer: f.get('visible') === 'on' }); }}>
                 <Select name="status" label="Move to" defaultValue={next[0]}>
                   {SHIPMENT_STATUSES.filter((x) => next.includes(x)).map((x) => <option key={x} value={x}>{t(`status.shipment.${x}`)}</option>)}
                 </Select>
-                <Input name="desc" label="Event description (customer-visible)" optional />
+                <Input name="desc" label="Note on this step" optional />
                 <Input name="loc" label="Location" optional />
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" className="h-4 w-4" /> {t('admin.visibleToCustomer')}</label>
                 <Button type="submit">Update</Button>
               </form>
               <p className="mt-3 text-xs text-charcoal-600">Payment status moves automatically when Finance records the payment.</p>
@@ -114,7 +115,7 @@ function ShipmentAdmin() {
                 const form = e.currentTarget;
                 const f = new FormData(form);
                 try {
-                  await adminApi(`/admin/shipments/${s.id}/tracking-events`, { body: { description: f.get('description'), location: f.get('location') || undefined } });
+                  await adminApi(`/admin/shipments/${s.id}/tracking-events`, { body: { description: f.get('description'), location: f.get('location') || undefined, customerVisible: f.get('visible') === 'on' } });
                   form.reset();
                   void reload();
                 } catch (err) {
@@ -123,6 +124,7 @@ function ShipmentAdmin() {
               }}>
                 <Textarea name="description" label="Description" rows={2} required />
                 <Input name="location" label="Location" optional />
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" className="h-4 w-4" /> {t('admin.visibleToCustomer')}</label>
                 <Button type="submit" variant="secondary">Add event</Button>
               </form>
             </Card>

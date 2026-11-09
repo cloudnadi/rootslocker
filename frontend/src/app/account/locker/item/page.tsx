@@ -45,7 +45,6 @@ function ItemDetail() {
       <p className="-mt-4 mb-6 text-sm text-charcoal-600" data-testid="item-reference">
         <span className="text-xs font-bold uppercase tracking-widest text-accent-700">{t(`${f}.reference`)}</span>{' '}
         <span className="font-mono text-lg font-bold text-charcoal-900">{reference}</span>
-        <span className="ml-3 text-xs">{t(`${f}.itemId`)}: {i.id}</span>
       </p>
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
@@ -68,7 +67,7 @@ function ItemDetail() {
                   ? ([[t(`${f}.shipment`), (
                       <span key="shipment" className="flex flex-wrap items-center gap-2" data-testid="item-shipment">
                         <Link href={`/account/shipments/view/?id=${d.shipment.id}`} className="font-semibold underline">{d.shipment.shipmentNumber}</Link>
-                        <StatusBadge entity="shipment" status={d.shipment.status} />
+                        <StatusBadge entity="shipment" status={d.shipment.status} itemCount={d.shipment.itemCount} />
                         <span className="text-xs text-charcoal-600">{t(`${f}.shipmentHint`)}</span>
                       </span>
                     )]] as Array<[string, React.ReactNode]>)

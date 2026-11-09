@@ -9,11 +9,11 @@ import { Alert, StatusBadge, cx } from './index';
  * "Status + Timeline + Next Action" — the customer always knows where the item is,
  * what they need to do and what happens next.
  */
-export function NextActionPanel({ entity, status, nextKey, mustAct, children }: { entity: string; status: string; nextKey: string; mustAct: boolean; children?: ReactNode }) {
+export function NextActionPanel({ entity, status, nextKey, mustAct, itemCount, children }: { entity: string; status: string; nextKey: string; mustAct: boolean; itemCount?: number; children?: ReactNode }) {
   return (
     <div className={cx('rounded-2xl border p-5', mustAct ? 'border-accent-400 bg-accent-50' : 'border-charcoal-900/10 bg-mist-100')}>
       <div className="flex flex-wrap items-center gap-3">
-        <StatusBadge entity={entity} status={status} />
+        <StatusBadge entity={entity} status={status} itemCount={itemCount} />
         {mustAct && <span className="text-xs font-bold uppercase tracking-wider text-accent-800">{t('common.actionRequired')}</span>}
       </div>
       <p className="mt-3 text-sm text-charcoal-600">{t('common.whatNext')}</p>

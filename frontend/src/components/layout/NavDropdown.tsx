@@ -80,7 +80,7 @@ export function NavDropdown({ label, items, active, onNavigate }: { label: strin
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((o) => !o)}
         className={cx(
-          'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium hover:bg-navy-800/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800',
+          'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-2 xl:px-2.5 text-sm font-medium hover:bg-navy-800/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800',
           active ? 'text-navy-800 underline decoration-accent-500 decoration-2 underline-offset-8' : 'text-charcoal-800',
         )}
       >

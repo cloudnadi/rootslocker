@@ -61,16 +61,16 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const linkCls = 'whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium xl:px-2.5 hover:bg-navy-800/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800';
+  const linkCls = 'whitespace-nowrap rounded-full px-1.5 py-2 text-sm font-medium xl:px-2.5 hover:bg-navy-800/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800';
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-mist-100/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6 xl:gap-4 max-xl:lg:px-3">
         <Link href="/" aria-label="RootsLocker home" className="shrink-0">
-          <Logo />
+          <Logo className="max-xl:gap-2" />
         </Link>
         <nav aria-label={t('site.nav.mainLabel')} className="hidden lg:block">
-          <ul className="flex items-center gap-1">
+          <ul className="flex items-center gap-0 xl:gap-1">
             <NavDropdown label={t('site.nav.services')} items={services} active={groupActive(services)} />
             {TOP_LINKS.map(([href, key]) => (
               <li key={href}>
@@ -86,16 +86,16 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
           <CurrencySwitcher />
           {session.state === 'in' ? (
             <>
-              <LinkButton href="/account/" variant="accent" className="whitespace-nowrap">{accountLabel}</LinkButton>
+              <LinkButton href="/account/" variant="accent" className="whitespace-nowrap max-xl:px-3.5 max-xl:text-[13px]">{accountLabel}</LinkButton>
               <button type="button" onClick={() => void session.signOut()} className="rounded-full px-4 py-2 text-sm font-semibold text-navy-900 hover:bg-navy-800/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800">
                 {t('common.signOut')}
               </button>
             </>
           ) : (
             <>
-              <LinkButton href="/login/" variant="ghost" className="whitespace-nowrap">{t('site.nav.signIn')}</LinkButton>
+              <LinkButton href="/login/" variant="ghost" className="whitespace-nowrap max-xl:px-3">{t('site.nav.signIn')}</LinkButton>
               <span onClickCapture={() => track('locker_cta_click', { location: 'header' })}>
-                <LinkButton href="/register/" variant="accent" className="whitespace-nowrap">{t('site.nav.getAddress')}</LinkButton>
+                <LinkButton href="/register/" variant="accent" className="whitespace-nowrap max-xl:px-3.5 max-xl:text-[13px]">{t('site.nav.getAddress')}</LinkButton>
               </span>
             </>
           )}

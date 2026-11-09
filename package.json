@@ -23,6 +23,7 @@
     "test:launch": "npm run test:launch --workspace tests",
     "ship-check:seed": "tsx backend/src/scripts/ship-check-seed.ts",
     "currency:normalize": "tsx backend/src/scripts/normalize-currency.ts",
+    "seed:test-items": "tsx backend/src/scripts/seed-test-items.ts",
     "shipments:backfill-terms": "tsx backend/src/scripts/backfill-shipment-terms.ts",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
     "format": "prettier --write .",

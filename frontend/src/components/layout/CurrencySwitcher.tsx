@@ -14,7 +14,7 @@ export function CurrencySwitcher({ className }: { className?: string }) {
       data-testid="currency-switcher"
       value={currency}
       onChange={(e) => isCurrency(e.target.value) && setCurrency(e.target.value)}
-      className={cx('rounded-full border border-line bg-white px-3 py-2 text-sm font-semibold text-charcoal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800', className)}
+      className={cx('rounded-full border border-line bg-white px-2 py-2 text-sm xl:px-3 font-semibold text-charcoal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-800', className)}
     >
       {SWITCHER_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
     </select>

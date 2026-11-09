@@ -252,3 +252,24 @@ test.describe('accessibility (axe)', () => {
     });
   }
 });
+
+test.describe('the main menu', () => {
+  for (const width of [1024, 1150, 1280]) {
+    test(`is visible at ${width}px with no overlap, wrapping or sideways scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto('/');
+      const nav = page.getByRole('navigation', { name: 'Main' }).first();
+      await expect(nav).toBeVisible();
+      await expect(page.getByRole('button', { name: /menu/i })).toBeHidden();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBe(0);
+      const heights = await page.locator('header nav a, header nav button, [data-testid=header-actions] a').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+      expect(Math.max(...heights)).toBeLessThan(48); // one line each
+    });
+  }
+  test('collapses behind the menu button below 1024px', async ({ page }) => {
+    await page.setViewportSize({ width: 1023, height: 700 });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /menu/i })).toBeVisible();
+  });
+});

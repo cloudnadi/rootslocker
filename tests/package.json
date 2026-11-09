@@ -6,6 +6,7 @@
   "scripts": {
     "test:integration": "vitest run --config vitest.config.ts",
     "test:e2e": "playwright test",
+    "test:launch": "LAUNCH_QA=1 playwright test --project=launch-desktop --project=launch-mobile",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test';
+import { openMenuIfMobile, shot } from './helpers';
+
+/**
+ * E. Estimate: calculator, Japan, 5 kg, Medium box → a price or range is shown in JPY and INR →
+ * "Request a Confirmed Quote" form is prefilled. (STAGE=test shows the labelled public DHL tariff benchmark.)
+ */
+test('E. a visitor estimates 5 kg to Japan in a medium box and carries it into a quote request', async ({ page }, info) => {
+  await page.goto('/');
+  await openMenuIfMobile(page);
+  await page.getByRole('link', { name: 'Shipping calculator' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Estimate your shipping cost from India.' })).toBeVisible();
+
+  await page.getByLabel('Destination country').selectOption('JP');
+  await page.getByLabel('Postal code').fill('150-0001');
+  await page.getByText('5 kg', { exact: true }).click();
+  await page.getByText('Medium · 35×30×25').click();
+  await page.getByLabel('Amount').fill('5000');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+  await expect(page.getByRole('heading', { name: 'Your estimate' })).toBeFocused();
+
+  // A range between two published rates (5.5 kg billed), in rupees and in yen, labelled as an estimate
+  const express = page.getByTestId('result-EXPRESS');
+  await expect(express.getByTestId('estimate-badge')).toHaveText('Estimated range');
+  await expect(express.getByTestId('range-headline')).toContainText(/About ₹[\d,]+–₹[\d,]+/);
+  await expect(express).toContainText(/≈ ¥[\d,]+–¥[\d,]+ \(approximate\)/);
+  await expect(page.getByTestId('rounding-note')).toContainText('billed as 5.5 kg');
+  await expect(page.getByTestId('result-ECONOMY').getByTestId('no-rate')).toBeVisible(); // honest: no economy rate published
+
+  // "Request a Confirmed Quote": the shipment details come along; only name, email and contents are left
+  await express.getByRole('button', { name: 'Request a Confirmed Quote' }).click();
+  await expect(page.getByTestId('quote-shipment-summary')).toContainText('5 kg to Japan (150-0001) · 35×30×25 cm · General merchandise · 5000 INR');
+  await expect(page.getByTestId('quote-missing')).toHaveCount(0);
+  await expect(page.getByLabel('Your name')).toHaveValue('');
+  await expect(page.getByLabel('Email address')).toHaveValue('');
+  await expect(page.getByLabel('What is in the parcel?')).toHaveValue('');
+  await page.getByLabel('Your name').fill('Launch QA');
+  await page.getByLabel('Email address').fill('launch.qa@example.com');
+  await page.getByLabel('What is in the parcel?').fill('Handloom sarees');
+  await page.getByLabel(/I agree to the/).check();
+  const [req] = await Promise.all([
+    page.waitForRequest((r) => r.url().includes('/public/quote-requests')),
+    page.getByRole('button', { name: 'Send quote request' }).click(),
+  ]);
+  expect(req.postDataJSON()).toMatchObject({ destinationCountry: 'JP', actualWeightKg: 5, dimensionsCm: { lengthCm: 35, widthCm: 30, heightCm: 25 } });
+  await expect(page.getByRole('status').filter({ hasText: /your request Q-\w+ has been received/ })).toBeVisible();
+  await shot(page, info, 'E-estimate');
+});

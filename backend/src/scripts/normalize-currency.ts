@@ -10,6 +10,8 @@
  * amount is scaled by the same ratio. Uses the API's configuration (STAGE, TABLE_NAME, AWS credentials).
  */
 import { createDeps } from '../container';
+import type { EmailSender } from '../integrations/email';
+import type { FileStorage } from '../integrations/storage';
 
 const apply = process.argv.includes('--apply');
 
@@ -23,7 +25,9 @@ async function* all<T>(list: (o: { limit: number; cursor?: string }) => Promise<
 }
 
 async function main() {
-  const deps = createDeps();
+  // This script only touches the database: it needs no uploads bucket or sender address.
+  const unused = (what: string) => new Proxy({}, { get: () => () => { throw new Error(`${what} is not available in this script`); } });
+  const deps = createDeps({ storage: unused('File storage') as FileStorage, email: unused('Email') as EmailSender });
   const counts = { quotations: 0, orders: 0, payments: 0, invoices: 0 };
 
   for await (const q of all((o) => deps.repos.quotations.listAll(o))) {

@@ -44,8 +44,9 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     storage = new LocalFileStorage(base, localSigner(process.env.LOCAL_SIGNING_SECRET ?? 'local-dev-only'));
     email = new OutboxEmailSender();
   } else {
-    storage = new S3FileStorage(required('UPLOADS_BUCKET'));
-    email = new SesEmailSender(required('EMAIL_FROM'), process.env.SES_CONFIGURATION_SET);
+    // Only built when not supplied, so maintenance scripts that never upload or send need neither setting.
+    storage = overrides.storage ?? new S3FileStorage(required('UPLOADS_BUCKET'));
+    email = overrides.email ?? new SesEmailSender(required('EMAIL_FROM'), process.env.SES_CONFIGURATION_SET);
   }
 
   // Only the admin API is given the admin pool id (and IAM access to it).

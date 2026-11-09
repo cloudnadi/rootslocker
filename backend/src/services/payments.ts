@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   checkRestrictions,
-  convertTotal,
   formatMoney,
   type Order,
   type Payment,
@@ -139,13 +138,9 @@ export async function createStoreOrder(deps: Deps, userId: string, input: unknow
   if (warnings.size && !data.acknowledgeWarnings) {
     return { requiresAcknowledgement: true, warningKeys: [...warnings] };
   }
-  let converted;
-  try {
-    converted = convertTotal(totalInr, profile.preferredCurrency, config.exchangeRates);
-  } catch {
-    converted = { amount: totalInr, rate: 1 };
-  }
-  const currency = converted.rate === 1 && profile.preferredCurrency !== 'INR' ? 'INR' : profile.preferredCurrency;
+  // Customers are billed in INR; their own currency is only shown beside it as an approximation.
+  const converted = { amount: totalInr, rate: 1 };
+  const currency = 'INR' as const;
   const now = deps.clock.now().toISOString();
   const order: Order = {
     id: newId(),

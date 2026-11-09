@@ -296,7 +296,7 @@ const en = {
       title: 'Paying',
       items: [
         'Every charge is listed on a quotation before you pay — there are no hidden fees.',
-        'Quotations can be shown in your local currency. The exchange rate is fixed when the quotation is issued.',
+        'You are billed in INR (₹). Quotations, payments and shipments also show an approximate amount in your own currency (≈), which is for information only.',
         'Quotations are valid for a limited time, shown on each quotation.',
         'Your bank may charge a fee for international or currency conversion payments.',
       ],
@@ -696,7 +696,7 @@ const en = {
     lines: 'Breakdown',
     total: 'Total payable',
     totalBase: 'Equivalent in INR',
-    rateNote: 'Exchange rate used: 1 {{currency}} = ₹{{rate}}. This amount is locked once you approve.',
+    billedNote: 'You are billed in INR (₹). The amount in your own currency is an approximation only.',
     estimated: 'estimate',
     approvePay: 'Approve & Pay',
     requestChanges: 'Request Changes',

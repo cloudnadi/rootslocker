@@ -50,7 +50,7 @@ You must not use the site or our services to:
 
 ## 6. Quotations and prices
 - Shopping requests, shipments and international gift orders are priced by **quotation**. A quotation lists every charge and is valid for {{quotationValidityDays}} days.
-- Our standard fees are published on the [Pricing](/pricing/) page. Quotations may be shown in your local currency; the exchange rate is fixed on the quotation when it is issued.
+- Our standard fees are published on the [Pricing](/pricing/) page. You are billed in INR (₹); quotations, payments and shipments also show an approximate amount in your own currency, for information only.
 - We act only after you approve and pay the quotation. If something changes before we act — for example a seller raises a price — we send a revised quotation and will not proceed without your approval.
 
 ## 7. Payment and billing

@@ -1,5 +1,6 @@
 'use client';
 
+import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
@@ -47,7 +48,7 @@ function GiftView() {
                 {g.quotations.map((q) => (
                   <li key={q.id} className="flex items-center justify-between gap-3">
                     <Link className="font-semibold underline" href={`/account/quotations/view/?id=${q.id}`}>{q.quotationNumber}</Link>
-                    <span className="flex items-center gap-3"><StatusBadge entity="quotation" status={q.status} /><b>{inCurrency(q.totalDisplay, q.displayCurrency)}</b></span>
+                    <span className="flex items-center gap-3"><StatusBadge entity="quotation" status={q.status} /><b><BilledMoney amount={{ amount: q.totalBase, currency: 'INR' }} /></b></span>
                   </li>
                 ))}
               </ul>

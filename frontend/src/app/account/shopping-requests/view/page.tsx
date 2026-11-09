@@ -1,5 +1,6 @@
 'use client';
 
+import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
@@ -68,7 +69,7 @@ function RequestDetail() {
                 {r.quotations.map((q) => (
                   <li key={q.id} className="flex items-center justify-between gap-3">
                     <Link className="font-semibold underline" href={`/account/quotations/view/?id=${q.id}`}>{q.quotationNumber}</Link>
-                    <span className="flex items-center gap-3"><StatusBadge entity="quotation" status={q.status} /><span className="font-bold">{inCurrency(q.totalDisplay, q.displayCurrency)}</span></span>
+                    <span className="flex items-center gap-3"><StatusBadge entity="quotation" status={q.status} /><span className="font-bold"><BilledMoney amount={{ amount: q.totalBase, currency: 'INR' }} /></span></span>
                   </li>
                 ))}
               </ul>

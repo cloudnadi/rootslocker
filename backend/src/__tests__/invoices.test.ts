@@ -25,7 +25,7 @@ async function setup(opts: { gst?: typeof GST | null; country?: string; currency
   const q = await createQuotation(t.deps, { subjectType: 'SHOPPING_REQUEST', subjectId: sr.id, pricing: { productValueInr: 850_000, applyServiceFee: true, ...(opts.taxes ? { taxes: [{ label: 'GST 18%', ratePct: 18 }] } : {}) }, displayCurrency: currency }, ADMIN);
   await sendQuotation(t.deps, q.id, ADMIN);
   const total = (await t.deps.repos.quotations.getOrThrow(q.id)).totalDisplay;
-  const { payment } = await approveQuotation(t.deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: total, expectedCurrency: currency }, actor('u1'));
+  const { payment } = await approveQuotation(t.deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: total, expectedCurrency: 'INR' }, actor('u1'));
   return { ...t, payment, q };
 }
 

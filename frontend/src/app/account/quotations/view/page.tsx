@@ -1,5 +1,6 @@
 'use client';
 
+import { BilledMoney } from '@/components/account/BilledMoney';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { Quotation } from '@rootslocker/shared';
@@ -21,7 +22,6 @@ function QuotationDetail() {
 
   if (loading) return <Loading />;
   if (error || !q) return <ErrorState error={error} onRetry={reload} />;
-  const total = inCurrency(q.totalDisplay, q.displayCurrency);
 
   async function approve() {
     setBusy(true);
@@ -77,9 +77,9 @@ function QuotationDetail() {
           </table>
           <div className="mt-6 flex items-end justify-between rounded-xl bg-navy-800 px-5 py-4 text-mist-50">
             <span className="text-sm">{t('quotations.total')}</span>
-            <span className="text-2xl font-bold" data-testid="quotation-total">{total}</span>
+            <span className="text-2xl font-bold" data-testid="quotation-total"><BilledMoney amount={{ amount: q.totalBase, currency: 'INR' }} /></span>
           </div>
-          {q.displayCurrency !== 'INR' && <p className="mt-2 text-xs text-charcoal-600">{t('quotations.rateNote', { currency: q.displayCurrency, rate: q.exchangeRate })}</p>}
+          <p className="mt-2 text-xs text-charcoal-600">{t('quotations.billedNote')}</p>
           {q.notesToCustomer && <div className="mt-6"><Alert title={t('quotations.notes')}>{q.notesToCustomer}</Alert></div>}
           <p className="mt-4 text-sm text-charcoal-600">{t('quotations.validUntil')}: {date(q.validUntil)}</p>
         </Card>
@@ -96,7 +96,7 @@ function QuotationDetail() {
           {mode === 'confirm' && (
             <Card className="border-accent-400">
               <h2 className="font-bold">{t('quotations.confirmTitle')}</h2>
-              <p className="mt-2 text-sm">{t('quotations.confirmText', { total })}</p>
+              <p className="mt-2 text-sm">{t('quotations.confirmText', { total: inr(q.totalBase) })}</p>
               <div className="mt-4"><Checkbox label={t('quotations.acceptTerms')} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /></div>
               {err && <div className="mt-3"><Alert tone="error">{err}</Alert></div>}
               <div className="mt-4 flex gap-2">

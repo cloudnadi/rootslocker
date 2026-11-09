@@ -6,7 +6,6 @@ import {
   OCCASIONS,
   assertTransition,
   checkRestrictions,
-  convertTotal,
   earliestGiftDate,
   estimateInternationalShipping,
   getCountry,
@@ -176,14 +175,9 @@ export async function createGiftOrder(deps: Deps, userId: string, input: unknown
     if (data.expectedTotalInr !== undefined && data.expectedTotalInr !== totalInr) {
       throw new AppError(409, 'PRICE_CHANGED', 'The price changed. Please review your gift order again.');
     }
-    // Amount is locked in the customer's currency (falls back to INR when no rate is configured).
-    let converted = { amount: totalInr, rate: 1 };
-    let currency = profile.preferredCurrency;
-    try {
-      converted = convertTotal(totalInr, currency, config.exchangeRates);
-    } catch {
-      currency = 'INR';
-    }
+    // Customers are billed in INR; their own currency is only shown beside it as an approximation.
+    const converted = { amount: totalInr, rate: 1 };
+    const currency = 'INR' as const;
     order = {
       id: newId(),
       orderNumber: humanRef('ORD'),

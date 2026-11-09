@@ -1,5 +1,6 @@
 'use client';
 
+import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import type { Quotation } from '@rootslocker/shared';
 import { DataTable, EmptyState, ErrorState, Loading, PageHeader, StatusBadge, Td } from '@/components/ui';
@@ -21,7 +22,7 @@ export default function QuotationsPage() {
                 <p className="text-xs text-charcoal-600">{t(`quotations.subject.${q.subjectType}`)}</p>
               </Td>
               <Td><StatusBadge entity="quotation" status={q.status} /></Td>
-              <Td className="font-bold">{inCurrency(q.totalDisplay, q.displayCurrency)}</Td>
+              <Td className="font-bold"><BilledMoney amount={{ amount: q.totalBase, currency: 'INR' }} /></Td>
               <Td>{date(q.validUntil)}</Td>
             </tr>
           ))}

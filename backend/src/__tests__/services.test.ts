@@ -88,21 +88,22 @@ describe('personal shopping workflow', () => {
   it('locks the exchange rate and requires explicit confirmation to approve', async () => {
     const { deps, q } = await setup();
     const quote = await getCustomerQuotation(deps, 'u1', q.id);
-    expect(quote.displayCurrency).toBe('JPY');
-    expect(quote.exchangeRate).toBe(0.5);
-    expect(quote.totalDisplay).toBe(Math.round((quote.totalBase / 100) / 0.5));
+    // Customers are billed in INR, whatever their own currency is.
+    expect(quote.displayCurrency).toBe('INR');
+    expect(quote.exchangeRate).toBe(1);
+    expect(quote.totalDisplay).toBe(quote.totalBase);
     await expect(approveQuotation(deps, 'u1', q.id, { confirm: false }, actor('u1'))).rejects.toMatchObject({ statusCode: 400 });
     await expect(
-      approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: quote.totalDisplay + 1, expectedCurrency: 'JPY' }, actor('u1')),
+      approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: quote.totalDisplay + 1, expectedCurrency: 'INR' }, actor('u1')),
     ).rejects.toMatchObject({ code: 'QUOTATION_CHANGED' });
   });
 
   it('does not allow purchasing before payment is recorded', async () => {
     const { deps, sr, q } = await setup();
     const quote = await getCustomerQuotation(deps, 'u1', q.id);
-    const { payment, order } = await approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: quote.totalDisplay, expectedCurrency: 'JPY' }, actor('u1'));
+    const { payment, order } = await approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: quote.totalDisplay, expectedCurrency: 'INR' }, actor('u1'));
     expect(payment.status).toBe('PENDING');
-    expect(order.amount).toEqual({ amount: quote.totalDisplay, currency: 'JPY' });
+    expect(order.amount).toEqual({ amount: quote.totalDisplay, currency: 'INR' });
     let current = await deps.repos.shoppingRequests.getOrThrow(sr.id);
     expect(current.status).toBe('APPROVED');
     await expect(adminUpdateRequest(deps, sr.id, { expectedVersion: current.version, status: 'PURCHASE_IN_PROGRESS' }, ADMIN)).rejects.toThrow(/Payment must be recorded/);
@@ -132,7 +133,7 @@ describe('personal shopping workflow', () => {
   it('refunds partially then fully', async () => {
     const { deps, q } = await setup();
     const quote = await getCustomerQuotation(deps, 'u1', q.id);
-    const { payment } = await approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: quote.totalDisplay, expectedCurrency: 'JPY' }, actor('u1'));
+    const { payment } = await approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: quote.totalDisplay, expectedCurrency: 'INR' }, actor('u1'));
     await recordPayment(deps, payment.id, { status: 'PAID' }, ADMIN);
     const r1 = await createRefund(deps, { paymentId: payment.id, amount: 100, reason: 'Price drop' }, ADMIN);
     expect(r1.payment.status).toBe('PARTIALLY_REFUNDED');

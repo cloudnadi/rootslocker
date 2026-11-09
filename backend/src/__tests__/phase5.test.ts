@@ -86,7 +86,7 @@ describe('PDF receipts', () => {
     const q = await createQuotation(t.deps, { subjectType: 'SHOPPING_REQUEST', subjectId: sr.id, pricing: { productValueInr: 850000, applyServiceFee: true, taxes: [{ label: 'GST 18%', ratePct: 18 }] }, displayCurrency: currency }, ADMIN);
     await sendQuotation(t.deps, q.id, ADMIN);
     const total = (await t.deps.repos.quotations.getOrThrow(q.id)).totalDisplay;
-    const { payment } = await approveQuotation(t.deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: total, expectedCurrency: currency }, actor('u1'));
+    const { payment } = await approveQuotation(t.deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: total, expectedCurrency: 'INR' }, actor('u1'));
     return { ...t, payment, q };
   }
   const text = (b: Buffer) => b.toString('latin1');
@@ -103,7 +103,7 @@ describe('PDF receipts', () => {
     expect(s.trimEnd().endsWith('%%EOF')).toBe(true);
     expect(s).toContain('/Type /Catalog');
     // Parentheses are escaped inside PDF strings, so "Total (INR)" appears as "Total \\(INR\\)".
-    for (const needle of ['ROOTSLOCKER GLOBAL PRIVATE LIMITED', '12 Example Road', 'PAYMENT RECEIPT', payment.paymentId, 'Items and services', 'GST 18%', 'Total \\(INR\\)', 'Amount charged \\(JPY\\)', 'Exchange rate used: 1 JPY = INR 0.5', ' UTC']) {
+    for (const needle of ['ROOTSLOCKER GLOBAL PRIVATE LIMITED', '12 Example Road', 'PAYMENT RECEIPT', payment.paymentId, 'Items and services', 'GST 18%', 'Total \\(INR\\)', 'All amounts are billed in INR', ' UTC']) {
       expect(s, needle).toContain(needle);
     }
     expect(s).toContain((await deps.repos.orders.getOrThrow(payment.orderId)).orderNumber);

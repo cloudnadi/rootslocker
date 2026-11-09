@@ -302,7 +302,7 @@ const siteEn = {
     rangeTotalLabel: 'Estimated total range before applicable taxes and exclusions',
     approx: '≈ {{amount}} (approximate)',
     approxRange: '≈ {{from}}–{{to}} (approximate)',
-    approxNote: 'Approximate conversion at our current exchange rate. You are billed in the currency on your quotation.',
+    approxNote: 'Approximate conversion at our current exchange rate. You are billed in INR (₹).',
     fuelSurcharge: 'Fuel surcharge ({{pct}}% as of {{date}})',
     fuelNotIncluded: 'Fuel surcharge is not included in this estimate. We add the carrier’s current surcharge when we confirm your quote.',
     rounding: 'Volumetric {{vol}} kg → billed as {{billed}} kg (carriers bill in {{step}} kg steps).',
@@ -523,7 +523,7 @@ const siteEn = {
     label: 'Currency',
     approx: 'approx., rate as of {{date}}',
     approxNoDate: 'approx.',
-    note: 'Amounts in {{currency}} are {{approx}}. INR is the amount you are billed.',
+    note: 'Amounts in {{currency}} are {{approx}}. You are billed in INR (₹).',
   },
   trust: {
     whatsappLabel: 'Chat with us on WhatsApp',

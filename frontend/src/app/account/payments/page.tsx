@@ -1,5 +1,6 @@
 'use client';
 
+import { BilledMoney } from '@/components/account/BilledMoney';
 import type { Payment } from '@rootslocker/shared';
 import { useState } from 'react';
 import { Alert, Button, Card, EmptyState, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
@@ -99,7 +100,7 @@ export default function PaymentsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-xs uppercase tracking-wider text-charcoal-600">{t('payments.paymentId')} {p.paymentId}</p>
-                    <p className="mt-1 text-2xl font-bold">{money(p.amount)}</p>
+                    <p className="mt-1 text-2xl font-bold"><BilledMoney amount={p.amount} /></p>
                     <p className="text-sm text-charcoal-600">{t('payments.order')} {p.order?.orderNumber} · {date(p.createdAt, true)}</p>
                   </div>
                   <StatusBadge entity="payment" status={p.status} />

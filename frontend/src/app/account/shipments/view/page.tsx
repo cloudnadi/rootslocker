@@ -1,5 +1,6 @@
 'use client';
 
+import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
@@ -35,7 +36,7 @@ function ShipmentView() {
                   t(`shipments.priceLabel.${s.price?.kind ?? 'ESTIMATED'}`),
                   s.price ? (
                     <span data-testid="shipment-price">
-                      <span className="font-semibold">{money(s.price.amount)}</span>
+                      <span className="font-semibold"><BilledMoney amount={s.price.amount} /></span>
                       {s.price.kind === 'PAID' && s.price.paidAt && <span className="text-charcoal-600"> · {t('shipments.paidOn', { date: date(s.price.paidAt, true) })}</span>}
                       {s.price.kind === 'ESTIMATED' && <span className="text-charcoal-600"> ({t('quotations.estimated')})</span>}
                     </span>

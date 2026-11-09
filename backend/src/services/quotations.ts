@@ -5,7 +5,7 @@ import {
   SHOPPING_REQUEST_TRANSITIONS,
   assertTransition,
   calculateQuotation,
-  convertTotal,
+  BASE_CURRENCY,
   formatMoney,
   type CurrencyCode,
   type Quotation,
@@ -46,6 +46,7 @@ export const createQuotationInput = z.object({
   subjectType: z.enum(['SHOPPING_REQUEST', 'SHIPMENT', 'GIFT_ORDER']),
   subjectId: z.string().min(1),
   pricing: pricingInputSchema,
+  /** Ignored: quotations are always in INR. Accepted so older clients keep working. */
   displayCurrency: z.enum(CURRENCIES).optional(),
   notesToCustomer: text(2000).optional(),
   validDays: z.number().int().min(1).max(60).optional(),
@@ -80,13 +81,9 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
   const config = await deps.repos.config.get();
   const { lines, totalInr } = calculateQuotation(data.pricing, { config });
   if (!lines.length) throw badRequest('Quotation has no charges');
-  const displayCurrency: CurrencyCode = data.displayCurrency ?? customer.preferredCurrency;
-  let converted;
-  try {
-    converted = convertTotal(totalInr, displayCurrency, config.exchangeRates);
-  } catch {
-    throw badRequest(`Configure an exchange rate for ${displayCurrency} before quoting in it`);
-  }
+  // Customers are always billed in INR; their own currency is only shown beside it as an approximation.
+  const displayCurrency: CurrencyCode = BASE_CURRENCY;
+  const converted = { amount: totalInr, rate: 1 };
   const now = deps.clock.now();
   const q: Quotation = {
     id: newId(),

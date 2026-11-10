@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { decidingRuleType, getCountry, isNotShippable, shipCheckWhatsAppUrl, type HsClassification, type HsSuggestion, type ShipCheckResult, type ShipRuleView, type ShipStatus } from '@rootslocker/shared';
+import { decidingRuleType, getCountry, isNotShippable, shipCheckWhatsAppUrl, verdictOf, type HsClassification, type HsSuggestion, type ShipCheckResult, type ShipRuleView, type ShipStatus } from '@rootslocker/shared';
 import { Badge, cx } from '@/components/ui';
 import { messages, t } from '@/i18n';
 
@@ -166,7 +166,8 @@ export function ResultPanel({ result, product, category, whatsappNumber, compact
   const country = countryName(result.destination);
   // Name the kind of rule that decided the result (export / destination customs / carrier).
   const cause = decidingRuleType(result);
-  const headline = cause ? t(`site.shipCheck.headline.${s as 'limited' | 'restricted' | 'prohibited'}.${cause}`, { country }) : t(`site.shipCheck.status.${s}`);
+  // One headline per verdict, the same words wherever a result is shown; the intro below says which rules decided it.
+  const headline = t(`site.shipCheck.verdict.${verdictOf(s)}`, { country });
   const intro = cause ? t(`site.shipCheck.headlineIntro.${s as 'limited' | 'restricted' | 'prohibited'}.${cause}`, { country }) : t(`site.shipCheck.statusIntro.${s}`);
   const reasons = s === 'needs_review' ? result.reviewReasons.map((r) => t(`site.shipCheck.reviewReason.${r}`)) : [];
   const ring = { allowed: 'border-earth-sage', limited: 'border-accent-400', needs_review: 'border-navy-300', restricted: 'border-earth-clay', prohibited: 'border-earth-clay' }[s];

@@ -420,17 +420,14 @@ const siteEn = {
     resultTitle: 'Result for {{country}}',
     status: {
       allowed: 'Allowed',
-      limited: 'Allowed with limits',
-      needs_review: 'We’ll check this for you',
+      limited: 'Allowed, with limits',
+      needs_review: 'We need to check this',
       restricted: 'Not shippable by RootsLocker',
       prohibited: 'Not allowed',
     },
-    // Headline and sentence for results that are limited, restricted or prohibited, by the kind of rule that decided it.
-    headline: {
-      limited: { export: 'Allowed with limits: India’s export rules', import: 'Allowed with limits: {{country}}’s customs rules', carrier: 'Allowed with limits: carrier rules' },
-      restricted: { export: 'India’s export rules restrict this', import: '{{country}}’s customs rules restrict this', carrier: 'Our carriers restrict this' },
-      prohibited: { export: 'India doesn’t allow this to be exported', import: '{{country}} doesn’t allow this to be imported', carrier: 'Our carriers don’t accept this' },
-    },
+    // The headline of a result: one per verdict, the same wherever a result is shown.
+    verdict: { ALLOWED: 'Allowed', LIMITS: 'Allowed, with limits', NEEDS_CHECK: 'We need to check this', CANNOT_SHIP: 'We can’t ship this to {{country}}' },
+    // The sentence under the headline names the kind of rule that decided a limited, restricted or prohibited result.
     headlineIntro: {
       limited: { export: 'India allows this to be exported, with the conditions below.', import: '{{country}} allows this, with the conditions below.', carrier: 'Our carriers can take this, with the conditions below.' },
       restricted: { export: 'India’s export rules need a permit or certificate that we can’t provide, so we can’t ship it.', import: '{{country}}’s customs rules need a permit or certificate that we can’t provide, so we can’t ship it.', carrier: 'The carriers we work with don’t take this item as it is, so we can’t ship it. See the carrier rule below.' },

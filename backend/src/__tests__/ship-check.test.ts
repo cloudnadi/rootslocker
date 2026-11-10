@@ -42,9 +42,10 @@ describe('seeding', () => {
   it('loads every record from the seed file exactly as given', async () => {
     const { deps } = await seeded();
     const d = await admin.adminOverview(deps);
-    expect(d.rules).toHaveLength(120);
-    expect(d.rules.every((r) => !r.verified)).toBe(true);
-    expect(d.categories).toHaveLength(24 + 1); // + wildlife_products, referenced by a rule
+    expect(d.rules).toHaveLength(121);
+    // Everything is unverified except the two battery carrier rules (the owner's decision).
+    expect(d.rules.filter((r) => r.verified).map((r) => r.id).sort()).toEqual(['carrier.ALL.electronics_battery', 'carrier.ALL.power_banks']);
+    expect(d.categories).toHaveLength(25 + 1); // + wildlife_products, referenced by a rule
     expect(d.destinations.map((x) => x.code).sort()).toEqual(['AE', 'AU', 'CA', 'EU', 'GB', 'JP', 'US']);
     expect(d.euMembers).toHaveLength(27);
     expect(d.sources).toHaveLength(24);
@@ -59,7 +60,7 @@ describe('seeding', () => {
     const rule = await deps.repos.shipRules.getOrThrow('import.JP.cosmetics');
     await admin.updateRule(deps, rule.id, { ...rule, customerExplanation: 'Our wording', expectedVersion: rule.version }, ADMIN);
     const again = await admin.loadStarterDataset(deps, ADMIN);
-    expect(again.rules).toEqual({ added: 0, updated: 0, unchanged: 120 });
+    expect(again.rules).toEqual({ added: 0, updated: 0, unchanged: 121 });
     expect(again.categories.added).toBe(0);
     expect((await deps.repos.shipRules.getOrThrow('import.JP.cosmetics')).customerExplanation).toBe('Our wording');
   });
@@ -88,11 +89,13 @@ describe('public checker', () => {
 
   it('shows "we’ll check this" for everything before rules are verified', async () => {
     const { deps } = await seeded();
-    for (const [q, dests] of [['Patanjali cow ghee 1L', ['CA', 'GB', 'DE', 'AU']], ['MDH garam masala', ['CA', 'AU']], ['Basmati rice 5kg', ['JP', 'AU']], ['Khus khus 200g', ['AE']], ['Power bank 20000mAh', ['JP', 'US']]] as const) {
+    for (const [q, dests] of [['Patanjali cow ghee 1L', ['CA', 'GB', 'DE', 'AU']], ['MDH garam masala', ['CA', 'AU']], ['Basmati rice 5kg', ['JP', 'AU']], ['Khus khus 200g', ['AE']]] as const) {
       for (const d of dests) expect(await statusOf(deps, q, d)).toBe('needs_review');
     }
     const res = await classify(deps, 'Lakme lipstick', 'JP', { quantity: 30 });
     expect(res).toMatchObject({ status: 'OK', classification: { category: 'cosmetics' }, result: { status: 'needs_review', reviewReasons: ['UNVERIFIED_RULE'] } });
+    // Power banks are the one exception: the owner decided they are never shippable, so that carrier rule is already verified.
+    for (const d of ['JP', 'US']) expect(await statusOf(deps, 'Power bank 20000mAh', d)).toBe('restricted');
   });
 
   it('gives the seed status once the rules are verified', async () => {
@@ -113,7 +116,7 @@ describe('public checker', () => {
     for (const d of ['JP', 'US', 'CA', 'GB', 'AU', 'AE', 'DE']) {
       const pb = await classify(deps, 'Power bank 20000mAh', d);
       if (pb.status !== 'OK') throw new Error('expected a result');
-      expect(pb.result.rules.carrier).toEqual([expect.objectContaining({ ruleId: 'carrier.ALL.electronics_battery', status: 'restricted' })]);
+      expect(pb.result.rules.carrier).toEqual([expect.objectContaining({ ruleId: 'carrier.ALL.power_banks', status: 'restricted' })]);
     }
   });
 
@@ -179,21 +182,22 @@ describe('classification', () => {
     let calls = 0;
     const counting: HsClassifier = { name: 'counting', classify: async (i) => { calls++; return new KeywordHsClassifier().classify(i); } };
     deps.hsClassifier = counting;
-    await classify(deps, 'Patanjali cow ghee 1L');
-    await classify(deps, '  patanjali COW ghee 1l ');
+    // (Products we know by name, like ghee, never reach the AI at all, see 'one answer everywhere'; use an unknown one.)
+    await classify(deps, 'Handwoven jute basket');
+    await classify(deps, '  handwoven JUTE basket ');
     expect(calls).toBe(1);
     await admin.upsertCategory(deps, { id: 'test_cat', name: 'Test', hsPrefixes: [] }, ADMIN); // category list changed
-    await classify(deps, 'Patanjali cow ghee 1L');
+    await classify(deps, 'Handwoven jute basket');
     expect(calls).toBe(2);
     const config = await deps.repos.config.get();
     await updateConfig(deps, { expectedVersion: config.version, shipCheck: { ...config.shipCheck, dailyClassificationLimit: 2 } }, ADMIN);
-    expect(await classify(deps, 'power bank')).toEqual(expect.objectContaining({ status: 'UNAVAILABLE', reason: 'DAILY_LIMIT' }));
+    expect(await classify(deps, 'terracotta flower pot')).toEqual(expect.objectContaining({ status: 'UNAVAILABLE', reason: 'DAILY_LIMIT' }));
   });
 
   it('reports the AI being down as "unavailable" (with notices), not as an error', async () => {
     const { deps } = await seeded();
     deps.hsClassifier = { name: 'down', classify: async () => { throw new ClassifierUnavailableError('API_ERROR'); } };
-    expect(await classify(deps, 'power bank', 'US')).toMatchObject({ status: 'UNAVAILABLE', reason: 'API_ERROR', notices: [expect.anything()] });
+    expect(await classify(deps, 'terracotta flower pot', 'US')).toMatchObject({ status: 'UNAVAILABLE', reason: 'API_ERROR', notices: [expect.anything()] });
   });
 
   it('sends our category list to the AI and keeps only known categories', async () => {
@@ -398,7 +402,7 @@ describe('admin', () => {
   it('lists rules to verify (low research confidence first) and rules due for re-verification', async () => {
     const { deps, advance } = await seeded();
     const toVerify = await admin.rulesToVerify(deps);
-    expect(toVerify).toHaveLength(120);
+    expect(toVerify).toHaveLength(119); // the two battery carrier rules are already verified
     expect(toVerify[0]!.researchConfidence).toBe('low');
     expect(toVerify.at(-1)!.researchConfidence).toBe('high');
     await verify(deps, 'import.JP.cosmetics');
@@ -410,7 +414,7 @@ describe('admin', () => {
   it('exports and imports JSON in the seed file’s shape for bulk edits', async () => {
     const { deps } = await seeded();
     const file = await admin.exportDataset(deps) as ShipCheckDataset;
-    expect(file.rules).toHaveLength(120);
+    expect(file.rules).toHaveLength(121);
     expect(Object.keys(file.meta.destinations)).toContain('EU');
     const edited = structuredClone(file);
     const cosmetics = edited.rules.find((r) => r.rule_type === 'import' && r.country === 'JP' && r.category === 'cosmetics')!;
@@ -418,7 +422,7 @@ describe('admin', () => {
     cosmetics.verified = true;
     edited.rules.push({ ...cosmetics, country: 'US', category: 'sandalwood', customer_explanation: 'New', verified: false });
     const res = await admin.importDataset(deps, edited, 'merge', ADMIN);
-    expect(res.rules).toEqual({ added: 1, updated: 1, unchanged: 119 });
+    expect(res.rules).toEqual({ added: 1, updated: 1, unchanged: 120 });
     expect(await deps.repos.shipRules.getOrThrow('import.JP.cosmetics')).toMatchObject({ customerExplanation: 'Bulk-edited', verified: true, version: 2 });
     await expect(admin.importDataset(deps, { rules: 'nope' }, 'merge', ADMIN)).rejects.toMatchObject({ statusCode: 400 });
   });
@@ -466,7 +470,7 @@ describe('shipment requests and other checks', () => {
     const input = { seller: 'Amazon', productDescription: 'Power bank 20000mAh', packageCount: 1 };
     await expect(locker.registerExpectedPackage(deps, 'c1', input, { type: 'CUSTOMER', id: 'c1' })).rejects.toMatchObject({ code: 'SHIP_CHECK_CONFIRM' });
     const pkg = await locker.registerExpectedPackage(deps, 'c1', { ...input, acknowledgeShipCheck: true }, { type: 'CUSTOMER', id: 'c1' });
-    expect(pkg.shipCheck).toMatchObject({ category: 'electronics_battery', status: 'restricted', destination: 'JP', source: 'AUTO' });
+    expect(pkg.shipCheck).toMatchObject({ category: 'power_banks', status: 'restricted', destination: 'JP', source: 'AUTO' });
     const reviewed = await locker.adminReviewLockerItemCheck(deps, pkg.id, { status: 'OVERRIDDEN', result: 'limited', note: 'Battery inside device' }, ADMIN);
     expect(reviewed.shipCheck?.review).toMatchObject({ status: 'OVERRIDDEN', result: 'limited' });
   });

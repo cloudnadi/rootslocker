@@ -177,9 +177,10 @@ describe('quantity limits', () => {
 
 describe('seed dataset', () => {
   it('loads every record exactly as given', () => {
-    expect(dataset.rules).toHaveLength(120);
-    expect(dataset.rules.every((r) => r.verified === false)).toBe(true);
-    expect(new Set(dataset.rules.map((r) => r.id)).size).toBe(120);
+    expect(dataset.rules).toHaveLength(121);
+    // Everything is unverified except the two battery carrier rules, which are the owner's decision.
+    expect(dataset.rules.filter((r) => r.verified).map((r) => r.id).sort()).toEqual(['carrier.ALL.electronics_battery', 'carrier.ALL.power_banks']);
+    expect(new Set(dataset.rules.map((r) => r.id)).size).toBe(121);
     expect(dataset.destinations.map((d) => d.code)).toEqual(['JP', 'US', 'CA', 'GB', 'AU', 'AE', 'EU']);
     expect(EU).toHaveLength(27);
     expect(dataset.sources).toHaveLength(24);
@@ -221,8 +222,8 @@ describe('seed dataset', () => {
     expect(lipstick.status).toBe('limited');
     expect(lipstick.rules.import[0]!.quantityExceeded).toEqual({ limit: 24, unit: 'pieces per item', quantity: 30 });
     for (const dest of ['JP', 'US', 'CA', 'GB', 'AU', 'AE', 'DE']) {
-      const pb = evaluateShipCheck({ hsCode: '850760', classifierCategory: 'electronics_battery', destination: dest, confidence: 'high', rules, categories: dataset.categories, euMembers: EU });
-      expect(pb.rules.carrier[0]).toMatchObject({ status: 'restricted', ruleId: 'carrier.ALL.electronics_battery' });
+      const pb = evaluateShipCheck({ hsCode: '850760', classifierCategory: 'power_banks', destination: dest, confidence: 'high', rules, categories: dataset.categories, euMembers: EU });
+      expect(pb.rules.carrier[0]).toMatchObject({ status: 'restricted', ruleId: 'carrier.ALL.power_banks' });
       expect(pb.status).toBe('restricted');
     }
   });
@@ -241,7 +242,7 @@ describe('WhatsApp link', () => {
     const text = decodeURIComponent(url.split('text=')[1]!);
     expect(text).toContain('Product: Lakme lipstick × 30');
     expect(text).toContain('HS 330410');
-    expect(text).toContain('⚠️ Allowed with limits');
+    expect(text).toContain('⚠️ Allowed, with limits');
   });
 });
 
@@ -274,10 +275,10 @@ describe('decidingRuleType (result headline cause)', () => {
 describe('power bank to Japan (seed rules, all verified)', () => {
   it('is restricted by the CARRIER rule, not by a permit or certificate rule', () => {
     const r = evaluateShipCheck({
-      destination: 'JP', confidence: 'high', categoryOverride: 'electronics_battery', rules: asRules(true), categories: dataset.categories, euMembers: dataset.euMembers,
+      destination: 'JP', confidence: 'high', categoryOverride: 'power_banks', rules: asRules(true), categories: dataset.categories, euMembers: dataset.euMembers,
     });
     expect(r.status).toBe('restricted');
-    expect(r.rules.import.every((x) => x.effectiveStatus === 'allowed')).toBe(true);
+    // (Power banks have no import rule: with none on file the result is at least "needs a check", and the carrier rule decides.)
     expect(decidingRuleType(r)).toBe('carrier');
   });
 });

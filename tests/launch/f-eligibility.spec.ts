@@ -22,23 +22,19 @@ const PRODUCTS = [
 
 const KINDS: Kind[] = ['export', 'import', 'carrier']; // the order the page names the deciding rule in
 /** The headline wording the launch plan expects, written out here on purpose: a copy change must be a deliberate change to this table too. */
-const headlines = {
-  headline: {
-    limited: { export: 'Allowed with limits: India’s export rules', import: 'Allowed with limits: {{country}}’s customs rules', carrier: 'Allowed with limits: carrier rules' },
-    restricted: { export: 'India’s export rules restrict this', import: '{{country}}’s customs rules restrict this', carrier: 'Our carriers restrict this' },
-    prohibited: { export: 'India doesn’t allow this to be exported', import: '{{country}} doesn’t allow this to be imported', carrier: 'Our carriers don’t accept this' },
-  } as Record<string, Record<Kind, string>>,
-  status: { allowed: 'Allowed', needs_review: 'We’ll check this for you' } as Record<string, string>,
+const HEADLINE: Record<string, string> = {
+  allowed: 'Allowed',
+  limited: 'Allowed, with limits',
+  needs_review: 'We need to check this',
+  restricted: 'We can’t ship this to {{country}}',
+  prohibited: 'We can’t ship this to {{country}}',
 };
 
-/** What the headline should say for a result: the deciding rule's kind and status for limits and refusals, otherwise the status itself. */
+/** What the headline should say for a result: one phrase per verdict; the deciding rule's kind is still named by data-cause. */
 function expectedHeadline(result: Result, country: string) {
   const s = result.status;
-  if (s === 'limited' || s === 'restricted' || s === 'prohibited') {
-    const kind = KINDS.find((k) => result.rules[k].some((r) => r.effectiveStatus === s));
-    return { kind, text: kind ? headlines.headline[s]![kind].replace('{{country}}', country) : undefined };
-  }
-  return { kind: undefined, text: headlines.status[s] };
+  const kind = s === 'limited' || s === 'restricted' || s === 'prohibited' ? KINDS.find((k) => result.rules[k].some((r) => r.effectiveStatus === s)) : undefined;
+  return { kind, text: HEADLINE[s]!.replace('{{country}}', country) };
 }
 
 async function check(page: Page, text: string): Promise<Result> {

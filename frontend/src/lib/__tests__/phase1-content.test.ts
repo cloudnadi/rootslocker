@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTACT_TOPICS, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, isContactTopic } from '@rootslocker/shared';
+import { CONTACT_TOPICS, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, verdictOf, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, isContactTopic } from '@rootslocker/shared';
 import { messages, t } from '@/i18n';
 import { CALCULATOR_EUROPE_HREF, SERVICE_HREF, calculatorHref, contactHref } from '@/lib/site';
 
@@ -40,21 +40,24 @@ describe('contact topics', () => {
   });
 });
 
-describe('result headlines per failing rule type', () => {
-  const statuses = ['limited', 'restricted', 'prohibited'] as const;
-  const causes = ['export', 'import', 'carrier'] as const;
-  it('has its own headline and sentence for every status and cause', () => {
-    const seen = new Set<string>();
-    for (const s of statuses) {
-      for (const c of causes) {
-        const h = t(`site.shipCheck.headline.${s}.${c}`, { country: 'Japan' });
-        const i = t(`site.shipCheck.headlineIntro.${s}.${c}`, { country: 'Japan' });
-        expect(h, `${s}.${c}`).not.toContain('site.shipCheck');
-        expect(i, `${s}.${c}`).not.toContain('site.shipCheck');
-        seen.add(h);
-      }
+describe('result headlines', () => {
+  it('has one headline per verdict, in the words the customer expects', () => {
+    expect(t('site.shipCheck.verdict.ALLOWED')).toBe('Allowed');
+    expect(t('site.shipCheck.verdict.LIMITS')).toBe('Allowed, with limits');
+    expect(t('site.shipCheck.verdict.NEEDS_CHECK')).toBe('We need to check this');
+    expect(t('site.shipCheck.verdict.CANNOT_SHIP', { country: 'Japan' })).toBe('We can’t ship this to Japan');
+  });
+  it('every status maps to a verdict headline and badge in the same words', () => {
+    for (const s of ['allowed', 'limited', 'needs_review', 'restricted', 'prohibited'] as const) {
+      expect(t(`site.shipCheck.verdict.${verdictOf(s)}`, { country: 'Japan' }), s).not.toContain('site.shipCheck');
     }
-    expect(seen.size).toBe(9);
+    expect(t('site.shipCheck.status.needs_review')).toBe(t('site.shipCheck.verdict.NEEDS_CHECK'));
+    expect(t('site.shipCheck.status.limited')).toBe(t('site.shipCheck.verdict.LIMITS'));
+  });
+  it('the sentence under the headline names the rule that decided it, for every status and cause', () => {
+    for (const s of ['limited', 'restricted', 'prohibited'] as const) {
+      for (const c of ['export', 'import', 'carrier'] as const) expect(t(`site.shipCheck.headlineIntro.${s}.${c}`, { country: 'Japan' }), `${s}.${c}`).not.toContain('site.shipCheck');
+    }
   });
   it('a carrier restriction no longer claims a permit or certificate is needed', () => {
     expect(t('site.shipCheck.headlineIntro.restricted.carrier')).not.toMatch(/permit|certificate/i);

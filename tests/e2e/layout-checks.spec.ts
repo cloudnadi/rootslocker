@@ -28,7 +28,7 @@ async function check(page: Page, path: string) {
   expect(overflow, `${path}: the page scrolls sideways`).toBeLessThanOrEqual(0);
   // A table wider than its box scrolls inside it and says so.
   const unhinted = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('table')]
+    Array.from(document.querySelectorAll<HTMLElement>('table'))
       .filter((t) => (t.parentElement?.scrollWidth ?? 0) > (t.parentElement?.clientWidth ?? 0) + 1)
       .filter((t) => !t.closest('[data-scroll-hint]'))
       .map((t) => t.getAttribute('aria-label') || t.textContent?.slice(0, 30) || 'table'),

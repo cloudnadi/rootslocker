@@ -264,11 +264,18 @@ export function noticesFor(notices: readonly ShipNotice[], destination: string, 
 export const SHIP_STATUS_EMOJI: Record<ShipStatus, string> = { allowed: '✅', limited: '⚠️', needs_review: '❓', restricted: '❌', prohibited: '❌' };
 export const SHIP_STATUS_LABEL: Record<ShipStatus, string> = {
   allowed: 'Allowed',
-  limited: 'Allowed with limits',
-  needs_review: 'We’ll check this for you',
+  limited: 'Allowed, with limits',
+  needs_review: 'We need to check this',
   restricted: 'Not shippable by RootsLocker',
   prohibited: 'Not allowed',
 };
+/**
+ * What every screen says about a result, in four words. The headline of a result and the badge on a list item both come
+ * from this, so a "can't ship" result never reads as "needs a check" and vice versa.
+ */
+export type ShipVerdict = 'ALLOWED' | 'LIMITS' | 'NEEDS_CHECK' | 'CANNOT_SHIP';
+export const verdictOf = (s: ShipStatus): ShipVerdict => (s === 'allowed' ? 'ALLOWED' : s === 'limited' ? 'LIMITS' : s === 'needs_review' ? 'NEEDS_CHECK' : 'CANNOT_SHIP');
+
 /** Statuses that mean the item cannot be shipped (shown as ❌). */
 export const isNotShippable = (s?: ShipStatus) => s === 'prohibited' || s === 'restricted';
 

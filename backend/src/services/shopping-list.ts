@@ -10,10 +10,9 @@ import type { Actor, AdminActor, Deps } from './context';
 import { getActiveProfile } from './profile';
 import { createShoppingRequest } from './shopping';
 import {
-  classifyText,
+  checkProductText,
   countryOptions,
   customerDestination,
-  evaluate,
   loadShipData,
   logSearch,
   productTextFor,
@@ -125,8 +124,7 @@ export async function checkAllItems(deps: Deps, userId: string) {
 /** Saves the customer's destination (asked once, changeable on the list) and re-checks every item. */
 export async function setDestination(deps: Deps, userId: string, input: unknown) {
   const { country } = parse(z.object({ country: countryCode }), input);
-  const ship = await loadShipData(deps);
-  if (!countryOptions(ship).some((c) => c.code === country)) throw badRequest('We don’t check this destination yet');
+  if (!countryOptions().some((c) => c.code === country)) throw badRequest('We don’t check this destination yet');
   const profile = await getActiveProfile(deps, userId);
   if (profile.destinationCountry !== country) {
     await deps.repos.users.save({ ...profile, destinationCountry: country }, deps.clock.now().toISOString());
@@ -153,11 +151,7 @@ export async function processListItemCheck(deps: Deps, itemId: string) {
 
   const p = await productTextFor(deps, [item.productName, item.productUrl].filter(Boolean).join(' '));
   try {
-    const { classification, cached } = await classifyText(deps, p.productText || item.productName, destination, ship.categories);
-    const result = evaluate(ship, {
-      hsCode: classification.hsCode, classifierCategory: classification.category, categoryOverride: item.categoryOverride,
-      confidence: classification.confidence, destination, quantity: item.quantity,
-    });
+    const { classification, cached, result } = await checkProductText(deps, ship, { productText: p.productText || item.productName, destination, quantity: item.quantity, categoryOverride: item.categoryOverride });
     await logSearch(deps, { channel: 'SHOPPING_LIST', destination, source: p.page ? 'URL' : 'TEXT', storeDomain: p.page?.domain, productText: item.productName, outcome: 'RESULT', hsCode: classification.hsCode, category: result.categoryIds.join(','), confidence: classification.confidence, status: result.status, reviewReasons: result.reviewReasons, cached });
     await save({
       checkState: 'DONE', stale: false,

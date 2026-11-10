@@ -5,10 +5,10 @@ Nykaa…), choose a destination country (and optionally a quantity), and get one
 
 | Rule status | Shown as |
 | --- | --- |
-| `prohibited` | ❌ **Not allowed** |
-| `restricted` | ❌ **Not shippable by RootsLocker** |
-| `needs_review` | ❓ **We'll check this for you** |
-| `limited` | ⚠️ **Allowed with limits** |
+| `prohibited` | ❌ **We can't ship this to <country>** |
+| `restricted` | ❌ **We can't ship this to <country>** |
+| `needs_review` | ❓ **We need to check this** |
+| `limited` | ⚠️ **Allowed, with limits** |
 | `allowed` | ✅ **Allowed** |
 
 Every result lists the matching rules' customer explanations grouped as **India export**,

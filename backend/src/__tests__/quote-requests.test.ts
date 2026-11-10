@@ -26,7 +26,8 @@ describe('shipping quote requests', () => {
     expect(ticket).toMatchObject({ category: 'SHIPPING_QUOTE', guestEmail: 'anita@example.com', ticketNumber: reference });
     const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
     expect(msg!.body).toContain('Origin: India, Kerala, PIN 682001');
-    expect(msg!.body).toContain('ECONOMY: quote required');
+    // 2 kg to Japan has an India Post EMS rate on file; a destination without Economy data says "quote required".
+    expect(msg!.body).toContain('ECONOMY: verified_quote');
     // The test stage may show the (labelled) public benchmark.
     expect(msg!.body).toContain('EXPRESS: published_tariff_benchmark');
   });

@@ -32,6 +32,8 @@ export interface RateDataset {
   source: { title: string; url: string; publishedYear: number };
   /** Date the figures were last checked against the source (ISO date). */
   lastUpdated: string;
+  /** The date the rate starts to apply (ISO date). */
+  validFrom?: string;
   /** Verified rates only: the date after which the rate must not be used. */
   validUntil?: string;
   validation: { status: 'UNVALIDATED' | 'VALIDATED'; by?: string; on?: string; notes?: string };
@@ -48,8 +50,8 @@ export interface RateDataset {
 
 /**
  * All rate datasets known to the calculator, built from src/data/rate-card.json (the single source
- * of rate data). Economy has NO data on purpose: no economy price is shown until real, eligible
- * quotes are imported: customers are asked to request a quote.
+ * of rate data). Economy holds only the few figures the owner supplied (see each row's `source`);
+ * every other destination and weight shows "Quote required" until real rates are imported.
  */
 export const RATE_DATASETS: RateDataset[] = datasetsFromRateCard(rateCardJson as unknown as RateCardFile);
 

@@ -46,3 +46,16 @@ A ready-to-fill sheet: INDIA_POST, DHL, FEDEX and UPS × Japan, United States, U
 5. Paste each carrier's array into Admin → Configuration → Carriers (`rateCard`). Set `volumetricDivisor` (5000) there.
 
 FedEx International Priority and Economy share one table. If their prices differ, use a separate carrier code for Economy with `serviceType` `ECONOMY`.
+
+## Economy (India Post)
+
+Two Economy services are in `rate-card.json`, holding **only** the figures the owner supplied. Everything else shows "Quote required" and links to the quote form for that destination, weight and service (`/shipping-calculator/?country=XX&weight=N&service=ECONOMY#quote`).
+
+| Service | Data on file | Kind |
+|---|---|---|
+| India Post EMS | 2 kg to Japan = ₹3,361.82 (a real account quote) | `VERIFIED_RATE` (no `valid_until` yet) |
+| India Post International Air Parcel | about ₹1,787 for 1 kg to the US and Australia (approximate) | `PUBLIC_BENCHMARK` |
+
+Both are `UNVALIDATED`, so they show in local/test/dev/staging and **never in production** until someone checks them and sets `validation.status` to `VALIDATED`. `valid_from` records when a rate starts to apply. The Plans & Pricing table shows "From ₹… (N kg)" for a destination as soon as one weight band is priced.
+
+To add the rest: put the India Post tariff in a CSV (`destination,weight_kg,amount_inr`) and run `npm run rates:import` for each service, then `npm run rates:validate:launch` lists what is still missing (TODO_RATE).

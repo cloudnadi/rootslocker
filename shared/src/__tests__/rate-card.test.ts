@@ -6,7 +6,8 @@ const card = rateCardJson as unknown as RateCardFile;
 const row = (destination: string, weight_kg: number, amount_inr_paise: number, extra: Partial<RateCardRow> = {}): RateCardRow => ({
   carrier: 'DHL', service: 'Express Worldwide', destination, weight_kg, amount_inr_paise, source: 'test', checked_on: '2026-11-01', ...extra,
 });
-const withRows = (rates: RateCardRow[]): RateCardFile => ({ ...card, rates });
+// These tests are about the DHL rows; the Economy services have their own tests below.
+const withRows = (rates: RateCardRow[]): RateCardFile => ({ ...card, services: card.services.filter((s) => s.carrier === 'DHL'), rates });
 const codes = (f: RateCardFile, o = {}) => validateRateCard(f, o).map((i) => i.code);
 
 describe('rate card validation', () => {
@@ -88,5 +89,31 @@ describe('CSV import', () => {
     const base = withRows([row('JP', 2, 1), row('JP', 5, 2)]);
     expect(mergeRateRows(base, [row('JP', 2, 9)]).rates.map((r) => [r.weight_kg, r.amount_inr_paise])).toEqual([[2, 9], [5, 2]]);
     expect(mergeRateRows(base, [row('US', 1, 7)], { replaceService: true }).rates.map((r) => r.destination)).toEqual(['US']);
+  });
+});
+
+describe('Economy (India Post) rates', () => {
+  const ems = card.services.find((s) => s.carrier === 'INDIA_POST' && s.service === 'EMS')!;
+  const airParcel = card.services.find((s) => s.carrier === 'INDIA_POST' && s.service === 'International Air Parcel')!;
+  const rowsOf = (service: string) => card.rates.filter((r) => r.carrier === 'INDIA_POST' && r.service === service);
+  it('holds only the figures the owner supplied, each with its own source', () => {
+    expect(rowsOf('EMS').map((r) => [r.destination, r.weight_kg, r.amount_inr_paise])).toEqual([['JP', 2, 336182]]);
+    expect(rowsOf('International Air Parcel').map((r) => [r.destination, r.weight_kg, r.amount_inr_paise])).toEqual([['US', 1, 178700], ['AU', 1, 178700]]);
+    for (const r of [...rowsOf('EMS'), ...rowsOf('International Air Parcel')]) expect(r.source).toMatch(/supplied by the owner/);
+  });
+  it('is Economy, dated, unvalidated (so hidden in production) and valid from a date', () => {
+    for (const s of [ems, airParcel]) {
+      expect(s.service_type).toBe('ECONOMY');
+      expect(s.validation.status).toBe('UNVALIDATED');
+      expect(s.unvalidated_visible_in).not.toContain('production');
+      expect(s.valid_from).toBe('2026-11-10');
+    }
+    expect(ems.kind).toBe('VERIFIED_RATE');
+    expect(airParcel.kind).toBe('PUBLIC_BENCHMARK');
+  });
+  it('passes validation, and the launch check lists what is still missing', () => {
+    expect(validateRateCard(card).filter((i) => i.code !== 'GAP')).toEqual([]);
+    const launch = validateRateCard(card, { require: { destinations: ['JP', 'US', 'GB', 'CA', 'AU', 'AE'], fromKg: 0.5, toKg: 30 } });
+    expect(launch.filter((i) => i.where.startsWith('INDIA_POST/EMS/') || i.where.startsWith('INDIA_POST/International Air Parcel/')).length).toBeGreaterThan(0);
   });
 });

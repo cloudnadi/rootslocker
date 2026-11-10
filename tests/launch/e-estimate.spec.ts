@@ -26,7 +26,7 @@ test('E. a visitor estimates 5 kg to Japan in a medium box and carries it into a
   await expect(express).toContainText('₹18,161');
   await expect(express).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
   await expect(page.getByTestId('rounding-note')).toContainText('billed as 5.5 kg');
-  await expect(page.getByTestId('result-ECONOMY').getByTestId('no-rate')).toBeVisible(); // honest: no economy rate published
+  await expect(page.getByTestId('result-ECONOMY').getByTestId('no-rate')).toBeVisible(); // 5.5 kg to Japan has no Economy rate on file
 
   // "Request a Confirmed Quote": the shipment details come along; only name, email and contents are left
   await express.getByRole('button', { name: 'Request a Confirmed Quote' }).click();

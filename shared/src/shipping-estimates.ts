@@ -378,6 +378,20 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
   return notCovered ?? quoteRequired(type, datasets.length ? 'DESTINATION_NOT_COVERED' : 'NO_RATE_DATA', billingWeights(input, DEFAULT_WEIGHT_RULE));
 }
 
+/**
+ * The lowest exact carrier charge for a service to one destination, across every 0.5 kg step up to
+ * `maxKg`, or undefined when no weight band has a price. Ranges between two rows are not "from" prices.
+ */
+export function fromPrice(service: ShippingServiceType, destinationCountry: string, ctx: EstimateContext, maxKg = 30): { carrierAmountInr: number; weightKg: number } | undefined {
+  let best: { carrierAmountInr: number; weightKg: number } | undefined;
+  for (let kg = 0.5; kg <= maxKg + 1e-9; kg += 0.5) {
+    const s = estimateService(service, { destinationCountry, actualWeightKg: kg, contents: 'GENERAL', service }, ctx);
+    if (s.estimateType === 'quote_required' || s.estimateType === 'estimated_range' || s.carrierAmountInr === undefined) continue;
+    if (!best || s.carrierAmountInr < best.carrierAmountInr) best = { carrierAmountInr: s.carrierAmountInr, weightKg: kg };
+  }
+  return best;
+}
+
 export function estimateShipment(input: ShipmentEstimateInput, ctx: EstimateContext): ShipmentEstimateResult {
   const types = input.service === 'COMPARE' ? [...SHIPPING_SERVICE_TYPES] : [input.service];
   const reviewReasons: string[] = [];

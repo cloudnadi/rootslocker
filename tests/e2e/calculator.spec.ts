@@ -20,10 +20,13 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(page.getByLabel('Destination country')).toHaveValue('JP');
   await page.getByRole('button', { name: 'Show estimate' }).click();
 
-  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
-  await expect(economy(page)).not.toContainText('₹');
-  // No economy rate at all: one clear message, never an empty card.
-  await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price within 1 business day.');
+  // Economy: 2 kg to Japan has a real India Post EMS rate on file, with the same breakdown as Express.
+  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
+  await expect(economy(page)).toContainText('India Post · EMS');
+  await expect(economy(page)).toContainText('Carrier shipping charge₹3,362');
+  await expect(economy(page)).toContainText('₹350'); // 10% of ₹3,362 is below the ₹350 minimum
+  await expect(economy(page)).toContainText('₹3,712');
+  await expect(economy(page)).toContainText('1–3 weeks');
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public benchmark');
   await expect(express(page)).toContainText('Carrier shipping charge₹9,975');
   await expect(express(page)).toContainText('RootsLocker handling fee');
@@ -41,6 +44,22 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   // Results follow the inputs without resubmitting.
   await page.getByText('5 kg', { exact: true }).click();
   await expect(express(page)).toContainText('₹15,828');
+});
+
+test('a destination with no Economy rate keeps "Quote required" with one clear message', async ({ page }) => {
+  await open(page, 'GB');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
+  await expect(economy(page)).not.toContainText('₹');
+  await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price within 1 business day.');
+});
+
+test('a quote link from the pricing table opens the quote form with destination, weight and service filled in', async ({ page }) => {
+  await page.goto('/shipping-calculator/?country=GB&weight=5&service=ECONOMY#quote');
+  await expect(page.getByRole('heading', { name: 'Request a confirmed quote' })).toBeInViewport();
+  await expect(page.getByLabel('Destination country')).toHaveValue('GB');
+  await expect(page.getByText('5 kg', { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/Anything else we should know/)).toHaveValue('Please send me a confirmed price for economy shipping.');
 });
 
 test('a bulky box is priced at its chargeable weight, never at the lighter row', async ({ page }) => {
@@ -239,6 +258,14 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   await page.getByLabel(/^Product value/).fill('10000');
   await expect(express(page).getByTestId('all-in')).toContainText('Personal Shopper fee₹700');
   await expect(express(page).getByTestId('all-in')).toContainText('₹11,673');
-  // Economy has no price, so it never shows an all-in total.
+  // Economy (India Post EMS to Japan) gets the same fee on top: ₹3,712 + ₹700.
+  await expect(economy(page).getByTestId('all-in')).toContainText('₹4,412');
+});
+
+test('a service with no price never shows an all-in total', async ({ page }) => {
+  await open(page, 'GB');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
   await expect(economy(page).getByTestId('all-in')).toHaveCount(0);
+  await expect(express(page).getByTestId('all-in')).toContainText('Forwarding & consolidation fee₹299');
 });

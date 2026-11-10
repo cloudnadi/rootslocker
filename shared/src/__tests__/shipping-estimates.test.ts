@@ -7,6 +7,7 @@ import {
   chargeableWeightKg,
   allInTotal,
   estimateShipment,
+  fromPrice,
   serviceFeeInr,
   shippingHandlingFee,
   validateShipmentInput,
@@ -92,13 +93,29 @@ describe('estimate classification', () => {
     expect(estimateShipment(parcel({ destinationCountry: 'DE' }), dev).services[0]).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'DESTINATION_NOT_COVERED' });
   });
 
-  it('never fabricates economy prices', () => {
-    const r = estimateShipment(parcel({ service: 'COMPARE' }), dev);
-    expect(r.services.map((s) => [s.serviceType, s.estimateType])).toEqual([
-      ['ECONOMY', 'quote_required'],
-      ['EXPRESS', 'published_tariff_benchmark'],
-    ]);
-    expect(r.services[0]!.carrierAmountInr).toBeUndefined();
+  it('prices Economy only where a supplied rate exists, and never fabricates one elsewhere', () => {
+    // 2 kg to Japan: the real India Post EMS account quote (₹3,361.82 → whole rupees).
+    const jp = estimateShipment(parcel({ service: 'COMPARE' }), dev);
+    expect(jp.services.map((s) => [s.serviceType, s.estimateType])).toEqual([['ECONOMY', 'verified_quote'], ['EXPRESS', 'published_tariff_benchmark']]);
+    expect(jp.services[0]).toMatchObject({ carrierName: 'India Post', serviceName: 'EMS', carrierAmountInr: 336200, handlingFeeInr: 35000, totalBeforeTaxesInr: 371200 });
+    // 1 kg to the US: the approximate India Post Air Parcel rate. The same lane at 2 kg has no row.
+    const us1 = estimateShipment(parcel({ destinationCountry: 'US', actualWeightKg: 1, dimensionsCm: undefined, service: 'ECONOMY' }), dev).services[0]!;
+    expect(us1).toMatchObject({ estimateType: 'published_tariff_benchmark', serviceName: 'International Air Parcel', carrierAmountInr: 178700 });
+    const us2 = estimateShipment(parcel({ destinationCountry: 'US', actualWeightKg: 2, dimensionsCm: undefined, service: 'ECONOMY' }), dev).services[0]!;
+    expect(us2).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED' });
+    expect(us2.carrierAmountInr).toBeUndefined();
+    // A destination with no Economy data at all stays "quote required".
+    expect(estimateShipment(parcel({ destinationCountry: 'GB', service: 'ECONOMY' }), dev).services[0]).toMatchObject({ estimateType: 'quote_required' });
+  });
+  it('hides the unvalidated Economy rates in production', () => {
+    expect(estimateShipment(parcel({ service: 'ECONOMY' }), prod).services[0]!.estimateType).toBe('quote_required');
+  });
+  it('gives a "from" price only for destinations with at least one priced weight band', () => {
+    expect(fromPrice('ECONOMY', 'JP', dev)).toEqual({ carrierAmountInr: 336200, weightKg: 2 });
+    expect(fromPrice('ECONOMY', 'US', dev)).toEqual({ carrierAmountInr: 178700, weightKg: 1 });
+    expect(fromPrice('ECONOMY', 'AU', dev)).toEqual({ carrierAmountInr: 178700, weightKg: 1 });
+    expect(fromPrice('ECONOMY', 'GB', dev)).toBeUndefined();
+    expect(fromPrice('ECONOMY', 'JP', prod)).toBeUndefined();
   });
 
   it('hides unvalidated benchmarks in production', () => {
@@ -272,7 +289,7 @@ describe('Japan, 5 kg, Medium box (35 × 30 × 25 cm)', () => {
 
   it('asks for a quote for Economy, which has no data at all, and still explains the billing', () => {
     const economy = run().services.find((s) => s.serviceType === 'ECONOMY')!;
-    expect(economy).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'NO_RATE_DATA', chargeableWeightKg: 5.5, volumetricWeightKg: 5.25 });
+    expect(economy).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED', chargeableWeightKg: 5.5, volumetricWeightKg: 5.25 });
   });
 });
 

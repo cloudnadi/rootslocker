@@ -39,7 +39,14 @@ test.describe('public website', () => {
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
     await expect(japan).toContainText('₹9,975');
     await expect(japan).toContainText('Public benchmark');
-    await expect(japan.getByRole('link', { name: 'Request a quote' })).toBeVisible(); // economy: never priced
+    // Economy to Japan at 2 kg has a rate on file (India Post EMS); destinations without data link to the quote form.
+    await expect(japan).toContainText('₹3,362');
+    await expect(japan).toContainText('Based on our current rates');
+    const uk = page.locator('#rates tr').filter({ hasText: 'United Kingdom' });
+    await expect(uk.getByRole('link', { name: 'Request a quote' })).toHaveAttribute('href', '/shipping-calculator/?country=GB&weight=2&service=ECONOMY#quote');
+    await expect(uk.getByTestId('from-price')).toHaveCount(0); // no priced band at all, so no "from" price
+    const us = page.locator('#rates tr').filter({ hasText: 'United States' });
+    await expect(us.getByTestId('from-price')).toContainText('From ₹1,787 (1 kg)');
     await page.locator('#rates').getByText('10 kg', { exact: true }).click();
     await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹14,654');
     await expect(page.getByText(/Planning estimates only/)).toBeVisible();

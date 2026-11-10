@@ -49,6 +49,82 @@
         "GST and other taxes",
         "Destination duties and taxes"
       ]
+    },
+    {
+      "carrier": "INDIA_POST",
+      "carrier_name": "India Post",
+      "service": "EMS",
+      "service_type": "ECONOMY",
+      "kind": "VERIFIED_RATE",
+      "currency": "INR",
+      "basis": "A real RootsLocker account quote, not a published tariff",
+      "source": {
+        "title": "RootsLocker account quote, India Post EMS (supplied by the owner)",
+        "url": "",
+        "published_year": 2026
+      },
+      "valid_from": "2026-11-10",
+      "validation": {
+        "status": "UNVALIDATED",
+        "notes": "One data point only: 2 kg Small box to Japan, ₹3,361.82. Every other destination and weight is missing on purpose (TODO_RATE): import the India Post EMS tariff with npm run rates:import. Not used in production until validated."
+      },
+      "unvalidated_visible_in": [
+        "local",
+        "test",
+        "dev",
+        "staging"
+      ],
+      "volumetric": {
+        "divisor": 5000,
+        "round_up_to_kg": 0.5,
+        "verified": false
+      },
+      "fuel_surcharge": null,
+      "zones": {},
+      "excludes": [
+        "Fuel and other carrier surcharges",
+        "Remote-area and oversize fees",
+        "GST and other taxes",
+        "Destination duties and taxes"
+      ]
+    },
+    {
+      "carrier": "INDIA_POST",
+      "carrier_name": "India Post",
+      "service": "International Air Parcel",
+      "service_type": "ECONOMY",
+      "kind": "PUBLIC_BENCHMARK",
+      "currency": "INR",
+      "basis": "Approximate published 1 kg rate, as supplied by the owner",
+      "source": {
+        "title": "India Post International Air Parcel tariff (approximate, supplied by the owner)",
+        "url": "",
+        "published_year": 2026
+      },
+      "valid_from": "2026-11-10",
+      "validation": {
+        "status": "UNVALIDATED",
+        "notes": "Only the approximate 1 kg rate to the US and Australia (about ₹1,787) is on file. All other weights and countries are missing on purpose (TODO_RATE): import the full India Post tariff, zone by zone, with npm run rates:import. Not used in production until validated."
+      },
+      "unvalidated_visible_in": [
+        "local",
+        "test",
+        "dev",
+        "staging"
+      ],
+      "volumetric": {
+        "divisor": 5000,
+        "round_up_to_kg": 0.5,
+        "verified": false
+      },
+      "fuel_surcharge": null,
+      "zones": {},
+      "excludes": [
+        "Fuel and other carrier surcharges",
+        "Remote-area and oversize fees",
+        "GST and other taxes",
+        "Destination duties and taxes"
+      ]
     }
   ],
   "rates": [
@@ -3291,6 +3367,33 @@
       "amount_inr_paise": 5114800,
       "source": "DERIVED PLACEHOLDER: straight-line between/beyond DHL Express Service & Rate Guide India 2026 anchor weights (2, 5, 10 kg). Not the carrier's tariff.",
       "checked_on": "2026-11-09"
+    },
+    {
+      "carrier": "INDIA_POST",
+      "service": "EMS",
+      "destination": "JP",
+      "weight_kg": 2,
+      "amount_inr_paise": 336182,
+      "source": "RootsLocker account quote: 2 kg Small box to Japan by India Post EMS, ₹3,361.82 (supplied by the owner)",
+      "checked_on": "2026-11-10"
+    },
+    {
+      "carrier": "INDIA_POST",
+      "service": "International Air Parcel",
+      "destination": "US",
+      "weight_kg": 1,
+      "amount_inr_paise": 178700,
+      "source": "India Post International Air Parcel, about ₹1,787 for 1 kg (approximate, supplied by the owner)",
+      "checked_on": "2026-11-10"
+    },
+    {
+      "carrier": "INDIA_POST",
+      "service": "International Air Parcel",
+      "destination": "AU",
+      "weight_kg": 1,
+      "amount_inr_paise": 178700,
+      "source": "India Post International Air Parcel, about ₹1,787 for 1 kg (approximate, supplied by the owner)",
+      "checked_on": "2026-11-10"
     }
   ]
 }

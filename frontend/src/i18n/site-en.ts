@@ -200,6 +200,7 @@ const siteEn = {
     rateEconomy: 'Economy',
     rateExpress: 'Express',
     rateRequest: 'Request a quote',
+    rateFrom: 'From {{amount}} ({{kg}} kg)',
     rateUnavailable: 'Indicative pricing unavailable — request a confirmed quote.',
     rateBenchmarkLabel: 'Public benchmark — not a carrier quote',
     rateVerifiedLabel: 'Verified rate',

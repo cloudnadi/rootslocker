@@ -15,6 +15,8 @@ export interface RateCardService {
   currency: 'INR';
   basis: string;
   source: { title: string; url: string; published_year: number };
+  /** The date the rate starts to apply (YYYY-MM-DD). */
+  valid_from?: string;
   /** Verified rates only: the last day the rate may be used (YYYY-MM-DD). */
   valid_until?: string;
   validation: { status: 'UNVALIDATED' | 'VALIDATED'; by?: string; on?: string; notes?: string };
@@ -70,6 +72,7 @@ export function datasetsFromRateCard(file: RateCardFile): RateDataset[] {
       basis: s.basis,
       source: { title: s.source.title, url: s.source.url, publishedYear: s.source.published_year },
       lastUpdated: checked,
+      validFrom: s.valid_from,
       validUntil: s.valid_until,
       validation: s.validation,
       unvalidatedVisibleIn: s.unvalidated_visible_in,

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import {
   calculateQuotation,
   estimateShipment,
+  fromPrice,
   FEATURED_DESTINATIONS,
   getCountry,
   OPTIONAL_SERVICE_KEYS,
@@ -155,12 +156,17 @@ function SpeedComparison() {
   );
 }
 
-function RateCell({ s }: { s: ServiceEstimate }) {
+function RateCell({ s, country, kg, from }: { s: ServiceEstimate; country: string; kg: number; from?: { carrierAmountInr: number; weightKg: number } }) {
   if (s.estimateType === 'quote_required' || s.carrierAmountInr === undefined) {
+    // The quote form opens with this destination, weight and service already filled in, never at the start of the calculator.
+    const href = `/shipping-calculator/?country=${country}&weight=${kg}&service=${s.serviceType}#quote`;
     return (
-      <Link href="/shipping-calculator/" className="text-sm font-semibold text-navy-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
-        {t('site.plans.rateRequest')}
-      </Link>
+      <span className="flex flex-col gap-1">
+        <Link href={href} className="text-sm font-semibold text-navy-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
+          {t('site.plans.rateRequest')}
+        </Link>
+        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(from.carrierAmountInr), kg: from.weightKg })}</span>}
+      </span>
     );
   }
   return (
@@ -170,8 +176,9 @@ function RateCell({ s }: { s: ServiceEstimate }) {
       </span>
       <span className="text-xs text-muted"><Approx paise={s.carrierAmountInr} maxPaise={s.estimateType === 'estimated_range' ? s.carrierAmountMaxInr : undefined} /></span>
       <span className="text-[11px] leading-tight text-accent-700">
-        {s.estimateType === 'verified_quote' ? t('site.plans.rateVerifiedLabel') : t(`site.calc.badge.${s.estimateType}`)}
+        {t(`site.calc.badge.${s.estimateType}`)}
       </span>
+      {from && from.weightKg !== kg && from.carrierAmountInr < s.carrierAmountInr && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(from.carrierAmountInr), kg: from.weightKg })}</span>}
     </span>
   );
 }
@@ -182,6 +189,8 @@ function RateTable({ c }: { c: PublicConfig }) {
   const rows = FEATURED_DESTINATIONS.map((code) => ({
     code,
     services: estimateShipment({ destinationCountry: code, actualWeightKg: kg, contents: 'GENERAL', service: 'COMPARE' }, ctx).services,
+    // "from ₹…": the lowest priced weight band for the destination, when at least one band has data.
+    from: { ECONOMY: fromPrice('ECONOMY', code, ctx) } as Record<string, { carrierAmountInr: number; weightKg: number } | undefined>,
   }));
   const sources = new Map<string, string>();
   rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && sources.set(s.rateSource.title, s.lastUpdated)));
@@ -214,7 +223,7 @@ function RateTable({ c }: { c: PublicConfig }) {
               <tr key={r.code}>
                 <th scope="row" className="px-5 py-4 font-semibold text-charcoal-900">{getCountry(r.code)?.name}</th>
                 {r.services.map((s) => (
-                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} /></td>
+                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} country={r.code} kg={kg} from={r.from[s.serviceType]} /></td>
                 ))}
               </tr>
             ))}

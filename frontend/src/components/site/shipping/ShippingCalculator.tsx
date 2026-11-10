@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BOX_PRESETS,
   CURRENCIES,
@@ -121,7 +121,16 @@ export function ShippingCalculator() {
   // ?region=eu (the home page's Europe tile) lists only the European Union countries.
   const europeOnly = params.get('region')?.toLowerCase() === 'eu';
   const initialCountry = preset && preset !== 'IN' && getCountry(preset) ? preset : '';
-  const [state, setState] = useState<FormState>({ ...EMPTY, country: initialCountry });
+  // ?weight= and ?service= (from a "Request a quote" link) fill the shipment in, so the quote form starts with it.
+  const weightParam = params.get('weight') ?? '';
+  const weightKg = Number(weightParam);
+  const serviceParam = params.get('service')?.toUpperCase();
+  const initialService: Service = serviceParam === 'ECONOMY' || serviceParam === 'EXPRESS' ? serviceParam : EMPTY.service;
+  const initialWeight: Pick<FormState, 'weight' | 'customKg'> =
+    weightParam && weightKg > 0 && weightKg <= 70
+      ? (WEIGHT_PRESETS_KG as readonly number[]).includes(weightKg) ? { weight: `${weightKg}` as Weight, customKg: '' } : { weight: 'other', customKg: `${weightKg}` }
+      : { weight: EMPTY.weight, customKg: EMPTY.customKg };
+  const [state, setState] = useState<FormState>({ ...EMPTY, ...initialWeight, service: initialService, country: initialCountry });
   const [submitted, setSubmitted] = useState(false);
   const { config } = usePublicConfig();
   // Destinations are the shared destination list (shared/src/destinations.ts), the same everywhere.
@@ -132,8 +141,15 @@ export function ShippingCalculator() {
   const formTop = useRef<HTMLHeadingElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
-  const [quoteNote, setQuoteNote] = useState('');
+  const [quoteNote, setQuoteNote] = useState(() => (serviceParam === 'ECONOMY' || serviceParam === 'EXPRESS' ? t('site.quote.prefillNoRate', { service: t(`site.plans.${serviceParam.toLowerCase()}.name`).toLowerCase() }) : ''));
   const quoteRef = useRef<HTMLHeadingElement>(null);
+
+  // Arriving on /shipping-calculator/#quote (a "Request a quote" link) lands on the quote form, not the top of the page.
+  useEffect(() => {
+    if (window.location.hash !== '#quote') return;
+    const id = window.setTimeout(() => quoteRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' }), 100);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setState((s) => ({ ...s, [k]: v }));
   const { input, dimsPartial } = toInput(state);
@@ -397,7 +413,7 @@ export function ShippingCalculator() {
           )}
         </section>
 
-        <section aria-labelledby="quote-title" className="rounded-3xl border border-line bg-white p-5 sm:p-8">
+        <section id="quote" aria-labelledby="quote-title" className="scroll-mt-24 rounded-3xl border border-line bg-white p-5 sm:p-8">
           <h2 id="quote-title" ref={quoteRef} tabIndex={-1} className="scroll-mt-24 font-display text-2xl font-semibold text-navy-900 focus:outline-none">
             {t('site.quote.title')}
           </h2>

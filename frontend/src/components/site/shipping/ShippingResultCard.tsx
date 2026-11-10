@@ -1,6 +1,6 @@
 'use client';
 
-import { approxFromInr, formatMoney, SUPPORT_CONTACT, type CurrencyCode, type ServiceEstimate } from '@rootslocker/shared';
+import { approxFromInr, type AllInTotal, formatMoney, SUPPORT_CONTACT, type CurrencyCode, type ServiceEstimate } from '@rootslocker/shared';
 import { cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inrWhole } from '@/lib/format';
@@ -57,11 +57,14 @@ export function ShippingResultCard({
   handling,
   money,
   onRequestQuote,
+  allIn,
 }: {
   s: ServiceEstimate;
   handling: { pct: number; minInr: number };
   money: MoneyView;
   onRequestQuote: (s: ServiceEstimate) => void;
+  /** The all-in total for the customer's chosen way of buying (service fee + shipping). */
+  allIn?: AllInTotal;
 }) {
   const priced = s.estimateType !== 'quote_required' && s.carrierAmountInr !== undefined;
   const isRange = s.estimateType === 'estimated_range' && s.carrierAmountMaxInr !== undefined;
@@ -105,6 +108,27 @@ export function ShippingResultCard({
               strong
             />
           </dl>
+          {allIn && (
+            <div className="mt-4 rounded-2xl bg-mist-100 p-4" data-testid="all-in">
+              <dl>
+                <Row label={t('site.calc.shippingOnlyTotal')} value={isRange ? range(s.totalBeforeTaxesInr, s.totalBeforeTaxesMaxInr) : inrWhole(s.totalBeforeTaxesInr)} />
+                {allIn.serviceFeeInr !== undefined ? (
+                  <Row label={t(`site.calc.serviceFee.${allIn.mode}`)} value={inrWhole(allIn.serviceFeeInr)} />
+                ) : (
+                  <p className="py-2 text-xs text-muted" data-testid="all-in-needs-value">{t('site.calc.serviceFeeNeedsValue')}</p>
+                )}
+                {allIn.totalInr !== undefined && (
+                  <Row
+                    label={t('site.calc.allInTotal')}
+                    sub={isRange ? approxRangeLabel(allIn.totalInr, allIn.totalMaxInr ?? allIn.totalInr, money) : approxLabel(allIn.totalInr, money)}
+                    value={isRange ? range(allIn.totalInr, allIn.totalMaxInr) : inrWhole(allIn.totalInr)}
+                    strong
+                  />
+                )}
+              </dl>
+              {allIn.totalInr !== undefined && <p className="mt-1 text-xs text-muted">{t('site.calc.allInNote')}</p>}
+            </div>
+          )}
           {!s.fuelSurcharge && <p className="mt-2 text-xs text-muted" data-testid="fuel-note">{t('site.calc.fuelNotIncluded')}</p>}
           {totalApprox && <p className="mt-1 text-xs text-muted">{t('site.calc.approxNote')}</p>}
           {s.illustrative && (

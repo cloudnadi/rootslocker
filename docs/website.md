@@ -35,9 +35,9 @@ records the estimate the customer saw on each quote request). For each requested
 
 | Estimate type | When | Shown as |
 | --- | --- | --- |
-| `verified_quote` | A `VERIFIED_RATE` dataset covers the destination and the exact chargeable weight, and has not passed `validUntil` | "Verified carrier rate" |
-| `published_tariff_benchmark` | A `PUBLIC_BENCHMARK` dataset covers it and may be used in this stage | "Public tariff benchmark — not a carrier quote"; handling fee and total marked illustrative |
-| `configured_estimate` | An admin rate card covers it (checked **before** public benchmarks) | "Configured estimate — not a carrier quote" |
+| `verified_quote` | A `VERIFIED_RATE` dataset covers the destination and the exact chargeable weight, and has not passed `validUntil` | "Based on our current rates" |
+| `published_tariff_benchmark` | A `PUBLIC_BENCHMARK` dataset covers it and may be used in this stage | "Public benchmark"; handling fee and total marked illustrative |
+| `configured_estimate` | An admin rate card covers it (checked **before** public benchmarks) | "Based on our current rates" |
 | `estimated_range` | The exact weight step has no row, but rows exist either side | "Estimated range" between those two published prices (handling fee on each end) |
 | `quote_required` | Anything else | "We don't have a published rate for this yet…" with a button to the pre-filled quote form |
 
@@ -98,7 +98,7 @@ Any carrier `code` can be added (e.g. `USA_EXPRESS_DP`) with these optional fiel
 The `name` is what customers see. When several services cover a destination and weight, the calculator
 shows the **cheapest** one for each speed. The RootsLocker handling fee is added on top as usual.
 
-Results appear as "Configured estimate — not a carrier quote" in the calculator and rate table, and
+Results appear as "Based on our current rates" in the calculator and rate table, and
 in the customer's shipment estimate.
 
 ## Quote requests
@@ -151,3 +151,10 @@ production environment asks for approval as usual). Locally: `scripts/deploy-fro
 The old URL redirects to the product's own page once it exists. A product unpublished after a
 build keeps its static page until the next build, which then says it is no longer available and
 can't be added to the cart.
+
+## Calculator: fuel surcharge, all-in total, transit
+
+- **Fuel surcharge** is dated config on the rate dataset (`fuel_surcharge` in `shared/src/data/rate-card.json`). A missing or 0% value hides the line (the card says fuel is not included); never shown as "0%".
+- **"Which service?"** adds the service fee on top of the shipping total: *Ship my own purchases* = the forwarding & consolidation fee (`packagingFeeInr`, once per shipment); *Personal Shopper* = `personalShoppingFeePct` of the product value, never below `minimumServiceFeeInr`. Both come from platform config (Admin → Pricing), not code. Personal Shopper needs a product value; without one no all-in total is shown. See `allInTotal` in `shared/src/shipping-estimates.ts`.
+- **Transit** always uses `TRANSIT_ESTIMATES` in `shared/src/site.ts` (Express 3–7 business days, Economy 1–3 weeks), the same values as the public pages. A rate card's own day range is no longer shown in the calculator.
+- Result labels: "Based on our current rates" (verified or admin-configured rates) and "Public benchmark".

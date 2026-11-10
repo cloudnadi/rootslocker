@@ -74,7 +74,7 @@ export function datasetsFromRateCard(file: RateCardFile): RateDataset[] {
       validation: s.validation,
       unvalidatedVisibleIn: s.unvalidated_visible_in,
       volumetric: { divisor: s.volumetric.divisor, roundUpToKg: s.volumetric.round_up_to_kg, verified: s.volumetric.verified },
-      fuelSurcharge: s.fuel_surcharge ? { pct: s.fuel_surcharge.pct, asOf: s.fuel_surcharge.as_of, source: s.fuel_surcharge.source } : undefined,
+      fuelSurcharge: s.fuel_surcharge && s.fuel_surcharge.pct > 0 ? { pct: s.fuel_surcharge.pct, asOf: s.fuel_surcharge.as_of, source: s.fuel_surcharge.source } : undefined,
       rates,
       excludes: s.excludes,
     } satisfies RateDataset;

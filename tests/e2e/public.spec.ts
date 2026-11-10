@@ -38,7 +38,7 @@ test.describe('public website', () => {
     await expect(page.locator('#concierge')).toContainText('₹999');
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
     await expect(japan).toContainText('₹9,975');
-    await expect(japan).toContainText('Public tariff benchmark — not a carrier quote');
+    await expect(japan).toContainText('Public benchmark');
     await expect(japan.getByRole('link', { name: 'Request a quote' })).toBeVisible(); // economy: never priced
     await page.locator('#rates').getByText('10 kg', { exact: true }).click();
     await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹14,654');

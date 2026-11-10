@@ -24,17 +24,17 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(economy(page)).not.toContainText('₹');
   // No economy rate at all: one clear message, never an empty card.
   await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price within 1 business day.');
-  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public tariff benchmark — not a carrier quote');
+  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public benchmark');
   await expect(express(page)).toContainText('Carrier shipping charge₹9,975');
   await expect(express(page)).toContainText('RootsLocker handling fee');
   await expect(express(page)).toContainText('₹998'); // ₹997.50, rounded to whole rupees like every amount
   await expect(express(page)).toContainText('₹10,973');
-  await expect(express(page)).toContainText(/not an all-in or confirmed price/);
+  await expect(express(page)).toContainText(/this is not a confirmed price/);
   await expect(express(page)).toContainText('3–7 business days');
   await expect(express(page)).toContainText('Customs duties, destination taxes and GST');
-  // Fuel surcharge: DHL's published percentage is 0% as of 9 Nov 2026, shown as its own line.
-  await expect(express(page)).toContainText('Fuel surcharge (0% as of 9 Nov 2026)₹0');
-  await expect(express(page).getByTestId('fuel-note')).toHaveCount(0);
+  // Fuel surcharge: no current percentage is on file (0%), so the line is hidden rather than shown as "0%".
+  await expect(express(page)).not.toContainText('Fuel surcharge (');
+  await expect(express(page).getByTestId('fuel-note')).toBeVisible();
   // The same total in the destination's currency (Japan → yen), labelled approximate.
   await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
 
@@ -61,7 +61,7 @@ test('every 0.5 kg step has one exact price, never a range', async ({ page }) =>
   await page.getByText('Other', { exact: true }).click();
   await page.getByLabel('Weight (kg)').fill('3');
   await page.getByRole('button', { name: 'Show estimate' }).click();
-  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public tariff benchmark — not a carrier quote');
+  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public benchmark');
   await expect(express(page).getByTestId('range-headline')).toHaveCount(0);
   await expect(express(page)).not.toContainText('This range runs from');
 });
@@ -167,11 +167,11 @@ test('Japan, 5 kg, Medium box: explains the rounding, shows one exact price and 
   await expect(page.getByTestId('rounding-note')).toHaveText('Volumetric 5.25 kg → billed as 5.5 kg (carriers bill in 0.5 kg steps).');
 
   // Express: 5.5 kg has its own row, so there is one price (carrier ₹16,510 + handling ₹1,651), never a range.
-  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public tariff benchmark — not a carrier quote');
+  await expect(express(page).getByTestId('estimate-badge')).toHaveText('Public benchmark');
   await expect(express(page)).toContainText('Carrier shipping charge₹16,510');
   await expect(express(page)).toContainText('₹18,161');
   await expect(express(page).getByTestId('range-headline')).toHaveCount(0);
-  await expect(express(page)).toContainText('Fuel surcharge (0% as of 9 Nov 2026)₹0');
+  await expect(express(page)).not.toContainText('Fuel surcharge (');
   await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
   // Economy: nothing published, so a message and a button to the quote form; and the old refusal wording is gone.
   await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet.');
@@ -217,4 +217,28 @@ test('?country= preselects the destination for every launch country', async ({ p
     await open(page, code);
     await expect(page.getByLabel('Destination country')).toHaveValue(code);
   }
+});
+
+test('shows the volumetric formula and an all-in total for the way the customer buys', async ({ page }) => {
+  await open(page, 'JP');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+  await expect(page.getByTestId('volumetric-formula')).toHaveText('Volumetric weight = L × W × H (cm) ÷ 5,000');
+
+  // Default: ship my own purchases → forwarding fee per shipment on top of the shipping-only total.
+  const allIn = express(page).getByTestId('all-in');
+  await expect(allIn).toContainText('Shipping-only total₹10,973');
+  await expect(allIn).toContainText('Forwarding & consolidation fee₹299');
+  await expect(allIn).toContainText('₹11,272');
+
+  // Personal Shopper: 7% of the product value (minimum ₹299), so a product value is needed.
+  await page.getByTestId('service-mode').getByText('Personal Shopper', { exact: true }).click();
+  await expect(express(page).getByTestId('all-in-needs-value')).toBeVisible();
+  await expect(express(page).getByText('Estimated all-in total')).toHaveCount(0);
+  await page.getByLabel(/^Product value/).fill('2000');
+  await expect(express(page).getByTestId('all-in')).toContainText('Personal Shopper fee₹299'); // 7% of ₹2,000 = ₹140, below the minimum
+  await page.getByLabel(/^Product value/).fill('10000');
+  await expect(express(page).getByTestId('all-in')).toContainText('Personal Shopper fee₹700');
+  await expect(express(page).getByTestId('all-in')).toContainText('₹11,673');
+  // Economy has no price, so it never shows an all-in total.
+  await expect(economy(page).getByTestId('all-in')).toHaveCount(0);
 });

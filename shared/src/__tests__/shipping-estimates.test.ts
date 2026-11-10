@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CarrierConfig } from '../config';
 import { estimateInternationalShipping } from '../pricing';
+import { TRANSIT_ESTIMATES } from '../site';
 import { DHL_EXPRESS_2026_BENCHMARK, isDatasetUsable, type RateDataset } from '../shipping-rates';
 import {
   chargeableWeightKg,
+  allInTotal,
   estimateShipment,
+  serviceFeeInr,
   shippingHandlingFee,
   validateShipmentInput,
   volumetricWeightKg,
@@ -61,9 +64,9 @@ describe('estimate classification', () => {
       chargeableWeightConfirmed: false,
       rateSource: { title: 'DHL Express Service & Rate Guide India 2026' },
     });
-    // Fuel is on file (0%), so only the other carrier surcharges are listed as not included.
-    expect(s!.excluded).toEqual(expect.arrayContaining(['otherCarrierSurcharges', 'dutiesTaxes']));
-    expect(s!.excluded).not.toContain('carrierSurcharges');
+    // No fuel percentage is on file (0% is hidden), so carrier surcharges are listed as not included.
+    expect(s!.excluded).toEqual(expect.arrayContaining(['carrierSurcharges', 'dutiesTaxes']));
+    expect(s!.excluded).not.toContain('otherCarrierSurcharges');
   });
 
   it('uses each seeded benchmark row exactly', () => {
@@ -207,9 +210,9 @@ describe('vendor rate cards', () => {
     const r = estimateShipment(usParcel(10.4), { ...prod, carriers: [express, economy], today: october });
     const exp = r.services.find((s) => s.serviceType === 'EXPRESS')!;
     const eco = r.services.find((s) => s.serviceType === 'ECONOMY')!;
-    expect(exp).toMatchObject({ estimateType: 'configured_estimate', chargeableWeightKg: 11, carrierAmountInr: 1155000, carrierName: 'USA Express (duty paid)', dutiesIncluded: true, transit: { min: 6, max: 10 } });
+    expect(exp).toMatchObject({ estimateType: 'configured_estimate', chargeableWeightKg: 11, carrierAmountInr: 1155000, carrierName: 'USA Express (duty paid)', dutiesIncluded: true, transit: TRANSIT_ESTIMATES.EXPRESS });
     expect(exp.included).toContain('destinationDuties');
-    expect(eco).toMatchObject({ carrierAmountInr: 1375000, extraCharges: ['₹750 per item for ghee and electronic items'], transit: { min: 8, max: 12 } });
+    expect(eco).toMatchObject({ carrierAmountInr: 1375000, extraCharges: ['₹750 per item for ghee and electronic items'], transit: TRANSIT_ESTIMATES.ECONOMY });
     expect(JSON.stringify(r)).not.toContain('Vendor A');
   });
 
@@ -255,9 +258,9 @@ describe('Japan, 5 kg, Medium box (35 × 30 × 25 cm)', () => {
     expect(express).toMatchObject({ estimateType: 'published_tariff_benchmark', carrierAmountInr: 1651000, illustrative: true });
     expect(express.carrierAmountMaxInr).toBeUndefined();
     expect(express.rangeFromKg).toBeUndefined();
-    // Handling is shown apart from the carrier charge; the fuel line is present (0%) and dated.
+    // Handling is shown apart from the carrier charge; there is no fuel line while the percentage is 0.
     expect(express.handlingFeeInr).toBe(165100);
-    expect(express.fuelSurcharge).toEqual({ pct: 0, asOf: '2026-11-09', amountInr: 0 });
+    expect(express.fuelSurcharge).toBeUndefined();
     expect(express.totalBeforeTaxesInr).toBe(1651000 + 165100);
   });
 
@@ -305,16 +308,66 @@ describe('fuel surcharge', () => {
     expect(s.fuelSurcharge).toBeUndefined();
     expect(s.totalBeforeTaxesInr).toBe(997500 + 99800);
   });
-  it('is 0% as of 9 Nov 2026 in the shipped DHL data: shown as a ₹0 line, total unchanged', () => {
-    expect(DHL_EXPRESS_2026_BENCHMARK.fuelSurcharge).toMatchObject({ pct: 0, asOf: '2026-11-09' });
-    const s = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), dev).services[0]!;
-    expect(s.fuelSurcharge).toEqual({ pct: 0, asOf: '2026-11-09', amountInr: 0 });
+  it('hides the line when the percentage is 0 or missing, instead of showing "0%"', () => {
+    expect(DHL_EXPRESS_2026_BENCHMARK.fuelSurcharge).toBeUndefined(); // the shipped 0% placeholder is dropped when the card loads
+    const zero: RateDataset = { ...DHL_EXPRESS_2026_BENCHMARK, id: 'zero', fuelSurcharge: { pct: 0, asOf: '2026-11-09', source: 'test' } };
+    const s = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), { ...dev, datasets: [zero] }).services[0]!;
+    expect(s.fuelSurcharge).toBeUndefined();
+    expect(s.included).not.toContain('fuelSurcharge');
     expect(s.totalBeforeTaxesInr).toBe(997500 + 99800);
-    expect(s.included).toContain('fuelSurcharge');
   });
   it('applies to both ends of a range', () => {
     const sparse: RateDataset = { ...withFuel, rates: { JP: { byWeightKg: { 5: 1582800, 10: 2264800 } } } };
     const s = estimateShipment(parcel({ actualWeightKg: 5.5, dimensionsCm: undefined }), { ...dev, datasets: [sparse] }).services[0]!;
     expect(s.fuelSurcharge).toMatchObject({ amountInr: 316600, amountMaxInr: 453000 });
+  });
+});
+
+describe('contracted rates first, public benchmark as the fallback', () => {
+  const ems: CarrierConfig = { code: 'INDIA_POST', name: 'India Post', serviceType: 'EXPRESS', enabled: true, serviceLevels: [{ code: 'EMS', name: 'EMS' }], volumetricDivisor: 5000, rateCard: [{ zone: 'JP', countries: ['JP'], steps: [{ upToKg: 2, amountInr: 336182 }], estimatedDays: { min: 4, max: 9 } }] };
+  const two = parcel({ actualWeightKg: 2, dimensionsCm: { lengthCm: 30, widthCm: 20, heightCm: 15 }, service: 'EXPRESS' });
+  it('2 kg to Japan shows the contracted rate when one exists', () => {
+    const s = estimateShipment(two, { ...prod, carriers: [ems] }).services[0]!;
+    expect(s).toMatchObject({ estimateType: 'configured_estimate', carrierName: 'India Post', carrierAmountInr: 336200 });
+  });
+  it('falls back to the public benchmark when the contracted card has no row for the destination or weight', () => {
+    expect(estimateShipment({ ...two, destinationCountry: 'US' }, { ...dev, carriers: [ems] }).services[0]!.estimateType).toBe('published_tariff_benchmark');
+    expect(estimateShipment({ ...two, actualWeightKg: 5 }, { ...dev, carriers: [ems] }).services[0]!.estimateType).toBe('published_tariff_benchmark');
+  });
+  it('shows the same transit window as the public pages, whichever rate source priced it', () => {
+    const contracted = estimateShipment(two, { ...prod, carriers: [ems] }).services[0]!;
+    const benchmark = estimateShipment(two, dev).services[0]!;
+    expect(contracted.transit).toEqual(TRANSIT_ESTIMATES.EXPRESS);
+    expect(benchmark.transit).toEqual(TRANSIT_ESTIMATES.EXPRESS);
+    expect(TRANSIT_ESTIMATES).toMatchObject({ EXPRESS: { min: 3, max: 7, unit: 'businessDays' }, ECONOMY: { min: 1, max: 3, unit: 'weeks' } });
+  });
+});
+
+describe('all-in total', () => {
+  const rules = { forwardingFeeInr: 29900, personalShoppingFeePct: 7, minimumServiceFeeInr: 29900 };
+  const ship = estimateShipment(parcel({ actualWeightKg: 2, dimensionsCm: undefined }), dev).services[0]!; // total 1,097,300
+  it('own purchases: adds the forwarding fee per shipment', () => {
+    expect(serviceFeeInr('OWN_PURCHASES', rules)).toBe(29900);
+    expect(allInTotal(ship, 'OWN_PURCHASES', rules)).toMatchObject({ serviceFeeInr: 29900, totalInr: ship.totalBeforeTaxesInr! + 29900 });
+  });
+  it('personal shopper: 7% of product value, never below the minimum', () => {
+    expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 1000000)).toBe(70000); // ₹10,000 → ₹700
+    expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 200000)).toBe(29900); // ₹2,000 → 7% = ₹140 → minimum ₹299
+    expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 427100)).toBe(29900); // 7% = ₹298.97 → ₹299
+    expect(allInTotal(ship, 'PERSONAL_SHOPPER', rules, 1000000).totalInr).toBe(ship.totalBeforeTaxesInr! + 70000);
+  });
+  it('personal shopper without a product value has no fee and no all-in total (never guessed)', () => {
+    const r = allInTotal(ship, 'PERSONAL_SHOPPER', rules);
+    expect(r.serviceFeeInr).toBeUndefined();
+    expect(r.totalInr).toBeUndefined();
+  });
+  it('adds the fee to both ends of a range, and gives no total when the shipping has no price', () => {
+    const sparse: RateDataset = { ...DHL_EXPRESS_2026_BENCHMARK, id: 'sparse', rates: { JP: { byWeightKg: { 5: 1582800, 10: 2264800 } } } };
+    const range = estimateShipment(parcel({ actualWeightKg: 5.5, dimensionsCm: undefined }), { ...dev, datasets: [sparse] }).services[0]!;
+    const r = allInTotal(range, 'OWN_PURCHASES', rules);
+    expect(r.totalInr).toBe(range.totalBeforeTaxesInr! + 29900);
+    expect(r.totalMaxInr).toBe(range.totalBeforeTaxesMaxInr! + 29900);
+    const none = estimateShipment(parcel({ service: 'ECONOMY' }), prod).services[0]!;
+    expect(allInTotal(none, 'OWN_PURCHASES', rules).totalInr).toBeUndefined();
   });
 });

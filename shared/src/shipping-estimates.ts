@@ -232,6 +232,7 @@ function priced(
   carrierAmountInr = wholeRupees(carrierAmountInr);
   const handlingFeeInr = wholeRupees(shippingHandlingFee(carrierAmountInr, ctx.handlingFee));
   const fuelOf = (amount: number) => (opts.fuel ? wholeRupees((wholeRupees(amount) * opts.fuel.pct) / 100) : 0);
+  if (opts.fuel && !(opts.fuel.pct > 0)) opts = { ...opts, fuel: undefined }; // a 0% or missing surcharge is hidden, never shown as "0%"
   const fuelInr = fuelOf(carrierAmountInr);
   const out: ServiceEstimate = {
     serviceType,
@@ -358,8 +359,6 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
       serviceName: c.serviceLevels[0]?.name,
       rateSource: { title: 'RootsLocker rate card' },
       validUntil: c.validUntil,
-      // The rate card's own transit window is more specific than the generic planning range.
-      transit: { min: zone.estimatedDays.min, max: zone.estimatedDays.max, unit: 'businessDays', mayBeLonger: false },
     });
     if (c.dutiesIncluded) {
       est.dutiesIncluded = true;
@@ -396,5 +395,49 @@ export function estimateShipment(input: ShipmentEstimateInput, ctx: EstimateCont
     volumeCm3: d ? Math.round(d.lengthCm * d.widthCm * d.heightCm) : undefined,
     services,
     reviewReasons,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// All-in total: shipping + the RootsLocker service fee for the way the customer buys
+// ---------------------------------------------------------------------------
+
+export const CALCULATOR_SERVICES = ['OWN_PURCHASES', 'PERSONAL_SHOPPER'] as const;
+export type CalculatorServiceMode = (typeof CALCULATOR_SERVICES)[number];
+
+export interface ServiceFeeRules {
+  /** Forwarding & consolidation fee per outbound shipment (INR paise). */
+  forwardingFeeInr: number;
+  /** Personal Shopper fee: % of product value, with a minimum (INR paise). */
+  personalShoppingFeePct: number;
+  minimumServiceFeeInr: number;
+}
+
+export interface AllInTotal {
+  mode: CalculatorServiceMode;
+  /** The service fee line (INR paise). Undefined when Personal Shopper is chosen but no product value was given. */
+  serviceFeeInr?: number;
+  /** Shipping total before taxes + service fee. Undefined when the shipping part has no price or the fee is unknown. */
+  totalInr?: number;
+  /** Ranges only: the upper bound. */
+  totalMaxInr?: number;
+}
+
+/** Service fee for the chosen mode. Personal Shopper = max(value × pct, minimum); needs a product value. */
+export function serviceFeeInr(mode: CalculatorServiceMode, rules: ServiceFeeRules, productValueInr?: number): number | undefined {
+  if (mode === 'OWN_PURCHASES') return wholeRupees(rules.forwardingFeeInr);
+  if (productValueInr === undefined || !(productValueInr >= 0)) return undefined;
+  return wholeRupees(Math.max(Math.round((productValueInr * rules.personalShoppingFeePct) / 100), rules.minimumServiceFeeInr));
+}
+
+/** "Estimated all-in total" = shipping total before taxes (incl. handling and fuel) + service fee. */
+export function allInTotal(estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr'>, mode: CalculatorServiceMode, rules: ServiceFeeRules, productValueInr?: number): AllInTotal {
+  const fee = serviceFeeInr(mode, rules, productValueInr);
+  if (estimate.estimateType === 'quote_required' || estimate.totalBeforeTaxesInr === undefined || fee === undefined) return { mode, serviceFeeInr: fee };
+  return {
+    mode,
+    serviceFeeInr: fee,
+    totalInr: estimate.totalBeforeTaxesInr + fee,
+    totalMaxInr: estimate.totalBeforeTaxesMaxInr !== undefined ? estimate.totalBeforeTaxesMaxInr + fee : undefined,
   };
 }

@@ -6,6 +6,11 @@ import {
   BOX_PRESETS,
   CURRENCIES,
   estimateShipment,
+  allInTotal,
+  serviceFeeInr,
+  CALCULATOR_SERVICES,
+  type CalculatorServiceMode,
+  type ServiceFeeRules,
   getCountry,
   SUPPORTED_DESTINATION_CODES,
   groupDestinations,
@@ -46,6 +51,9 @@ interface FormState {
   /** The customer chose Custom size, so that choice stays selected while the fields are empty. */
   customBox: boolean;
   service: Service;
+  /** How the customer buys: ship their own purchases, or use Personal Shopper (adds a product value). */
+  mode: CalculatorServiceMode;
+  productValue: string;
   contents: ParcelContents;
   valueAmount: string;
   valueCurrency: string;
@@ -60,6 +68,8 @@ const EMPTY: Omit<FormState, 'country'> = {
   heightCm: '',
   customBox: false,
   service: 'COMPARE',
+  mode: 'OWN_PURCHASES',
+  productValue: '',
   contents: 'GENERAL',
   valueAmount: '',
   valueCurrency: 'INR',
@@ -135,6 +145,9 @@ export function ShippingCalculator() {
   const show = (field: string) => (submitted ? err[field] : undefined);
 
   const handling = { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr };
+  const feeRules: ServiceFeeRules = { forwardingFeeInr: config.packagingFeeInr, personalShoppingFeePct: config.personalShoppingFeePct, minimumServiceFeeInr: config.minimumServiceFeeInr };
+  const productValueRupees = num(state.productValue);
+  const productValueInr = productValueRupees !== undefined && Number.isFinite(productValueRupees) && productValueRupees >= 0 ? Math.round(productValueRupees * 100) : undefined;
   const money: MoneyView = { currency: useVisitorCurrency(state.country), rates: config.exchangeRates };
   const result = useMemo(
     () => (valid ? estimateShipment(input as ShipmentEstimateInput, { stage: env.stage, handlingFee: handling, carriers: config.carriers }) : null),
@@ -298,6 +311,24 @@ export function ShippingCalculator() {
             options={(['ECONOMY', 'EXPRESS', 'COMPARE'] as const).map((v) => ({ value: v, label: t(`site.calc.serviceOptions.${v}`) }))}
           />
 
+          <div className="space-y-3" data-testid="service-mode">
+            <ChoiceGroup<CalculatorServiceMode>
+              legend={t('site.calc.whichService')}
+              name="mode"
+              value={state.mode}
+              onChange={(v) => set('mode', v)}
+              options={CALCULATOR_SERVICES.map((v) => ({ value: v, label: t(`site.calc.serviceMode.${v}`) }))}
+            />
+            <p className="text-xs text-muted">
+              {state.mode === 'OWN_PURCHASES'
+                ? t('site.calc.serviceModeHint.OWN_PURCHASES', { fee: inrWhole(serviceFeeInr('OWN_PURCHASES', feeRules)) })
+                : t('site.calc.serviceModeHint.PERSONAL_SHOPPER', { pct: config.personalShoppingFeePct, min: inrWhole(config.minimumServiceFeeInr) })}
+            </p>
+            {state.mode === 'PERSONAL_SHOPPER' && (
+              <Input label={t('site.calc.productValue')} type="number" inputMode="decimal" min="0" step="1" value={state.productValue} onChange={(e) => set('productValue', e.target.value)} hint={t('site.calc.productValueHint')} optional />
+            )}
+          </div>
+
           <div className="space-y-3">
             <Select label={t('site.calc.contents')} value={state.contents} onChange={(e) => set('contents', e.target.value as ParcelContents)}>
               {PARCEL_CONTENTS.map((c) => <option key={c} value={c}>{t(`site.calc.contentsOptions.${c}`)}</option>)}
@@ -352,6 +383,7 @@ export function ShippingCalculator() {
                     <dd className="font-semibold">{result.volumeCm3.toLocaleString('en-IN')} cm³</dd>
                   </div>
                 )}
+                <p className="col-span-2 text-xs text-mist-300 sm:col-span-3" data-testid="volumetric-formula">{t('site.calc.volumetricFormula', { divisor: result.billing.divisor.toLocaleString('en-IN') })}</p>
                 <p className="col-span-2 text-sm font-semibold text-mist-50 sm:col-span-3" data-testid="rounding-note">{roundingNote(result.billing)}</p>
                 <p className="col-span-2 text-xs text-mist-300 sm:col-span-3">{t('site.calc.chargeableUnconfirmed')}</p>
               </dl>
@@ -359,7 +391,7 @@ export function ShippingCalculator() {
                 <Alert key={r} tone="warning">{t(`site.calc.review.${r.replace('.', '_')}`)}</Alert>
               ))}
               {result.services.map((s) => (
-                <ShippingResultCard key={s.serviceType} s={s} handling={handling} money={money} onRequestQuote={toQuote} />
+                <ShippingResultCard key={s.serviceType} s={s} handling={handling} money={money} onRequestQuote={toQuote} allIn={allInTotal(s, state.mode, feeRules, productValueInr)} />
               ))}
             </>
           )}

@@ -41,6 +41,15 @@ async function setStatus(admin: Page, ruleId: string, label: string) {
   await expect(admin.getByText('Saved.')).toBeVisible();
 }
 
+test('power banks are not shippable to any country, in the same words as the calculator', async ({ page }) => {
+  await page.goto('/can-i-ship-this/');
+  await check(page, 'power bank 20000mAh', 'United Kingdom');
+  await expect(page.getByTestId('ship-check-category')).toContainText('Lithium-ion power bank or loose battery');
+  await expect(status(page)).toHaveText('We can’t ship this to United Kingdom');
+  // The power bank's carrier rule is listed under "Carrier".
+  await expect(result(page).getByTestId('group-carrier')).toContainText(/lithium|batter/i);
+});
+
 test('suggests a category and shows ❓ for every country while rules are unverified', async ({ page }) => {
   await page.goto('/can-i-ship-this/');
   await expect(page.getByRole('heading', { level: 1, name: 'Check if a product can be shipped before you buy it.' })).toBeVisible();
@@ -51,7 +60,6 @@ test('suggests a category and shows ❓ for every country while rules are unveri
     ['MDH garam masala', 'Australia', 'Mixed spices (masala)', '091091'],
     ['basmati rice 5kg', 'Japan', 'Rice (milled, e.g. basmati)', '100630'],
     ['khus khus 100g', 'United Arab Emirates', 'Poppy seeds', '120791'],
-    ['power bank 20000mAh', 'United Kingdom', 'Lithium-ion power bank or loose battery', '850760'],
   ]) {
     await check(page, product!, country);
     await expect(page.getByTestId('ship-check-category')).toContainText(category!);
@@ -67,8 +75,6 @@ test('suggests a category and shows ❓ for every country while rules are unveri
     expect(text).toContain(`Destination: ${country}`);
     expect(text).toContain('❓');
   }
-  // The power bank's carrier rule is listed under "Carrier".
-  await expect(result(page).getByTestId('group-carrier')).toContainText(/lithium|batter/i);
 });
 
 test('Germany and France use the EU rules; customers never choose "EU"', async ({ page }) => {

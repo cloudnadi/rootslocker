@@ -18,7 +18,8 @@ import { notify } from './notifications';
 import { getActiveProfile } from './profile';
 import { transitionShipment } from './shipments';
 import { onGiftPaid } from './gifts';
-import { tryIssueInvoice } from './invoices';
+import { invoiceStates, tryIssueInvoice } from './invoices';
+import { RECEIPT_STATUSES } from './receipts';
 
 export async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
   const provider = await deps.payments.forCurrency(order.amount.currency);
@@ -91,14 +92,34 @@ export async function retryPayment(deps: Deps, userId: string, input: unknown) {
 }
 
 export async function listCustomerPayments(deps: Deps, userId: string) {
-  const [payments, orders] = await Promise.all([
-    deps.repos.payments.listAllByOwner(userId),
+  const payments = await deps.repos.payments.listAllByOwner(userId);
+  const [orders, quotations, shipments, requests, invoices] = await Promise.all([
     deps.repos.orders.listAllByOwner(userId),
+    deps.repos.quotations.listAllByOwner(userId),
+    deps.repos.shipments.listAllByOwner(userId),
+    deps.repos.shoppingRequests.listAllByOwner(userId),
+    invoiceStates(deps, userId, payments.filter((p) => (RECEIPT_STATUSES as readonly string[]).includes(p.status)).map((p) => p.id)),
   ]);
   const byId = new Map(orders.map((o) => [o.id, o]));
+  const quote = new Map(quotations.map((q) => [q.id, q]));
+  const ship = new Map(shipments.map((s) => [s.id, s]));
+  const req = new Map(requests.map((r) => [r.id, r]));
   return payments.map((p) => {
     const o = byId.get(p.orderId);
-    return { ...p, order: o && { id: o.id, orderNumber: o.orderNumber, transactionType: o.transactionType, status: o.status } };
+    // The records this payment is for, so the customer can open each one: the quotation (Q-…) and the shipment (SH-…) or shopping request.
+    const q = o?.quotationId ? quote.get(o.quotationId) : undefined;
+    const s = o?.subjectType === 'SHIPMENT' && o.subjectId ? ship.get(o.subjectId) : undefined;
+    const r = o?.subjectType === 'SHOPPING_REQUEST' && o.subjectId ? req.get(o.subjectId) : undefined;
+    return {
+      ...p,
+      order: o && { id: o.id, orderNumber: o.orderNumber, transactionType: o.transactionType, status: o.status, quotationId: o.quotationId, subjectType: o.subjectType, subjectId: o.subjectId },
+      related: {
+        ...(q ? { quotation: { id: q.id, number: q.quotationNumber } } : {}),
+        ...(s ? { shipment: { id: s.id, number: s.shipmentNumber } } : {}),
+        ...(r ? { shoppingRequest: { id: r.id, number: r.requestNumber } } : {}),
+      },
+      ...(invoices.get(p.id) ? { invoice: invoices.get(p.id) } : {}),
+    };
   });
 }
 

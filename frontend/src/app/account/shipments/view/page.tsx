@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
+import { RelatedPayment } from '@/components/account/RelatedPayment';
 import { Alert, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
@@ -42,6 +43,7 @@ function ShipmentView() {
   return (
     <>
       <PageHeader title={`${t('shipments.number')} ${s.shipmentNumber}`} intro={`${d.city}, ${d.country}`} />
+      <RelatedPayment subjectType="SHIPMENT" subjectId={s.id} />
       {params.get('created') && <div className="mb-6"><Alert tone="success">{t('shipments.submitted', { ref: s.shipmentNumber })}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">

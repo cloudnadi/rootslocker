@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstReady, isValidGstin } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
+import { logger } from '../lib/logger';
 import { parse, text } from '../lib/validation';
 import { audit } from './audit';
+import { retryPendingInvoices } from './invoices';
 import type { AdminActor, Deps } from './context';
 
 const inr = z.number().int().nonnegative().max(1e10);
@@ -204,6 +206,14 @@ export async function updateConfig(deps: Deps, input: unknown, actor: AdminActor
   };
   await deps.repos.config.save(next, current.version);
   await audit(deps, actor, 'config.updated', { type: 'CONFIG', id: 'CURRENT' }, current, next);
+  // Finishing the GST settings issues every invoice that was waiting for them, now rather than at the next daily run.
+  if (!gstReady(current.gst) && gstReady(next.gst)) {
+    try {
+      await retryPendingInvoices(deps);
+    } catch (err) {
+      logger.error('invoice backfill after GST set-up failed', { err });
+    }
+  }
   return next;
 }
 

@@ -171,4 +171,24 @@ test.describe('GST settings and invoices', () => {
     const [adminDownload] = await Promise.all([admin.waitForEvent('download'), row.getByRole('button', { name: /^Download RL/ }).click()]);
     expect(adminDownload.suggestedFilename()).toMatch(/^RootsLocker-invoice-RL-/);
   });
+
+  test('while the invoice is pending, its button is disabled with the reason and when to expect it', async ({ browser }) => {
+    const customer = await (await browser.newContext()).newPage();
+    await customer.route('**/me/payments', async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.items = body.items.map((p: { status: string }) => (['PAID', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(p.status) ? { ...p, invoice: { status: 'PENDING', reason: 'GST_NOT_CONFIGURED' } } : p));
+      await route.fulfill({ response: res, json: body });
+    });
+    await customer.goto('/dev-login/?realm=customer');
+    await customer.getByRole('button', { name: /Rahul Nair/ }).click();
+    await expect(customer.getByRole('heading', { name: /Namaste/ })).toBeVisible();
+    await customer.goto('/account/payments/');
+    const invoiceBtn = customer.getByRole('button', { name: 'Download GST invoice (PDF)' }).first();
+    await expect(invoiceBtn).toBeVisible(); // the paid payment from the previous test
+    await expect(invoiceBtn).toBeDisabled();
+    await expect(customer.getByText(/we are finishing our GST registration set-up/).first()).toBeVisible();
+    await expect(customer.getByText(/usually within 1 day/).first()).toBeVisible();
+    await expect(invoiceBtn).toHaveAttribute('aria-describedby', /invoice-why-/);
+  });
 });

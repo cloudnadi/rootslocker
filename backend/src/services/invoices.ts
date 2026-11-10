@@ -99,14 +99,107 @@ export async function issueInvoiceForPayment(deps: Deps, payment: Payment, actor
   return saved;
 }
 
-/** Called when a payment is marked paid. A failure must never undo the payment, so it is only logged; the invoice is issued on first request instead. */
+/**
+ * Called when a payment is marked paid. A failure must never undo the payment, so it is only logged, and staff are
+ * told (e-mail, at most one a day). The daily `retryPendingInvoices` job then issues it as soon as the cause is fixed.
+ */
 export async function tryIssueInvoice(deps: Deps, payment: Payment) {
   try {
     await issueInvoiceForPayment(deps, payment);
   } catch (err) {
     if (err instanceof GstNotConfiguredError) logger.warn('invoice not issued: GST settings incomplete', { paymentId: payment.id });
     else logger.error('invoice issue failed', { paymentId: payment.id, err });
+    await alertInvoicesPending(deps, [{ paymentId: payment.paymentId, reason: err instanceof GstNotConfiguredError ? 'GST settings are incomplete' : (err as Error).message }]);
   }
+}
+
+/** What the customer sees for a payment's invoice: issued (with its number) or pending, and why. */
+export type InvoiceState = { status: 'ISSUED'; invoiceNumber: string } | { status: 'PENDING'; reason: 'GST_NOT_CONFIGURED' | 'RETRYING' };
+
+/** Whether each payment has its invoice. Pending because GST is not set up yet, or because the last attempt failed and the daily job will retry. */
+export async function invoiceStates(deps: Deps, userId: string, paymentIds: string[]): Promise<Map<string, InvoiceState>> {
+  const [invoices, config] = await Promise.all([deps.repos.invoices.listAllByOwner(userId), deps.repos.config.get()]);
+  const byPayment = new Map(invoices.map((i) => [i.paymentId, i]));
+  const ready = gstReady(config.gst);
+  return new Map(paymentIds.map((id) => {
+    const inv = byPayment.get(id);
+    return [id, inv ? { status: 'ISSUED', invoiceNumber: inv.invoiceNumber } : { status: 'PENDING', reason: ready ? 'RETRYING' : 'GST_NOT_CONFIGURED' }] as const;
+  }));
+}
+
+const ALERT_ACTION = 'invoice.pending.alerted';
+
+/** E-mails the staff alert addresses that invoices could not be issued. Once per calendar day (UTC), so a daily retry never floods the inbox. */
+export async function alertInvoicesPending(deps: Deps, items: { paymentId: string; reason: string }[]) {
+  if (!items.length) return { emailed: 0 };
+  try {
+    const config = await deps.repos.config.get();
+    const now = deps.clock.now();
+    const day = now.toISOString().slice(0, 10);
+    const history = await deps.repos.audit.forEntity('INVOICE_JOB', 'pending');
+    if (history.some((a) => a.action === ALERT_ACTION && a.timestamp.slice(0, 10) === day)) return { emailed: 0 };
+    let emailed = 0;
+    const setup = gstReady(config.gst) ? '' : ['', 'The GST settings are incomplete. Open Admin → Configuration → GST and enter the GSTIN and state code (and the supplier address and SAC codes). The pending invoices are then issued automatically.'].join('\n');
+    for (const to of config.enquiryAlertEmails) {
+      try {
+        await deps.email.send({
+          to,
+          subject: `[RootsLocker] ${items.length} paid payment(s) have no GST invoice yet`,
+          text: [`These payments are paid but their GST tax invoice could not be issued. Customers see the invoice button disabled until it is.`, '', ...items.map((i) => `${i.paymentId}: ${i.reason}`), setup].join('\n'),
+        });
+        emailed++;
+      } catch {
+        /* one bad address must not stop the others */
+      }
+    }
+    if (emailed) await deps.repos.audit.add({ id: `invoice-pending-${day}`, actorId: 'system', actorType: 'SYSTEM', action: ALERT_ACTION, entityType: 'INVOICE_JOB', entityId: 'pending', newValue: { count: items.length, emailed }, timestamp: now.toISOString() });
+    return { emailed };
+  } catch (err) {
+    logger.error('invoice alert failed', { err });
+    return { emailed: 0 };
+  }
+}
+
+export interface PendingInvoice { paymentId: string; id: string; reason: string }
+
+/** Every paid (or refunded) payment that still has no invoice. */
+export async function paymentsWithoutInvoice(deps: Deps): Promise<Payment[]> {
+  const out: Payment[] = [];
+  for (const status of RECEIPT_STATUSES) {
+    let cursor: string | undefined;
+    do {
+      const page = await deps.repos.payments.listByStatus(status, { limit: 100, cursor });
+      for (const p of page.items) if (!(await deps.repos.invoices.get(p.id))) out.push(p);
+      cursor = page.nextCursor;
+    } while (cursor);
+  }
+  return out;
+}
+
+/**
+ * Daily job, and also run when the GST settings are saved: issues the invoice for every paid payment that has none
+ * (the number comes from the same sequence, so nothing is skipped or reused). Whatever still cannot be issued is
+ * e-mailed to the staff alert addresses (once a day). `apply: false` only reports what it would do.
+ */
+export async function retryPendingInvoices(deps: Deps, opts: { apply?: boolean } = {}) {
+  const apply = opts.apply ?? true;
+  const config = await deps.repos.config.get();
+  const ready = gstReady(config.gst);
+  const pending = await paymentsWithoutInvoice(deps);
+  const issued: string[] = [];
+  const failed: PendingInvoice[] = [];
+  for (const p of pending) {
+    if (!ready) { failed.push({ paymentId: p.paymentId, id: p.id, reason: 'GST settings are incomplete' }); continue; }
+    if (!apply) continue;
+    try {
+      await issueInvoiceForPayment(deps, p);
+      issued.push(p.paymentId);
+    } catch (err) {
+      failed.push({ paymentId: p.paymentId, id: p.id, reason: (err as Error).message });
+    }
+  }
+  const alerted = apply && failed.length ? (await alertInvoicesPending(deps, failed)).emailed : 0;
+  return { ready, pending: pending.map((p) => p.paymentId), issued, failed, alerted };
 }
 
 const SUPPLY_LABEL = { EXPORT: 'Export of services', INTRA_STATE: 'Intra-state supply (CGST + SGST)', INTER_STATE: 'Inter-state supply (IGST)' } as const;

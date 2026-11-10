@@ -101,6 +101,31 @@ test('customer approves the quotation with explicit confirmation', async () => {
   await expect(customer.getByText('Pending').first()).toBeVisible();
 });
 
+test('the payment links to its quotation and shopping request, and each links back to the payment', async () => {
+  await customer.goto('/account/payments/');
+  const card = customer.getByRole('listitem').filter({ has: customer.getByTestId('payment-related') }).first();
+  const related = card.getByTestId('payment-related');
+  await expect(related).toContainText(/Quotation Q-/);
+  await expect(related).toContainText(/Shopping request SR-/);
+  await related.getByRole('link', { name: /^Q-/ }).click();
+  await expect(customer.getByTestId('related-payments')).toContainText('Payment');
+  await customer.getByTestId('related-payments').getByRole('link').first().click();
+  await expect(customer).toHaveURL(/\/account\/payments\/#payment-/);
+  await customer.goBack();
+  await customer.getByTestId('quotation-subject-link').getByRole('link').click();
+  await expect(customer.getByRole('heading', { name: /^Request SR-/ })).toBeVisible();
+  await expect(customer.getByTestId('related-payments')).toBeVisible();
+});
+
+test('a quotation row opens to its cost breakdown', async () => {
+  await customer.goto('/account/quotations/');
+  const row = customer.locator('details').first();
+  await expect(row.getByText('Equivalent in INR')).toBeHidden();
+  await row.getByText('Cost breakdown').click();
+  await expect(row.getByText('Equivalent in INR')).toBeVisible();
+  await expect(row.getByRole('row').first()).toBeVisible();
+});
+
 async function recordFirstPendingPayment() {
   await admin.goto('/admin/payments/');
   await admin.getByRole('button', { name: 'Record' }).first().click();

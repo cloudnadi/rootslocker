@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_COURIERS } from '@rootslocker/shared';
 import { createAddress } from '../services/profile';
 import { getPublicConfig, updateConfig } from '../services/config';
-import { adminInvoiceFile, buildInvoicePdf, customerInvoice, issueInvoiceForPayment, listInvoices } from '../services/invoices';
+import { adminInvoiceFile, buildInvoicePdf, customerInvoice, invoiceStates, issueInvoiceForPayment, listInvoices, retryPendingInvoices } from '../services/invoices';
 import { registerExpectedPackages } from '../services/locker';
-import { recordPayment } from '../services/payments';
+import { listCustomerPayments, recordPayment } from '../services/payments';
 import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
 import { ADMIN, customer, testDeps } from './helpers';
@@ -174,5 +174,100 @@ describe('courier master data', () => {
     expect((await registerExpectedPackages(deps, 'u1', pkg('Blue Dart'), actor('u1'))).items[0]!.courier).toBe('BLUE_DART');
     await expect(registerExpectedPackages(deps, 'u1', pkg('DTDC'), actor('u1'))).rejects.toThrow(/courier from the list/);
     await expect(registerExpectedPackages(deps, 'u1', pkg('Pigeon Post'), actor('u1'))).rejects.toThrow(/courier from the list/);
+  });
+});
+
+describe('pending invoices: retry, alert, status and backfill', () => {
+  const ALERT = ['ops@rootslocker.com'];
+  async function paidWithoutGst() {
+    const t = await setup({ gst: null });
+    const cfg = await t.deps.repos.config.get();
+    await updateConfig(t.deps, { expectedVersion: cfg.version, enquiryAlertEmails: ALERT }, ADMIN);
+    await recordPayment(t.deps, t.payment.id, { status: 'PAID' }, ADMIN);
+    return t;
+  }
+
+  it('a payment made before GST is set up shows as pending (with the reason), then as issued', async () => {
+    const { deps, payment } = await paidWithoutGst();
+    expect((await invoiceStates(deps, 'u1', [payment.id])).get(payment.id)).toEqual({ status: 'PENDING', reason: 'GST_NOT_CONFIGURED' });
+    const listed = (await listCustomerPayments(deps, 'u1')).find((p) => p.id === payment.id)!;
+    expect(listed.invoice).toEqual({ status: 'PENDING', reason: 'GST_NOT_CONFIGURED' });
+    const cfg = await deps.repos.config.get();
+    await updateConfig(deps, { expectedVersion: cfg.version, gst: GST }, ADMIN);
+    const after = (await listCustomerPayments(deps, 'u1')).find((p) => p.id === payment.id)!;
+    expect(after.invoice).toEqual({ status: 'ISSUED', invoiceNumber: 'RL/26-27/000001' });
+  });
+
+  it('saving the GST settings issues every waiting invoice at once, in order and without reusing a number', async () => {
+    const a = await paidWithoutGst();
+    expect(await a.deps.repos.invoices.get(a.payment.id)).toBeUndefined();
+    const cfg = await a.deps.repos.config.get();
+    await updateConfig(a.deps, { expectedVersion: cfg.version, gst: GST }, ADMIN);
+    expect((await a.deps.repos.invoices.get(a.payment.id))?.invoiceNumber).toBe('RL/26-27/000001');
+    expect((await retryPendingInvoices(a.deps)).pending).toEqual([]); // nothing left, and running again changes nothing
+    expect((await a.deps.repos.invoices.listAll()).items).toHaveLength(1);
+  });
+
+  it('staff are e-mailed when the payment is made, and again each day the job finds it still missing', async () => {
+    const { deps, email, payment, advance } = await paidWithoutGst();
+    const alerts = () => email.outbox.filter((m) => m.subject.includes('no GST invoice'));
+    // At payment time: one e-mail naming the payment and what to fix.
+    expect(alerts()).toHaveLength(1);
+    expect(alerts()[0]).toMatchObject({ to: 'ops@rootslocker.com' });
+    expect(alerts()[0]!.text).toContain(payment.paymentId);
+    expect(alerts()[0]!.text).toContain('Admin → Configuration → GST');
+    // The same day's job reports it but does not send a second e-mail.
+    const same = await retryPendingInvoices(deps);
+    expect(same).toMatchObject({ ready: false, issued: [], alerted: 0 });
+    expect(same.pending).toEqual([payment.paymentId]);
+    expect(alerts()).toHaveLength(1);
+    // The next day's job reminds again, while it is still broken.
+    advance(1);
+    expect(await retryPendingInvoices(deps)).toMatchObject({ alerted: 1 });
+    expect(alerts()).toHaveLength(2);
+  });
+
+  it('a dry run changes nothing and sends nothing', async () => {
+    const { deps, email, payment } = await paidWithoutGst();
+    const cfg = await deps.repos.config.get();
+    await deps.repos.config.save({ ...cfg, gst: { ...cfg.gst, ...GST }, version: cfg.version + 1 }, cfg.version); // GST is ready, written directly so nothing is backfilled
+    email.outbox.length = 0;
+    const dry = await retryPendingInvoices(deps, { apply: false });
+    expect(dry).toMatchObject({ ready: true, pending: [payment.paymentId], issued: [], failed: [] });
+    expect(await deps.repos.invoices.get(payment.id)).toBeUndefined();
+    expect(email.outbox.filter((m) => m.subject.includes('no GST invoice'))).toHaveLength(0);
+    expect((await retryPendingInvoices(deps)).issued).toEqual([payment.paymentId]);
+  });
+
+  it('a failure other than missing GST settings is also reported, and does not undo the payment', async () => {
+    const { deps, email, payment, advance } = await paidWithoutGst();
+    const cfg = await deps.repos.config.get();
+    await deps.repos.config.save({ ...cfg, gst: { ...cfg.gst, ...GST }, version: cfg.version + 1 }, cfg.version);
+    const boom = deps.repos.invoices.create.bind(deps.repos.invoices);
+    deps.repos.invoices.create = async () => { throw new Error('storage unavailable'); };
+    advance(1); // a new day, so the alert is not held back by the one sent at payment time
+    email.outbox.length = 0;
+    const r = await retryPendingInvoices(deps);
+    expect(r.failed).toEqual([{ paymentId: payment.paymentId, id: payment.id, reason: 'storage unavailable' }]);
+    expect(email.outbox.find((m) => m.subject.includes('no GST invoice'))!.text).toContain('storage unavailable');
+    expect((await deps.repos.payments.getOrThrow(payment.id)).status).toBe('PAID');
+    deps.repos.invoices.create = boom;
+    expect((await retryPendingInvoices(deps)).issued).toEqual([payment.paymentId]);
+  });
+
+  it('a test payment produces an invoice automatically when GST is set up', async () => {
+    const { deps, payment } = await setup();
+    await recordPayment(deps, payment.id, { status: 'PAID' }, ADMIN);
+    expect((await listCustomerPayments(deps, 'u1')).find((p) => p.id === payment.id)!.invoice).toMatchObject({ status: 'ISSUED' });
+  });
+});
+
+describe('payments link to their related records', () => {
+  it('lists the quotation and the shopping request a payment is for, and the ids to open them', async () => {
+    const { deps, payment, q } = await setup();
+    const p = (await listCustomerPayments(deps, 'u1')).find((x) => x.id === payment.id)!;
+    expect(p.related.quotation).toEqual({ id: q.id, number: q.quotationNumber });
+    expect(p.related.shoppingRequest?.number).toMatch(/^SR-/);
+    expect(p.order).toMatchObject({ quotationId: q.id, subjectType: 'SHOPPING_REQUEST' });
   });
 });

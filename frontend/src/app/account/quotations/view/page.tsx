@@ -5,10 +5,23 @@ import { BilledMoney } from '@/components/account/BilledMoney';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { Quotation } from '@rootslocker/shared';
+import { RelatedPayment } from '@/components/account/RelatedPayment';
+import Link from 'next/link';
 import { Alert, Button, Card, Checkbox, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, useApi } from '@/lib/api';
 import { date, inCurrency, inr } from '@/lib/format';
+
+/** The shipment or shopping request this quotation is for. */
+function QuotationRecords({ q }: { q: Quotation }) {
+  const href = q.subjectType === 'SHIPMENT' ? `/account/shipments/view/?id=${q.subjectId}` : q.subjectType === 'SHOPPING_REQUEST' ? `/account/shopping-requests/view/?id=${q.subjectId}` : undefined;
+  if (!href) return null;
+  return (
+    <p className="mb-4 text-sm text-charcoal-800" data-testid="quotation-subject-link">
+      {t(q.subjectType === 'SHIPMENT' ? 'quotations.relatedShipment' : 'quotations.relatedShoppingRequest')}: <Link className="font-semibold underline" href={href}>{t(`quotations.subject.${q.subjectType}`)}</Link>
+    </p>
+  );
+}
 
 function QuotationDetail() {
   const id = useSearchParams().get('id');
@@ -58,6 +71,8 @@ function QuotationDetail() {
   return (
     <>
       <PageHeader title={`${t('quotations.number')} ${q.quotationNumber}`} intro={t(`quotations.subject.${q.subjectType}`)} actions={<StatusBadge entity="quotation" status={q.status} />} />
+      <RelatedPayment quotationId={q.id} />
+      <QuotationRecords q={q} />
       {done && <div className="mb-6"><Alert tone="success">{done}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card>

@@ -158,7 +158,7 @@ A GST tax invoice is issued automatically when a payment is marked paid (online,
 
 Set it up under **Admin → Configuration → GST invoices**:
 
-1. Enter the company **GSTIN** and its **state of registration**. Until both are set the dashboard warns "GST details are not set", no invoice is issued and customers see a note that it will be available soon (their receipt works as before). Once you save them, invoices are issued when a customer next asks for one.
+1. Enter the company **GSTIN** and its **state of registration**. Until both are set the dashboard warns "GST details are not set" and no invoice can be issued: customers see the invoice button **disabled** with the reason and when to expect it (their receipt works as before), and you get an e-mail (to the enquiry alert addresses, at most one a day) listing the paid payments waiting for an invoice. **The moment you save valid GST details, every waiting invoice is issued** (numbers follow the normal sequence). A daily job (09:00 IST) also retries any invoice that failed for another reason and e-mails you while it is still missing.
 2. Check the **SAC codes**, **rates** and **export treatment** with your tax adviser. The defaults (18%, SAC 998599, SAC 996812 for shipping, exports zero-rated under a Letter of Undertaking) are suggestions only.
 3. Add the **LUT reference** and any bank details or declaration to print on every invoice.
 
@@ -166,5 +166,15 @@ How the tax is worked out, so the invoice always adds up to what the customer pa
 
 - If the quotation carried **tax lines**, that tax is the GST: it is shared across the other lines and shown as CGST + SGST (customer in your state) or IGST.
 - If it did not, the amounts are treated as **including GST** at the configured rate and the tax is taken out of them. Customers outside India get a zero-rated export invoice (no GST) when that option is on.
+
+Payments made before GST was set up can also be issued from a terminal, with a dry run first:
+
+```bash
+npm run invoices:backfill
+```
+
+```bash
+npm run invoices:backfill -- --apply
+```
 
 Refunds and credit notes are not generated yet.

@@ -4,10 +4,10 @@ import { OCCASIONS, getCountry, type QuotationLine } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
-import { CustomHamperForm } from '@/components/marketing/CustomHamperForm';
+import { HamperRequestForm } from '@/components/marketing/HamperRequestForm';
 import { GiftCardPreview } from '@/components/account/GiftCardPreview';
 import type { PublicProduct } from '@/components/marketing/ProductGrid';
-import { Alert, Button, Card, Checkbox, Input, Loading, PageHeader, Select, Textarea, cx } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, Input, LinkButton, Loading, PageHeader, Select, Textarea, cx } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { RestrictionNotice, type RestrictionInfo } from '@/components/ui/workflow';
 import { t } from '@/i18n';
@@ -58,11 +58,13 @@ function GiftForm() {
 
   if (hampers.loading) return <Loading />;
   // No ready-made hampers yet: the same custom-hamper request as the public page, with the account's details filled in.
-  if (!available.length) {
+  if (!available.length || params.get('custom') === '1') {
     return (
       <>
         <PageHeader title={t('gifts.custom.title')} />
-        <CustomHamperForm defaults={{ name: profile.fullName, email: profile.email }} />
+        {!available.length && <div className="mb-4"><Alert tone="info">{t('gifts.comingSoon')}</Alert></div>}
+        <HamperRequestForm defaults={{ name: profile.fullName, email: profile.email }} />
+        {available.length > 0 && <p className="mt-4 text-sm"><LinkButton href="/account/gifts/new/" variant="secondary">{t('gifts.account.backToHampers')}</LinkButton></p>}
       </>
     );
   }
@@ -128,7 +130,7 @@ function GiftForm() {
 
   return (
     <>
-      <PageHeader title={t('gifts.account.formTitle')} />
+      <PageHeader title={t('gifts.account.formTitle')} actions={<LinkButton href="/account/gifts/new/?custom=1" variant="secondary">{t('gifts.account.customLink')}</LinkButton>} />
       <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <Card>

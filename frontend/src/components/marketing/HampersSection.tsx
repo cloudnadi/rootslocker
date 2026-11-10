@@ -1,22 +1,34 @@
 'use client';
 
-import { useState } from 'react';
 import { Section } from '@/components/marketing/Sections';
-import { CustomHamperForm } from '@/components/marketing/CustomHamperForm';
+import { HamperRequestForm } from '@/components/marketing/HamperRequestForm';
 import { ProductGrid, type PublicProduct } from '@/components/marketing/ProductGrid';
 import { useHampers } from '@/components/marketing/HampersAvailability';
 import { t } from '@/i18n';
 
+/** Shown instead of the hamper cards while there are none: friendly, and it points at the form below. */
+function ComingSoon() {
+  return (
+    <div className="rounded-3xl border border-dashed border-accent-500 bg-white p-8 text-center" data-testid="hampers-coming-soon">
+      <p className="font-display text-xl text-charcoal-900">{t('gifts.comingSoon')}</p>
+    </div>
+  );
+}
+
 /**
- * "Our hampers" while there are ready-made hampers; once the live catalogue is known to be empty,
- * the same block becomes "Request a custom hamper".
+ * "Our hampers" (cards with "Choose this hamper", or a friendly "coming soon" while there are none) followed by the
+ * request form, which is always there: choosing a card fills its "Selected hamper" field.
  */
 export function HampersSection({ catalog }: { catalog: PublicProduct[] }) {
-  const [empty, setEmpty] = useState(false);
-  const { setCount } = useHampers();
+  const { setCount, setHampers, selected, choose } = useHampers();
   return (
-    <Section title={empty ? t('gifts.custom.title') : t('gifts.hampersTitle')} id="hampers">
-      <ProductGrid kind="HAMPER" catalog={catalog} empty={<CustomHamperForm />} onEmpty={setEmpty} onCount={setCount} />
-    </Section>
+    <>
+      <Section title={t('gifts.hampersTitle')} id="hampers">
+        <ProductGrid kind="HAMPER" catalog={catalog} empty={<ComingSoon />} onCount={setCount} onItems={setHampers} onChoose={choose} chosen={selected} />
+      </Section>
+      <Section title={t('gifts.requestTitle')} id="request" tone="tint">
+        <HamperRequestForm />
+      </Section>
+    </>
   );
 }

@@ -12,7 +12,7 @@ import {
   WEIGHT_PRESETS_KG,
   type ServiceEstimate,
 } from '@rootslocker/shared';
-import { Badge, LinkButton, cx } from '@/components/ui';
+import { Badge, LinkButton, ScrollableTable, cx } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { env } from '@/lib/env';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
@@ -198,7 +198,8 @@ function RateTable({ c }: { c: PublicConfig }) {
           ))}
         </div>
       </fieldset>
-      <div className="mt-6 overflow-x-auto rounded-3xl border border-line bg-white">
+      <div className="mt-6">
+       <ScrollableTable label={`${t('site.plans.rateTitle')} — ${kg} kg`} className="rounded-3xl border border-line bg-white">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <caption className="sr-only">{t('site.plans.rateTitle')} — {kg} kg</caption>
           <thead className="bg-mist-100 text-xs uppercase tracking-wider text-muted">
@@ -219,6 +220,7 @@ function RateTable({ c }: { c: PublicConfig }) {
             ))}
           </tbody>
         </table>
+       </ScrollableTable>
       </div>
       <div className="mt-4 space-y-2 text-xs text-muted">
         {[...sources].map(([title, d]) => <p key={title}>{t('site.plans.rateSource', { source: title, date: date(d) })}</p>)}

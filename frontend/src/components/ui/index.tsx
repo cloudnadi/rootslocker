@@ -359,3 +359,16 @@ export function DefinitionList({ rows }: { rows: Array<[string, ReactNode]> }) {
 }
 
 export { cx };
+
+/**
+ * A wide table in a box that scrolls sideways on narrow screens. It always says so ("Swipe sideways…") and the box can
+ * be scrolled with the keyboard, so nobody misses the columns that are out of sight.
+ */
+export function ScrollableTable({ children, label, className }: { children: ReactNode; label: string; className?: string }) {
+  return (
+    <div data-scroll-hint>
+      <p className="mb-2 text-xs text-muted sm:hidden" data-testid="scroll-hint"><span aria-hidden="true">⇆ </span>{t('common.scrollHint')}</p>
+      <div role="region" aria-label={label} tabIndex={0} className={cx('overflow-x-auto', className)}>{children}</div>
+    </div>
+  );
+}

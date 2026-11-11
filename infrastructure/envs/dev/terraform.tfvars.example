@@ -2,6 +2,7 @@
 hosted_zone_name = "rootslocker.com"
 web_domain       = "dev.rootslocker.com"
 api_domain       = "api.dev.rootslocker.com"
+# One SES domain identity per AWS account: staging (same account) must use a different mail_domain.
 mail_domain      = "rootslocker.com"
 email_from       = "no-reply@rootslocker.com"
 alarm_emails     = ["ops@rootslocker.com"]

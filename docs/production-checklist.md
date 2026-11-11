@@ -16,6 +16,7 @@ Tick each box in order. It builds on [deployment.md](deployment.md) and [go-live
 - [ ] The bootstrap's own state is **not** only a local file. Move it into the state bucket (S3 backend, key `bootstrap/terraform.tfstate`) so it cannot be lost again; the bucket is versioned.
 - [ ] State bucket versioning is on; the lock table `rootslocker-terraform-locks` exists in this account.
 - [ ] `infrastructure/envs/production/terraform.tfvars`: domains, sender address, alarm e-mails, `admin_allowed_cidrs`, `cognito_threat_protection`, `payment_provider`.
+- [ ] `mail_domain` is not already an SES identity in the **same AWS account** (an identity and its `bounce.<domain>` records can be owned by only one stack). Staging uses `staging.rootslocker.com`; production in its own account can use `rootslocker.com`, but check that no other stack in that account or hosted zone already creates `bounce.rootslocker.com`.
 - [ ] `terraform plan` run against production by a person; it creates only what you expect (nothing destroyed).
 
 ## 2. GitHub setup **(you)**
@@ -113,6 +114,8 @@ Nothing from dev or staging is copied; production starts empty.
 - Never `terraform destroy` the bootstrap resources: they hold the state of every environment.
 
 ## Notes from the dev deployment (so production avoids them)
+
+- "Email identity … already exists" / "record set … already exists" on staging: two stacks in one account used the same `mail_domain`. Give each environment in an account its own mail domain; adopt any record that already belongs to the stack with `terraform import` rather than creating it again.
 
 - "Not authorized to perform sts:AssumeRoleWithWebIdentity": GitHub put the owner and repository IDs into the token subject; the role must trust that form (done in the bootstrap Terraform).
 - "Unsupported argument use_lockfile": the workflows use Terraform 1.9.8; use `dynamodb_table` in `TF_BACKEND_HCL`.

@@ -290,3 +290,19 @@ test.describe('hamper request', () => {
     await expect(page.getByRole('link', { name: 'Explore gift hampers' })).toHaveCount(0);
   });
 });
+
+test('the contact form fills in a signed-in customer\'s name and e-mail; a visitor sees empty fields', async ({ page, browser }) => {
+  await page.goto('/contact/');
+  await expect(page.getByLabel(/^Your name/)).toHaveValue('');
+  await expect(page.getByLabel(/^Email/)).toHaveValue('');
+
+  const customer = await (await browser.newContext()).newPage();
+  await customer.goto('/dev-login/?realm=customer');
+  await customer.getByRole('button', { name: /Rahul Nair/ }).click();
+  await expect(customer.getByRole('heading', { name: /Namaste/ })).toBeVisible();
+  await customer.goto('/contact/');
+  await expect(customer.getByLabel(/^Your name/)).toHaveValue('Rahul Nair');
+  await expect(customer.getByLabel(/^Email/)).not.toHaveValue('');
+  await customer.getByLabel(/^Your name/).fill('Someone Else'); // typing is never overwritten
+  await expect(customer.getByLabel(/^Your name/)).toHaveValue('Someone Else');
+});

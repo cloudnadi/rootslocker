@@ -1,11 +1,12 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CONTACT_TOPICS, isContactTopic } from '@rootslocker/shared';
 import { Alert, Button, Card, Input, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
+import { usePrefillContact } from '@/lib/auth/usePrefillContact';
 
 export function ContactForm() {
   // /contact/?topic=sourcing preselects the topic.
@@ -15,6 +16,8 @@ export function ContactForm() {
   const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  usePrefillContact(formRef);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -38,7 +41,7 @@ export function ContactForm() {
   if (sent) return <Alert tone="success">{t('contact.sent', { ref: sent })}{acknowledged && <> {t('contact.acknowledged')}</>}</Alert>;
   return (
     <Card>
-      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate={false}>
+      <form ref={formRef} onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate={false}>
         <Input name="name" label={t('contact.name')} required maxLength={120} autoComplete="name" />
         <Input name="email" type="email" label={t('contact.email')} required maxLength={200} autoComplete="email" />
         <div className="sm:col-span-2">

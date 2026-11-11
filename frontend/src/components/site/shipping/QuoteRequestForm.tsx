@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { getCountry, validateShipmentInput, type ShipmentEstimateInput } from '@rootslocker/shared';
 import { Alert, Button, Checkbox, Input, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
-import { useCustomerSession } from '@/lib/auth/useCustomerSession';
+import { usePrefillContact } from '@/lib/auth/usePrefillContact';
 import { contactHref } from '@/lib/site';
 
 type Status = { kind: 'idle' } | { kind: 'sent'; ref: string; email: string; acknowledged: boolean } | { kind: 'failed' };
@@ -23,26 +23,7 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [consent, setConsent] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const session = useCustomerSession();
-
-  // A signed-in customer does not retype their own name, e-mail and phone. Only empty fields are filled, so nothing they typed is overwritten.
-  useEffect(() => {
-    if (session.state !== 'in') return;
-    let live = true;
-    api<{ profile: { fullName: string; email: string; phone?: string } | null }>('/me')
-      .then((me) => {
-        const form = formRef.current;
-        if (!live || !me.profile || !form) return;
-        for (const [name, value] of [['name', me.profile.fullName], ['email', me.profile.email], ['phone', me.profile.phone]] as const) {
-          const input = form.elements.namedItem(name);
-          if (value && input instanceof HTMLInputElement && !input.value) input.value = value;
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [session.state]);
+  usePrefillContact(formRef);
 
   // A confirmed quote needs the origin PIN, destination postal code and full dimensions.
   const shipmentIssues = [

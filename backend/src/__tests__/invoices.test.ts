@@ -4,6 +4,7 @@ import { createAddress } from '../services/profile';
 import { getPublicConfig, updateConfig } from '../services/config';
 import { adminInvoiceFile, buildInvoicePdf, customerInvoice, invoiceStates, issueInvoiceForPayment, listInvoices, retryPendingInvoices } from '../services/invoices';
 import { registerExpectedPackages } from '../services/locker';
+import { clearTestData } from '../services/test-data';
 import { listCustomerPayments, recordPayment } from '../services/payments';
 import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
@@ -269,5 +270,71 @@ describe('payments link to their related records', () => {
     expect(p.related.quotation).toEqual({ id: q.id, number: q.quotationNumber });
     expect(p.related.shoppingRequest?.number).toMatch(/^SR-/);
     expect(p.order).toMatchObject({ quotationId: q.id, subjectType: 'SHOPPING_REQUEST' });
+  });
+});
+
+describe('clearing test data', () => {
+  const pkg = { packages: [{ seller: 'S', productDescription: 'Kurta', packageCount: 2, courier: 'DTDC' }] };
+  async function withTestData() {
+    const t = await setup({ gst: null });
+    await registerExpectedPackages(t.deps, 'u1', pkg, actor('u1'));
+    await customer(t.deps, 'u2');
+    await registerExpectedPackages(t.deps, 'u2', pkg, actor('u2')); // another customer's data must never be touched
+    return t;
+  }
+
+  it('a dry run lists everything and changes nothing', async () => {
+    const { deps } = await withTestData();
+    const r = await clearTestData(deps, { userIds: ['u1'] });
+    expect(r.apply).toBe(false);
+    expect(r.items.length).toBeGreaterThan(0);
+    expect(r.orders).toHaveLength(1);
+    expect(r.payments).toHaveLength(1);
+    expect(r.quotations).toHaveLength(1);
+    expect((await deps.repos.items.listAllByOwner('u1')).length).toBe(r.items.length);
+    expect(await deps.repos.orders.listAllByOwner('u1')).toHaveLength(1);
+  });
+
+  it('--apply deletes the named account\'s items, orders, payments and quotations, and only theirs', async () => {
+    const { deps } = await withTestData();
+    const u2Items = (await deps.repos.items.listAllByOwner('u2')).length;
+    const r = await clearTestData(deps, { userIds: ['u1'], apply: true });
+    expect(await deps.repos.items.listAllByOwner('u1')).toEqual([]);
+    expect(await deps.repos.orders.listAllByOwner('u1')).toEqual([]);
+    expect(await deps.repos.payments.listAllByOwner('u1')).toEqual([]);
+    expect(await deps.repos.quotations.listAllByOwner('u1')).toEqual([]);
+    expect((await deps.repos.items.listAllByOwner('u2')).length).toBe(u2Items);
+    expect(await deps.repos.users.get('u1')).toBeDefined(); // the account itself stays
+    expect(r.items.length).toBeGreaterThan(0);
+    expect((await deps.repos.audit.forEntity('TEST_DATA', 'clear')).some((a) => a.action === 'test_data.cleared')).toBe(true);
+  });
+
+  it('can clear just items or just orders', async () => {
+    const { deps } = await withTestData();
+    await clearTestData(deps, { userIds: ['u1'], targets: ['items'], apply: true });
+    expect(await deps.repos.items.listAllByOwner('u1')).toEqual([]);
+    expect(await deps.repos.orders.listAllByOwner('u1')).toHaveLength(1);
+  });
+
+  it('keeps an order that has a GST invoice (and says why), unless asked', async () => {
+    const t = await setup(); // GST set up: the payment gets an invoice
+    await recordPayment(t.deps, t.payment.id, { status: 'PAID' }, ADMIN);
+    const kept = await clearTestData(t.deps, { userIds: ['u1'], apply: true });
+    expect(kept.orders).toEqual([]);
+    expect(kept.ordersKept[0]!.reason).toContain('GST invoice RL/26-27/000001');
+    expect(await t.deps.repos.orders.listAllByOwner('u1')).toHaveLength(1);
+    expect(await t.deps.repos.invoices.get(t.payment.id)).toBeDefined();
+    const all = await clearTestData(t.deps, { userIds: ['u1'], apply: true, includeInvoiced: true });
+    expect(all.invoices).toHaveLength(1);
+    expect(await t.deps.repos.invoices.get(t.payment.id)).toBeUndefined();
+    expect(await t.deps.repos.orders.listAllByOwner('u1')).toEqual([]);
+  });
+
+  it('refuses in production, without named accounts, and for an unknown account', async () => {
+    const { deps } = await withTestData();
+    await expect(clearTestData({ ...deps, settings: { ...deps.settings, stage: 'production' } }, { userIds: ['u1'], apply: true })).rejects.toThrow(/production/);
+    await expect(clearTestData(deps, { userIds: [] })).rejects.toThrow(/Name the accounts/);
+    await expect(clearTestData(deps, { userIds: ['nobody'] })).rejects.toThrow(/No account/);
+    expect(await deps.repos.orders.listAllByOwner('u1')).toHaveLength(1);
   });
 });

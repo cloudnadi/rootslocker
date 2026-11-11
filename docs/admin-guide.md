@@ -178,3 +178,19 @@ npm run invoices:backfill -- --apply
 ```
 
 Refunds and credit notes are not generated yet.
+
+## Clearing test data (dev and staging only)
+
+To remove the test locker items and test orders of named test accounts, run a dry run first (it lists what would be deleted and changes nothing):
+
+```bash
+npm run test-data:clear -- --user tester@example.com
+```
+
+then, once the list is right:
+
+```bash
+npm run test-data:clear -- --user tester@example.com --apply
+```
+
+It deletes the account's locker items, orders, payments, refunds and the quotations those orders came from. It keeps the account itself, orders with an issued GST invoice (add `--include-invoiced` to delete those too), orders with a shipment in flight and items inside a shipment, and lists each one it kept. Uploaded photos stay in S3. `--only items` or `--only orders` limits it to one kind. It refuses to run in production and always needs `--user`.

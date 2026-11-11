@@ -10,12 +10,14 @@
  *   --user <email|userId>   an account to clear (repeat for several). Required: there is no "all accounts" mode.
  *   --only <kind>           clear one kind only: items, orders, quotations, shopping-requests or shopping-list (repeatable; default all)
  *   --include-invoiced      also delete orders that have an issued GST invoice, and the invoice (default: kept)
- *   --apply                 write the changes (default: dry run)
+ *   --apply                 write the changes (default: dry run). Shows the counts first and asks you to type the account e-mail to confirm.
+ *   --yes                   skip that question (for scripted runs)
  *
  * Kept and listed: orders with a GST invoice, orders whose shipment is in flight, items inside a shipment.
  * Uploaded photo / invoice files stay in S3 (the app cannot delete them); their count is reported.
  * Uses the API's configuration (STAGE, TABLE_NAME, AWS credentials).
  */
+import { createInterface } from 'node:readline/promises';
 import { createDeps } from '../container';
 import type { EmailSender } from '../integrations/email';
 import type { FileStorage } from '../integrations/storage';
@@ -38,7 +40,20 @@ async function main() {
   const only = many('only') as ClearTarget[];
   for (const o of only) if (!(CLEAR_TARGETS as readonly string[]).includes(o)) throw new Error(`--only takes: ${CLEAR_TARGETS.join(', ')}.`);
   const apply = args.includes('--apply');
-  const r = await clearTestData(deps, { userIds, targets: only.length ? only : undefined, includeInvoiced: args.includes('--include-invoiced'), apply });
+  const base = { userIds, targets: only.length ? only : undefined, includeInvoiced: args.includes('--include-invoiced') };
+  if (apply && !args.includes('--yes')) {
+    // Show what is about to go, and make the person type the account(s) before anything is deleted.
+    const plan = await clearTestData(deps, base);
+    const n = plan.items.length + plan.orders.length + plan.payments.length + plan.refunds.length + plan.quotations.length + plan.shoppingRequests.length + plan.shoppingList.length + plan.invoices.length;
+    const who = plan.users.map((u) => u.email);
+    console.warn(`About to DELETE ${n} records (${plan.items.length} items, ${plan.orders.length} orders, ${plan.payments.length} payments, ${plan.quotations.length} quotations, ${plan.shoppingRequests.length} shopping requests, ${plan.shoppingList.length} shopping-list entries) for ${who.join(', ')} on stage ${process.env.STAGE ?? 'local'}.`);
+    if (!n) { console.warn('Nothing to delete.'); return; }
+    const rl = createInterface({ input: process.stdin, output: process.stderr });
+    const answer = (await rl.question(`Type ${who.length === 1 ? who[0] : 'DELETE'} to confirm: `)).trim().toLowerCase();
+    rl.close();
+    if (answer !== (who.length === 1 ? who[0]!.toLowerCase() : 'delete')) { console.warn('Not confirmed. Nothing was deleted.'); return; }
+  }
+  const r = await clearTestData(deps, { ...base, apply });
 
   const line = (label: string, n: number) => console.warn(`${apply ? 'DELETED' : 'WOULD DELETE'}  ${String(n).padStart(4)}  ${label}`);
   console.warn(`Stage: ${process.env.STAGE ?? 'local'}   Table: ${process.env.TABLE_NAME ?? '(in-memory)'}   Accounts: ${r.users.map((u) => `${u.email} (${u.userId})`).join(', ')}`);

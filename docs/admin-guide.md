@@ -187,7 +187,7 @@ To remove the test locker items and test orders of named test accounts, run a dr
 npm run test-data:clear -- --user tester@example.com
 ```
 
-then, once the list is right:
+then, once the list is right (it shows the counts and asks you to type the account e-mail to confirm; `--yes` skips the question):
 
 ```bash
 npm run test-data:clear -- --user tester@example.com --apply

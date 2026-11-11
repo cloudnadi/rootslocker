@@ -387,7 +387,7 @@ export function fromPrice(service: ShippingServiceType, destinationCountry: stri
   for (let kg = 0.5; kg <= maxKg + 1e-9; kg += 0.5) {
     const s = estimateService(service, { destinationCountry, actualWeightKg: kg, contents: 'GENERAL', service }, ctx);
     if (s.estimateType === 'quote_required' || s.estimateType === 'estimated_range' || s.carrierAmountInr === undefined) continue;
-    if (!best || s.carrierAmountInr < best.carrierAmountInr) best = { carrierAmountInr: s.carrierAmountInr, weightKg: kg };
+    if (!best || s.carrierAmountInr < best.carrierAmountInr) best = { carrierAmountInr: s.carrierAmountInr, weightKg: s.chargeableWeightKg ?? kg }; // the billed weight, e.g. 4.5 kg is billed as 5
   }
   return best;
 }

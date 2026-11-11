@@ -100,7 +100,10 @@ function toInput(s: FormState): { input: Partial<ShipmentEstimateInput>; dimsPar
 }
 
 /** "Volumetric 5.25 kg → billed as 5.5 kg (carriers bill in 0.5 kg steps)." — the billing arithmetic in words. */
-function roundingNote(b: BillingWeights): string {
+function roundingNote(b: BillingWeights, services: ServiceEstimate[]): string {
+  // Services can bill in different steps (FedEx 0.5 kg, India Post whole kilos): then the note compares the weights, and each result shows its own billed weight.
+  const billed = new Set(services.filter((s) => s.chargeableWeightKg !== undefined && s.estimateType !== 'quote_required').map((s) => `${s.chargeableWeightKg}/${s.weightStepKg}`));
+  if (billed.size > 1) return t(b.volumetricKg !== undefined && b.volumetricKg > b.actualKg ? 'site.calc.roundingMixedVol' : 'site.calc.roundingMixedActual', { actual: b.actualKg, vol: b.volumetricKg ?? '' });
   const vars = { actual: b.actualKg, vol: b.volumetricKg ?? '', billed: b.chargeableKg, step: b.stepKg };
   if (b.volumetricKg !== undefined && b.volumetricKg > b.actualKg) return t('site.calc.rounding', vars);
   return t(b.volumetricKg !== undefined ? 'site.calc.roundingActualVol' : 'site.calc.roundingActual', vars);
@@ -400,7 +403,7 @@ export function ShippingCalculator() {
                   </div>
                 )}
                 <p className="col-span-2 text-xs text-mist-300 sm:col-span-3" data-testid="volumetric-formula">{t('site.calc.volumetricFormula', { divisor: result.billing.divisor.toLocaleString('en-IN') })}</p>
-                <p className="col-span-2 text-sm font-semibold text-mist-50 sm:col-span-3" data-testid="rounding-note">{roundingNote(result.billing)}</p>
+                <p className="col-span-2 text-sm font-semibold text-mist-50 sm:col-span-3" data-testid="rounding-note">{roundingNote(result.billing, result.services)}</p>
                 <p className="col-span-2 text-xs text-mist-300 sm:col-span-3">{t('site.calc.chargeableUnconfirmed')}</p>
               </dl>
               {result.reviewReasons.map((r) => (

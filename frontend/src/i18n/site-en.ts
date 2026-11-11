@@ -327,6 +327,8 @@ const siteEn = {
     approxNote: 'Approximate conversion at our current exchange rate. You are billed in INR (₹).',
     fuelSurcharge: 'Fuel surcharge ({{pct}}% as of {{date}})',
     fuelNotIncluded: 'Fuel surcharge is not included in this estimate. We add the carrier’s current surcharge when we confirm your quote.',
+    roundingMixedVol: 'Volumetric weight {{vol}} kg is more than the actual {{actual}} kg, so it is used. Each service rounds up in its own steps; the billed weight is shown on each result.',
+    roundingMixedActual: 'Actual weight {{actual}} kg is used. Each service rounds up in its own steps; the billed weight is shown on each result.',
     rounding: 'Volumetric {{vol}} kg → billed as {{billed}} kg (carriers bill in {{step}} kg steps).',
     roundingActual: 'Actual weight {{actual}} kg → billed as {{billed}} kg (carriers bill in {{step}} kg steps).',
     roundingActualVol: 'Actual weight {{actual}} kg is more than volumetric {{vol}} kg → billed as {{billed}} kg (carriers bill in {{step}} kg steps).',

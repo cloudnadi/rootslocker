@@ -47,15 +47,19 @@ A ready-to-fill sheet: INDIA_POST, DHL, FEDEX and UPS × Japan, United States, U
 
 FedEx International Priority and Economy share one table. If their prices differ, use a separate carrier code for Economy with `serviceType` `ECONOMY`.
 
-## Economy (India Post)
+## Contracted rate cards (FedEx and India Post)
 
-Two Economy services are in `rate-card.json`, holding **only** the figures the owner supplied. Everything else shows "Quote required" and links to the quote form for that destination, weight and service (`/shipping-calculator/?country=XX&weight=N&service=ECONOMY#quote`).
+Imported from the owner's spreadsheets; the CSVs they came from are in `docs/rate-data/`. All three services are `UNVALIDATED`: they show in local/test/dev/staging and **never in production** until someone checks them and sets `validation.status` to `VALIDATED` (with name and date) in `rate-card.json`.
 
-| Service | Data on file | Kind |
-|---|---|---|
-| India Post EMS | 2 kg to Japan = ₹3,361.82 (a real account quote) | `VERIFIED_RATE` (no `valid_until` yet) |
-| India Post International Air Parcel | about ₹1,787 for 1 kg to the US and Australia (approximate) | `PUBLIC_BENCHMARK` |
+| Service | Type | Data | Notes |
+|---|---|---|---|
+| FedEx International Priority | Express, `VERIFIED_RATE` ("Based on our current rates") | All 28 destinations, every 0.5 kg from 0.5 to 30 kg (the card runs to 70.5 kg) | Zone rates (A–Q) from the account "Pandhal" card; each destination's zone is in `zones`. Wins over the DHL benchmark. |
+| India Post International Parcel (FGN_AIR_PARCEL) | Economy, `PUBLIC_BENCHMARK` ("Public benchmark") | All 28 destinations, whole kilos 5 to 20 kg, GST included | 5, 10 and 20 kg are screenshot-verified; the other kilos are derived on the straight line through them (marked `DERIVED` on each row). Billed in whole kilos. Below 5 kg and above 20 kg: quote required. |
+| India Post EMS | Economy, `VERIFIED_RATE` | One real account quote: 2 kg to Japan, ₹3,361.82 | |
 
-Both are `UNVALIDATED`, so they show in local/test/dev/staging and **never in production** until someone checks them and sets `validation.status` to `VALIDATED`. `valid_from` records when a rate starts to apply. The Plans & Pricing table shows "From ₹… (N kg)" for a destination as soon as one weight band is priced.
+To check before going live:
+- **FedEx:** whether fuel surcharge and GST are included (the card does not say), the card's valid-from/valid-until dates, the US Western Region zone (no zone in the source; all of the US uses "rest of country", zone G), and the 5.5 kg price jump in most zones.
+- **India Post:** spot-check some derived kilos in the India Post calculator; the volumetric divisor (5000 assumed); delivery times (the sheet says 3–5 days, the site says 1–3 weeks).
+- Not imported: the India Post ePacket prices (a separate service with only five 5 kg prices and a 5 kg limit), FedEx rates above 30 kg.
 
-To add the rest: put the India Post tariff in a CSV (`destination,weight_kg,amount_inr`) and run `npm run rates:import` for each service, then `npm run rates:validate:launch` lists what is still missing (TODO_RATE).
+To refresh a card: edit the CSV, then `npm run rates:import -- --csv docs/rate-data/<file>.csv --carrier <FEDEX|INDIA_POST> --service "<service>" --source "<source>" --checked-on <date> --replace`, and `npm run rates:validate`.

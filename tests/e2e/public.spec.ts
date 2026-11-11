@@ -37,18 +37,18 @@ test.describe('public website', () => {
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,350');
     await expect(page.locator('#concierge')).toContainText('₹999');
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
-    await expect(japan).toContainText('₹9,975');
-    await expect(japan).toContainText('Public benchmark');
+    await expect(japan).toContainText('₹4,745'); // Express: the contracted FedEx rate
     // Economy to Japan at 2 kg has a rate on file (India Post EMS); destinations without data link to the quote form.
     await expect(japan).toContainText('₹3,362');
+    await expect(japan).toContainText('From ₹3,198 (5 kg)');
     await expect(japan).toContainText('Based on our current rates');
     const uk = page.locator('#rates tr').filter({ hasText: 'United Kingdom' });
     await expect(uk.getByRole('link', { name: 'Request a quote' })).toHaveAttribute('href', '/shipping-calculator/?country=GB&weight=2&service=ECONOMY#quote');
-    await expect(uk.getByTestId('from-price')).toHaveCount(0); // no priced band at all, so no "from" price
+    await expect(uk.getByTestId('from-price')).toContainText('From ₹4,537 (5 kg)'); // India Post parcels start at 5 kg
     const us = page.locator('#rates tr').filter({ hasText: 'United States' });
-    await expect(us.getByTestId('from-price')).toContainText('From ₹1,787 (1 kg)');
+    await expect(us.getByTestId('from-price')).toContainText('From ₹5,050 (5 kg)');
     await page.locator('#rates').getByText('10 kg', { exact: true }).click();
-    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹14,654');
+    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹12,430');
     await expect(page.getByText(/Planning estimates only/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Refund Policy' }).first()).toBeVisible();
   });

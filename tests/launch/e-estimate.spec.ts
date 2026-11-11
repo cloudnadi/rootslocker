@@ -21,9 +21,9 @@ test('E. a visitor estimates 5 kg to Japan in a medium box and carries it into a
 
   // One exact price for the 5.5 kg billed step, in rupees and in yen, labelled as a benchmark
   const express = page.getByTestId('result-EXPRESS');
-  await expect(express.getByTestId('estimate-badge')).toHaveText('Public benchmark');
+  await expect(express.getByTestId('estimate-badge')).toHaveText('Based on our current rates');
   await expect(express.getByTestId('range-headline')).toHaveCount(0);
-  await expect(express).toContainText('₹18,161');
+  await expect(express).toContainText('₹12,684');
   await expect(express).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
   await expect(page.getByTestId('rounding-note')).toContainText('billed as 5.5 kg');
   await expect(page.getByTestId('result-ECONOMY').getByTestId('no-rate')).toBeVisible(); // 5.5 kg to Japan has no Economy rate on file

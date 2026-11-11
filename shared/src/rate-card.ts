@@ -116,7 +116,9 @@ export function missingWeights(have: number[], stepKg: number): number[] {
 }
 
 export function validateRateCard(file: RateCardFile, opts: RateCardValidationOptions = {}): RateCardIssue[] {
-  const step = opts.stepKg ?? 0.5;
+  const defaultStep = opts.stepKg ?? 0.5;
+  // A service billed in whole kilos (India Post parcels) is checked on a 1 kg grid; the rest on the default 0.5 kg grid.
+  const stepOf = (r: { carrier: string; service: string }) => file.services.find((s) => rateCardServiceId(s) === rateCardServiceId(r))?.volumetric.round_up_to_kg ?? defaultStep;
   const issues: RateCardIssue[] = [];
   const known = new Set(file.services.map(rateCardServiceId));
   const groups = new Map<string, RateCardRow[]>();
@@ -128,6 +130,7 @@ export function validateRateCard(file: RateCardFile, opts: RateCardValidationOpt
     if (!r.source?.trim()) issues.push({ where, code: 'MISSING_SOURCE', message: `${fmt(r.weight_kg)} has no "source".` });
     if (!ISO_DATE.test(r.checked_on ?? '') || Number.isNaN(Date.parse(r.checked_on))) issues.push({ where, code: 'BAD_DATE', message: `${fmt(r.weight_kg)} has no valid "checked_on" (YYYY-MM-DD).` });
     if (!Number.isInteger(r.amount_inr_paise) || r.amount_inr_paise <= 0) issues.push({ where, code: 'BAD_AMOUNT', message: `${fmt(r.weight_kg)} has an invalid amount (${r.amount_inr_paise}); it must be a positive whole number of paise.` });
+    const step = stepOf(r);
     if (!(r.weight_kg > 0) || Math.abs(r.weight_kg / step - Math.round(r.weight_kg / step)) > 1e-9) issues.push({ where, code: 'OFF_GRID', message: `${r.weight_kg} kg is not a multiple of ${step} kg.` });
     (groups.get(where) ?? groups.set(where, []).get(where)!).push(r);
   }
@@ -138,6 +141,7 @@ export function validateRateCard(file: RateCardFile, opts: RateCardValidationOpt
       if (seen.has(r.weight_kg)) issues.push({ where, code: 'DUPLICATE', message: `${fmt(r.weight_kg)} appears more than once.` });
       seen.add(r.weight_kg);
     }
+    const step = stepOf(rows[0]!);
     const sorted = [...rows].sort((a, b) => a.weight_kg - b.weight_kg);
     const gap = missingWeights(sorted.map((r) => r.weight_kg), step);
     if (gap.length) {
@@ -152,6 +156,7 @@ export function validateRateCard(file: RateCardFile, opts: RateCardValidationOpt
 
   for (const s of file.services) {
     const id = rateCardServiceId(s);
+    const step = stepOf(s);
     if (![...groups.keys()].some((k) => k.startsWith(`${id}/`))) issues.push({ where: id, code: 'NO_ROWS', message: 'service is listed but has no rates.' });
     for (const dest of opts.require?.destinations ?? []) {
       const rows = groups.get(`${id}/${dest}`) ?? [];

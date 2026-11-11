@@ -92,28 +92,44 @@ describe('CSV import', () => {
   });
 });
 
-describe('Economy (India Post) rates', () => {
-  const ems = card.services.find((s) => s.carrier === 'INDIA_POST' && s.service === 'EMS')!;
-  const airParcel = card.services.find((s) => s.carrier === 'INDIA_POST' && s.service === 'International Air Parcel')!;
-  const rowsOf = (service: string) => card.rates.filter((r) => r.carrier === 'INDIA_POST' && r.service === service);
-  it('holds only the figures the owner supplied, each with its own source', () => {
-    expect(rowsOf('EMS').map((r) => [r.destination, r.weight_kg, r.amount_inr_paise])).toEqual([['JP', 2, 336182]]);
-    expect(rowsOf('International Air Parcel').map((r) => [r.destination, r.weight_kg, r.amount_inr_paise])).toEqual([['US', 1, 178700], ['AU', 1, 178700]]);
-    for (const r of [...rowsOf('EMS'), ...rowsOf('International Air Parcel')]) expect(r.source).toMatch(/supplied by the owner/);
+describe('the FedEx and India Post cards imported from the owner\'s spreadsheets', () => {
+  const service = (carrier: string, name: string) => card.services.find((s) => s.carrier === carrier && s.service === name)!;
+  const rows = (carrier: string, name: string) => card.rates.filter((r) => r.carrier === carrier && r.service === name);
+  const LAUNCH = ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'LU', 'MT', 'MY', 'NL', 'NZ', 'OM', 'PL', 'QA', 'SA', 'SE', 'SG', 'US'];
+
+  it('FedEx International Priority: a contracted Express rate for all 28 destinations, 0.5 to 30 kg, not live in production until validated', () => {
+    const s = service('FEDEX', 'International Priority');
+    expect(s).toMatchObject({ service_type: 'EXPRESS', kind: 'VERIFIED_RATE', volumetric: { divisor: 5000, round_up_to_kg: 0.5 }, validation: { status: 'UNVALIDATED' } });
+    expect(s.unvalidated_visible_in).not.toContain('production');
+    expect(Object.keys(s.zones!).sort()).toEqual(LAUNCH);
+    expect(s.zones).toMatchObject({ AE: 'A', GB: 'F', DE: 'F', JP: 'H', CA: 'L', US: 'G', AU: 'E' });
+    const r = rows('FEDEX', 'International Priority');
+    expect(r).toHaveLength(28 * 60);
+    expect(r.find((x) => x.destination === 'JP' && x.weight_kg === 2)!.amount_inr_paise).toBe(474500); // zone H, 2 kg
+    expect(r.find((x) => x.destination === 'AE' && x.weight_kg === 0.5)!.amount_inr_paise).toBe(244500); // zone A, 0.5 kg
   });
-  it('is Economy, dated, unvalidated (so hidden in production) and valid from a date', () => {
-    for (const s of [ems, airParcel]) {
-      expect(s.service_type).toBe('ECONOMY');
-      expect(s.validation.status).toBe('UNVALIDATED');
-      expect(s.unvalidated_visible_in).not.toContain('production');
-      expect(s.valid_from).toBe('2026-11-10');
+
+  it('India Post International Parcel: the verified 5, 10 and 20 kg prices for all 28 destinations, and a straight line between them', () => {
+    const s = service('INDIA_POST', 'International Parcel');
+    expect(s).toMatchObject({ service_type: 'ECONOMY', volumetric: { round_up_to_kg: 1 }, validation: { status: 'UNVALIDATED' } });
+    const r = rows('INDIA_POST', 'International Parcel');
+    expect(r).toHaveLength(28 * 16);
+    const at = (d: string, kg: number) => r.find((x) => x.destination === d && x.weight_kg === kg)!;
+    for (const [d, p5, p10, p20] of [['JP', 3198, 5440, 9924], ['NZ', 5705, 10307, 19511], ['AE', 1900, 3080, 5440], ['US', 5050, 9180, 17440]] as const) {
+      expect([at(d, 5).amount_inr_paise, at(d, 10).amount_inr_paise, at(d, 20).amount_inr_paise]).toEqual([p5 * 100, p10 * 100, p20 * 100]);
+      expect(at(d, 5).source).toMatch(/screenshot-verified/);
+      expect(at(d, 6).source).toMatch(/^DERIVED/);
     }
-    expect(ems.kind).toBe('VERIFIED_RATE');
-    expect(airParcel.kind).toBe('PUBLIC_BENCHMARK');
+    expect(at('US', 8).amount_inr_paise).toBe(752800); // 5,050 + 3 × 826
+    expect(rows('INDIA_POST', 'International Parcel').every((x) => x.weight_kg >= 5 && x.weight_kg <= 20 && Number.isInteger(x.weight_kg))).toBe(true);
   });
-  it('passes validation, and the launch check lists what is still missing', () => {
-    expect(validateRateCard(card).filter((i) => i.code !== 'GAP')).toEqual([]);
-    const launch = validateRateCard(card, { require: { destinations: ['JP', 'US', 'GB', 'CA', 'AU', 'AE'], fromKg: 0.5, toKg: 30 } });
-    expect(launch.filter((i) => i.where.startsWith('INDIA_POST/EMS/') || i.where.startsWith('INDIA_POST/International Air Parcel/')).length).toBeGreaterThan(0);
+
+  it('keeps the real India Post EMS quote for 2 kg to Japan, and no longer carries the old approximate Air Parcel rows', () => {
+    expect(rows('INDIA_POST', 'EMS').map((x) => [x.destination, x.weight_kg, x.amount_inr_paise])).toEqual([['JP', 2, 336182]]);
+    expect(card.services.some((x) => x.service === 'International Air Parcel')).toBe(false);
+  });
+
+  it('passes validation; whole-kilo India Post rows are not reported as gaps', () => {
+    expect(validateRateCard(card)).toEqual([]);
   });
 });

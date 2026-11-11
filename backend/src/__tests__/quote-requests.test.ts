@@ -29,7 +29,7 @@ describe('shipping quote requests', () => {
     // 2 kg to Japan has an India Post EMS rate on file; a destination without Economy data says "quote required".
     expect(msg!.body).toContain('ECONOMY: verified_quote');
     // The test stage may show the (labelled) public benchmark.
-    expect(msg!.body).toContain('EXPRESS: published_tariff_benchmark');
+    expect(msg!.body).toContain('EXPRESS: verified_quote'); // the contracted FedEx rate comes first
   });
 
   it('accepts any enabled destination, including the European Union member states', async () => {
@@ -39,7 +39,14 @@ describe('shipping quote requests', () => {
     const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
     const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
     expect(msg!.body).toContain('Destination: Germany, 10115');
-    // No rate data for Germany yet: the estimate must ask for a quote, never guess.
+    expect(msg!.body).toContain('EXPRESS: verified_quote'); // Germany is FedEx zone F
+  });
+
+  it('asks for a quote, and never guesses, for a weight beyond the rate card', async () => {
+    const { deps } = testDeps();
+    await createQuoteRequest(deps, { ...valid, actualWeightKg: 40 });
+    const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
+    const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
     expect(msg!.body).toContain('EXPRESS: quote required');
   });
 

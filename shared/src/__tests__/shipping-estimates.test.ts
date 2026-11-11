@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CarrierConfig } from '../config';
 import { estimateInternationalShipping } from '../pricing';
 import { TRANSIT_ESTIMATES } from '../site';
-import { DHL_EXPRESS_2026_BENCHMARK, isDatasetUsable, type RateDataset } from '../shipping-rates';
+import { DHL_EXPRESS_2026_BENCHMARK, RATE_DATASETS, isDatasetUsable, type RateDataset } from '../shipping-rates';
 import {
   chargeableWeightKg,
   allInTotal,
@@ -18,8 +18,10 @@ import {
 } from '../shipping-estimates';
 
 const HANDLING = { pct: 10, minInr: 35000 };
-const dev: EstimateContext = { stage: 'dev', handlingFee: HANDLING };
-const prod: EstimateContext = { stage: 'production', handlingFee: HANDLING };
+// The older tests are about the DHL benchmark and the one India Post EMS quote; FedEx and the India Post parcel card have their own tests below.
+const FIXTURE_DATASETS = RATE_DATASETS.filter((d) => d.carrierCode === 'DHL' || d.serviceName === 'EMS');
+const dev: EstimateContext = { stage: 'dev', handlingFee: HANDLING, datasets: FIXTURE_DATASETS };
+const prod: EstimateContext = { stage: 'production', handlingFee: HANDLING, datasets: FIXTURE_DATASETS };
 const parcel = (o: Partial<ShipmentEstimateInput> = {}): ShipmentEstimateInput => ({
   destinationCountry: 'JP',
   actualWeightKg: 2,
@@ -98,12 +100,6 @@ describe('estimate classification', () => {
     const jp = estimateShipment(parcel({ service: 'COMPARE' }), dev);
     expect(jp.services.map((s) => [s.serviceType, s.estimateType])).toEqual([['ECONOMY', 'verified_quote'], ['EXPRESS', 'published_tariff_benchmark']]);
     expect(jp.services[0]).toMatchObject({ carrierName: 'India Post', serviceName: 'EMS', carrierAmountInr: 336200, handlingFeeInr: 35000, totalBeforeTaxesInr: 371200 });
-    // 1 kg to the US: the approximate India Post Air Parcel rate. The same lane at 2 kg has no row.
-    const us1 = estimateShipment(parcel({ destinationCountry: 'US', actualWeightKg: 1, dimensionsCm: undefined, service: 'ECONOMY' }), dev).services[0]!;
-    expect(us1).toMatchObject({ estimateType: 'published_tariff_benchmark', serviceName: 'International Air Parcel', carrierAmountInr: 178700 });
-    const us2 = estimateShipment(parcel({ destinationCountry: 'US', actualWeightKg: 2, dimensionsCm: undefined, service: 'ECONOMY' }), dev).services[0]!;
-    expect(us2).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED' });
-    expect(us2.carrierAmountInr).toBeUndefined();
     // A destination with no Economy data at all stays "quote required".
     expect(estimateShipment(parcel({ destinationCountry: 'GB', service: 'ECONOMY' }), dev).services[0]).toMatchObject({ estimateType: 'quote_required' });
   });
@@ -112,8 +108,7 @@ describe('estimate classification', () => {
   });
   it('gives a "from" price only for destinations with at least one priced weight band', () => {
     expect(fromPrice('ECONOMY', 'JP', dev)).toEqual({ carrierAmountInr: 336200, weightKg: 2 });
-    expect(fromPrice('ECONOMY', 'US', dev)).toEqual({ carrierAmountInr: 178700, weightKg: 1 });
-    expect(fromPrice('ECONOMY', 'AU', dev)).toEqual({ carrierAmountInr: 178700, weightKg: 1 });
+    expect(fromPrice('ECONOMY', 'US', dev)).toBeUndefined(); // the older fixture has no parcel card; the shipped data is tested below
     expect(fromPrice('ECONOMY', 'GB', dev)).toBeUndefined();
     expect(fromPrice('ECONOMY', 'JP', prod)).toBeUndefined();
   });
@@ -386,5 +381,53 @@ describe('all-in total', () => {
     expect(r.totalMaxInr).toBe(range.totalBeforeTaxesMaxInr! + 29900);
     const none = estimateShipment(parcel({ service: 'ECONOMY' }), prod).services[0]!;
     expect(allInTotal(none, 'OWN_PURCHASES', rules).totalInr).toBeUndefined();
+  });
+});
+
+describe('the shipped FedEx and India Post data', () => {
+  const real: EstimateContext = { stage: 'dev', handlingFee: HANDLING }; // every shipped dataset
+  const LAUNCH = ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'LU', 'MT', 'MY', 'NL', 'NZ', 'OM', 'PL', 'QA', 'SA', 'SE', 'SG', 'US'];
+  const one = (o: Partial<ShipmentEstimateInput>, ctx = real) => estimateShipment(parcel({ dimensionsCm: undefined, ...o }), ctx).services[0]!;
+
+  it('Express uses the contracted FedEx rate (zone H for Japan), ahead of the DHL benchmark', () => {
+    const s = one({ actualWeightKg: 2 });
+    expect(s).toMatchObject({ estimateType: 'verified_quote', carrierName: 'FedEx', serviceName: 'International Priority', carrierAmountInr: 474500, handlingFeeInr: 47500, totalBeforeTaxesInr: 522000, chargeableWeightConfirmed: true });
+    expect(s.fuelSurcharge).toBeUndefined(); // none on file, so no fuel line
+  });
+  it('every one of the 28 destinations has a FedEx price at every 0.5 kg step up to 30 kg', () => {
+    for (const c of LAUNCH) for (let kg = 0.5; kg <= 30; kg += 0.5) {
+      const s = one({ destinationCountry: c, actualWeightKg: kg });
+      expect(s.carrierName, `${c} ${kg}`).toBe('FedEx');
+      expect(s.estimateType, `${c} ${kg}`).toBe('verified_quote');
+    }
+  });
+  it('FedEx prices only rise with weight in every zone, and a bulky box is billed at its chargeable weight', () => {
+    for (const c of LAUNCH) {
+      let prev = 0;
+      for (let kg = 0.5; kg <= 30; kg += 0.5) { const v = one({ destinationCountry: c, actualWeightKg: kg }).carrierAmountInr!; expect(v, `${c} ${kg}`).toBeGreaterThanOrEqual(prev); prev = v; }
+    }
+    const bulky = estimateShipment(parcel({ actualWeightKg: 3, dimensionsCm: { lengthCm: 40, widthCm: 30, heightCm: 20 }, service: 'EXPRESS' }), real).services[0]!;
+    expect(bulky.chargeableWeightKg).toBe(5); // 4.8 kg volumetric, rounded up to 5
+  });
+  it('Economy uses the India Post parcel card from 5 kg, billed in whole kilos', () => {
+    const us = one({ destinationCountry: 'US', actualWeightKg: 7.3, service: 'ECONOMY' });
+    expect(us).toMatchObject({ estimateType: 'published_tariff_benchmark', carrierName: 'India Post', serviceName: 'International Parcel', chargeableWeightKg: 8, carrierAmountInr: 752800 });
+    expect(one({ destinationCountry: 'JP', actualWeightKg: 5, service: 'ECONOMY' }).carrierAmountInr).toBe(319800);
+    expect(one({ destinationCountry: 'NZ', actualWeightKg: 20, service: 'ECONOMY' }).carrierAmountInr).toBe(1951100);
+  });
+  it('below 5 kg and above 20 kg India Post has no rate: quote required (2 kg to Japan keeps the EMS quote)', () => {
+    expect(one({ destinationCountry: 'US', actualWeightKg: 3, service: 'ECONOMY' }).estimateType).toBe('quote_required');
+    expect(one({ destinationCountry: 'US', actualWeightKg: 21, service: 'ECONOMY' }).estimateType).toBe('quote_required');
+    expect(one({ destinationCountry: 'JP', actualWeightKg: 2, service: 'ECONOMY' })).toMatchObject({ serviceName: 'EMS', carrierAmountInr: 336200 });
+  });
+  it('"from" Economy prices exist for every destination, starting at 5 kg (Japan: the 5 kg parcel is cheaper than the 2 kg EMS quote)', () => {
+    for (const c of LAUNCH) expect(fromPrice('ECONOMY', c, real), c).toMatchObject({ weightKg: 5 });
+    expect(fromPrice('ECONOMY', 'JP', real)).toEqual({ carrierAmountInr: 319800, weightKg: 5 });
+    expect(fromPrice('ECONOMY', 'AE', real)).toEqual({ carrierAmountInr: 190000, weightKg: 5 });
+  });
+  it('none of it is used in production until it is validated', () => {
+    const prodReal: EstimateContext = { stage: 'production', handlingFee: HANDLING };
+    expect(one({ actualWeightKg: 5 }, prodReal).estimateType).toBe('quote_required');
+    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, prodReal).estimateType).toBe('quote_required');
   });
 });

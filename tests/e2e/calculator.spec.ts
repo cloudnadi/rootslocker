@@ -277,3 +277,21 @@ test('a service with no price never shows an all-in total', async ({ page }) => 
   await expect(economy(page).getByTestId('all-in')).toHaveCount(0);
   await expect(express(page).getByTestId('all-in')).toContainText('Forwarding & consolidation fee₹299');
 });
+
+test('a signed-in customer finds their name and e-mail already filled in on the quote form; a visitor does not', async ({ page, browser }) => {
+  await open(page, 'GB');
+  await expect(page.getByLabel(/^Your name/)).toHaveValue('');
+  await expect(page.getByLabel(/^Email address/)).toHaveValue('');
+
+  const customer = await (await browser.newContext()).newPage();
+  await customer.goto('/dev-login/?realm=customer');
+  await customer.getByRole('button', { name: /Rahul Nair/ }).click();
+  await expect(customer.getByRole('heading', { name: /Namaste/ })).toBeVisible();
+  await open(customer, 'GB');
+  await expect(customer.getByLabel(/^Your name/)).toHaveValue('Rahul Nair');
+  await expect(customer.getByLabel(/^Email address/)).not.toHaveValue('');
+  // What they type is never overwritten by the prefill.
+  await customer.getByLabel(/^Your name/).fill('Someone Else');
+  await customer.reload();
+  await expect(customer.getByLabel(/^Your name/)).toHaveValue('Rahul Nair');
+});

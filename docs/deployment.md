@@ -91,6 +91,8 @@ pages. It uses the same environment variables as the deploy (`AWS_DEPLOY_ROLE_AR
 Every frontend build reads the API's product list (`frontend/scripts/snapshot-catalog.mjs`), so the
 API must be reachable from where you build.
 
+> A fuller, ordered checklist for the production release is in [production-checklist.md](production-checklist.md).
+
 ## Go-live checklist
 
 - [ ] **Warehouse address** set in Admin → Configuration (dashboard warns while it is the placeholder).

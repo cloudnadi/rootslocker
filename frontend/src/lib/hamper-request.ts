@@ -1,4 +1,4 @@
-import { OCCASIONS, getCountry } from '@rootslocker/shared';
+import { OCCASIONS, getCountry, isInternationalPhone } from '@rootslocker/shared';
 
 /** What the "Request a hamper" form collects (a chosen ready-made hamper, or a custom one). */
 export interface HamperRequest {
@@ -36,7 +36,7 @@ export const EMPTY_HAMPER_REQUEST: HamperRequest = {
   deliveryDate: '', message: '', cardMessage: '', consent: false,
 };
 
-export type HamperRequestErrors = Partial<Record<Exclude<keyof HamperRequest, 'hamper' | 'currency' | 'line2' | 'message' | 'cardMessage'>, 'required' | 'invalid' | 'tooSoon'>>;
+export type HamperRequestErrors = Partial<Record<Exclude<keyof HamperRequest, 'hamper' | 'currency' | 'line2' | 'message' | 'cardMessage'>, 'required' | 'invalid' | 'invalidPhone' | 'tooSoon'>>;
 
 /** Earliest delivery date: today plus the configured lead time (YYYY-MM-DD, local date). */
 export function earliestDeliveryDate(leadDays: number, today = new Date()): string {
@@ -57,7 +57,7 @@ export function validateHamperRequest(r: HamperRequest, leadDays: number, today 
   }
   if (!r.recipientName.trim()) e.recipientName = 'required';
   if (!r.recipientPhone.trim()) e.recipientPhone = 'required';
-  else if (!/^\+?[0-9 ()-]{6,20}$/.test(r.recipientPhone.trim())) e.recipientPhone = 'invalid';
+  else if (!isInternationalPhone(r.recipientPhone)) e.recipientPhone = 'invalidPhone';
   if (!r.line1.trim()) e.line1 = 'required';
   if (!r.city.trim()) e.city = 'required';
   if (!r.region.trim()) e.region = 'required';

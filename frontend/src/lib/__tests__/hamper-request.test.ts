@@ -37,7 +37,8 @@ describe('hamper request', () => {
 
   it('rejects bad e-mail, phone, budget, occasion, postal code and too-early dates', () => {
     expect(validateHamperRequest({ ...valid, email: 'nope' }, 3, today).email).toBe('invalid');
-    expect(validateHamperRequest({ ...valid, recipientPhone: 'call me' }, 3, today).recipientPhone).toBe('invalid');
+    expect(validateHamperRequest({ ...valid, recipientPhone: 'call me' }, 3, today).recipientPhone).toBe('invalidPhone');
+    expect(validateHamperRequest({ ...valid, recipientPhone: '98470 11111' }, 3, today).recipientPhone).toBe('invalidPhone'); // no country code;
     expect(validateHamperRequest({ ...valid, budget: '0' }, 3, today).budget).toBe('invalid');
     expect(validateHamperRequest({ ...valid, budget: 'abc' }, 3, today).budget).toBe('invalid');
     expect(validateHamperRequest({ ...valid, occasion: 'MADE_UP' }, 3, today).occasion).toBe('required');
@@ -62,7 +63,7 @@ describe('hamper request', () => {
 
   it('has a label for every occasion and every error, and every new field', () => {
     for (const o of OCCASIONS) expect(t(`gifts.occasions.${o}`)).not.toContain('gifts.occasions');
-    for (const c of ['required', 'invalid', 'tooSoon']) expect(t(`gifts.custom.errors.${c}`, { date: '2026-11-05' })).not.toContain('gifts.custom');
+    for (const c of ['required', 'invalid', 'invalidPhone', 'tooSoon']) expect(t(`gifts.custom.errors.${c}`, { date: '2026-11-05' })).not.toContain('gifts.custom');
     for (const k of ['selectedHamper', 'customOption', 'recipientName', 'recipientPhone', 'line1', 'line2', 'city', 'region', 'postalCode', 'cardMessage', 'consent']) expect(t(`gifts.custom.${k}`)).not.toContain('gifts.custom');
     expect(t('gifts.comingSoon')).toBe('Our new collection is coming soon — request a custom hamper below.');
   });

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { AddressForm } from '@/components/account/AddressForm';
 import { Alert, Button, Card, Checkbox, Input, Loading, PageHeader, Select } from '@/components/ui';
 import { t } from '@/i18n';
+import { PHONE_INPUT } from '@/lib/phone';
 import { api, useApi } from '@/lib/api';
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { detectCountry } from '@/lib/country';
@@ -46,7 +47,7 @@ export default function OnboardingPage() {
           <Select name="currency" label={t('auth.currency')} key={country} defaultValue={country ? getCountry(country)?.defaultCurrency : 'USD'}>
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </Select>
-          <Input name="phone" type="tel" label={t('auth.phone')} optional />
+          <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} optional />
           {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
           <div className="sm:col-span-2"><Button type="submit">{t('common.next')}</Button></div>
         </form>

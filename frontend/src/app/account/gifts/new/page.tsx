@@ -11,6 +11,7 @@ import { Alert, Button, Card, Checkbox, Input, LinkButton, Loading, PageHeader, 
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { RestrictionNotice, type RestrictionInfo } from '@/components/ui/workflow';
 import { t } from '@/i18n';
+import { PHONE_INPUT } from '@/lib/phone';
 import { api, ApiError, useApi } from '@/lib/api';
 import { inr } from '@/lib/format';
 
@@ -159,7 +160,7 @@ function GiftForm() {
             <fieldset className="grid gap-4 sm:grid-cols-2">
               <legend className="mb-4 text-lg font-bold">{t('gifts.account.recipientTitle')}</legend>
               <Input label={t('gifts.account.recipientName')} value={recipientName} onChange={(e) => setRecipientName(e.target.value)} required maxLength={120} autoComplete="off" />
-              <Input name="phone" type="tel" label={t('gifts.account.recipientPhone')} required placeholder={info?.phonePrefix} autoComplete="off" />
+              <Input name="phone" {...PHONE_INPUT} label={t('gifts.account.recipientPhone')} required placeholder={info?.phonePrefix ? `${info.phonePrefix} …` : PHONE_INPUT.placeholder} autoComplete="off" />
               {mode === 'INTERNATIONAL' ? (
                 <CountrySelect label={t('profile.addressFields.country')} value={country} onChange={(e) => setCountry(e.target.value)} required />
               ) : (

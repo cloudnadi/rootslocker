@@ -4,6 +4,7 @@ import { ADDRESS_TYPES, COUNTRIES, getCountry, type Address } from '@rootslocker
 import { useState } from 'react';
 import { Alert, Button, Checkbox, Input, Select } from '@/components/ui';
 import { t } from '@/i18n';
+import { PHONE_INPUT } from '@/lib/phone';
 import { api, ApiError } from '@/lib/api';
 
 /** Country-aware address form: labels and postal-code hints follow the selected country. */
@@ -62,7 +63,7 @@ export function AddressForm({ defaultCountry, initial, onSaved, onCancel }: { de
       {info?.addressOrder !== 'postal-first' && (
         <Input name="postalCode" label={info?.postalCodeLabel ?? t(`${f}.postalCode`)} defaultValue={initial?.postalCode} required autoComplete="postal-code" />
       )}
-      <Input name="phone" type="tel" label={t(`${f}.phone`)} defaultValue={initial?.phone} required autoComplete="tel" placeholder={info?.phonePrefix} />
+      <Input name="phone" {...PHONE_INPUT} label={t(`${f}.phone`)} defaultValue={initial?.phone} required placeholder={info?.phonePrefix ? `${info.phonePrefix} …` : PHONE_INPUT.placeholder} />
       <div className="sm:col-span-2"><Checkbox name="isDefault" label={t(`${f}.isDefault`)} defaultChecked={initial?.isDefault} /></div>
       {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
       <div className="flex gap-2 sm:col-span-2">

@@ -17,6 +17,24 @@ const valid = {
   consent: true,
 };
 
+describe('phone numbers need a country code', () => {
+  it('quote requests, profiles and addresses reject a phone without one, and accept one with it', async () => {
+    const { quoteRequestInput } = await import('../services/quote-requests');
+    const { profileInput, addressInput } = await import('../services/profile');
+    const base = { ...valid };
+    expect(quoteRequestInput.safeParse({ ...base, phone: '98470 12345' }).success).toBe(false);
+    expect(quoteRequestInput.safeParse({ ...base, phone: '+91 98470 12345' }).success).toBe(true);
+    expect(quoteRequestInput.safeParse({ ...base }).success).toBe(true); // still optional
+    const profile = { fullName: 'A', country: 'IN', preferredCurrency: 'INR' };
+    expect(profileInput.safeParse({ ...profile, phone: '9847012345' }).success).toBe(false);
+    expect(profileInput.safeParse({ ...profile, phone: '+91 9847012345' }).success).toBe(true);
+    expect(profileInput.safeParse(profile).success).toBe(true); // the profile phone stays optional
+    const address = { type: 'SHIPPING', name: 'A', line1: '1 Rd', city: 'Kochi', postalCode: '682001', country: 'IN' };
+    expect(addressInput.safeParse({ ...address, phone: '9847012345' }).success).toBe(false);
+    expect(addressInput.safeParse({ ...address, phone: '+91 9847012345' }).success).toBe(true);
+  });
+});
+
 describe('shipping quote requests', () => {
   it('stores a validated request as a SHIPPING_QUOTE ticket with the estimate that was shown', async () => {
     const { deps } = testDeps();

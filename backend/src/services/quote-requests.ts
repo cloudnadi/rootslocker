@@ -3,6 +3,8 @@ import {
   estimateShipment,
   formatMoney,
   getCountry,
+  isInternationalPhone,
+  PHONE_FORMAT_HINT,
   PARCEL_CONTENTS,
   validateShipmentInput,
   type ServiceEstimate,
@@ -27,7 +29,7 @@ const positive = z.number().finite().positive();
 export const quoteRequestInput = z.object({
   name: requiredText(120),
   email: z.string().trim().toLowerCase().email().max(200),
-  phone: z.string().trim().regex(/^\+?[\d\s()-]{6,25}$/, 'Enter a valid phone number').optional().or(z.literal('').transform(() => undefined)),
+  phone: z.string().trim().max(25).refine(isInternationalPhone, PHONE_FORMAT_HINT).optional().or(z.literal('').transform(() => undefined)),
   /** Optional: every parcel ships from our India hub (Kerala), so the website no longer asks for it. */
   originPin: z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a 6-digit Indian PIN code').optional(),
   destinationCountry: z.string().trim().length(2).toUpperCase(),

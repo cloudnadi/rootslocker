@@ -306,3 +306,25 @@ test('the contact form fills in a signed-in customer\'s name and e-mail; a visit
   await customer.getByLabel(/^Your name/).fill('Someone Else'); // typing is never overwritten
   await expect(customer.getByLabel(/^Your name/)).toHaveValue('Someone Else');
 });
+
+test('phone numbers need a country code: profile and the quote form refuse one without it', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/dev-login/?realm=customer');
+  await page.getByRole('button', { name: /Rahul Nair/ }).click();
+  await expect(page.getByRole('heading', { name: /Namaste/ })).toBeVisible();
+
+  await page.goto('/account/profile/');
+  const phone = page.getByLabel(/^Phone number/).first();
+  await expect(phone).toBeVisible();
+  await expect(page.getByText('Include the country code, for example +91 98470 12345').first()).toBeVisible();
+  await phone.fill('9847012345');
+  expect(await phone.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
+  await phone.fill('+91 98470 12345');
+  expect(await phone.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(false);
+
+  // The quote form (checked by the page itself, not the browser): the error appears under the field.
+  await page.goto('/shipping-calculator/?country=GB&weight=5&service=ECONOMY#quote');
+  await page.getByLabel(/^WhatsApp or phone/).fill('98470 12345');
+  await page.getByRole('button', { name: 'Send quote request' }).click();
+  await expect(page.getByText('Include the country code, for example +91 98470 12345').first()).toBeVisible();
+});

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { getCountry, validateShipmentInput, type ShipmentEstimateInput } from '@rootslocker/shared';
+import { getCountry, isInternationalPhone, PHONE_FORMAT_HINT, validateShipmentInput, type ShipmentEstimateInput } from '@rootslocker/shared';
 import { Alert, Button, Checkbox, Input, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
 import { usePrefillContact } from '@/lib/auth/usePrefillContact';
+import { PHONE_INPUT } from '@/lib/phone';
 import { contactHref } from '@/lib/site';
 
 type Status = { kind: 'idle' } | { kind: 'sent'; ref: string; email: string; acknowledged: boolean } | { kind: 'failed' };
@@ -53,6 +54,8 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
     const description = String(f.get('contentsDescription') ?? '').trim();
     if (!name) next.name = t('site.calc.errors.required');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = t('site.quote.emailInvalid');
+    const phoneValue = String(f.get('phone') ?? '').trim();
+    if (phoneValue && !isInternationalPhone(phoneValue)) next.phone = PHONE_FORMAT_HINT;
     if (!description) next.contentsDescription = t('site.calc.errors.required');
     if (!consent) next.consent = t('site.calc.errors.required');
     setErrors(next);
@@ -133,7 +136,7 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
       <div className="grid gap-4 sm:grid-cols-2">
         <Input name="name" label={t('site.quote.name')} autoComplete="name" required maxLength={120} error={errors.name} />
         <Input name="email" type="email" label={t('site.quote.email')} autoComplete="email" required maxLength={200} error={errors.email} />
-        <Input name="phone" type="tel" label={t('site.quote.phone')} autoComplete="tel" maxLength={25} error={errors.phone} />
+        <Input name="phone" {...PHONE_INPUT} label={t('site.quote.phone')} maxLength={25} error={errors.phone} />
       </div>
       <Textarea name="contentsDescription" label={t('site.quote.contentsDescription')} hint={t('site.quote.contentsDescriptionHint')} required maxLength={1000} rows={3} error={errors.contentsDescription} />
       <Textarea key={defaultNotes} name="notes" label={t('site.quote.notes')} maxLength={2000} rows={3} defaultValue={defaultNotes} error={errors.notes} />

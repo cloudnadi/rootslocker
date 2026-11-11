@@ -6,6 +6,7 @@ import { CURRENCIES, OCCASIONS, SUPPORTED_DESTINATION_CODES, SUPPORT_CONTACT, co
 import { Alert, Button, Checkbox, Input, Select, Textarea } from '@/components/ui';
 import { useHampers } from '@/components/marketing/HampersAvailability';
 import { t } from '@/i18n';
+import { PHONE_INPUT } from '@/lib/phone';
 import { api, ApiError } from '@/lib/api';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 import { EMPTY_HAMPER_REQUEST, buildHamperRequestMessage, earliestDeliveryDate, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
@@ -125,7 +126,7 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
 
         <h3 className="mt-2 text-sm font-bold uppercase tracking-widest text-accent-700 sm:col-span-2">{t('gifts.custom.recipientHeading')}</h3>
         <Input {...field('recipientName')} label={t('gifts.custom.recipientName')} autoComplete="off" required maxLength={120} onChange={(e) => set('recipientName', e.target.value)} />
-        <Input {...field('recipientPhone')} type="tel" label={t('gifts.custom.recipientPhone')} autoComplete="off" required maxLength={25} onChange={(e) => set('recipientPhone', e.target.value)} />
+        <Input {...field('recipientPhone')} {...PHONE_INPUT} autoComplete="off" label={t('gifts.custom.recipientPhone')} required maxLength={25} onChange={(e) => set('recipientPhone', e.target.value)} />
         <div className="sm:col-span-2"><Input {...field('line1')} label={t('gifts.custom.line1')} autoComplete="off" required maxLength={200} onChange={(e) => set('line1', e.target.value)} /></div>
         <div className="sm:col-span-2"><Input {...field('line2')} label={t('gifts.custom.line2')} autoComplete="off" optional maxLength={200} onChange={(e) => set('line2', e.target.value)} /></div>
         <Input {...field('city')} label={t('gifts.custom.city')} autoComplete="off" required maxLength={100} onChange={(e) => set('city', e.target.value)} />

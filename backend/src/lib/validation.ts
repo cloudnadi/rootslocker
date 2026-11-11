@@ -1,5 +1,5 @@
 import { z, type ZodTypeAny } from 'zod';
-import { CURRENCIES } from '@rootslocker/shared';
+import { CURRENCIES, isInternationalPhone, PHONE_FORMAT_HINT } from '@rootslocker/shared';
 import { badRequest } from './errors';
 
 export function parse<T extends ZodTypeAny>(schema: T, data: unknown): z.infer<T> {
@@ -53,4 +53,5 @@ export const dimensions = z.object({
   widthCm: z.number().positive().max(500),
   heightCm: z.number().positive().max(500),
 });
-export const phone = z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/, 'Invalid phone number');
+/** A phone number must include its country code (+91 …): see isInternationalPhone. */
+export const phone = z.string().trim().max(25).refine(isInternationalPhone, PHONE_FORMAT_HINT);

@@ -115,3 +115,15 @@ export function describeDestinations(codes: readonly string[]): string {
 
 /** Replaces {{destinations}} in copy with the described list. */
 export const fillDestinations = (text: string, codes: readonly string[]) => text.replace(/\{\{destinations\}\}/g, describeDestinations(codes));
+
+/** Shown with every phone field and in the error. */
+export const PHONE_FORMAT_HINT = 'Include the country code, for example +91 98470 12345';
+
+/**
+ * A phone number with its country code: a leading "+", then 7 to 15 digits (E.164), with spaces, hyphens and brackets allowed
+ * for readability. "98470 12345" and "0091 …" are rejected: the country code is what makes the number dialable from abroad.
+ */
+export function isInternationalPhone(value: string): boolean {
+  const compact = value.trim().replace(/[\s()-]/g, '');
+  return /^\+[1-9]\d{6,14}$/.test(compact);
+}

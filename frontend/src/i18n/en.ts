@@ -219,6 +219,7 @@ const en = {
       errors: {
         required: 'This field is required.',
         invalid: 'Enter a valid value.',
+        invalidPhone: 'Include the country code, for example +91 98470 12345.',
         tooSoon: 'Choose {{date}} or later.',
       },
     },

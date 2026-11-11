@@ -96,11 +96,16 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          # A list means "any of" — the deploy environment or its read-only-in-practice plan environment.
-          "token.actions.githubusercontent.com:sub" = [
-            "repo:${var.github_repository}:environment:${each.value}",
-            "repo:${var.github_repository}:environment:${each.value}-plan",
-          ]
+          # A list means "any of" — the deploy environment or its read-only-in-practice plan environment, in the
+          # plain subject format and in the format GitHub uses when the owner and repository IDs are part of the subject
+          # (repo:owner@ownerId/name@repoId:...). The IDs make the subject immutable, so a renamed or recreated
+          # repository cannot assume the role.
+          "token.actions.githubusercontent.com:sub" = flatten([
+            for env in [each.value, "${each.value}-plan"] : [
+              "repo:${var.github_repository}:environment:${env}",
+              "repo:${local.github_owner}@${var.github_owner_id}/${local.github_name}@${var.github_repository_id}:environment:${env}",
+            ]
+          ])
         }
       }
     }]
@@ -135,6 +140,19 @@ variable "region" {
 variable "github_repository" {
   type    = string
   default = "cloudnadi/rootslocker"
+}
+# From the "Show OIDC claims" step of the deploy workflow: `sub` = repo:cloudnadi@<owner id>/rootslocker@<repo id>:environment:dev
+variable "github_owner_id" {
+  type    = string
+  default = "311065292"
+}
+variable "github_repository_id" {
+  type    = string
+  default = "1390082824"
+}
+locals {
+  github_owner = split("/", var.github_repository)[0]
+  github_name  = split("/", var.github_repository)[1]
 }
 variable "environments" {
   type    = list(string)

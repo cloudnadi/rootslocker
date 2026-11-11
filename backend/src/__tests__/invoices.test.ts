@@ -4,6 +4,7 @@ import { createAddress } from '../services/profile';
 import { getPublicConfig, updateConfig } from '../services/config';
 import { adminInvoiceFile, buildInvoicePdf, customerInvoice, invoiceStates, issueInvoiceForPayment, listInvoices, retryPendingInvoices } from '../services/invoices';
 import { registerExpectedPackages } from '../services/locker';
+import { addListItem } from '../services/shopping-list';
 import { clearTestData } from '../services/test-data';
 import { listCustomerPayments, recordPayment } from '../services/payments';
 import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
@@ -314,6 +315,32 @@ describe('clearing test data', () => {
     await clearTestData(deps, { userIds: ['u1'], targets: ['items'], apply: true });
     expect(await deps.repos.items.listAllByOwner('u1')).toEqual([]);
     expect(await deps.repos.orders.listAllByOwner('u1')).toHaveLength(1);
+  });
+
+  it('also clears quotations that never became an order, shopping requests and the shopping list', async () => {
+    const { deps, q } = await withTestData();
+    // a second quotation + request with no order, and a shopping-list entry
+    const sr = await createShoppingRequest(deps, 'u1', { items: [{ productName: 'Shawl', quantity: 1 }] }, actor('u1'));
+    await adminUpdateRequest(deps, sr.id, { expectedVersion: 1, status: 'REVIEWING' }, ADMIN);
+    const q2 = await createQuotation(deps, { subjectType: 'SHOPPING_REQUEST', subjectId: sr.id, pricing: { productValueInr: 100_000, applyServiceFee: true }, displayCurrency: 'INR' }, ADMIN);
+    await addListItem(deps, 'u1', { productName: 'Tea', quantity: 1 }, [{ kind: 'customer', userId: 'u1' }]);
+    const dry = await clearTestData(deps, { userIds: ['u1'] });
+    expect(dry.quotations.map((x) => x.id).sort()).toEqual([q.id, q2.id].sort());
+    expect(dry.shoppingRequests.length).toBeGreaterThanOrEqual(2);
+    expect(dry.shoppingList).toHaveLength(1);
+    await clearTestData(deps, { userIds: ['u1'], apply: true });
+    expect(await deps.repos.quotations.listAllByOwner('u1')).toEqual([]);
+    expect(await deps.repos.shoppingRequests.listAllByOwner('u1')).toEqual([]);
+    expect(await deps.repos.shoppingList.listAllByOwner('u1')).toEqual([]);
+  });
+
+  it('with orders left alone, quotations and requests that orders use are kept (and say why)', async () => {
+    const { deps, q } = await withTestData();
+    const r = await clearTestData(deps, { userIds: ['u1'], targets: ['quotations', 'shopping-requests'], apply: true });
+    expect(r.quotations).toEqual([]);
+    expect(r.quotationsKept[0]).toMatchObject({ id: q.id });
+    expect(r.quotationsKept[0]!.reason).toMatch(/used by order/);
+    expect(await deps.repos.quotations.listAllByOwner('u1')).toHaveLength(1);
   });
 
   it('keeps an order that has a GST invoice (and says why), unless asked', async () => {

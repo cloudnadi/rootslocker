@@ -102,8 +102,10 @@
         "published_year": 2026
       },
       "validation": {
-        "status": "UNVALIDATED",
-        "notes": "Imported from FedEx_Rate_Card_2026.xlsx (docs/rate-data/fedex-international-priority-2026.csv), 0.5 to 30 kg of the 0.5 to 70.5 kg card. Not stated in the source: whether fuel surcharge and GST are included, the card's valid-from and valid-until dates, and the US Western Region zone. Confirm with FedEx, then set VALIDATED to use it in production."
+        "status": "VALIDATED",
+        "by": "RootsLocker owner (confirmed in chat)",
+        "on": "2026-11-11",
+        "notes": "Fuel surcharge included in the rates. Valid 11 Nov to 31 Dec 2026. All of the US uses zone G (no Western Region zone in the source). The large jump between 5 kg and 5.5 kg is FedEx's slab structure. Whether GST is included is not stated."
       },
       "unvalidated_visible_in": [
         "local",
@@ -148,10 +150,13 @@
         "US": "G"
       },
       "excludes": [
-        "Fuel surcharge and GST (the rate card does not say whether they are included)",
+        "GST (the rate card does not say whether it is included)",
         "Remote-area and oversize fees",
         "Destination duties and taxes"
-      ]
+      ],
+      "fuel_included": true,
+      "valid_from": "2026-11-11",
+      "valid_until": "2026-12-31"
     },
     {
       "carrier": "INDIA_POST",
@@ -167,8 +172,10 @@
         "published_year": 2026
       },
       "validation": {
-        "status": "UNVALIDATED",
-        "notes": "Imported from ROOTSLOCKER_India_Post_Rate_Card.xlsx (docs/rate-data/india-post-international-parcel.csv). 5, 10 and 20 kg are screenshot-verified; 6 to 9 and 11 to 19 kg are derived on the exact straight line through them: spot-check a few in the India Post calculator. Below 5 kg and above 20 kg are not covered (quote required). Volumetric divisor not stated in the source (5000 assumed). Set VALIDATED to use it in production."
+        "status": "VALIDATED",
+        "by": "RootsLocker owner (confirmed in chat)",
+        "on": "2026-11-11",
+        "notes": "5, 10 and 20 kg screenshot-verified; other whole kilos derived on the straight line through them and spot-checked by the owner. Volumetric divisor 5000. Below 5 kg and above 20 kg are not covered."
       },
       "unvalidated_visible_in": [
         "local",
@@ -179,7 +186,7 @@
       "volumetric": {
         "divisor": 5000,
         "round_up_to_kg": 1,
-        "verified": false
+        "verified": true
       },
       "fuel_surcharge": null,
       "zones": {},
@@ -187,7 +194,8 @@
         "Remote-area and oversize fees",
         "Customs duties and destination taxes",
         "Value-added services (insurance, registration)"
-      ]
+      ],
+      "valid_from": "2026-11-11"
     }
   ],
   "rates": [

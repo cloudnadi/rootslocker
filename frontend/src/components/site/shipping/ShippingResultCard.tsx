@@ -129,7 +129,7 @@ export function ShippingResultCard({
               {allIn.totalInr !== undefined && <p className="mt-1 text-xs text-muted">{t('site.calc.allInNote')}</p>}
             </div>
           )}
-          {!s.fuelSurcharge && <p className="mt-2 text-xs text-muted" data-testid="fuel-note">{t('site.calc.fuelNotIncluded')}</p>}
+          {!s.fuelSurcharge && <p className="mt-2 text-xs text-muted" data-testid="fuel-note">{t(s.fuelIncluded ? 'site.calc.fuelIncludedNote' : 'site.calc.fuelNotIncluded')}</p>}
           {totalApprox && <p className="mt-1 text-xs text-muted">{t('site.calc.approxNote')}</p>}
           {s.illustrative && (
             <p className="mt-3 rounded-xl bg-accent-100 p-3 text-xs text-charcoal-800" role="note">

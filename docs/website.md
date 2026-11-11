@@ -156,5 +156,5 @@ can't be added to the cart.
 
 - **Fuel surcharge** is dated config on the rate dataset (`fuel_surcharge` in `shared/src/data/rate-card.json`). A missing or 0% value hides the line (the card says fuel is not included); never shown as "0%".
 - **"Which service?"** adds the service fee on top of the shipping total: *Ship my own purchases* = the forwarding & consolidation fee (`packagingFeeInr`, once per shipment); *Personal Shopper* = `personalShoppingFeePct` of the product value, never below `minimumServiceFeeInr`. Both come from platform config (Admin → Pricing), not code. Personal Shopper needs a product value; without one no all-in total is shown. See `allInTotal` in `shared/src/shipping-estimates.ts`.
-- **Transit** always uses `TRANSIT_ESTIMATES` in `shared/src/site.ts` (Express 3–7 business days, Economy 1–3 weeks), the same values as the public pages. A rate card's own day range is no longer shown in the calculator.
+- **Transit** always uses `TRANSIT_ESTIMATES` in `shared/src/site.ts` (Express and Economy 3–7 business days; Economy "may be longer"), the same values as the public pages. A rate card's own day range is no longer shown in the calculator.
 - Result labels: "Based on our current rates" (verified or admin-configured rates) and "Public benchmark".

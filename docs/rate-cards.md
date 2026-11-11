@@ -49,7 +49,9 @@ FedEx International Priority and Economy share one table. If their prices differ
 
 ## Contracted rate cards (FedEx and India Post)
 
-Imported from the owner's spreadsheets; the CSVs they came from are in `docs/rate-data/`. All three services are `UNVALIDATED`: they show in local/test/dev/staging and **never in production** until someone checks them and sets `validation.status` to `VALIDATED` (with name and date) in `rate-card.json`.
+Imported from the owner's spreadsheets; the CSVs they came from are in `docs/rate-data/`. FedEx and the India Post parcel card were confirmed by the owner on 11 Nov 2026 (`VALIDATED`), so production uses them. India Post EMS (one quote) stays `UNVALIDATED` and is hidden in production.
+
+**The FedEx card is valid 11 Nov to 31 Dec 2026** (fuel surcharge included in the rates; GST not stated). After 31 Dec the calculator stops using it and falls back to the DHL benchmark: load the 2027 card before then.
 
 | Service | Type | Data | Notes |
 |---|---|---|---|

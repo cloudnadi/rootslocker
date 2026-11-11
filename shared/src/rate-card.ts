@@ -23,6 +23,8 @@ export interface RateCardService {
   unvalidated_visible_in: string[];
   volumetric: { divisor: number; round_up_to_kg: number; verified: boolean };
   /** The carrier's published fuel surcharge, as shown to customers. Null until confirmed. */
+  /** True when the carrier's rates already include the fuel surcharge (so no separate line is shown). */
+  fuel_included?: boolean;
   fuel_surcharge: { pct: number; as_of: string; source: string } | null;
   /** Carrier zone per destination (informational). */
   zones?: Record<string, string>;
@@ -77,6 +79,7 @@ export function datasetsFromRateCard(file: RateCardFile): RateDataset[] {
       validation: s.validation,
       unvalidatedVisibleIn: s.unvalidated_visible_in,
       volumetric: { divisor: s.volumetric.divisor, roundUpToKg: s.volumetric.round_up_to_kg, verified: s.volumetric.verified },
+      fuelIncluded: s.fuel_included,
       fuelSurcharge: s.fuel_surcharge && s.fuel_surcharge.pct > 0 ? { pct: s.fuel_surcharge.pct, asOf: s.fuel_surcharge.as_of, source: s.fuel_surcharge.source } : undefined,
       rates,
       excludes: s.excludes,

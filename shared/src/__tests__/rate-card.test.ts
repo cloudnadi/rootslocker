@@ -97,10 +97,9 @@ describe('the FedEx and India Post cards imported from the owner\'s spreadsheets
   const rows = (carrier: string, name: string) => card.rates.filter((r) => r.carrier === carrier && r.service === name);
   const LAUNCH = ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'LU', 'MT', 'MY', 'NL', 'NZ', 'OM', 'PL', 'QA', 'SA', 'SE', 'SG', 'US'];
 
-  it('FedEx International Priority: a contracted Express rate for all 28 destinations, 0.5 to 30 kg, not live in production until validated', () => {
+  it('FedEx International Priority: a contracted Express rate for all 28 destinations, 0.5 to 30 kg, valid 11 Nov to 31 Dec 2026, fuel included', () => {
     const s = service('FEDEX', 'International Priority');
-    expect(s).toMatchObject({ service_type: 'EXPRESS', kind: 'VERIFIED_RATE', volumetric: { divisor: 5000, round_up_to_kg: 0.5 }, validation: { status: 'UNVALIDATED' } });
-    expect(s.unvalidated_visible_in).not.toContain('production');
+    expect(s).toMatchObject({ service_type: 'EXPRESS', kind: 'VERIFIED_RATE', volumetric: { divisor: 5000, round_up_to_kg: 0.5 }, validation: { status: 'VALIDATED' }, fuel_included: true, valid_from: '2026-11-11', valid_until: '2026-12-31' });
     expect(Object.keys(s.zones!).sort()).toEqual(LAUNCH);
     expect(s.zones).toMatchObject({ AE: 'A', GB: 'F', DE: 'F', JP: 'H', CA: 'L', US: 'G', AU: 'E' });
     const r = rows('FEDEX', 'International Priority');
@@ -111,7 +110,7 @@ describe('the FedEx and India Post cards imported from the owner\'s spreadsheets
 
   it('India Post International Parcel: the verified 5, 10 and 20 kg prices for all 28 destinations, and a straight line between them', () => {
     const s = service('INDIA_POST', 'International Parcel');
-    expect(s).toMatchObject({ service_type: 'ECONOMY', volumetric: { round_up_to_kg: 1 }, validation: { status: 'UNVALIDATED' } });
+    expect(s).toMatchObject({ service_type: 'ECONOMY', volumetric: { divisor: 5000, round_up_to_kg: 1, verified: true }, validation: { status: 'VALIDATED' } });
     const r = rows('INDIA_POST', 'International Parcel');
     expect(r).toHaveLength(28 * 16);
     const at = (d: string, kg: number) => r.find((x) => x.destination === d && x.weight_kg === kg)!;

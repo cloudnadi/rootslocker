@@ -351,7 +351,7 @@ describe('contracted rates first, public benchmark as the fallback', () => {
     const benchmark = estimateShipment(two, dev).services[0]!;
     expect(contracted.transit).toEqual(TRANSIT_ESTIMATES.EXPRESS);
     expect(benchmark.transit).toEqual(TRANSIT_ESTIMATES.EXPRESS);
-    expect(TRANSIT_ESTIMATES).toMatchObject({ EXPRESS: { min: 3, max: 7, unit: 'businessDays' }, ECONOMY: { min: 1, max: 3, unit: 'weeks' } });
+    expect(TRANSIT_ESTIMATES).toMatchObject({ EXPRESS: { min: 3, max: 7, unit: 'businessDays' }, ECONOMY: { min: 3, max: 7, unit: 'businessDays' } });
   });
 });
 
@@ -385,14 +385,16 @@ describe('all-in total', () => {
 });
 
 describe('the shipped FedEx and India Post data', () => {
-  const real: EstimateContext = { stage: 'dev', handlingFee: HANDLING }; // every shipped dataset
+  const real: EstimateContext = { stage: 'dev', handlingFee: HANDLING, today: new Date('2026-11-15T10:00:00Z') }; // every shipped dataset, on a date inside the FedEx card's validity
   const LAUNCH = ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'LU', 'MT', 'MY', 'NL', 'NZ', 'OM', 'PL', 'QA', 'SA', 'SE', 'SG', 'US'];
   const one = (o: Partial<ShipmentEstimateInput>, ctx = real) => estimateShipment(parcel({ dimensionsCm: undefined, ...o }), ctx).services[0]!;
 
   it('Express uses the contracted FedEx rate (zone H for Japan), ahead of the DHL benchmark', () => {
     const s = one({ actualWeightKg: 2 });
     expect(s).toMatchObject({ estimateType: 'verified_quote', carrierName: 'FedEx', serviceName: 'International Priority', carrierAmountInr: 474500, handlingFeeInr: 47500, totalBeforeTaxesInr: 522000, chargeableWeightConfirmed: true });
-    expect(s.fuelSurcharge).toBeUndefined(); // none on file, so no fuel line
+    expect(s.fuelSurcharge).toBeUndefined(); // fuel is included in the rate, so there is no separate line
+    expect(s).toMatchObject({ fuelIncluded: true, validUntil: '2026-12-31' });
+    expect(s.included).toContain('fuelIncluded');
   });
   it('every one of the 28 destinations has a FedEx price at every 0.5 kg step up to 30 kg', () => {
     for (const c of LAUNCH) for (let kg = 0.5; kg <= 30; kg += 0.5) {
@@ -425,9 +427,14 @@ describe('the shipped FedEx and India Post data', () => {
     expect(fromPrice('ECONOMY', 'JP', real)).toEqual({ carrierAmountInr: 319800, weightKg: 5 });
     expect(fromPrice('ECONOMY', 'AE', real)).toEqual({ carrierAmountInr: 190000, weightKg: 5 });
   });
-  it('none of it is used in production until it is validated', () => {
-    const prodReal: EstimateContext = { stage: 'production', handlingFee: HANDLING };
-    expect(one({ actualWeightKg: 5 }, prodReal).estimateType).toBe('quote_required');
-    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, prodReal).estimateType).toBe('quote_required');
+  it('FedEx and the India Post parcel card are validated, so production uses them; DHL and EMS stay hidden there', () => {
+    const prodReal: EstimateContext = { stage: 'production', handlingFee: HANDLING, today: new Date('2026-11-15T10:00:00Z') };
+    expect(one({ actualWeightKg: 5 }, prodReal)).toMatchObject({ estimateType: 'verified_quote', carrierName: 'FedEx' });
+    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, prodReal)).toMatchObject({ carrierName: 'India Post', serviceName: 'International Parcel' });
+    expect(one({ actualWeightKg: 2, service: 'ECONOMY' }, prodReal).estimateType).toBe('quote_required'); // the EMS quote is not validated
+  });
+  it('the FedEx card stops being used after 31 December 2026 (expired rates are never quoted)', () => {
+    const after: EstimateContext = { ...real, today: new Date('2027-01-02T10:00:00Z') };
+    expect(one({ actualWeightKg: 5 }, after).carrierName).toBe('DHL Express');
   });
 });

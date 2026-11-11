@@ -51,7 +51,7 @@ export type ShippingServiceType = (typeof SHIPPING_SERVICE_TYPES)[number];
  * at quotation time; customs clearance and local delivery can add delays.
  */
 export const TRANSIT_ESTIMATES: Record<ShippingServiceType, { min: number; max: number; unit: 'weeks' | 'businessDays'; mayBeLonger: boolean }> = {
-  ECONOMY: { min: 1, max: 3, unit: 'weeks', mayBeLonger: true },
+  ECONOMY: { min: 3, max: 7, unit: 'businessDays', mayBeLonger: true },
   EXPRESS: { min: 3, max: 7, unit: 'businessDays', mayBeLonger: false },
 };
 

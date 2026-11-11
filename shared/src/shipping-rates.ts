@@ -39,6 +39,8 @@ export interface RateDataset {
   validation: { status: 'UNVALIDATED' | 'VALIDATED'; by?: string; on?: string; notes?: string };
   /** Stages where UNVALIDATED data may still be shown (always labelled). Never includes production. */
   unvalidatedVisibleIn: string[];
+  /** The rates already include the fuel surcharge: no separate line, and the result says so. */
+  fuelIncluded?: boolean;
   /** The carrier's published fuel surcharge (shown as its own line). Absent until confirmed. */
   fuelSurcharge?: { pct: number; asOf: string; source: string };
   /** Carrier volumetric rule for this service. */

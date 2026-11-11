@@ -75,6 +75,8 @@ export interface ServiceEstimate {
   rangeToKg?: number;
   /** The carrier's fuel surcharge as its own line (INR paise). Absent when the carrier's % is not on file. */
   fuelSurcharge?: { pct: number; asOf: string; amountInr: number; amountMaxInr?: number };
+  /** The rate already includes the carrier's fuel surcharge. */
+  fuelIncluded?: boolean;
   /** The carrier bills in steps of this many kg (the chargeable weight is rounded up to one). */
   weightStepKg?: number;
   /** RootsLocker handling fee (INR paise), shown separately from the carrier charge. */
@@ -303,6 +305,7 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
     const weights = { chargeableWeightKg: cw, volumetricWeightKg: volKg, volumetricDivisor: d.volumetric.divisor, weightStepKg: d.volumetric.roundUpToKg };
     const common = {
       ...weights,
+      ...(d.fuelIncluded ? { fuelIncluded: true, included: ['carrierBaseRate', 'fuelIncluded', 'handlingFee'] } : {}),
       chargeableWeightConfirmed: d.kind === 'VERIFIED_RATE' && d.volumetric.verified,
       carrierName: d.carrierName,
       serviceName: d.serviceName,

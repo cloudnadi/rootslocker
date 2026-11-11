@@ -26,7 +26,7 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(economy(page)).toContainText('Carrier shipping charge₹3,362');
   await expect(economy(page)).toContainText('₹350'); // 10% of ₹3,362 is below the ₹350 minimum
   await expect(economy(page)).toContainText('₹3,712');
-  await expect(economy(page)).toContainText('1–3 weeks');
+  await expect(economy(page)).toContainText('3–7 business days');
   // Express: the contracted FedEx rate (Japan is zone H) comes first.
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
   await expect(express(page)).toContainText('FedEx · International Priority');

@@ -29,14 +29,12 @@ No `key` (the environment fixes it) and no `use_lockfile`. `scripts/check-backen
 cd infrastructure/bootstrap
 terraform init && terraform apply -var 'environments=["dev","staging"]'      # local state, only this once
 cp backend.tf.example backend.tf
-terraform init -migrate-state \
-  -backend-config="bucket=rootslocker-terraform-state-<account id>" \
-  -backend-config="region=ap-south-1" \
-  -backend-config="dynamodb_table=rootslocker-terraform-locks"               # answer "yes" to copy the state
+cp backend.hcl.example backend.hcl                                            # fill in the account id; not committed
+terraform init -migrate-state -backend-config=backend.hcl                    # answer "yes" to copy the state
 rm -f terraform.tfstate terraform.tfstate.backup                              # the copy in the bucket is now the only one
 ```
 
-Commit `backend.tf`. After this, the bootstrap state cannot be lost with a laptop. Later bootstrap runs need the same `-backend-config` options on `terraform init`.
+Commit `backend.tf`. After this, the bootstrap state cannot be lost with a laptop. `backend.tf` only holds the fixed settings (key and encryption); every later `terraform init` in this folder must pass `-backend-config=backend.hcl`, otherwise Terraform asks for the bucket.
 
 ## "state data in S3 does not have the expected content"
 

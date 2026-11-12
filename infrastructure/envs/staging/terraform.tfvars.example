@@ -2,7 +2,6 @@
 hosted_zone_name = "rootslocker.com"
 web_domain       = "staging.rootslocker.com"
 api_domain       = "api.staging.rootslocker.com"
-# Its own mail domain: an SES domain identity (and its bounce.<domain> DNS records) can exist only once per AWS account, and dev already owns "rootslocker.com".
 mail_domain      = "staging.rootslocker.com"
 email_from       = "no-reply@staging.rootslocker.com"
 alarm_emails     = ["ops@rootslocker.com"]

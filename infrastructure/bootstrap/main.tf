@@ -150,26 +150,31 @@ resource "aws_iam_role_policy" "deploy_iam" {
   })
 }
 
-# The public DNS zone every environment's records (web, api, mail) are created in. The stacks look it up by name,
-# so it must exist in the account before the first environment apply. Off by default: create it here only if the
-# account has no zone for the domain yet (a second zone for the same name gets different name servers and breaks the lookup).
+# Public DNS zones for the account, one per name in hosted_zone_names (for example the root domain, or the subdomains this
+# account serves). The stacks look their zone up by name, so it must exist in the account before the first environment
+# apply. Empty by default: only list a name here if the account has no public zone for it yet (a second zone for the same
+# name gets different name servers and breaks the lookup; import an existing zone instead, docs/terraform-state.md).
 resource "aws_route53_zone" "main" {
-  count   = var.create_hosted_zone ? 1 : 0
-  name    = var.hosted_zone_name
-  comment = "ROOTSLOCKER public zone, managed by infrastructure/bootstrap"
+  for_each = toset(var.hosted_zone_names)
+  name     = each.value
+  comment  = "ROOTSLOCKER public zone, managed by infrastructure/bootstrap"
   lifecycle {
     prevent_destroy = true
   }
 }
 
-variable "create_hosted_zone" {
-  type        = bool
-  default     = false
-  description = "Create the public hosted zone for hosted_zone_name in this account. If a zone already exists, import it instead (docs/terraform-state.md)."
-}
-variable "hosted_zone_name" {
-  type    = string
-  default = "rootslocker.com"
+variable "hosted_zone_names" {
+  type        = list(string)
+  default     = []
+  description = "Public hosted zones to create in this account, e.g. [\"rootslocker.com\"] or [\"dev.rootslocker.com\", \"stg.rootslocker.com\"]."
+  validation {
+    condition     = alltrue([for n in var.hosted_zone_names : can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$", n))])
+    error_message = "Each hosted zone name must be a lowercase domain without a trailing dot, for example rootslocker.com."
+  }
+  validation {
+    condition     = length(var.hosted_zone_names) == length(distinct(var.hosted_zone_names))
+    error_message = "hosted_zone_names must not contain the same name twice."
+  }
 }
 
 variable "region" {
@@ -200,8 +205,9 @@ variable "environments" {
 
 output "state_bucket" { value = aws_s3_bucket.state.bucket }
 output "lock_table" { value = aws_dynamodb_table.locks.name }
-output "hosted_zone_id" { value = one(aws_route53_zone.main[*].zone_id) }
-# Point the domain at these at the registrar (or Route 53 Domains) once; until then the records do not resolve.
-output "hosted_zone_name_servers" { value = one(aws_route53_zone.main[*].name_servers) }
+# One entry per zone. Point each domain (or delegate each subdomain from its parent zone) at its name servers once; until
+# then the records do not resolve.
+output "hosted_zone_ids" { value = { for name, z in aws_route53_zone.main : name => z.zone_id } }
+output "hosted_zone_name_servers" { value = { for name, z in aws_route53_zone.main : name => z.name_servers } }
 output "state_kms_key_arn" { value = aws_kms_key.state.arn }
 output "deploy_role_arns" { value = { for k, r in aws_iam_role.deploy : k => r.arn } }

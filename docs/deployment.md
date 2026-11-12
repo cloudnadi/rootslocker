@@ -3,7 +3,7 @@
 ## 1. Prerequisites
 
 - AWS account(s) — recommended: one for production, one for dev/staging.
-- A Route 53 **public** hosted zone for your domain (e.g. `rootslocker.com`) in the same AWS account as the environment. If the account has none, the bootstrap can create it (`-var create_hosted_zone=true`); then point the domain's name servers at the zone's (output `hosted_zone_name_servers`). Check first: `aws route53 list-hosted-zones-by-name --dns-name rootslocker.com`.
+- A Route 53 **public** hosted zone for your domain (e.g. `rootslocker.com`) in the same AWS account as the environment. If the account has none, the bootstrap can create one or several (`-var 'hosted_zone_names=["rootslocker.com"]'`, or a list such as `["dev.rootslocker.com","stg.rootslocker.com"]`); then point each domain's name servers at its zone's (outputs `hosted_zone_ids` and `hosted_zone_name_servers`, one entry per zone). Check first: `aws route53 list-hosted-zones-by-name --dns-name rootslocker.com`.
 - Terraform ≥ 1.6, Node 22, AWS CLI v2.
 
 ## 2. Bootstrap (once per AWS account)

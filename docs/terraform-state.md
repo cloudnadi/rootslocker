@@ -70,6 +70,7 @@ terraform import '<address>' '<id>'
 ```
 
 - **Bootstrap** (addresses and ids as in `infrastructure/bootstrap/main.tf`): `aws_s3_bucket.state` and the four `aws_s3_bucket_*.state` resources (id = bucket name), `aws_kms_key.state` (key id from `aws kms describe-key --key-id alias/rootslocker-terraform-state`), `aws_kms_alias.state` (`alias/rootslocker-terraform-state`), `aws_dynamodb_table.locks` (`rootslocker-terraform-locks`), `aws_iam_openid_connect_provider.github` (its ARN), and per environment `aws_iam_role.deploy["<env>"]` (`rootslocker-github-deploy-<env>`), `aws_iam_role_policy_attachment.deploy["<env>"]` (`<role>/arn:aws:iam::aws:policy/PowerUserAccess`), `aws_iam_role_policy.deploy_iam["<env>"]` (`<role>:manage-rootslocker-roles`).
+- **A hosted zone that already exists** (so the bootstrap must not create a second one): set `-var create_hosted_zone=true` and import it first: `terraform import 'aws_route53_zone.main[0]' <zone id>` (find the id with `aws route53 list-hosted-zones-by-name --dns-name rootslocker.com`). Then `terraform plan` shows no create.
 - **A single record that exists but is not in the state** (for example a Route 53 alias): `terraform import 'module.stack.module.cdn.aws_route53_record.alias["web"]' <zone id>_<name>_<type>`.
 - Run these from the stack's directory after `terraform init -backend-config=backend.hcl`.
 

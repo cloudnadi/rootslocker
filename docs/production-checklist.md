@@ -10,7 +10,7 @@ Tick each box in order. It builds on [deployment.md](deployment.md) and [go-live
 
 ## 1. AWS foundation (production account) **(you)**
 
-- [ ] Route 53 hosted zone for `rootslocker.com` exists in the production account.
+- [ ] A Route 53 **public** hosted zone for the domain exists in the account the environment deploys to (`aws route53 list-hosted-zones-by-name --dns-name rootslocker.com`). If not, create it with the bootstrap (`-var create_hosted_zone=true`), then delegate the domain's name servers to it at the registrar. If the domain is currently served by a zone in another account, plan the DNS cutover (lower TTLs, copy records) before switching name servers.
 - [ ] Bootstrap applied in the production account: `cd infrastructure/bootstrap && terraform init && terraform apply -var 'environments=["production"]'`.
 - [ ] The production deploy role trusts **both** GitHub subject formats (plain and with owner/repository IDs). Check: `aws iam get-role --role-name rootslocker-github-deploy-production --query Role.AssumeRolePolicyDocument` lists `repo:cloudnadi/rootslocker:environment:production` **and** `repo:cloudnadi@311065292/rootslocker@1390082824:environment:production`.
 - [ ] The bootstrap's own state is **not** only a local file. Right after the first apply, move it into the state bucket (`backend.tf.example` → `backend.tf`, `terraform init -migrate-state`; steps in [terraform-state.md](terraform-state.md)).

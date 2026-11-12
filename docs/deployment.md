@@ -3,7 +3,7 @@
 ## 1. Prerequisites
 
 - AWS account(s) — recommended: one for production, one for dev/staging.
-- A Route 53 public hosted zone for your domain (e.g. `rootslocker.com`).
+- A Route 53 **public** hosted zone for your domain (e.g. `rootslocker.com`) in the same AWS account as the environment. If the account has none, the bootstrap can create it (`-var create_hosted_zone=true`); then point the domain's name servers at the zone's (output `hosted_zone_name_servers`). Check first: `aws route53 list-hosted-zones-by-name --dns-name rootslocker.com`.
 - Terraform ≥ 1.6, Node 22, AWS CLI v2.
 
 ## 2. Bootstrap (once per AWS account)
@@ -14,7 +14,7 @@ terraform init && terraform apply -var 'environments=["dev","staging"]'   # non-
 # in the production account:  -var 'environments=["production"]'
 ```
 
-Outputs: state bucket, lock table and GitHub OIDC deploy-role ARNs.
+Outputs: state bucket, lock table, GitHub OIDC deploy-role ARNs and (when created) the hosted zone id and name servers.
 
 The bootstrap's own state must be moved into the state bucket straight after the first apply, and the Terraform state settings have rules: see [terraform-state.md](terraform-state.md).
 

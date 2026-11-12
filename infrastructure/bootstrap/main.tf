@@ -150,6 +150,28 @@ resource "aws_iam_role_policy" "deploy_iam" {
   })
 }
 
+# The public DNS zone every environment's records (web, api, mail) are created in. The stacks look it up by name,
+# so it must exist in the account before the first environment apply. Off by default: create it here only if the
+# account has no zone for the domain yet (a second zone for the same name gets different name servers and breaks the lookup).
+resource "aws_route53_zone" "main" {
+  count   = var.create_hosted_zone ? 1 : 0
+  name    = var.hosted_zone_name
+  comment = "ROOTSLOCKER public zone, managed by infrastructure/bootstrap"
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+variable "create_hosted_zone" {
+  type        = bool
+  default     = false
+  description = "Create the public hosted zone for hosted_zone_name in this account. If a zone already exists, import it instead (docs/terraform-state.md)."
+}
+variable "hosted_zone_name" {
+  type    = string
+  default = "rootslocker.com"
+}
+
 variable "region" {
   type    = string
   default = "ap-south-1"
@@ -178,5 +200,8 @@ variable "environments" {
 
 output "state_bucket" { value = aws_s3_bucket.state.bucket }
 output "lock_table" { value = aws_dynamodb_table.locks.name }
+output "hosted_zone_id" { value = one(aws_route53_zone.main[*].zone_id) }
+# Point the domain at these at the registrar (or Route 53 Domains) once; until then the records do not resolve.
+output "hosted_zone_name_servers" { value = one(aws_route53_zone.main[*].name_servers) }
 output "state_kms_key_arn" { value = aws_kms_key.state.arn }
 output "deploy_role_arns" { value = { for k, r in aws_iam_role.deploy : k => r.arn } }

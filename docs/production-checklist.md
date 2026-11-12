@@ -13,7 +13,7 @@ Tick each box in order. It builds on [deployment.md](deployment.md) and [go-live
 - [ ] Route 53 hosted zone for `rootslocker.com` exists in the production account.
 - [ ] Bootstrap applied in the production account: `cd infrastructure/bootstrap && terraform init && terraform apply -var 'environments=["production"]'`.
 - [ ] The production deploy role trusts **both** GitHub subject formats (plain and with owner/repository IDs). Check: `aws iam get-role --role-name rootslocker-github-deploy-production --query Role.AssumeRolePolicyDocument` lists `repo:cloudnadi/rootslocker:environment:production` **and** `repo:cloudnadi@311065292/rootslocker@1390082824:environment:production`.
-- [ ] The bootstrap's own state is **not** only a local file. Move it into the state bucket (S3 backend, key `bootstrap/terraform.tfstate`) so it cannot be lost again; the bucket is versioned.
+- [ ] The bootstrap's own state is **not** only a local file. Right after the first apply, move it into the state bucket (`backend.tf.example` → `backend.tf`, `terraform init -migrate-state`; steps in [terraform-state.md](terraform-state.md)).
 - [ ] State bucket versioning is on; the lock table `rootslocker-terraform-locks` exists in this account.
 - [ ] `infrastructure/envs/production/terraform.tfvars`: domains, sender address, alarm e-mails, `admin_allowed_cidrs`, `cognito_threat_protection`, `payment_provider`.
 - [ ] `mail_domain` is not already an SES identity in the **same AWS account** (an identity and its `bounce.<domain>` records can be owned by only one stack). Staging uses `staging.rootslocker.com`; production in its own account can use `rootslocker.com`, but check that no other stack in that account or hosted zone already creates `bounce.rootslocker.com`.
@@ -23,9 +23,9 @@ Tick each box in order. It builds on [deployment.md](deployment.md) and [go-live
 
 - [ ] Environment `production` exists with **required reviewers** (not just you alone if possible).
 - [ ] Production variables set: `AWS_DEPLOY_ROLE_ARN` (production role), `TF_BACKEND_HCL`, `TF_VARS`.
-- [ ] `TF_BACKEND_HCL` uses `dynamodb_table = "rootslocker-terraform-locks"` (the workflows pin Terraform 1.9.8, which rejects `use_lockfile`). Same bucket, region and key style as dev.
+- [ ] `scripts/check-backend-hcl.sh` passes for production (the pipeline runs it first): `TF_BACKEND_HCL` uses `dynamodb_table = "rootslocker-terraform-locks"` (the workflows pin Terraform 1.9.8, which rejects `use_lockfile`). Same bucket, region and key style as dev.
 - [ ] The state key for production is its own (`rootslocker/production/terraform.tfstate`), not dev's.
-- [ ] The first run for production has no stale checksum problem: if Terraform reports a state checksum mismatch, fix the DynamoDB digest as described in the notes below, never delete the state.
+- [ ] If Terraform reports a state checksum mismatch, run `scripts/tf-state-doctor.sh production` and follow [terraform-state.md](terraform-state.md); never delete the state.
 - [ ] `*-plan` environments exist for `production` only if you want plan runs there.
 - [ ] `DEPLOY_ENABLED=true` is set (repository variable).
 

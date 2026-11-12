@@ -1,0 +1,83 @@
+# Terraform state: how it is kept, and how to fix it
+
+## How it is set up
+
+| Stack | Where its state lives | Key |
+|---|---|---|
+| `infrastructure/bootstrap` (state bucket, lock table, GitHub deploy roles) | the state bucket it creates, after the first apply (see below) | `bootstrap/terraform.tfstate` |
+| `infrastructure/envs/dev`, `staging`, `production` | the same bucket | `rootslocker/<env>/terraform.tfstate` (fixed in each environment's `main.tf`) |
+
+- **Bucket** `rootslocker-terraform-state-<account id>`: versioned, KMS-encrypted, public access blocked. Every earlier version of a state file can be restored.
+- **Lock table** `rootslocker-terraform-locks` (DynamoDB): Terraform locks the state there while it runs, and stores a **checksum** of each state file next to the lock (`LockID = <bucket>/<key>-md5`).
+- **Locking is DynamoDB only.** Do not use `use_lockfile`: it needs Terraform 1.10 and the workflows pin 1.9.8, and mixing both lock styles leaves the DynamoDB checksum out of date.
+- **Protected from deletion:** the bucket, KMS key, lock table and OIDC provider have `prevent_destroy`, so a stray `terraform destroy` or a removed block fails instead of deleting the state of every environment.
+- **One account, one set:** each AWS account has its own bucket, table and bootstrap. Production lives in its own account.
+
+`TF_BACKEND_HCL` (a GitHub environment variable, per environment) must contain exactly:
+
+```
+bucket         = "rootslocker-terraform-state-<account id>"
+region         = "ap-south-1"
+dynamodb_table = "rootslocker-terraform-locks"
+```
+
+No `key` (the environment fixes it) and no `use_lockfile`. `scripts/check-backend-hcl.sh` runs first in the deploy, shop-publish and plan workflows and stops with a clear message if the settings are wrong.
+
+## First bootstrap in a new account
+
+```bash
+cd infrastructure/bootstrap
+terraform init && terraform apply -var 'environments=["dev","staging"]'      # local state, only this once
+cp backend.tf.example backend.tf
+terraform init -migrate-state \
+  -backend-config="bucket=rootslocker-terraform-state-<account id>" \
+  -backend-config="region=ap-south-1" \
+  -backend-config="dynamodb_table=rootslocker-terraform-locks"               # answer "yes" to copy the state
+rm -f terraform.tfstate terraform.tfstate.backup                              # the copy in the bucket is now the only one
+```
+
+Commit `backend.tf`. After this, the bootstrap state cannot be lost with a laptop. Later bootstrap runs need the same `-backend-config` options on `terraform init`.
+
+## "state data in S3 does not have the expected content"
+
+The checksum in DynamoDB is out of date compared with the state in S3 (usually after a run that locked in another way). Check, then repair, with the doctor script (it changes nothing unless you pass `--apply`):
+
+```bash
+scripts/tf-state-doctor.sh dev
+```
+
+It prints the latest state (serial, Terraform version, number of resources), the last versions in the bucket and both checksums. If the latest state is the one you expect, repair it (it asks you to type the environment name, and refuses while the state is locked):
+
+```bash
+scripts/tf-state-doctor.sh dev --apply
+```
+
+If the latest state is **not** what you expect (very few resources, an old date), do not repair: restore the right version first (below).
+
+## Restore an earlier version of a state file
+
+```bash
+aws s3api list-object-versions --bucket <bucket> --prefix rootslocker/dev/terraform.tfstate --query 'Versions[].[VersionId,LastModified,Size]' --output table
+aws s3api get-object --bucket <bucket> --key rootslocker/dev/terraform.tfstate --version-id <VersionId> restored.tfstate
+aws s3 cp restored.tfstate s3://<bucket>/rootslocker/dev/terraform.tfstate
+scripts/tf-state-doctor.sh dev --apply        # store the checksum of the restored file
+```
+
+## The state is gone but the resources exist
+
+Never `apply` to "recreate" them: it either fails with "already exists" or creates duplicates. Import each resource into the new state, then `terraform plan` until it shows **no creates** for things that already exist.
+
+```bash
+terraform import '<address>' '<id>'
+```
+
+- **Bootstrap** (addresses and ids as in `infrastructure/bootstrap/main.tf`): `aws_s3_bucket.state` and the four `aws_s3_bucket_*.state` resources (id = bucket name), `aws_kms_key.state` (key id from `aws kms describe-key --key-id alias/rootslocker-terraform-state`), `aws_kms_alias.state` (`alias/rootslocker-terraform-state`), `aws_dynamodb_table.locks` (`rootslocker-terraform-locks`), `aws_iam_openid_connect_provider.github` (its ARN), and per environment `aws_iam_role.deploy["<env>"]` (`rootslocker-github-deploy-<env>`), `aws_iam_role_policy_attachment.deploy["<env>"]` (`<role>/arn:aws:iam::aws:policy/PowerUserAccess`), `aws_iam_role_policy.deploy_iam["<env>"]` (`<role>:manage-rootslocker-roles`).
+- **A single record that exists but is not in the state** (for example a Route 53 alias): `terraform import 'module.stack.module.cdn.aws_route53_record.alias["web"]' <zone id>_<name>_<type>`.
+- Run these from the stack's directory after `terraform init -backend-config=backend.hcl`.
+
+## Rules
+
+1. Read every plan. A plan that **creates** something that already exists, or **destroys** anything in production, is a stop sign.
+2. One state key per environment. Two stacks in one AWS account must not create the same global resource (an SES domain identity and its `bounce.` records exist once per account: give each environment its own `mail_domain`).
+3. Do not run Terraform by hand against an environment while the pipeline is running; the lock will stop you, and breaking a lock needs a person who knows why.
+4. Never delete the state bucket, the lock table or the KMS key. Deletion needs a deliberate change that removes `prevent_destroy` and a second pair of eyes.

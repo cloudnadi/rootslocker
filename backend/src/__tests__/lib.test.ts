@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { parseGroups, resolveAdminAuth, resolveCustomerAuth } from '../auth/context';
 import { redact } from '../lib/logger';
 import { MemoryStore } from '../data/memory-store';
@@ -117,5 +119,25 @@ describe('partialUpdate', () => {
   it('still validates the fields that are sent', () => {
     expect(partialUpdate(schema).parse({ status: 'ACTIVE', stock: 3 })).toEqual({ status: 'ACTIVE', stock: 3 });
     expect(partialUpdate(schema).safeParse({ status: 'GONE' }).success).toBe(false);
+  });
+});
+
+describe('scripts/check-backend-hcl.sh', () => {
+  const script = resolve(__dirname, '../../../scripts/check-backend-hcl.sh');
+  const good = 'bucket = "rootslocker-terraform-state-360241254760"\nregion = "ap-south-1"\ndynamodb_table = "rootslocker-terraform-locks"\n';
+  const run = (hcl: string, env = 'dev') => spawnSync('bash', [script], { env: { ...process.env, ENV_NAME: env, TF_BACKEND_HCL: hcl }, encoding: 'utf8' });
+  it('accepts the expected settings', () => expect(run(good).status).toBe(0));
+  it('rejects use_lockfile (Terraform 1.9.8 does not know it), a key override, a placeholder and missing settings', () => {
+    for (const [hcl, why] of [
+      [`${good}use_lockfile = true\n`, /use_lockfile/],
+      [`${good}key = "x"\n`, /'key' must not be set/],
+      ['bucket = "rootslocker-terraform-state-<account-id>"\nregion = "ap-south-1"\ndynamodb_table = "rootslocker-terraform-locks"\n', /placeholder/],
+      ['bucket = "rootslocker-terraform-state-1"\nregion = "ap-south-1"\n', /dynamodb_table' is missing/],
+      ['', /empty/],
+    ] as const) {
+      const r = run(hcl);
+      expect(r.status, hcl).toBe(1);
+      expect(r.stderr).toMatch(why);
+    }
   });
 });

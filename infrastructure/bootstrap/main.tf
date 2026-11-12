@@ -1,6 +1,11 @@
 # One-time bootstrap per AWS account: remote state bucket, lock table, and a GitHub Actions
-# OIDC deploy role (no long-lived AWS keys in GitHub). Run with local state, then keep this
-# directory's state safe. Use SEPARATE AWS accounts for production and non-production.
+# OIDC deploy role (no long-lived AWS keys in GitHub). Use SEPARATE AWS accounts for production and
+# non-production.
+#
+# The first apply has to use local state (the bucket does not exist yet). Straight after it, MOVE this
+# directory's state into the bucket it just created (backend.tf.example, docs/terraform-state.md), so it
+# can never be lost with a laptop. The state bucket, KMS key, lock table and OIDC provider are protected
+# with prevent_destroy: they hold the state of every environment.
 
 terraform {
   required_version = ">= 1.6"
@@ -20,6 +25,9 @@ data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "state" {
   bucket = "rootslocker-terraform-state-${data.aws_caller_identity.current.account_id}"
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_s3_bucket_versioning" "state" {
@@ -33,6 +41,9 @@ resource "aws_kms_key" "state" {
   description             = "ROOTSLOCKER Terraform state encryption"
   enable_key_rotation     = true
   deletion_window_in_days = 30
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_kms_alias" "state" {
@@ -74,12 +85,18 @@ resource "aws_dynamodb_table" "locks" {
   point_in_time_recovery {
     enabled = true
   }
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # One role per GitHub environment; production can only be assumed from the

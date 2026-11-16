@@ -14,7 +14,7 @@ import { openRazorpayCheckout } from '@/lib/razorpay';
 
 type Related = { quotation?: { id: string; number: string }; shipment?: { id: string; number: string }; shoppingRequest?: { id: string; number: string } };
 type InvoiceState = { status: 'ISSUED'; invoiceNumber: string } | { status: 'PENDING'; reason: 'GST_NOT_CONFIGURED' | 'RETRYING' };
-type Row = Payment & { order?: { id: string; orderNumber: string; transactionType: string; status: string }; related?: Related; invoice?: InvoiceState };
+type Row = Payment & { canPayOnline?: boolean; order?: { id: string; orderNumber: string; transactionType: string; status: string }; related?: Related; invoice?: InvoiceState };
 
 /** Opens Razorpay Checkout, then asks our backend to verify the signed result. */
 type Msg = { tone: 'success' | 'error' | 'warning'; text: string };
@@ -60,6 +60,36 @@ function PayNow({ p, onDone }: { p: Row; onDone: (msg: Msg) => void }) {
         </Button>
       </div>
       <p className="text-xs text-charcoal-600">{t('payments.payNowHint')}</p>
+    </div>
+  );
+}
+
+/**
+ * A payment created while online payment was not set up shows manual instructions. When online payment is available now,
+ * this moves that same payment to Razorpay Checkout (same amount, same payment number); the Pay now button then appears.
+ */
+function PayOnlineInstead({ p, onDone }: { p: Row; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function switchOnline() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/me/payments/${p.id}/pay-online`, { body: {} });
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('common.errorGeneric'));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="accent" onClick={() => void switchOnline()} loading={busy} disabled={busy} data-testid={`pay-online-${p.paymentId}`}>{t('payments.payOnlineInstead')}</Button>
+      </div>
+      <p className="text-xs text-charcoal-600">{t('payments.payOnlineHint')}</p>
+      {error && <span role="alert" className="text-sm font-semibold text-[#7A3522]">{error}</span>}
     </div>
   );
 }
@@ -147,6 +177,7 @@ export default function PaymentsPage() {
                 {p.status === 'PENDING' && p.nextAction?.type === 'INSTRUCTIONS' && (
                   <div className="mt-4"><Alert tone="warning">{t('payments.manualInstructions')}</Alert></div>
                 )}
+                {p.status === 'PENDING' && p.nextAction?.type === 'INSTRUCTIONS' && p.canPayOnline && <PayOnlineInstead p={p} onDone={() => void reload()} />}
                 {p.status === 'PENDING' && p.nextAction?.type === 'CHECKOUT' && <PayNow p={p} onDone={(m) => { setNotice(m); void reload(); }} />}
                 {p.status === 'PENDING' && p.nextAction?.type === 'REDIRECT' && p.nextAction.url?.startsWith('https://') && (
                   <a href={p.nextAction.url} className="mt-4 inline-block rounded-full bg-accent-400 px-5 py-2 font-semibold">{t('quotations.approvePay')}</a>

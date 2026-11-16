@@ -94,6 +94,7 @@ export function customerRouter(deps: () => Deps) {
   r.get('/me/payments/{id}/invoice', (req) => invoices.customerInvoice(deps(), uid(req), req.params.id!));
   r.get('/me/payments/{id}/receipt', (req) => receipts.customerReceipt(deps(), uid(req), req.params.id!));
   r.post('/me/payments', active((req) => payments.retryPayment(deps(), uid(req), req.body)), 201);
+  r.post('/me/payments/{id}/pay-online', active((req) => payments.switchToOnlinePayment(deps(), uid(req), req.params.id!)));
   r.post('/me/payments/{id}/razorpay/confirm', (req) => payments.confirmRazorpayPayment(deps(), uid(req), req.params.id!, req.body));
   r.get('/me/orders', async (req) => ({ items: await deps().repos.orders.listAllByOwner(uid(req)) }));
   r.post('/me/store-orders', active((req) => payments.createStoreOrder(deps(), uid(req), req.body, actor(req))), 201);

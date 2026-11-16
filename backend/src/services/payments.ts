@@ -91,6 +91,43 @@ export async function retryPayment(deps: Deps, userId: string, input: unknown) {
   return startPayment(deps, order, profile.email);
 }
 
+/** Whether this payment can be moved to online (Razorpay) checkout: still pending on the manual fallback, and Razorpay is ready for its currency. */
+async function onlineAvailable(deps: Deps, p: Payment, razorpayReady: boolean) {
+  if (p.status !== 'PENDING' || p.provider === 'RAZORPAY') return false;
+  const razorpay = deps.payments.find<RazorpayPaymentProvider>('RAZORPAY');
+  return razorpayReady && !!razorpay?.supports(p.amount.currency);
+}
+
+/**
+ * "Pay online instead": a payment that was created on the manual fallback (Razorpay was not set up yet) is moved to
+ * Razorpay Checkout. Same payment, same amount and currency: a Razorpay order is created for it and the payment keeps its
+ * number, so the quotation, order and invoice links stay as they are. Only for a payment that is still pending and
+ * unpaid; once finance records a bank transfer the payment is Paid and cannot be switched.
+ */
+export async function switchToOnlinePayment(deps: Deps, userId: string, paymentId: string) {
+  const payment = await deps.repos.payments.getOwned(paymentId, userId, 'Payment');
+  if (payment.provider === 'RAZORPAY' && payment.status === 'PENDING' && payment.nextAction?.type === 'CHECKOUT') return payment; // already switched
+  if (payment.status !== 'PENDING') throw badRequest(`This payment is already ${payment.status.toLowerCase()}`);
+  const order = await deps.repos.orders.getOwned(payment.orderId, userId, 'Order');
+  if (order.status !== 'PENDING_PAYMENT') throw badRequest('This order does not need payment');
+  const razorpay = deps.payments.find<RazorpayPaymentProvider>('RAZORPAY');
+  if (!razorpay || !razorpay.supports(payment.amount.currency) || !(await razorpay.isReady())) {
+    throw badRequest('Online payment is not available for this payment yet. Our finance team will send you payment instructions.');
+  }
+  const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
+  const result = await razorpay.createPayment({
+    paymentId: payment.id,
+    orderNumber: order.orderNumber,
+    amount: payment.amount,
+    customerEmail: profile.email,
+    description: `RootsLocker order ${order.orderNumber}`,
+    returnUrl: `${deps.settings.appUrl}/account/payments`,
+  });
+  const saved = await deps.repos.payments.save({ ...payment, provider: 'RAZORPAY', providerReference: result.providerReference, nextAction: result.nextAction, failureReason: undefined });
+  await audit(deps, { type: 'CUSTOMER', id: userId }, 'payment.switched_to_online', { type: 'PAYMENT', id: payment.id, userId }, { provider: payment.provider }, { provider: saved.provider, providerReference: saved.providerReference });
+  return saved;
+}
+
 export async function listCustomerPayments(deps: Deps, userId: string) {
   const payments = await deps.repos.payments.listAllByOwner(userId);
   const [orders, quotations, shipments, requests, invoices] = await Promise.all([
@@ -100,10 +137,12 @@ export async function listCustomerPayments(deps: Deps, userId: string) {
     deps.repos.shoppingRequests.listAllByOwner(userId),
     invoiceStates(deps, userId, payments.filter((p) => (RECEIPT_STATUSES as readonly string[]).includes(p.status)).map((p) => p.id)),
   ]);
+  const razorpayReady = (await deps.payments.find<RazorpayPaymentProvider>('RAZORPAY')?.isReady()) ?? false;
   const byId = new Map(orders.map((o) => [o.id, o]));
   const quote = new Map(quotations.map((q) => [q.id, q]));
   const ship = new Map(shipments.map((s) => [s.id, s]));
   const req = new Map(requests.map((r) => [r.id, r]));
+  const online = new Map(await Promise.all(payments.map(async (p) => [p.id, await onlineAvailable(deps, p, razorpayReady)] as const)));
   return payments.map((p) => {
     const o = byId.get(p.orderId);
     // The records this payment is for, so the customer can open each one: the quotation (Q-…) and the shipment (SH-…) or shopping request.
@@ -119,6 +158,8 @@ export async function listCustomerPayments(deps: Deps, userId: string) {
         ...(r ? { shoppingRequest: { id: r.id, number: r.requestNumber } } : {}),
       },
       ...(invoices.get(p.id) ? { invoice: invoices.get(p.id) } : {}),
+      /** True when the "Pay online instead" button should be offered. */
+      canPayOnline: online.get(p.id) ?? false,
     };
   });
 }

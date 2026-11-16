@@ -21,6 +21,8 @@ provider (finance records bank transfers / payment links) as the automatic fallb
 5. Paid → the order is marked paid and whatever was bought moves on (shipment packing, gift
    preparation, purchase), and the customer is e-mailed.
 
+**Payments created while Razorpay was not set up** (they show manual instructions) can be moved to Razorpay once it is ready: **Pay online instead** on the payment card (`POST /me/payments/{id}/pay-online`). It keeps the same payment, amount and currency, creates the Razorpay order for it, and then **Pay now** appears. It is only offered while the payment is still Pending and Razorpay is ready for its currency, and never after finance has recorded a payment. The customer is told not to use it if they already paid by bank transfer.
+
 A failed attempt keeps the payment **Pending** (the Razorpay order stays open) and shows the
 reason, so the customer can simply press **Pay now** again.
 

@@ -768,6 +768,8 @@ const en = {
     refunded: 'Refunded',
     manualInstructions: 'Our finance team will email you secure payment instructions for this amount. Once payment is confirmed, the status here changes to Paid.',
     retry: 'Start a new payment',
+    payOnlineInstead: 'Pay online instead',
+    payOnlineHint: 'Pay now by card, UPI, net banking or wallet instead of waiting for payment instructions. If you have already paid by bank transfer, do not use this.',
     downloadReceipt: 'Download receipt (PDF)',
     downloadInvoice: 'Download GST invoice (PDF)',
     invoiceFailed: 'We could not create the invoice. Please try again.',

@@ -93,7 +93,7 @@ variable "records" {
   validation {
     # "@", "@.zone" and "zone" are the same record, as are "www" and "www.zone": compare the full names.
     condition     = length(distinct([for r in var.records : "${contains(["@", "@.${r.zone}", r.zone, "${r.zone}."], r.name) ? r.zone : (endswith(r.name, ".") ? trimsuffix(r.name, ".") : (endswith(r.name, ".${r.zone}") ? r.name : "${r.name}.${r.zone}"))}|${r.type}"])) == length(var.records)
-    error_message = "Each zone, name and type may appear only once; put all values of a record in one entry's values list."
+    error_message = "The same record appears twice (same zone, same full name, same type; \"@\", \"@.zone\" and the zone name are all the apex). Merge them into one entry with all the values in its values list, for example two TXT strings at the apex."
   }
 }
 

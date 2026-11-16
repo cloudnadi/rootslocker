@@ -21,6 +21,12 @@ provider "aws" {
   region = var.region
 }
 
+# DNSSEC signing keys must live in us-east-1, whatever region the rest of the bootstrap uses.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+}
+
 data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "state" {
@@ -177,6 +183,90 @@ variable "hosted_zone_names" {
   }
 }
 
+# DNSSEC for zones created above (opt in per zone; see docs/dns.md before turning it on). Signing is harmless on its own, but
+# once the DS record is published at the registrar a wrong or missing key makes the domain fail to resolve for validating
+# resolvers. The KMS key and the signing setup are therefore protected with prevent_destroy: to switch DNSSEC off, remove the DS
+# record at the registrar, wait for its TTL, then remove prevent_destroy and the zone from dnssec_zone_names.
+resource "aws_kms_key" "dnssec" {
+  for_each                 = toset(var.dnssec_zone_names)
+  provider                 = aws.us_east_1
+  description              = "ROOTSLOCKER DNSSEC key signing key for ${each.value}"
+  customer_master_key_spec = "ECC_NIST_P256"
+  key_usage                = "SIGN_VERIFY"
+  deletion_window_in_days  = 30
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "Account administration"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }
+        Action    = "kms:*"
+        Resource  = "*"
+      },
+      {
+        Sid       = "Route 53 DNSSEC signing"
+        Effect    = "Allow"
+        Principal = { Service = "dnssec-route53.amazonaws.com" }
+        Action    = ["kms:DescribeKey", "kms:GetPublicKey", "kms:Sign"]
+        Resource  = "*"
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:route53:::hostedzone/*" }
+        }
+      },
+      {
+        Sid       = "Route 53 DNSSEC grants"
+        Effect    = "Allow"
+        Principal = { Service = "dnssec-route53.amazonaws.com" }
+        Action    = "kms:CreateGrant"
+        Resource  = "*"
+        Condition = { Bool = { "kms:GrantIsForAWSResource" = "true" } }
+      },
+    ]
+  })
+  lifecycle {
+    prevent_destroy = true
+    precondition {
+      condition     = contains(var.hosted_zone_names, each.value)
+      error_message = "dnssec_zone_names lists ${each.value}, which is not in hosted_zone_names: DNSSEC is only set up for zones this bootstrap creates."
+    }
+  }
+}
+
+resource "aws_kms_alias" "dnssec" {
+  for_each      = aws_kms_key.dnssec
+  provider      = aws.us_east_1
+  name          = "alias/rootslocker-dnssec-${replace(each.key, ".", "-")}"
+  target_key_id = each.value.key_id
+}
+
+resource "aws_route53_key_signing_key" "main" {
+  for_each                   = aws_kms_key.dnssec
+  hosted_zone_id             = aws_route53_zone.main[each.key].zone_id
+  key_management_service_arn = each.value.arn
+  name                       = "rootslocker-${replace(each.key, ".", "-")}"
+  status                     = "ACTIVE"
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_route53_hosted_zone_dnssec" "main" {
+  for_each       = aws_route53_key_signing_key.main
+  hosted_zone_id = aws_route53_zone.main[each.key].zone_id
+  signing_status = "SIGNING"
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+variable "dnssec_zone_names" {
+  type        = list(string)
+  default     = []
+  description = "Zones from hosted_zone_names to sign with DNSSEC. Empty by default. After applying, publish the DS record (output dnssec_ds_records) at the registrar: until you do, nothing validates and nothing breaks."
+}
+
 variable "region" {
   type    = string
   default = "ap-south-1"
@@ -209,5 +299,19 @@ output "lock_table" { value = aws_dynamodb_table.locks.name }
 # then the records do not resolve.
 output "hosted_zone_ids" { value = { for name, z in aws_route53_zone.main : name => z.zone_id } }
 output "hosted_zone_name_servers" { value = { for name, z in aws_route53_zone.main : name => z.name_servers } }
+# What to publish at the registrar (or Route 53 Domains) for each signed zone. Publish it ONLY after checking the zone signs
+# correctly (docs/dns.md), and keep it matching: a wrong DS makes the domain fail for validating resolvers.
+output "dnssec_ds_records" {
+  value = { for name, k in aws_route53_key_signing_key.main : name => {
+    ds_record      = k.ds_record
+    key_tag        = k.key_tag
+    algorithm      = k.signing_algorithm_mnemonic
+    algorithm_type = k.signing_algorithm_type
+    digest_type    = k.digest_algorithm_type
+    digest         = k.digest_value
+    public_key     = k.public_key
+    dnskey_record  = k.dnskey_record
+  } }
+}
 output "state_kms_key_arn" { value = aws_kms_key.state.arn }
 output "deploy_role_arns" { value = { for k, r in aws_iam_role.deploy : k => r.arn } }

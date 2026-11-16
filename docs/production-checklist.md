@@ -51,6 +51,10 @@ Nothing from dev or staging is copied; production starts empty.
 - [ ] **Payments**: Razorpay live keys and webhook configured and `payment_provider = "RAZORPAY"` (see payments.md), or MANUAL agreed with finance. One real small payment tested and refunded.
 - [ ] **Legal pages** reviewed by a lawyer and saved under Content (the site otherwise shows drafts); "Last updated" dates set.
 
+## 4b. DNSSEC (optional, after launch)
+
+- [ ] Decided: sign the production zone with DNSSEC or not. If yes, follow [dns.md](dns.md#dnssec-optional-production-first): enable signing, verify it, publish the DS record at the registrar, verify validation, add the CloudWatch alarm. Never publish the DS record before the zone signs correctly, and remove it before moving DNS providers or turning signing off.
+
 ## 5. Shipping rate data
 
 - [ ] FedEx International Priority and India Post International Parcel are **VALIDATED** in `shared/src/data/rate-card.json` (confirmed 11 Nov 2026). DHL benchmark and India Post EMS are unvalidated and are hidden in production, as intended.

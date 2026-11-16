@@ -41,3 +41,35 @@ Terraform checks the entries before planning and refuses: an unknown type, a zon
 - Several zones can be managed together: each entry names its own `zone`.
 - Records owned by another stack (an environment's web, api and mail records, the SES records) must **not** be listed here; two stacks owning the same record fight over it.
 - The `records` output lists everything this stack manages.
+
+## DNSSEC (optional, production first)
+
+DNSSEC signs a zone's answers so validating resolvers can detect forged records. The bootstrap can set it up for the zones it creates; it is **off by default** (`dnssec_zone_names = []`). The risk to respect: once the DS record is published at the registrar, a wrong or missing key makes the domain **fail to resolve** for validating resolvers (Google, Cloudflare, many ISPs). Enable it for production after launch, when the DNS records are final. Dev and staging can stay unsigned. The dev and staging subdomains delegated to another account are fine under a signed parent as long as no DS record is published for them.
+
+What it creates (per zone): an asymmetric ECC KMS key **in us-east-1** (Route 53 requires that region) whose key policy lets only Route 53 sign, a key-signing key, and the zone's signing switch. The KMS key and the signing resources have `prevent_destroy`.
+
+**Turn it on**
+
+1. Add the zone (it must also be in `hosted_zone_names`) and apply the bootstrap in the account that owns the zone:
+   ```bash
+   terraform apply -var 'environments=["production"]' \
+     -var 'hosted_zone_names=["rootslocker.com"]' \
+     -var 'dnssec_zone_names=["rootslocker.com"]'
+   ```
+2. Check the zone signs correctly **before** touching the registrar:
+   ```bash
+   aws route53 get-dnssec --hosted-zone-id <zone id>          # ServeSignature should be SIGNING
+   dig +dnssec DNSKEY rootslocker.com @<one of the zone's name servers>
+   ```
+3. Read the DS values from the bootstrap output `dnssec_ds_records` and publish them at the registrar. For a domain registered with Route 53 Domains (the API is in us-east-1):
+   ```bash
+   aws route53domains associate-delegation-signer-to-domain --region us-east-1 --domain-name rootslocker.com \
+     --signing-attributes Algorithm=13,Flags=257,PublicKey=<public_key from the output>
+   ```
+   At another registrar, enter the key tag, algorithm 13 (ECDSAP256SHA256), digest type 2 (SHA-256) and the digest.
+4. Wait for the registrar's DS TTL, then check it validates: `delv rootslocker.com SOA @1.1.1.1` (look for "fully validated") or an online checker such as dnsviz.net. Do the mail and web checks from the production checklist again.
+5. Add a CloudWatch alarm (in **us-east-1**, namespace `AWS/Route53`, dimension `HostedZoneId`) on `DNSSECInternalFailure` and `DNSSECKeySigningKeysNeedingAction`, so a signing problem pages someone before users notice.
+
+**Turn it off, in this order** (the other order causes the outage): remove the DS record at the registrar, wait for its TTL, then remove the zone from `dnssec_zone_names` and the `prevent_destroy` lines, and apply. Never delete the KMS key while a DS record is published.
+
+**Do not** move the domain to another DNS provider, rotate keys or change the zone's name servers while a DS record is published without a plan: remove the DS record first.

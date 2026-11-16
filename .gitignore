@@ -156,6 +156,8 @@ dist/
 crash.log
 *.tfvars
 !*.tfvars.example
+# The ad-hoc DNS records are the stack's source of truth (no secrets): committed on purpose.
+!infrastructure/dns/records.auto.tfvars
 .local-data/
 test-results/
 playwright-report/

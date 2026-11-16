@@ -1,0 +1,32 @@
+# Examples of every kind of record this stack can manage. Copy the ones you need into records.auto.tfvars.
+# zone = the hosted zone's name; name = "@" (apex), a relative name, or an absolute name ending in a dot.
+records = [
+  # A and AAAA
+  { zone = "rootslocker.com", name = "status", type = "A", ttl = 300, values = ["203.0.113.10"] },
+  { zone = "rootslocker.com", name = "status", type = "AAAA", ttl = 300, values = ["2001:db8::10"] },
+
+  # CNAME
+  { zone = "rootslocker.com", name = "help", type = "CNAME", values = ["rootslocker.example-helpdesk.com"] },
+
+  # MX (priority and host); several values in one entry
+  { zone = "rootslocker.com", name = "@", type = "MX", ttl = 3600, values = ["10 mx1.example.com", "20 mx2.example.com"] },
+
+  # TXT: verification tokens, SPF, DKIM, DMARC (plain text; split text over 255 characters into several quoted strings)
+  { zone = "rootslocker.com", name = "@", type = "TXT", values = ["google-site-verification=abc123", "v=spf1 include:amazonses.com ~all"] },
+  { zone = "rootslocker.com", name = "_dmarc", type = "TXT", values = ["v=DMARC1; p=quarantine; rua=mailto:dmarc@rootslocker.com"] },
+
+  # NS: delegate a subdomain to another account's zone (never the apex)
+  { zone = "rootslocker.com", name = "dev", type = "NS", ttl = 172800, values = ["ns-1.awsdns-01.org", "ns-2.awsdns-02.co.uk", "ns-3.awsdns-03.com", "ns-4.awsdns-04.net"] },
+
+  # CAA
+  { zone = "rootslocker.com", name = "@", type = "CAA", values = ["0 issue \"amazon.com\"", "0 iodef \"mailto:security@rootslocker.com\""] },
+
+  # SRV (priority weight port target)
+  { zone = "rootslocker.com", name = "_sip._tcp", type = "SRV", values = ["10 60 5060 sip.example.com"] },
+
+  # Alias to an AWS resource (A, AAAA or CNAME); no ttl or values
+  { zone = "rootslocker.com", name = "cdn", type = "A", alias = { name = "d111111abcdef8.cloudfront.net", zone_id = "Z2FDTNDATAQYW2" } },
+
+  # Take over a record that already exists in the zone instead of failing
+  { zone = "rootslocker.com", name = "legacy", type = "A", values = ["198.51.100.7"], allow_overwrite = true },
+]

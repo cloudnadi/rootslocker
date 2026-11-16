@@ -5,6 +5,7 @@
 | Stack | Where its state lives | Key |
 |---|---|---|
 | `infrastructure/bootstrap` (state bucket, lock table, GitHub deploy roles) | the state bucket it creates, after the first apply (see below) | `bootstrap/terraform.tfstate` |
+| `infrastructure/dns` (ad-hoc DNS records, [dns.md](dns.md)) | the same bucket | `rootslocker/dns/terraform.tfstate` |
 | `infrastructure/envs/dev`, `staging`, `production` | the same bucket | `rootslocker/<env>/terraform.tfstate` (fixed in each environment's `main.tf`) |
 
 - **Bucket** `rootslocker-terraform-state-<account id>`: versioned, KMS-encrypted, public access blocked. Every earlier version of a state file can be restored.

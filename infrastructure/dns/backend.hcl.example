@@ -1,0 +1,5 @@
+# Copy to backend.hcl (not committed) and pass it on init:  terraform init -backend-config=backend.hcl
+# The bucket is the account's state bucket (the same one the environments use); the key is fixed in main.tf.
+bucket         = "rootslocker-terraform-state-<account id>"
+region         = "ap-south-1"
+dynamodb_table = "rootslocker-terraform-locks"

@@ -20,6 +20,8 @@ The bootstrap's own state must be moved into the state bucket straight after the
 
 If a deploy fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity", compare the "Show OIDC claims (diagnostic)" step of the deploy job with the role's trust policy. GitHub can put the owner and repository IDs into the token subject (`repo:owner@<ownerId>/name@<repoId>:environment:dev`). The role trusts both that and the plain form; the IDs are the `github_owner_id` and `github_repository_id` variables in `infrastructure/bootstrap/main.tf`. After changing them, re-run the bootstrap `terraform apply` above.
 
+Records that do not belong to an environment (verification TXT, partner MX, delegations, CAA, and so on) are managed by their own stack: see [dns.md](dns.md).
+
 ## 3. Configure each environment
 
 ```bash

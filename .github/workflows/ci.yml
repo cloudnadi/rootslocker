@@ -142,6 +142,6 @@ jobs:
       - run: terraform fmt -check -recursive infrastructure
       - name: Validate every environment
         run: |
-          for d in infrastructure/envs/* infrastructure/bootstrap; do
+          for d in infrastructure/envs/* infrastructure/bootstrap infrastructure/dns; do
             (cd "$d" && terraform init -backend=false -input=false && terraform validate)
           done

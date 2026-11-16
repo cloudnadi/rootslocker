@@ -42,7 +42,9 @@ variable "records" {
   description = <<-EOT
     The records to manage. One entry per name and type.
       zone     the hosted zone's name, e.g. "rootslocker.com" (the zone must exist in this AWS account)
-      name     "@" for the zone apex, a name relative to the zone ("www", "_dmarc", "*.app"), or an absolute name ending in a dot
+      name     the record name, in any of these forms: "@" (or "@.rootslocker.com", or the zone name itself) for the zone apex;
+               a name relative to the zone ("www", "_dmarc", "*.app"); a full name already inside the zone ("www.rootslocker.com");
+               or an absolute name ending in a dot
       type     A, AAAA, CAA, CNAME, DS, HTTPS, MX, NAPTR, NS, PTR, SPF, SRV, SSHFP, SVCB, TLSA or TXT
       ttl      seconds, default 300 (ignored for alias records)
       values   the record values, e.g. ["10 mail.example.com"] for MX, ["v=spf1 -all"] for TXT, ["0 issue \"letsencrypt.org\""] for CAA
@@ -69,11 +71,11 @@ variable "records" {
     error_message = "zone must be a lowercase domain name without a trailing dot, for example rootslocker.com."
   }
   validation {
-    condition     = alltrue([for r in var.records : can(regex("^(@|[A-Za-z0-9_*.-]+)$", r.name))])
-    error_message = "name must be \"@\" (the zone apex) or a record name such as www, _dmarc, *.app or an absolute name ending in a dot."
+    condition     = alltrue([for r in var.records : can(regex("^[A-Za-z0-9_*.-]+$", r.name)) || r.name == "@" || r.name == "@.${r.zone}"])
+    error_message = "name must be \"@\" or \"@.<zone>\" (the zone apex), or a record name such as www, _dmarc, *.app, a full name inside the zone, or an absolute name ending in a dot."
   }
   validation {
-    condition     = alltrue([for r in var.records : !(r.type == "NS" && r.name == "@")])
+    condition     = alltrue([for r in var.records : !(r.type == "NS" && contains(["@", "@.${r.zone}", r.zone, "${r.zone}."], r.name))])
     error_message = "Do not manage the apex NS record: Route 53 owns it and changing it breaks the zone. Delegating a subdomain (name = \"dev\", type = \"NS\") is fine."
   }
   validation {
@@ -89,19 +91,26 @@ variable "records" {
     error_message = "ttl must be between 0 and 2147483647 seconds."
   }
   validation {
-    condition     = length(distinct([for r in var.records : "${r.zone}|${r.name}|${r.type}"])) == length(var.records)
+    # "@", "@.zone" and "zone" are the same record, as are "www" and "www.zone": compare the full names.
+    condition     = length(distinct([for r in var.records : "${contains(["@", "@.${r.zone}", r.zone, "${r.zone}."], r.name) ? r.zone : (endswith(r.name, ".") ? trimsuffix(r.name, ".") : (endswith(r.name, ".${r.zone}") ? r.name : "${r.name}.${r.zone}"))}|${r.type}"])) == length(var.records)
     error_message = "Each zone, name and type may appear only once; put all values of a record in one entry's values list."
   }
 }
 
 locals {
-  # Stable key per record so adding or removing one never renumbers the others.
-  keyed = { for r in var.records : "${r.zone}|${r.name}|${r.type}" => r }
-  fqdn = {
-    for k, r in local.keyed : k => (
-      r.name == "@" ? r.zone : (endswith(r.name, ".") ? trimsuffix(r.name, ".") : "${r.name}.${r.zone}")
+  # The record's full name: the apex ("@", "@.zone", "zone"), an absolute name (trailing dot), a name already inside the zone,
+  # or a name relative to the zone.
+  full_name = {
+    for r in var.records : "${r.zone}|${r.name}|${r.type}" => (
+      contains(["@", "@.${r.zone}", r.zone, "${r.zone}."], r.name) ? r.zone : (
+        endswith(r.name, ".") ? trimsuffix(r.name, ".") : (endswith(r.name, ".${r.zone}") ? r.name : "${r.name}.${r.zone}")
+      )
     )
   }
+  # Stable key per record as written (zone, name, type): adding or removing one never renumbers the others, and the keys never
+  # change if the naming rules do. The same record written two ways ("@" and "rootslocker.com") is refused by the validation above.
+  keyed      = { for r in var.records : "${r.zone}|${r.name}|${r.type}" => r }
+  fqdn       = local.full_name
   zone_names = toset([for r in var.records : r.zone])
 }
 

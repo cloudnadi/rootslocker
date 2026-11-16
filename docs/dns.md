@@ -21,16 +21,16 @@ Each entry is one name and type:
 | Field | Meaning |
 |---|---|
 | `zone` | the hosted zone's name, e.g. `rootslocker.com` (lowercase, no trailing dot) |
-| `name` | `"@"` for the apex, a name relative to the zone (`www`, `_dmarc`, `*.app`), or an absolute name ending in a dot |
+| `name` | the record name, in any of these forms: the zone apex as `"@"`, `"@.rootslocker.com"` or the zone name itself; a name relative to the zone (`www`, `_dmarc`, `*.app`); a full name already inside the zone (`www.rootslocker.com`); or an absolute name ending in a dot. They all give the same result: `"@"` and `"rootslocker.com"` are one record, and the zone name is never added twice |
 | `type` | A, AAAA, CAA, CNAME, DS, HTTPS, MX, NAPTR, NS, PTR, SPF, SRV, SSHFP, SVCB, TLSA, TXT |
 | `ttl` | seconds, default 300 (ignored for alias records) |
 | `values` | the values, one string each: `"10 mail.example.com"` (MX), `"v=spf1 -all"` (TXT), `"0 issue \"amazon.com\""` (CAA) |
 | `alias` | instead of `values`, for an A, AAAA or CNAME alias to an AWS resource: `{ name = "...", zone_id = "...", evaluate_target_health = false }` |
 | `allow_overwrite` | `true` to take over a record that already exists in the zone instead of failing |
 
-Several values of one record (two MX hosts, two TXT strings) go in the same entry's `values` list; the same zone, name and type may appear only once. TXT text can be plain; split text over 255 characters into several strings.
+Several values of one record (two MX hosts, two TXT strings) go in the same entry's `values` list; the same record (same zone, full name and type, however the name is written) may appear only once. TXT text can be plain; split text over 255 characters into several strings.
 
-Terraform checks the entries before planning and refuses: an unknown type, a zone name that is not a lowercase domain, an entry with both or neither of `values` and `alias`, an alias on a type other than A, AAAA or CNAME, a duplicate, and **the zone's apex NS record** (Route 53 owns it; changing it breaks the zone). Delegating a subdomain (`name = "dev"`, `type = "NS"`) is allowed.
+Terraform checks the entries before planning and refuses: an unknown type, a zone name that is not a lowercase domain, an entry with both or neither of `values` and `alias`, an alias on a type other than A, AAAA or CNAME, a duplicate, and **the zone's apex NS record** (Route 53 owns it; changing it breaks the zone), however the apex is written. Delegating a subdomain (`name = "dev"`, `type = "NS"`) is allowed.
 
 ## Things to know
 

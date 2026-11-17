@@ -52,11 +52,31 @@ WEB_URL=https://dev.rootslocker.com API_URL=https://api.dev.rootslocker.com node
 Admins are never self-registered. Create the **first Super Admin** with the AWS CLI (once per
 environment):
 
+### 1. Dev
+
 ```bash
 POOL=$(terraform -chdir=infrastructure/envs/dev output -json stack | jq -r .admin_pool_id)
-aws cognito-idp admin-create-user --user-pool-id "$POOL" --username you@rootslocker.com \
-  --user-attributes Name=email,Value=you@rootslocker.com Name=email_verified,Value=true Name=name,Value="Your Name"
-aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username you@rootslocker.com --group-name SUPER_ADMIN
+aws cognito-idp admin-create-user --user-pool-id "$POOL" --username hello@rootslocker.com \
+  --user-attributes Name=email,Value=hello@rootslocker.com Name=email_verified,Value=true Name=name,Value="Hello RootsLocker" --region ap-south-1
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username hello@rootslocker.com --group-name SUPER_ADMIN --region ap-south-1
+```
+
+### 2. Staging
+
+```bash
+POOL=$(terraform -chdir=infrastructure/envs/staging output -json stack | jq -r .admin_pool_id)
+aws cognito-idp admin-create-user --user-pool-id "$POOL" --username hello@rootslocker.com \
+  --user-attributes Name=email,Value=hello@rootslocker.com Name=email_verified,Value=true Name=name,Value="Hello RootsLocker" --region ap-south-1
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username hello@rootslocker.com --group-name SUPER_ADMIN --region ap-south-1
+```
+
+### 3. Production
+
+```bash
+POOL=$(terraform -chdir=infrastructure/envs/production output -json stack | jq -r .admin_pool_id)
+aws cognito-idp admin-create-user --user-pool-id "$POOL" --username hello@rootslocker.com \
+  --user-attributes Name=email,Value=hello@rootslocker.com Name=email_verified,Value=true Name=name,Value="Hello RootsLocker" --region ap-south-1
+aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username hello@rootslocker.com --group-name SUPER_ADMIN --region ap-south-1
 ```
 
 The user receives a temporary password, must set a new one and enrol a TOTP authenticator at

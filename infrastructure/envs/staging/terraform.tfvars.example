@@ -14,10 +14,13 @@ cognito_email_via_ses = false
 # payment_provider    = "RAZORPAY"
 # razorpay_currencies = ["INR"]
 
-# Token lifetimes (minutes, 5-1440; default 60). Shorter limits exposure if a token leaks.
+# Token lifetimes: staging defaults to 30 minutes (set in envs/staging/main.tf); override here if needed.
 # access_token_minutes = 30
 # id_token_minutes     = 30
 # Authorizer decision cache (seconds): max delay before a signed-out token gets 401.
 # authorizer_cache_ttl_seconds = 30
-# Rollout aid ONLY: set true while deploying the API before the new front end, then back to false.
-# authorizer_accept_id_tokens = false
+
+# BUG-001 two-step rollout (see docs/bugfixes/BUG-001.md):
+#   Step 1 (API first, before the new front end is live): uncomment the next line, build backend, apply.
+#   Step 3 (after the front end is deployed): remove/comment it again and apply.
+# authorizer_accept_id_tokens = true

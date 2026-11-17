@@ -99,14 +99,14 @@ variable "reserved_concurrency" {
   default = {}
 }
 variable "access_token_minutes" {
-  description = "Cognito access token lifetime in minutes (5-1440)."
+  description = "Cognito access token lifetime in minutes (5-1440). Staging: 30."
   type        = number
-  default     = 60
+  default     = 30
 }
 variable "id_token_minutes" {
-  description = "Cognito ID token lifetime in minutes (5-1440)."
+  description = "Cognito ID token lifetime in minutes (5-1440). Staging: 30."
   type        = number
-  default     = 60
+  default     = 30
 }
 variable "authorizer_accept_id_tokens" {
   description = "Transition aid: authorizer also accepts non-revocable ID tokens. Keep false except while rolling out the new front end."

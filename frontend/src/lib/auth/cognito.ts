@@ -7,6 +7,8 @@ import {
 } from 'amazon-cognito-identity-js';
 import type { AuthClient, Realm, Session, SignInResult, SignUpParams } from './types';
 
+const REVOKE_TIMEOUT_MS = 4000;
+
 /**
  * Amazon Cognito (SRP) client. Customers and administrators use SEPARATE user pools;
  * the admin pool enforces MFA (TOTP). Tokens are refreshed automatically by the SDK.
@@ -133,7 +135,20 @@ export class CognitoAuthClient implements AuthClient {
     );
   }
 
+  /**
+   * Revokes the refresh token at Cognito (RevokeToken) so it can no longer mint tokens, then clears
+   * the cached tokens. Revocation is best-effort: if it fails (offline, Cognito error) the browser
+   * is still signed out locally.
+   */
   async signOut() {
-    this.pool.getCurrentUser()?.signOut();
+    const user = this.pool.getCurrentUser();
+    if (!user) return;
+    // Capped so a slow or offline network cannot leave the person stuck on "Sign out".
+    await Promise.race([
+      new Promise<void>((done) => user.signOut(() => done())),
+      new Promise<void>((done) => setTimeout(done, REVOKE_TIMEOUT_MS)),
+    ]);
+    // The SDK skips its local cleanup when the session lookup fails; always clear it.
+    user.signOut();
   }
 }

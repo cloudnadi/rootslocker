@@ -254,7 +254,7 @@ variable "rate_limit_forms_5min" {
 variable "rate_limit_public_5min" {
   description = "Per-IP requests to the rest of /public/* per 5 minutes."
   type        = number
-  default     = 300
+  default     = 600
   validation {
     condition     = var.rate_limit_public_5min >= 10
     error_message = "AWS WAF rate-based rules need a limit of at least 10."

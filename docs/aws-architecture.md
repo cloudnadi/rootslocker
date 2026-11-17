@@ -9,7 +9,7 @@ private networking, add a VPC with gateway endpoints for DynamoDB/S3.
 | --- | --- | --- |
 | Web hosting | S3 (private) + CloudFront (OAC, security headers, URL rewrite function) | `storage`, `cdn` |
 | Edge protection | AWS WAF (managed common/bad-inputs/IP-reputation rules, per-IP rate limit, contact-form rate limit, optional admin IP allow-list) | `waf` |
-| API | API Gateway HTTP API, 2 JWT authorizers, throttling, access logs | `api` |
+| API | API Gateway HTTP API, Lambda authorizer (access token + revocation check), throttling, access logs | `api` |
 | Compute | Lambda (Node.js 22, arm64, X-Ray), EventBridge daily schedule | `lambda` |
 | Identity | Cognito: customer pool, admin pool (MFA required, groups) | `cognito` |
 | Data | DynamoDB on-demand, PITR, KMS CMK, deletion protection (prod) | `dynamodb` |
@@ -42,7 +42,7 @@ GitHub OIDC roles).
 
 1. Browser → `https://api.<domain>/me/quotations/{id}/approve` with Cognito **ID token**.
 2. CloudFront + WAF inspect/rate-limit → add `x-origin-verify` → API Gateway.
-3. JWT authorizer (customer pool: issuer + audience + signature + expiry) → `customer-api` Lambda.
+3. Lambda authorizer (customer pool: issuer + client id + signature + expiry + Cognito `GetUser` revocation check) → `customer-api` Lambda.
 4. Lambda: origin check → route match → token type/issuer pin → zod validation →
    ownership check → state machine check → writes (optimistic locking) → audit log → notification.
 5. Structured JSON log line (PII-masked) to CloudWatch.

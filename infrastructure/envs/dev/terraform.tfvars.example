@@ -13,3 +13,13 @@ cognito_email_via_ses = false
 # Payments: set to "RAZORPAY" after adding keys to the <prefix>/payment-providers secret (see docs/payments.md).
 # payment_provider    = "RAZORPAY"
 # razorpay_currencies = ["INR"]
+
+# Token lifetimes default to 30 minutes (envs/dev/main.tf); override here if needed.
+# access_token_minutes = 30
+# id_token_minutes     = 30
+# authorizer_cache_ttl_seconds = 30
+
+# BUG-001 two-step rollout (see docs/bugfixes/BUG-001.md):
+#   Step 1 (API first, before the new front end is live): uncomment the next line, build backend, apply.
+#   Step 3 (after the front end is deployed): remove/comment it again and apply.
+# authorizer_accept_id_tokens = true

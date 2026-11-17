@@ -154,17 +154,15 @@ dist/
 .terraform/
 .terraform.lock.hcl.bak
 crash.log
-*.tfvars
-!*.tfvars.example
+
 # The ad-hoc DNS records are the stack's source of truth (no secrets): committed on purpose.
-!infrastructure/dns/records.auto.tfvars
 .local-data/
 test-results/
 playwright-report/
 .DS_Store
 .build/
 .terraform.lock.hcl
-backend.hcl
+# backend.hcl
 
 # Shop catalogue snapshot written before each frontend build (frontend/scripts/snapshot-catalog.mjs)
 frontend/.catalog/

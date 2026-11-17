@@ -24,7 +24,7 @@ export interface ApiOptions {
 }
 
 /**
- * Calls the RootsLocker API with the realm's ID token. Tokens are sent as a Bearer header
+ * Calls the RootsLocker API with the realm's access token (revoked on sign-out). Tokens are sent as a Bearer header
  * (not cookies), so CSRF does not apply; CORS on API Gateway only allows our own origins.
  */
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
@@ -34,7 +34,7 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
   if (realm !== 'public') {
     const session = await authClient(realm).currentSession();
     if (!session) throw new ApiError(401, 'UNAUTHORIZED', 'Please sign in again.');
-    headers.authorization = `Bearer ${session.idToken}`;
+    headers.authorization = `Bearer ${session.accessToken}`;
   }
   let res: Response;
   try {

@@ -68,3 +68,48 @@ describe('Cognito first sign-in for staff (new password → authenticator setup)
     await expect(client.verifyMfaSetup('000000')).rejects.toThrow();
   });
 });
+
+describe('Cognito sign-out revokes the refresh token (BUG-001)', () => {
+  const exp = () => Math.floor(Date.now() / 1000) + 3600;
+  const t = {
+    IdToken: jwt({ sub: 'u1', email: 'a@example.com', exp: exp(), iat: exp() - 3600 }),
+    // origin_jti is present on access tokens when token revocation is enabled on the app client.
+    AccessToken: jwt({ sub: 'u1', username: 'u1', origin_jti: 'o-1', exp: exp(), iat: exp() - 3600 }),
+    RefreshToken: 'refresh-token-1',
+  };
+
+  /** A client holding a cached, signed-in session (the SDK falls back to in-memory storage under Node). */
+  async function signedInClient() {
+    const client = new CognitoAuthClient('customer', 'ap-south-1_TestPool', 'client-id');
+    const { CognitoUserSession, CognitoIdToken, CognitoAccessToken, CognitoRefreshToken } = await import('amazon-cognito-identity-js');
+    const user = (client as unknown as { user(e: string): { cacheTokens(): void; signInUserSession: unknown } }).user('a@example.com');
+    user.signInUserSession = new CognitoUserSession({
+      IdToken: new CognitoIdToken({ IdToken: t.IdToken }),
+      AccessToken: new CognitoAccessToken({ AccessToken: t.AccessToken }),
+      RefreshToken: new CognitoRefreshToken({ RefreshToken: t.RefreshToken }),
+    });
+    user.cacheTokens();
+    await expect(client.currentSession()).resolves.not.toBeNull();
+    return client;
+  }
+
+  it('calls RevokeToken for the refresh token and then clears the local session', async () => {
+    const calls = fakeCognito({ RevokeToken: () => ({}) });
+    const client = await signedInClient();
+
+    await client.signOut();
+
+    expect(calls.find((c) => c.op === 'RevokeToken')?.body).toMatchObject({ Token: 'refresh-token-1', ClientId: 'client-id' });
+    await expect(client.currentSession()).resolves.toBeNull();
+  });
+
+  it('still clears the local session when revocation fails (offline / Cognito error)', async () => {
+    const calls = fakeCognito({}); // RevokeToken is not mocked → Cognito answers 400
+    const client = await signedInClient();
+
+    await expect(client.signOut()).resolves.toBeUndefined();
+
+    expect(calls.some((c) => c.op === 'RevokeToken')).toBe(true);
+    await expect(client.currentSession()).resolves.toBeNull();
+  });
+});

@@ -14,10 +14,9 @@ cognito_email_via_ses = false
 # payment_provider    = "RAZORPAY"
 # razorpay_currencies = ["INR"]
 
-# Token lifetimes: staging defaults to 30 minutes (set in envs/staging/main.tf); override here if needed.
+# Token lifetimes default to 30 minutes (envs/staging/main.tf); override here if needed.
 # access_token_minutes = 30
 # id_token_minutes     = 30
-# Authorizer decision cache (seconds): max delay before a signed-out token gets 401.
 # authorizer_cache_ttl_seconds = 30
 
 # BUG-001 two-step rollout (see docs/bugfixes/BUG-001.md):

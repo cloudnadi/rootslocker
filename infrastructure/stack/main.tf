@@ -122,6 +122,9 @@ module "lambda" {
   admin_pool_issuer     = module.cognito_admin.issuer
   admin_pool_id         = module.cognito_admin.user_pool_id
   admin_pool_arn        = module.cognito_admin.user_pool_arn
+  customer_client_id    = module.cognito_customer.client_id
+  admin_client_id       = module.cognito_admin.client_id
+  accept_id_tokens      = var.authorizer_accept_id_tokens
   payment_provider      = var.payment_provider
   payment_secret_arn    = aws_secretsmanager_secret.payments.arn
   anthropic_secret_arn  = aws_secretsmanager_secret.anthropic.arn
@@ -144,33 +147,34 @@ module "cognito_customer" {
   use_ses_email                = var.cognito_email_via_ses
   ses_identity_arn             = module.ses.identity_arn
   email_from                   = var.email_from
+  access_token_minutes         = var.access_token_minutes
+  id_token_minutes             = var.id_token_minutes
   tags                         = local.tags
 }
 
 module "cognito_admin" {
-  source              = "../modules/cognito"
-  name                = "${local.prefix}-admins"
-  self_signup         = false
-  mfa                 = "ON"
-  advanced_security   = var.cognito_threat_protection
-  deletion_protection = local.is_production
-  groups              = local.admin_roles
-  refresh_token_days  = 1
-  use_ses_email       = var.cognito_email_via_ses
-  ses_identity_arn    = module.ses.identity_arn
-  email_from          = var.email_from
-  tags                = local.tags
+  source               = "../modules/cognito"
+  name                 = "${local.prefix}-admins"
+  self_signup          = false
+  mfa                  = "ON"
+  advanced_security    = var.cognito_threat_protection
+  deletion_protection  = local.is_production
+  groups               = local.admin_roles
+  refresh_token_days   = 1
+  access_token_minutes = var.access_token_minutes
+  id_token_minutes     = var.id_token_minutes
+  use_ses_email        = var.cognito_email_via_ses
+  ses_identity_arn     = module.ses.identity_arn
+  email_from           = var.email_from
+  tags                 = local.tags
 }
 
 module "api" {
   source                = "../modules/api"
   name                  = "${local.prefix}-api"
   allowed_origins       = [local.web_origin]
-  customer_issuer       = module.cognito_customer.issuer
-  customer_client_id    = module.cognito_customer.client_id
-  admin_issuer          = module.cognito_admin.issuer
-  admin_client_id       = module.cognito_admin.client_id
   lambda_invoke_arns    = module.lambda.invoke_arns
+  authorizer_cache_ttl  = var.authorizer_cache_ttl_seconds
   lambda_function_names = module.lambda.function_names
   kms_key_arn           = module.kms.key_arn
   log_retention_days    = var.log_retention_days

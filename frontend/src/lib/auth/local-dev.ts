@@ -29,6 +29,7 @@ export function makeLocalSession(realm: Realm, claims: { sub: string; email: str
     name: claims.name,
     groups: claims.groups ?? [],
     idToken: 'local-dev.' + b64url(JSON.stringify(payload)),
+    accessToken: 'local-dev.' + b64url(JSON.stringify(payload)),
     expiresAt: Date.now() + 8 * 3600_000,
   };
 }

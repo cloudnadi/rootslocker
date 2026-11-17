@@ -14,6 +14,9 @@ locals {
     "admin-api"                 = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = true, payments = true, ai = true }
     "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
     "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
+    # API Gateway Lambda authorizer for /me, /auth and /admin: verifies the access token and asks Cognito
+    # (GetUser, which needs no IAM permission) whether it was revoked. No table, bucket, e-mail or secret access.
+    "authorizer" = { memory = 256, timeout = 10, write = false, s3 = "none", email = false, staff = false, payments = false, ai = false }
     # Background "Can I ship this?" checks (shopping list), fed by the ship-check SQS queue.
     "ship-check-worker" = { memory = 512, timeout = 60, write = true, s3 = "none", email = false, staff = false, payments = false, ai = true }
   }
@@ -71,13 +74,16 @@ data "aws_iam_policy_document" "fn" {
     resources = ["${aws_cloudwatch_log_group.fn[each.key].arn}:*"]
   }
 
-  statement {
-    sid = "Table"
-    actions = concat(
-      ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:ConditionCheckItem"],
-      each.value.write ? ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"] : [],
-    )
-    resources = [var.table_arn, "${var.table_arn}/index/*"]
+  dynamic "statement" {
+    for_each = each.key == "authorizer" ? [] : [1]
+    content {
+      sid = "Table"
+      actions = concat(
+        ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:ConditionCheckItem"],
+        each.value.write ? ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"] : [],
+      )
+      resources = [var.table_arn, "${var.table_arn}/index/*"]
+    }
   }
 
   statement {
@@ -212,7 +218,11 @@ resource "aws_lambda_function" "fn" {
       ORIGIN_VERIFY_SECRET = var.origin_verify_secret
       CUSTOMER_POOL_ISSUER = var.customer_pool_issuer
       ADMIN_POOL_ISSUER    = var.admin_pool_issuer
-      }, each.value.payments ? {
+      }, each.key == "authorizer" ? {
+      CUSTOMER_CLIENT_ID = var.customer_client_id
+      ADMIN_CLIENT_ID    = var.admin_client_id
+      ACCEPT_ID_TOKENS   = tostring(var.accept_id_tokens)
+      } : {}, each.value.payments ? {
       PAYMENT_SECRET_ARN = var.payment_secret_arn
       } : {}, each.value.ai ? {
       ANTHROPIC_SECRET_ARN = var.anthropic_secret_arn
@@ -326,6 +336,19 @@ variable "customer_pool_issuer" {
 variable "admin_pool_issuer" {
   type    = string
   default = ""
+}
+variable "customer_client_id" {
+  type    = string
+  default = ""
+}
+variable "admin_client_id" {
+  type    = string
+  default = ""
+}
+variable "accept_id_tokens" {
+  description = "Authorizer also accepts non-revocable ID tokens (transition aid)."
+  type        = bool
+  default     = false
 }
 variable "admin_pool_id" { type = string }
 variable "payment_secret_arn" { type = string }

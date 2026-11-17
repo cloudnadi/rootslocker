@@ -16,7 +16,7 @@ export interface HttpEvent {
   requestContext: {
     requestId?: string;
     http: { method: string; path?: string; sourceIp?: string; userAgent?: string };
-    authorizer?: { jwt?: { claims?: Record<string, unknown> } };
+    authorizer?: { jwt?: { claims?: Record<string, unknown> }; lambda?: Record<string, unknown> };
   };
 }
 

@@ -39,6 +39,7 @@ export class CognitoAuthClient implements AuthClient {
       name: p.name,
       groups: (p['cognito:groups'] as string[] | undefined) ?? [],
       idToken: id.getJwtToken(),
+      accessToken: s.getAccessToken().getJwtToken(),
       expiresAt: id.getExpiration() * 1000,
     };
   }

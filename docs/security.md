@@ -8,7 +8,7 @@
 | JWT validation | API Gateway JWT authorizers (signature, expiry, issuer, audience) per route group; Lambdas additionally pin issuer and `token_use=id`, and reject admin identities on the customer API |
 | Authorization | RBAC per admin route (`requirePermission`), tenant isolation in every customer service (`getOwned` → 404 for others' records), internal fields stripped from customer views, internal ticket notes never returned |
 | Edge | CloudFront (HTTPS only, TLS 1.2+), WAF managed rule groups, per-IP rate limits, stricter contact-form limit, optional admin IP allow-list; API only reachable through CloudFront (origin-verify secret) |
-| Rate limiting | WAF rate-based rules + API Gateway stage throttling + reserved concurrency for the public API in production |
+| Rate limiting & bot check | WAF per-IP rate rules (429) on `/public/*`, with tighter ones for the classifier and the contact/quote forms; API Gateway route throttling on those routes; exact per-IP limits in the API (5 form submissions per 5 min); Turnstile bot check and honeypot on the public forms; reserved concurrency for the public API in production. See [bugfixes/BUG-002.md](bugfixes/BUG-002.md) |
 | Input validation | zod schemas on every mutating route, length limits, control-character rejection, http(s)-only URLs, 256 KB body limit, JSON content-type enforced |
 | Output encoding | React escaping; admin-managed content rendered by a restricted markdown renderer that emits React elements (no raw HTML); JSON-LD `<` escaped; API responses `application/json` + `nosniff` |
 | CSRF | Not applicable: no cookies; tokens sent in the `Authorization` header; CORS restricted to the site origin |

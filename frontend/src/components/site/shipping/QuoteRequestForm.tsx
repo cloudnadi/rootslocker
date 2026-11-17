@@ -8,10 +8,11 @@ import { t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
 import { usePrefillContact } from '@/lib/auth/usePrefillContact';
+import { useCaptcha } from '@/lib/captcha';
 import { PHONE_INPUT } from '@/lib/phone';
 import { contactHref } from '@/lib/site';
 
-type Status = { kind: 'idle' } | { kind: 'sent'; ref: string; email: string; acknowledged: boolean } | { kind: 'failed' };
+type Status = { kind: 'idle' } | { kind: 'sent'; ref: string; email: string; acknowledged: boolean } | { kind: 'failed'; message?: string };
 
 /**
  * "Request a Confirmed Quote". Sends the calculator's shipment details plus contact details to
@@ -24,6 +25,7 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [consent, setConsent] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const captcha = useCaptcha();
   usePrefillContact(formRef);
 
   // A confirmed quote needs the origin PIN, destination postal code and full dimensions.
@@ -74,6 +76,7 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
           notes: String(f.get('notes') ?? '').trim() || undefined,
           consent: true,
           website: String(f.get('website') ?? ''),
+          captchaToken: captcha.token(),
         },
       });
       setStatus({ kind: 'sent', ref: res.reference, email, acknowledged: !!res.acknowledgementSent });
@@ -84,10 +87,12 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
       if (err instanceof ApiError && err.status === 400 && err.details?.length) {
         setErrors(Object.fromEntries(err.details.map((d) => [d.path.split('.')[0]!, d.message])));
       } else {
-        setStatus({ kind: 'failed' });
+        // Throttled, or the bot check failed: say so instead of the generic failure.
+        setStatus({ kind: 'failed', message: err instanceof ApiError && [429, 400, 503].includes(err.status) ? err.message : undefined });
         track('quote_request_failed', { status: err instanceof ApiError ? err.status : 0 });
       }
     } finally {
+      captcha.reset();
       setBusy(false);
     }
   }
@@ -161,10 +166,11 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
       </div>
       {status.kind === 'failed' && (
         <Alert tone="error">
-          {t('site.quote.failure')}{' '}
+          {status.message ?? t('site.quote.failure')}{' '}
           <a href={contactHref()} className="font-semibold underline">{t('site.quote.contactFallback')}</a>
         </Alert>
       )}
+      {captcha.element}
       <Button type="submit" loading={busy} className="px-7 py-3">{t('site.quote.submit')}</Button>
     </form>
   );

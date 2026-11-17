@@ -97,12 +97,12 @@ resource "aws_cloudfront_response_headers_policy" "web" {
       # Razorpay Checkout: script from checkout.razorpay.com, iframe from api.razorpay.com.
       content_security_policy = join("; ", [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com",
+        "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: https://${var.uploads_bucket_regional_domain} https://*.razorpay.com",
         "font-src 'self'",
         "connect-src 'self' https://${var.api_domain} https://cognito-idp.${var.region}.amazonaws.com https://${var.uploads_bucket_regional_domain} https://api.razorpay.com https://lumberjack.razorpay.com",
-        "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+        "frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -127,8 +127,10 @@ data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
 }
 
+# Includes the CloudFront-Viewer-Address header, which the API reads as the caller's IP for per-IP limits.
+# (Managed-AllViewerExceptHostHeader does not forward it, so the API only saw CloudFront's edge IPs.)
 data "aws_cloudfront_origin_request_policy" "all_except_host" {
-  name = "Managed-AllViewerExceptHostHeader"
+  name = "Managed-AllViewerAndCloudFrontHeaders-2022-06"
 }
 
 resource "aws_cloudfront_distribution" "web" {

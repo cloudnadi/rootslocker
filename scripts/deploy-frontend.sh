@@ -16,6 +16,8 @@ export NEXT_PUBLIC_CUSTOMER_POOL_ID="$(get customer_pool_id)"
 export NEXT_PUBLIC_CUSTOMER_CLIENT_ID="$(get customer_client_id)"
 export NEXT_PUBLIC_ADMIN_POOL_ID="$(get admin_pool_id)"
 export NEXT_PUBLIC_ADMIN_CLIENT_ID="$(get admin_client_id)"
+# Cloudflare Turnstile site key (public). Optional: with none, the forms show no bot check (see docs/bugfixes/BUG-002.md).
+export NEXT_PUBLIC_TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-}"
 
 npm run build --workspace frontend
 # The local-dev persona picker is inert outside local builds; do not publish it at all.

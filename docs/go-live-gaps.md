@@ -21,7 +21,7 @@ Complements the [go-live checklist](deployment.md#go-live-checklist). Tick items
 
 - [ ] Legal pages are fetched client-side (static HTML only says "Loading…"). Snapshot the *published* legal pages at build time, like `scripts/snapshot-catalog.mjs`, **after** legal review so unreviewed drafts are not baked into HTML.
 - [ ] `/.well-known/security.txt` once the security mailbox exists.
-- [ ] CAPTCHA/Turnstile on contact, quote-request and sign-up (honeypot fields and WAF rate limits already exist). Needs CSP allowance for the provider.
+- [ ] Turnstile keys created and set per environment (code, CSP and secret are in place; steps in [bugfixes/BUG-002.md](bugfixes/BUG-002.md)). Sign-up is not covered (Cognito).
 - [ ] Cookie/analytics consent banner before enabling `NEXT_PUBLIC_ANALYTICS_ENABLED`.
 - [ ] `/pricing/` is a client-side redirect stub (static hosting cannot 301). Optionally add a CloudFront redirect.
 - [ ] Hero photo (`NEXT_PUBLIC_HERO_IMAGE`) and licensed imagery.

@@ -119,8 +119,8 @@ resource "aws_cognito_user_pool_client" "web" {
   explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
   prevent_user_existence_errors = "ENABLED"
   enable_token_revocation       = true
-  access_token_validity         = 60
-  id_token_validity             = 60
+  access_token_validity         = var.access_token_minutes
+  id_token_validity             = var.id_token_minutes
   refresh_token_validity        = var.refresh_token_days
   token_validity_units {
     access_token  = "minutes"
@@ -189,6 +189,24 @@ variable "ses_identity_arn" {
 variable "email_from" {
   type    = string
   default = null
+}
+variable "access_token_minutes" {
+  description = "Access token lifetime in minutes (Cognito allows 5-1440). Also the longest a signed-out access token could work if revocation were not checked."
+  type        = number
+  default     = 60
+  validation {
+    condition     = var.access_token_minutes >= 5 && var.access_token_minutes <= 1440
+    error_message = "access_token_minutes must be between 5 and 1440."
+  }
+}
+variable "id_token_minutes" {
+  description = "ID token lifetime in minutes (Cognito allows 5-1440). ID tokens cannot be revoked."
+  type        = number
+  default     = 60
+  validation {
+    condition     = var.id_token_minutes >= 5 && var.id_token_minutes <= 1440
+    error_message = "id_token_minutes must be between 5 and 1440."
+  }
 }
 variable "refresh_token_days" {
   type    = number

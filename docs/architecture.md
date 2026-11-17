@@ -22,8 +22,8 @@ flowchart LR
   A -->|ID token + MFA| CFA
   W -->|anonymous| CFA
   CFA -->|x-origin-verify| APIGW[API Gateway HTTP API]
-  APIGW -->|customer JWT authorizer| LC[customer-api λ]
-  APIGW -->|admin JWT authorizer| LA[admin-api λ]
+  APIGW -->|Lambda authorizer (customer pool)| LC[customer-api λ]
+  APIGW -->|Lambda authorizer (admin pool)| LA[admin-api λ]
   APIGW --> LP[public-api λ]
   LC & LA & LP --> DDB[(DynamoDB single table)]
   LC & LA --> S3U[(S3 uploads · KMS)]

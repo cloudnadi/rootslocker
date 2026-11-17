@@ -30,7 +30,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | POST | `/public/ship-check/classify` | `{query, destination, quantity?}` → `OK` (category, HS code, alternatives, result) · `NEED_PRODUCT_NAME` · `UNAVAILABLE`. 20 per 10 min per IP + WAF; see [ship-check](ship-check.md) |
 | POST | `/public/ship-check/check` | `{hsCode?, category?, destination, quantity?, productLabel?}` → result for a picked code or category (rules only, no AI) |
 
-## Customer (customer-pool JWT authorizer)
+## Customer (Lambda authorizer, customer pool; send the Cognito **access** token as Bearer)
 
 Every call is scoped to the caller's `sub`. Mutations additionally require an `ACTIVE` profile.
 
@@ -78,7 +78,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/me/support/tickets/{id}` | Thread (internal notes excluded) |
 | POST | `/me/support/tickets/{id}/messages` | Reply |
 
-## Admin (admin-pool JWT authorizer + per-route permission)
+## Admin (Lambda authorizer, admin pool, + per-route permission)
 
 | Method | Path | Permission |
 | --- | --- | --- |

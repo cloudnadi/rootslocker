@@ -40,12 +40,19 @@ function claimsFromEvent(event: HttpEvent): Claims | undefined {
     const header = event.headers?.authorization ?? event.headers?.Authorization;
     return decodeLocalDevToken(header);
   }
-  return event.requestContext.authorizer?.jwt?.claims;
+  const authorizer = event.requestContext.authorizer;
+  // Lambda authorizer (handlers/authorizer.ts): access token verified and checked against Cognito
+  // for revocation; its context carries the identity.
+  if (authorizer?.lambda?.sub) {
+    const c = authorizer.lambda;
+    return { sub: c.sub, email: c.email, iss: c.iss, 'cognito:groups': parseGroups(c.groups) };
+  }
+  return authorizer?.jwt?.claims;
 }
 
 /**
- * Signature, expiry, issuer and audience are validated by the API Gateway JWT authorizer
- * attached to each route (customer routes → customer pool, admin routes → admin pool).
+ * Signature, expiry, issuer, client and revocation are validated by the API Gateway Lambda authorizer
+ * attached to each route (customer routes → customer pool, admin routes → admin pool). Pre-validated JWT claims are still read for compatibility.
  * Here we additionally pin the issuer and token type as defence in depth.
  */
 function assertIssuer(claims: Claims, expectedIssuer: string | undefined) {

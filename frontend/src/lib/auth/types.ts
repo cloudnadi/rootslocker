@@ -7,6 +7,8 @@ export interface Session {
   name?: string;
   groups: string[];
   idToken: string;
+  /** Sent as the API Bearer token: unlike the ID token it is revoked by sign-out. */
+  accessToken: string;
   expiresAt: number;
 }
 

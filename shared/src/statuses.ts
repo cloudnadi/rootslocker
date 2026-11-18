@@ -147,6 +147,7 @@ export const GIFT_DELIVERY_MODES = ['LOCAL', 'INTERNATIONAL'] as const;
 export type GiftDeliveryMode = (typeof GIFT_DELIVERY_MODES)[number];
 
 export const GIFT_ORDER_STATUSES = [
+  'REQUESTED', // custom hamper request from a signed-in customer: awaiting RootsLocker's proposal and price
   'QUOTATION_PENDING', // international: awaiting RootsLocker's shipping quotation
   'QUOTATION_SENT', // international: customer must approve the quotation
   'PENDING_PAYMENT',

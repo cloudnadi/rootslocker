@@ -425,10 +425,15 @@ export interface GiftOrder extends BaseEntity {
   userId: string;
   mode: GiftDeliveryMode;
   status: GiftOrderStatus;
-  productId: string;
+  /** Absent for a custom hamper request (status REQUESTED): there is no catalogue product yet. */
+  productId?: string;
   productName: string;
   quantity: number;
   unitPriceInr: number;
+  /** Custom hamper request: what the sender wants to spend. */
+  budget?: { amount: number; currency: string };
+  /** Custom hamper request: what the sender has in mind (contents, dietary needs). */
+  requestDetails?: string;
   /** LOCAL only: delivery fee charged at checkout (from configuration at order time). */
   deliveryFeeInr: number;
   recipient: GiftRecipient;

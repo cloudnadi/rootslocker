@@ -266,6 +266,9 @@ const en = {
       confirmLocal: 'Place order for {{total}}',
       confirmIntl: 'Request a quotation',
       placed: 'Gift order {{ref}} placed.',
+      requested: 'Request {{ref}} received. We will review it and reply with a proposal and price; you can follow it here.',
+      budget: 'Budget',
+      requestDetails: 'Your request',
       number: 'Gift order',
       to: 'To',
       cancel: 'Cancel gift order',
@@ -957,7 +960,7 @@ const en = {
       APPROVED: 'Approved', PURCHASE_IN_PROGRESS: 'Purchase in progress', PURCHASED: 'Purchased', RECEIVED: 'Received', COMPLETED: 'Completed', CANCELLED: 'Cancelled',
     },
     gift: {
-      QUOTATION_PENDING: 'Awaiting quotation', QUOTATION_SENT: 'Quotation ready', PENDING_PAYMENT: 'Awaiting payment', PAID: 'Paid',
+      REQUESTED: 'Requested', QUOTATION_PENDING: 'Awaiting quotation', QUOTATION_SENT: 'Quotation ready', PENDING_PAYMENT: 'Awaiting payment', PAID: 'Paid',
       PREPARING: 'Preparing', PACKED: 'Packed', DISPATCHED: 'Dispatched', IN_TRANSIT: 'In transit', OUT_FOR_DELIVERY: 'Out for delivery',
       DELIVERED: 'Delivered', CANCELLED: 'Cancelled',
     },
@@ -984,6 +987,7 @@ const en = {
   },
   next: {
     gift: {
+      REQUESTED: 'We received your request. Our team will review it and reply with a proposal and price.',
       QUOTATION_PENDING: 'We are checking eligibility for the destination and preparing your shipping quotation.',
       QUOTATION_SENT: 'Review and approve your quotation to continue.',
       PENDING_PAYMENT: 'Complete payment so we can prepare your hamper.',

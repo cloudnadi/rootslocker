@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CURRENCIES, OCCASIONS, SUPPORTED_DESTINATION_CODES, SUPPORT_CONTACT, countryLabel, groupDestinations } from '@rootslocker/shared';
 import { Alert, Button, Checkbox, Input, Select, Textarea } from '@/components/ui';
@@ -8,6 +9,7 @@ import { useHampers } from '@/components/marketing/HampersAvailability';
 import { t } from '@/i18n';
 import { PHONE_INPUT } from '@/lib/phone';
 import { api, ApiError } from '@/lib/api';
+import { submitHamperRequest } from '@/lib/hamper-submit';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 import { useCaptcha } from '@/lib/captcha';
 import { EMPTY_HAMPER_REQUEST, buildHamperRequestMessage, earliestDeliveryDate, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
@@ -23,6 +25,7 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
   const { config } = usePublicConfig();
   const { hampers, selected, choose } = useHampers();
   const session = useCustomerSession();
+  const router = useRouter();
   const captcha = useCaptcha();
   const [values, setValues] = useState<HamperRequest>({ ...EMPTY_HAMPER_REQUEST, name: defaults?.name ?? '', email: defaults?.email ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -64,17 +67,19 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
     setBusy(true);
     setFailure(undefined);
     try {
-      const message = buildHamperRequestMessage(values, {
-        occasion: t(`gifts.occasions.${values.occasion}`),
-        recipientCountry: countryLabel(values.recipientCountry),
-        hamper: chosen?.name,
+      const res = await submitHamperRequest(api, {
+        signedIn: session.state === 'in',
+        values,
+        hamperName: chosen?.name,
+        honeypot: String(new FormData(e.currentTarget).get('website') || '') || undefined,
+        captchaToken: captcha.token(),
       });
-      const honeypot = new FormData(e.currentTarget).get('website') || undefined;
-      const res = await api<{ ticketNumber: string; acknowledgementSent?: boolean }>('/public/contact', {
-        realm: 'public',
-        body: { name: values.name.trim(), email: values.email.trim(), topic: 'gift-hampers', subject: t('gifts.custom.subject'), message, website: honeypot, captchaToken: captcha.token() },
-      });
-      setSent({ ref: res.ticketNumber, acknowledged: !!res.acknowledgementSent });
+      // Signed in: the request is now a gift order, so go to where it can be followed.
+      if (res.kind === 'account') {
+        router.push(`/account/gifts/view/?id=${res.giftOrderId}&created=1`);
+        return;
+      }
+      setSent({ ref: res.ref, acknowledged: res.acknowledged });
     } catch (err) {
       setFailure(err instanceof ApiError ? err.message : t('common.errorGeneric'));
     } finally {
@@ -175,7 +180,7 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
           {errors.consent && <p className="mt-1 text-xs font-semibold text-[#7A3522]">{errors.consent}</p>}
         </div>
         {failure && <div className="sm:col-span-2"><Alert tone="error">{failure}</Alert></div>}
-        {captcha.element}
+        {session.state !== 'in' && captcha.element}
         <div className="sm:col-span-2"><Button type="submit" loading={busy}>{t('gifts.custom.submit')}</Button></div>
       </form>
     </div>

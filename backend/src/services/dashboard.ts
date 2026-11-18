@@ -67,7 +67,7 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
     Promise.all(['OPEN', 'ASSIGNED', 'IN_PROGRESS'].map((s) => r.tickets.countByStatus(s))).then((x) => x.reduce((a, b) => a + b, 0)),
     r.lockers.countByStatus('ACTIVE'),
     r.users.countAll(period),
-    Promise.all(['PAID', 'PREPARING', 'PACKED', 'QUOTATION_PENDING'].map((s) => r.giftOrders.countByStatus(s))).then((x) => x.reduce((a, b) => a + b, 0)),
+    Promise.all(['REQUESTED', 'PAID', 'PREPARING', 'PACKED', 'QUOTATION_PENDING'].map((s) => r.giftOrders.countByStatus(s))).then((x) => x.reduce((a, b) => a + b, 0)),
   ]);
 
   // Revenue (INR base amounts of paid orders in the period).

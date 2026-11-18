@@ -24,11 +24,11 @@ function GiftView() {
   if (error || !g) return <ErrorState error={error} onRetry={reload} />;
   const r = g.recipient;
   const openQuote = g.quotations.find((q) => q.status === 'SENT');
-  const cancellable = ['QUOTATION_PENDING', 'QUOTATION_SENT', 'PENDING_PAYMENT'].includes(g.status);
+  const cancellable = ['REQUESTED', 'QUOTATION_PENDING', 'QUOTATION_SENT', 'PENDING_PAYMENT'].includes(g.status);
   return (
     <>
-      <PageHeader title={`${t('gifts.account.number')} ${g.giftOrderNumber}`} intro={`${g.quantity} × ${g.productName}`} actions={<StatusBadge entity="gift" status={g.status} />} />
-      {params.get('created') && <div className="mb-6"><Alert tone="success">{t('gifts.account.placed', { ref: g.giftOrderNumber })}</Alert></div>}
+      <PageHeader title={`${t('gifts.account.number')} ${g.giftOrderNumber}`} intro={g.status === 'REQUESTED' ? g.productName : `${g.quantity} × ${g.productName}`} actions={<StatusBadge entity="gift" status={g.status} />} />
+      {params.get('created') && <div className="mb-6"><Alert tone="success">{t(g.status === 'REQUESTED' ? 'gifts.account.requested' : 'gifts.account.placed', { ref: g.giftOrderNumber })}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <Card>
@@ -39,7 +39,9 @@ function GiftView() {
               [t('gifts.account.date'), g.preferredDeliveryDate ? date(g.preferredDeliveryDate) : undefined],
               [t('gifts.account.occasion'), g.occasion ? t(`gifts.occasions.${g.occasion}`) : undefined],
               [t('gifts.account.hidePrices'), g.hidePrices ? t('common.yes') : t('common.no')],
-              ...(g.mode === 'LOCAL' ? ([[t('common.total'), inr(g.unitPriceInr * g.quantity + g.deliveryFeeInr)]] as [string, string][]) : []),
+              ...(g.budget ? ([[t('gifts.account.budget'), `${g.budget.amount} ${g.budget.currency}`]] as [string, string][]) : []),
+              [t('gifts.account.requestDetails'), g.requestDetails],
+              ...(g.mode === 'LOCAL' && g.status !== 'REQUESTED' ? ([[t('common.total'), inr(g.unitPriceInr * g.quantity + g.deliveryFeeInr)]] as [string, string][]) : []),
               [t('gifts.account.trackingNumber'), g.trackingNumber ? `${g.carrierCode ?? ''} ${g.trackingNumber}` : undefined],
             ]} />
           </Card>

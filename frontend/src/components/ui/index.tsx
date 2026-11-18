@@ -80,7 +80,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 
 const STATUS_TONE: Record<string, Tone> = {
   DELIVERED: 'green', PAID: 'green', COMPLETED: 'green', STORED: 'green', APPROVED: 'green', RESOLVED: 'green', ACTIVE: 'green', PUBLISHED: 'green', ALLOWED: 'green', GOOD: 'green',
-  CUSTOMER_APPROVAL_REQUIRED: 'accent', QUOTATION_PENDING: 'accent', PAYMENT_PENDING: 'accent', SENT: 'accent', PENDING: 'accent', WAITING_FOR_CUSTOMER: 'accent', PENDING_PAYMENT: 'accent', INSPECTION_PENDING: 'accent', RESTRICTED: 'accent', UNVERIFIED: 'accent',
+  CUSTOMER_APPROVAL_REQUIRED: 'accent', REQUESTED: 'accent', QUOTATION_PENDING: 'accent', PAYMENT_PENDING: 'accent', SENT: 'accent', PENDING: 'accent', WAITING_FOR_CUSTOMER: 'accent', PENDING_PAYMENT: 'accent', INSPECTION_PENDING: 'accent', RESTRICTED: 'accent', UNVERIFIED: 'accent',
   FAILED: 'red', CANCELLED: 'red', EXCEPTION: 'red', SUSPENDED: 'red', DAMAGED: 'red', NOT_ALLOWED: 'red', REFUNDED: 'blue', PARTIALLY_REFUNDED: 'blue',
   IN_TRANSIT: 'blue', CUSTOMS: 'blue', OUT_FOR_DELIVERY: 'blue', PICKED_UP: 'blue', SHIPPED: 'blue',
 };

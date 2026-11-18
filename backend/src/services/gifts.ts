@@ -23,6 +23,7 @@ import { humanRef, newId } from '../lib/ids';
 import { isoDate, parse, phone, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
+import { sendEnquiryEmails } from './enquiry-emails';
 import { notify } from './notifications';
 import { startPayment } from './payments';
 import { getActiveProfile } from './profile';
@@ -64,6 +65,85 @@ export const giftOrderInput = z.object({
   /** LOCAL only: total the customer saw (INR paise) — guards against price changes. */
   expectedTotalInr: z.number().int().optional(),
 });
+
+/**
+ * A signed-in customer's request for a custom hamper (no catalogue product yet): stored as a gift order in status
+ * REQUESTED so it shows in "My gifts" straight away, and the team is e-mailed like a contact message.
+ */
+export const customGiftRequestInput = z.object({
+  occasion: z.enum(OCCASIONS),
+  /** A custom hamper needs a budget; a ready-made hamper the customer picked has its own price. */
+  budget: z.object({ amount: z.number().positive().max(1e8), currency: z.string().trim().length(3).transform((s) => s.toUpperCase()) }).optional(),
+  /** Name of the ready-made hamper the customer is interested in, if any. */
+  hamperName: text(120).optional(),
+  recipient: recipientSchema,
+  preferredDeliveryDate: isoDate,
+  /** What the sender has in mind: contents, dietary needs, a ready-made hamper they are interested in. */
+  details: text(2000).optional(),
+  giftMessage: text(1000).optional(),
+  senderName: requiredText(120),
+  consent: z.literal(true, { error: 'Please accept the privacy policy' }),
+});
+
+export async function createCustomGiftRequest(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const data = parse(customGiftRequestInput, input);
+  const profile = await getActiveProfile(deps, userId);
+  const config = await deps.repos.config.get();
+  const mode = data.recipient.country === 'IN' ? 'LOCAL' : 'INTERNATIONAL';
+  validateRecipient(mode, data.recipient, [...SUPPORTED_DESTINATION_CODES]);
+  if (data.giftMessage && data.giftMessage.length > config.giftMessageMaxLength) {
+    throw badRequest(`Gift message can be at most ${config.giftMessageMaxLength} characters`);
+  }
+  const earliest = earliestGiftDate(deps.clock.now(), config.giftMinLeadDays);
+  if (data.preferredDeliveryDate.slice(0, 10) < earliest) throw badRequest(`The earliest possible delivery date is ${earliest}`);
+
+  const now = deps.clock.now().toISOString();
+  const gift: GiftOrder = {
+    id: newId(),
+    giftOrderNumber: humanRef('GF'),
+    userId,
+    mode,
+    status: 'REQUESTED',
+    productName: data.hamperName || 'Custom gift hamper',
+    quantity: 1,
+    unitPriceInr: 0,
+    deliveryFeeInr: 0,
+    budget: data.budget,
+    requestDetails: data.details,
+    recipient: data.recipient,
+    occasion: data.occasion,
+    giftMessage: data.giftMessage,
+    senderName: data.senderName,
+    hidePrices: true,
+    preferredDeliveryDate: data.preferredDeliveryDate,
+    restrictionWarnings: [],
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.giftOrders.create(gift);
+  await audit(deps, actor, 'gift_order.requested', { type: 'GIFT_ORDER', id: gift.id, userId }, undefined, { mode, budget: data.budget, hamper: data.hamperName });
+  await notify(deps, userId, 'GIFT_ORDER_RECEIVED', { giftOrderNumber: gift.giftOrderNumber, recipient: gift.recipient.name }, `/account/gifts/view/?id=${gift.id}`);
+  const r = data.recipient;
+  const { acknowledgementSent } = await sendEnquiryEmails(deps, {
+    kind: 'GIFT',
+    reference: gift.giftOrderNumber,
+    adminPath: `/admin/gifts/view/?id=${encodeURIComponent(gift.id)}`,
+    name: profile.fullName,
+    email: profile.email,
+    details: [
+      `Occasion: ${data.occasion}`,
+      `Hamper: ${data.hamperName || 'Custom hamper'}`,
+      `Budget: ${data.budget ? `${data.budget.amount} ${data.budget.currency}` : '(not given)'}`,
+      `Delivery date: ${data.preferredDeliveryDate}`,
+      `Recipient: ${r.name}, phone ${r.phone}`,
+      `Address: ${[r.line1, r.line2, r.city, r.region, r.postalCode, r.country].filter(Boolean).join(', ')}`,
+      `Card message: ${data.giftMessage || '(none)'}`,
+      `Details: ${data.details || '(none)'}`,
+    ].join('\n'),
+  });
+  return { giftOrder: withGiftNextAction(gift), acknowledgementSent };
+}
 
 export function withGiftNextAction(g: GiftOrder) {
   return { ...g, nextAction: GIFT_ORDER_NEXT_ACTION[g.status] };
@@ -217,7 +297,7 @@ export async function getCustomerGift(deps: Deps, userId: string, id: string) {
 
 export async function cancelCustomerGift(deps: Deps, userId: string, id: string, actor: Actor) {
   const g = await deps.repos.giftOrders.getOwned(id, userId, 'Gift order');
-  if (!['QUOTATION_PENDING', 'QUOTATION_SENT', 'PENDING_PAYMENT'].includes(g.status)) {
+  if (!['REQUESTED', 'QUOTATION_PENDING', 'QUOTATION_SENT', 'PENDING_PAYMENT'].includes(g.status)) {
     throw badRequest('This gift is already being prepared. Please contact support to change it.');
   }
   const saved = await transitionGift(deps, g, 'CANCELLED', { cancelledReason: 'Cancelled by customer' });
@@ -238,7 +318,7 @@ export async function transitionGift(deps: Deps, g: GiftOrder, status: GiftOrder
 /** Called when the gift's order is paid: reserve stock and move the gift to PAID. */
 export async function onGiftPaid(deps: Deps, giftId: string) {
   const g = await deps.repos.giftOrders.getOrThrow(giftId, 'Gift order');
-  const p = await deps.repos.products.get(g.productId);
+  const p = g.productId ? await deps.repos.products.get(g.productId) : undefined;
   if (p) {
     const stock = Math.max(0, p.stock - g.quantity);
     await deps.repos.products.save({ ...p, stock, status: stock === 0 && p.status === 'PUBLISHED' ? 'OUT_OF_STOCK' : p.status });
@@ -263,7 +343,7 @@ export async function adminGetGift(deps: Deps, id: string) {
   const [customer, quotations, product, auditTrail] = await Promise.all([
     deps.repos.users.get(g.userId),
     deps.repos.quotations.listAllByOwner(g.userId),
-    deps.repos.products.get(g.productId),
+    g.productId ? deps.repos.products.get(g.productId) : undefined,
     deps.repos.audit.forEntity('GIFT_ORDER', id),
   ]);
   const config = await deps.repos.config.get();

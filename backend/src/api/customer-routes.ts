@@ -105,6 +105,7 @@ export function customerRouter(deps: () => Deps) {
   r.get('/me/shipments/{id}', (req) => shipments.getCustomerShipment(deps(), uid(req), req.params.id!));
 
   r.get('/me/gift-orders', async (req) => ({ items: await gifts.listCustomerGifts(deps(), uid(req)) }));
+  r.post('/me/gift-orders/custom-request', active((req) => gifts.createCustomGiftRequest(deps(), uid(req), req.body, actor(req))), 201);
   r.post('/me/gift-orders', active((req) => gifts.createGiftOrder(deps(), uid(req), req.body, actor(req))), 201);
   r.get('/me/gift-orders/{id}', (req) => gifts.getCustomerGift(deps(), uid(req), req.params.id!));
   r.post('/me/gift-orders/{id}/cancel', active((req) => gifts.cancelCustomerGift(deps(), uid(req), req.params.id!, actor(req))));

@@ -295,3 +295,26 @@ test('a signed-in customer finds their name and e-mail already filled in on the 
   await customer.reload();
   await expect(customer.getByLabel(/^Your name/)).toHaveValue('Rahul Nair');
 });
+
+/**
+ * BUG-006: the calculator page used to move its footer (CLS 0.27 at 1920x1080, 0.25 at 1440x900, 0.10 at 390x844) when the
+ * form replaced its small loading fallback. The shift is only counted while the footer is in view, so check the sizes where it was.
+ */
+for (const [width, height] of [[1920, 1080], [1440, 900], [390, 844]] as const) {
+  test(`the calculator page does not shift its layout while loading at ${width}x${height} (CLS < 0.1)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => {
+      (window as unknown as { __cls: number }).__cls = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as unknown as Array<{ value: number; hadRecentInput: boolean }>) {
+          if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await page.goto('/shipping-calculator/');
+    await expect(page.locator('#calc-form-title')).toBeVisible();
+    await expect(page.getByTestId('calculator-skeleton')).toHaveCount(0); // the real calculator has replaced the placeholder
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.1);
+  });
+}

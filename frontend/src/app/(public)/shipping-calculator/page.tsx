@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { Eyebrow } from '@/components/site/Landing';
+import { CalculatorSkeleton } from '@/components/site/shipping/CalculatorSkeleton';
 import { ShippingCalculator } from '@/components/site/shipping/ShippingCalculator';
-import { Loading } from '@/components/ui';
 import { t } from '@/i18n';
 import { pageMetadata } from '@/lib/seo';
 
@@ -23,7 +23,7 @@ export default function ShippingCalculatorPage() {
           <Link href="/can-i-ship-this/" className="font-semibold text-navy-800 underline">{t('site.nav.shipCheck')}</Link>
         </p>
       </section>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<CalculatorSkeleton />}>
         <ShippingCalculator />
       </Suspense>
     </div>

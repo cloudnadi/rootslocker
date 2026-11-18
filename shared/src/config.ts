@@ -204,7 +204,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   enquiryAlertEmails: [],
   enquiryAcknowledgements: true,
   shipCheck: {
-    whatsappNumber: '917306813737',
+    whatsappNumber: '917994972262',
     dailyClassificationLimit: 500,
     storeDomains: [
       'amazon.in', 'amzn.in', 'amzn.to', 'flipkart.com', 'nykaa.com', 'myntra.com', 'ajio.com', 'meesho.com',

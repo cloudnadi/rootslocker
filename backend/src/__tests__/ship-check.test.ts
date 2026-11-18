@@ -84,7 +84,7 @@ describe('public checker', () => {
     expect(o.countries.map((c) => c.code)).not.toContain('EU');
     expect(o.countries.find((c) => c.code === 'DE')?.name).toBe('Germany');
     expect(o.categories.find((c) => c.id === 'dairy_ghee')?.name).toContain('Ghee');
-    expect(o.whatsappNumber).toBe('917306813737');
+    expect(o.whatsappNumber).toBe('917994972262');
   });
 
   it('shows "we’ll check this" for everything before rules are verified', async () => {

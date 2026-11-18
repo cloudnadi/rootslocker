@@ -76,9 +76,9 @@ export const BOX_PRESETS = [
 export const SUPPORT_CONTACT = {
   email: 'support@rootslocker.com',
   /** WhatsApp and phone are the same number. International format without "+", as wa.me needs. */
-  whatsappNumber: '917306813737',
+  whatsappNumber: '917994972262',
   phoneDisplay: '+91 73068 13737',
-  phoneHref: 'tel:+917306813737',
+  phoneHref: 'tel:+917994972262',
   hours: 'Mon–Sat 9:00–18:00 IST',
   replyTime: 'within 1 business day',
 } as const;

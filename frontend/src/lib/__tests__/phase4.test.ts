@@ -21,7 +21,7 @@ describe('WhatsApp button', () => {
   });
   it('builds a wa.me link with a prefilled message', () => {
     const href = whatsappHref('+91 73068 13737', 'Hi RootsLocker, a question');
-    expect(href).toBe('https://wa.me/917306813737?text=Hi%20RootsLocker%2C%20a%20question');
+    expect(href).toBe('https://wa.me/917994972262?text=Hi%20RootsLocker%2C%20a%20question');
   });
 });
 

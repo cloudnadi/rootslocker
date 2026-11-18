@@ -117,7 +117,7 @@ export const configUpdateInput = z
     enquiryAlertEmails: z.array(z.string().trim().toLowerCase().email().max(200)).max(10),
     enquiryAcknowledgements: z.boolean(),
     shipCheck: z.object({
-      whatsappNumber: z.string().trim().regex(/^\d{8,15}$/, 'Digits only, with country code (e.g. 917306813737)'),
+      whatsappNumber: z.string().trim().regex(/^\d{8,15}$/, 'Digits only, with country code (e.g. 917994972262)'),
       dailyClassificationLimit: z.number().int().min(0).max(100_000),
       storeDomains: z
         .array(z.string().trim().toLowerCase().regex(/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Enter a domain such as amazon.in'))

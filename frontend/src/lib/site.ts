@@ -22,7 +22,7 @@ export const SOCIAL_LINKS = (
   ] as const
 ).flatMap(([label, href]) => (href ? [{ label, href }] : []));
 
-/** wa.me link with a prefilled message. `number` is digits with the country code (917306813737). */
+/** wa.me link with a prefilled message. `number` is digits with the country code (917994972262). */
 export const whatsappHref = (number: string, message: string) => `https://wa.me/${number.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;
 
 /** The admin configuration ships with "ADDRESS TO BE CONFIGURED" until the real address is entered; never show that publicly. */

@@ -68,7 +68,7 @@ test('suggests a category and shows ❓ for every country while rules are unveri
     await expect(result(page)).toContainText('We’re still confirming some of the rules for this product.');
     await expect(page.getByTestId('ship-check-disclaimer')).toHaveText(DISCLAIMER);
     const href = await result(page).getByTestId('whatsapp-button').getAttribute('href');
-    expect(href).toMatch(/^https:\/\/wa\.me\/917306813737\?text=/);
+    expect(href).toMatch(/^https:\/\/wa\.me\/917994972262\?text=/);
     const text = decodeURIComponent(href!.split('text=')[1]!);
     expect(text).toContain(`Product: ${product}`);
     expect(text).toContain(`HS ${hs}`);

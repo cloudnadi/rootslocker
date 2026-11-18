@@ -30,7 +30,7 @@ type View =
   | { kind: 'unavailable'; notices: PublicNotice[] }
   | { kind: 'error'; message: string };
 
-const FALLBACK_WHATSAPP = '917306813737';
+const FALLBACK_WHATSAPP = '917994972262';
 
 /** "Can I ship this?" — public, mobile-first. All rules and AI calls run on the server. */
 export function ShipChecker() {

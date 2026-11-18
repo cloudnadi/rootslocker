@@ -59,7 +59,7 @@ test('customer views locker address and ID', async () => {
   expect(lockerId).toMatch(/^ROOTS-\d{6}$/);
   // The hub's phone is labelled for couriers; help always points to the one support number.
   await expect(customer.getByText('Hub phone (couriers only)')).toBeVisible();
-  await expect(customer.getByTestId('hub-phone-note').getByRole('link', { name: '+91 73068 13737' })).toHaveAttribute('href', /^https:\/\/wa\.me\/917306813737/);
+  await expect(customer.getByTestId('hub-phone-note').getByRole('link', { name: '+91 73068 13737' })).toHaveAttribute('href', /^https:\/\/wa\.me\/917994972262/);
   await expect(customer.getByRole('button', { name: 'Copy Address' })).toBeVisible();
   await expect(customer.getByRole('button', { name: 'Copy Locker ID' })).toBeVisible();
 });

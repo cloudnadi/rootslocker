@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import rateCardJson from '../data/rate-card.json';
+import { RATE_DATASETS } from '../shipping-rates';
 import { datasetsFromRateCard, mergeRateRows, missingWeights, parseRateCsv, validateRateCard, type RateCardFile, type RateCardRow } from '../rate-card';
 
 const card = rateCardJson as unknown as RateCardFile;
@@ -130,5 +131,40 @@ describe('the FedEx and India Post cards imported from the owner\'s spreadsheets
 
   it('passes validation; whole-kilo India Post rows are not reported as gaps', () => {
     expect(validateRateCard(card)).toEqual([]);
+  });
+});
+
+describe('BUG-007: a heavier parcel never costs less within one carrier service', () => {
+  it('holds for every destination of every service in the committed rate card', () => {
+    const decreases: string[] = [];
+    let series = 0;
+    for (const s of card.services) {
+      const dests = new Set(card.rates.filter((r) => r.carrier === s.carrier && r.service === s.service).map((r) => r.destination));
+      for (const dest of dests) {
+        series++;
+        const rows = card.rates
+          .filter((r) => r.carrier === s.carrier && r.service === s.service && r.destination === dest && typeof r.amount_inr_paise === 'number')
+          .sort((a, b) => a.weight_kg - b.weight_kg);
+        for (let i = 1; i < rows.length; i++) {
+          if (rows[i]!.amount_inr_paise! < rows[i - 1]!.amount_inr_paise!) decreases.push(`${s.carrier} ${s.service} ${dest}: ${rows[i - 1]!.weight_kg} kg > ${rows[i]!.weight_kg} kg`);
+        }
+      }
+    }
+    expect(series).toBeGreaterThan(50); // the guard is looking at the data, not at an empty list
+    expect(decreases).toEqual([]);
+  });
+
+  it('holds for the datasets the estimator reads (RATE_DATASETS)', () => {
+    const decreases: string[] = [];
+    for (const d of RATE_DATASETS) {
+      for (const [dest, lane] of Object.entries(d.rates)) {
+        const weights = Object.keys(lane!.byWeightKg).map(Number).sort((a, b) => a - b);
+        for (let i = 1; i < weights.length; i++) {
+          if (lane!.byWeightKg[weights[i]!]! < lane!.byWeightKg[weights[i - 1]!]!) decreases.push(`${d.carrierName} ${d.serviceName} ${dest} at ${weights[i]} kg`);
+        }
+      }
+    }
+    expect(RATE_DATASETS.length).toBeGreaterThan(1);
+    expect(decreases).toEqual([]);
   });
 });

@@ -105,7 +105,7 @@ test.describe('Contact page', () => {
     await page.goto('/contact/');
     const panel = page.getByRole('heading', { name: 'Talk to us' }).locator('..');
     await expect(panel.getByRole('link', { name: /Chat on WhatsApp/ })).toHaveAttribute('href', /^https:\/\/wa\.me\/917994972262/);
-    await expect(panel.getByRole('link', { name: '+91 73068 13737', exact: true })).toHaveAttribute('href', 'tel:+917994972262');
+    await expect(panel.getByRole('link', { name: '+91 79949 72262', exact: true })).toHaveAttribute('href', 'tel:+917994972262');
     await expect(panel).toContainText('Mon–Sat 9:00–18:00 IST');
     await expect(panel).toContainText('Within 1 business day');
   });

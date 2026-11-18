@@ -20,7 +20,7 @@ describe('WhatsApp button', () => {
     for (const p of ['/', '/plans-pricing/', '/about/', '/account/', '/account/locker/']) expect(showWhatsApp(p)).toBe(true);
   });
   it('builds a wa.me link with a prefilled message', () => {
-    const href = whatsappHref('+91 73068 13737', 'Hi RootsLocker, a question');
+    const href = whatsappHref('+91 79949 72262', 'Hi RootsLocker, a question');
     expect(href).toBe('https://wa.me/917994972262?text=Hi%20RootsLocker%2C%20a%20question');
   });
 });

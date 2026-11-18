@@ -237,7 +237,7 @@ describe('seed dataset', () => {
 
 describe('WhatsApp link', () => {
   it('prefills product, quantity, HS code, destination and result', () => {
-    const url = shipCheckWhatsAppUrl('+91 73068 13737', { product: 'Lakme lipstick', quantity: 30, hsCode: '330410', category: 'Cosmetics', destination: 'Japan', status: 'limited' });
+    const url = shipCheckWhatsAppUrl('+91 79949 72262', { product: 'Lakme lipstick', quantity: 30, hsCode: '330410', category: 'Cosmetics', destination: 'Japan', status: 'limited' });
     expect(url.startsWith('https://wa.me/917994972262?text=')).toBe(true);
     const text = decodeURIComponent(url.split('text=')[1]!);
     expect(text).toContain('Product: Lakme lipstick × 30');

@@ -796,6 +796,9 @@ const en = {
   },
   shipments: {
     nothingReady: 'Nothing is ready to ship yet – items appear here after they reach our hub.',
+    nothingToShip: 'Nothing to ship yet. Items appear here once they arrive at your locker.',
+    chooseInLocker: 'Choose the items to ship together in your locker, then come back here to pick where to send them.',
+    goToLocker: 'My Locker',
     title: 'Shipments',
     empty: 'No shipments yet. Choose the items to ship in your locker, then request a shipping quote.',
     newTitle: 'Request consolidation & shipping',

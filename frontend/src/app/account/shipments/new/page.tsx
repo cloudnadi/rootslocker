@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Checkbox, ErrorState, Loading, PageHeader, Select, Textarea } from '@/components/ui';
 import { ChoiceGroup } from '@/components/site/ChoiceGroup';
+import { NoItemsSelected } from '@/components/account/NoItemsSelected';
 import { RepackOptions } from '@/components/account/RepackOptions';
 import { RestrictionNotice, type RestrictionInfo } from '@/components/ui/workflow';
 import { t } from '@/i18n';
@@ -70,7 +71,8 @@ function NewShipment() {
     };
   }, [itemIds, selectedAddress?.country, repackKey]);
 
-  if (!itemIds.length) return <ErrorState error={{ message: t('locker.selectForShipping') }} />;
+  // Opened without items (not from My Locker): an empty state or a pointer back, not an error.
+  if (!itemIds.length) return <NoItemsSelected />;
   if (addresses.loading || !estimate) return error ? <ErrorState error={{ message: error }} /> : <Loading />;
   const warnings = estimate.restrictions.some((r) => r.warningKeys.length);
   const blocked = estimate.restrictions.some((r) => !r.canProceed);

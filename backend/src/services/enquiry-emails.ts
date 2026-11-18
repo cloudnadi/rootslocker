@@ -7,23 +7,26 @@ import type { Deps } from './context';
  * and never fails or delays the customer's request, which is already safely stored.
  */
 export interface Enquiry {
-  kind: 'QUOTE' | 'CONTACT';
+  kind: 'QUOTE' | 'CONTACT' | 'GIFT';
   reference: string;
-  ticketId: string;
+  /** Support ticket behind the enquiry (QUOTE, CONTACT). */
+  ticketId?: string;
+  /** Admin page to open instead of the support ticket (GIFT: the gift order). */
+  adminPath?: string;
   name: string;
   email: string;
   /** Plain-text details for the team (never includes anything the customer did not send). */
   details: string;
 }
 
-const LABEL = { QUOTE: 'Shipping quote request', CONTACT: 'Contact message' } as const;
+const LABEL = { QUOTE: 'Shipping quote request', CONTACT: 'Contact message', GIFT: 'Gift hamper request' } as const;
 
 /** Header values must stay on one line: strip CR/LF and cap the length. */
 const oneLine = (s: string, max = 80) => s.replace(/[\r\n]+/g, ' ').trim().slice(0, max);
 
 export async function sendEnquiryEmails(deps: Deps, e: Enquiry): Promise<{ acknowledgementSent: boolean }> {
   const config = await deps.repos.config.get();
-  const adminUrl = `${deps.settings.appUrl}/admin/support/view/?id=${encodeURIComponent(e.ticketId)}`;
+  const adminUrl = `${deps.settings.appUrl}${e.adminPath ?? `/admin/support/view/?id=${encodeURIComponent(e.ticketId ?? '')}`}`;
 
   // Team alert — reply-to is the customer so the team can answer straight from their inbox.
   for (const to of config.enquiryAlertEmails) {
@@ -49,7 +52,9 @@ export async function sendEnquiryEmails(deps: Deps, e: Enquiry): Promise<{ ackno
         '',
         e.kind === 'QUOTE'
           ? `Thank you for your shipping quote request. Our team will review the details and reply with the available options and a confirmed price. Nothing has been charged.`
-          : `Thank you for contacting RootsLocker. Our team will reply to this e-mail address.`,
+          : e.kind === 'GIFT'
+            ? `Thank you for your gift hamper request. Our team will review it and reply with a proposal and price. Nothing has been charged. You can follow it under My gifts in your account.`
+            : `Thank you for contacting RootsLocker. Our team will reply to this e-mail address.`,
         '',
         `Your reference: ${e.reference}`,
         '',

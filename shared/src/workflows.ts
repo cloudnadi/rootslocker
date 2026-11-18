@@ -67,6 +67,7 @@ export const SHIPMENT_TRANSITIONS: TransitionMap<ShipmentStatus> = {
 };
 
 export const GIFT_ORDER_TRANSITIONS: TransitionMap<GiftOrderStatus> = {
+  REQUESTED: ['QUOTATION_PENDING', 'PREPARING', 'CANCELLED'],
   QUOTATION_PENDING: ['QUOTATION_SENT', 'CANCELLED'],
   QUOTATION_SENT: ['PENDING_PAYMENT', 'QUOTATION_PENDING', 'CANCELLED'],
   PENDING_PAYMENT: ['PAID', 'CANCELLED'],
@@ -81,6 +82,7 @@ export const GIFT_ORDER_TRANSITIONS: TransitionMap<GiftOrderStatus> = {
 };
 
 export const GIFT_ORDER_NEXT_ACTION: Record<GiftOrderStatus, NextAction> = {
+  REQUESTED: { key: 'next.gift.REQUESTED', customerMustAct: false },
   QUOTATION_PENDING: { key: 'next.gift.QUOTATION_PENDING', customerMustAct: false },
   QUOTATION_SENT: { key: 'next.gift.QUOTATION_SENT', customerMustAct: true },
   PENDING_PAYMENT: { key: 'next.gift.PENDING_PAYMENT', customerMustAct: true },

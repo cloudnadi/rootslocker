@@ -97,12 +97,12 @@ resource "aws_cloudfront_response_headers_policy" "web" {
       # Razorpay Checkout: script from checkout.razorpay.com, iframe from api.razorpay.com.
       content_security_policy = join("; ", [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com",
+        "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: https://${var.uploads_bucket_regional_domain} https://*.razorpay.com",
         "font-src 'self'",
         "connect-src 'self' https://${var.api_domain} https://cognito-idp.${var.region}.amazonaws.com https://${var.uploads_bucket_regional_domain} https://api.razorpay.com https://lumberjack.razorpay.com",
-        "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+        "frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -127,8 +127,29 @@ data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
 }
 
-data "aws_cloudfront_origin_request_policy" "all_except_host" {
-  name = "Managed-AllViewerExceptHostHeader"
+# API origin request policy. It must NOT forward the viewer's Host header: API Gateway answers 403 "Forbidden" when
+# Host is not one of its own names (Managed-AllViewerAndCloudFrontHeaders-2022-06 forwards Host and broke the API).
+# Managed-AllViewerExceptHostHeader is safe but does not forward CloudFront-Viewer-Address, which the API reads as
+# the caller's IP for per-IP limits. So: an explicit allow-list (CloudFront allows at most 10 headers).
+resource "aws_cloudfront_origin_request_policy" "api" {
+  name = "${var.name_prefix}-api-origin"
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = [
+        "authorization", "content-type", "accept", "origin", "referer", "user-agent",
+        "access-control-request-method", "access-control-request-headers",
+        "x-razorpay-signature", # payment webhook HMAC
+        "cloudfront-viewer-address",
+      ]
+    }
+  }
+  cookies_config {
+    cookie_behavior = "none"
+  }
+  query_strings_config {
+    query_string_behavior = "all"
+  }
 }
 
 resource "aws_cloudfront_distribution" "web" {
@@ -215,7 +236,7 @@ resource "aws_cloudfront_distribution" "api" {
     allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods           = ["GET", "HEAD"]
     cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
-    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_except_host.id
+    origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
   }
 
   logging_config {

@@ -79,6 +79,24 @@ resource "aws_secretsmanager_secret_version" "anthropic_placeholder" {
   }
 }
 
+# Cloudflare Turnstile secret key for the public forms' bot check. Terraform writes a PLACEHOLDER once; set the
+# real key out-of-band (console/CLI) as {"secretKey":"..."}. While it is a PLACEHOLDER the API does not enforce the
+# bot check, so deploy the front end with NEXT_PUBLIC_TURNSTILE_SITE_KEY FIRST, then set the secret.
+resource "aws_secretsmanager_secret" "turnstile" {
+  name                    = "${local.prefix}/turnstile"
+  kms_key_id              = module.kms.key_arn
+  recovery_window_in_days = local.is_production ? 30 : 0
+  tags                    = local.tags
+}
+
+resource "aws_secretsmanager_secret_version" "turnstile_placeholder" {
+  secret_id     = aws_secretsmanager_secret.turnstile.id
+  secret_string = jsonencode({ secretKey = "PLACEHOLDER" })
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
+}
+
 module "dynamodb" {
   source              = "../modules/dynamodb"
   table_name          = "${local.prefix}-main"
@@ -128,6 +146,7 @@ module "lambda" {
   payment_provider      = var.payment_provider
   payment_secret_arn    = aws_secretsmanager_secret.payments.arn
   anthropic_secret_arn  = aws_secretsmanager_secret.anthropic.arn
+  turnstile_secret_arn  = aws_secretsmanager_secret.turnstile.arn
   anthropic_model       = var.anthropic_model
   razorpay_currencies   = var.razorpay_currencies
   log_retention_days    = var.log_retention_days
@@ -186,6 +205,7 @@ module "waf" {
   providers           = { aws = aws.us_east_1 }
   name                = local.prefix
   admin_allowed_cidrs = var.admin_allowed_cidrs
+  cors_allow_origin   = local.web_origin
   tags                = local.tags
 }
 

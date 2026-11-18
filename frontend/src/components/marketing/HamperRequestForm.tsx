@@ -9,6 +9,7 @@ import { t } from '@/i18n';
 import { PHONE_INPUT } from '@/lib/phone';
 import { api, ApiError } from '@/lib/api';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
+import { useCaptcha } from '@/lib/captcha';
 import { EMPTY_HAMPER_REQUEST, buildHamperRequestMessage, earliestDeliveryDate, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
 import { inr } from '@/lib/format';
 import { usePublicConfig } from '@/lib/public-config';
@@ -22,6 +23,7 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
   const { config } = usePublicConfig();
   const { hampers, selected, choose } = useHampers();
   const session = useCustomerSession();
+  const captcha = useCaptcha();
   const [values, setValues] = useState<HamperRequest>({ ...EMPTY_HAMPER_REQUEST, name: defaults?.name ?? '', email: defaults?.email ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -70,12 +72,13 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
       const honeypot = new FormData(e.currentTarget).get('website') || undefined;
       const res = await api<{ ticketNumber: string; acknowledgementSent?: boolean }>('/public/contact', {
         realm: 'public',
-        body: { name: values.name.trim(), email: values.email.trim(), topic: 'gift-hampers', subject: t('gifts.custom.subject'), message, website: honeypot },
+        body: { name: values.name.trim(), email: values.email.trim(), topic: 'gift-hampers', subject: t('gifts.custom.subject'), message, website: honeypot, captchaToken: captcha.token() },
       });
       setSent({ ref: res.ticketNumber, acknowledged: !!res.acknowledgementSent });
     } catch (err) {
       setFailure(err instanceof ApiError ? err.message : t('common.errorGeneric'));
     } finally {
+      captcha.reset();
       setBusy(false);
     }
   }
@@ -172,6 +175,7 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
           {errors.consent && <p className="mt-1 text-xs font-semibold text-[#7A3522]">{errors.consent}</p>}
         </div>
         {failure && <div className="sm:col-span-2"><Alert tone="error">{failure}</Alert></div>}
+        {captcha.element}
         <div className="sm:col-span-2"><Button type="submit" loading={busy}>{t('gifts.custom.submit')}</Button></div>
       </form>
     </div>

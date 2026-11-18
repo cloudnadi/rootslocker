@@ -36,6 +36,11 @@ locals {
   # Greedy proxy routes per context; exact routes are resolved by the in-Lambda router.
   routes = {
     "ANY /public/{proxy+}" = { target = "public", auth = null }
+    # Dedicated routes for the endpoints that e-mail, create tickets or call the paid AI classifier, so they can
+    # have their own (much lower) throttling below. A method-specific route wins over the ANY proxy route.
+    "POST /public/ship-check/classify" = { target = "public", auth = null }
+    "POST /public/contact"             = { target = "public", auth = null }
+    "POST /public/quote-requests"      = { target = "public", auth = null }
     "ANY /me"              = { target = "customer", auth = "customer" }
     "ANY /me/{proxy+}"     = { target = "customer", auth = "customer" }
     "ANY /auth/{proxy+}"   = { target = "customer", auth = "customer" }
@@ -49,6 +54,14 @@ locals {
     "OPTIONS /auth/{proxy+}"   = { target = "customer", auth = null }
     "OPTIONS /admin/{proxy+}"  = { target = "admin", auth = null }
     "OPTIONS /public/{proxy+}" = { target = "public", auth = null }
+  }
+}
+
+locals {
+  route_throttles = {
+    "POST /public/ship-check/classify" = { rate = var.throttle_classify_rate, burst = var.throttle_classify_burst }
+    "POST /public/contact"             = { rate = var.throttle_forms_rate, burst = var.throttle_forms_burst }
+    "POST /public/quote-requests"      = { rate = var.throttle_forms_rate, burst = var.throttle_forms_burst }
   }
 }
 
@@ -80,10 +93,22 @@ resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.this.id
   name        = "$default"
   auto_deploy = true
+  depends_on  = [aws_apigatewayv2_route.r]
 
   default_route_settings {
     throttling_burst_limit = var.throttle_burst
     throttling_rate_limit  = var.throttle_rate
+  }
+
+  # Second layer behind WAF: a ceiling on the TOTAL traffic (all callers together) to the costly public routes.
+  # Beyond it API Gateway answers 429 before the Lambda runs.
+  dynamic "route_settings" {
+    for_each = local.route_throttles
+    content {
+      route_key              = route_settings.key
+      throttling_burst_limit = route_settings.value.burst
+      throttling_rate_limit  = route_settings.value.rate
+    }
   }
 
   # Access logs contain no request bodies or tokens.
@@ -119,6 +144,24 @@ variable "allowed_origins" { type = list(string) }
 variable "lambda_invoke_arns" { type = map(string) }
 variable "lambda_function_names" { type = map(string) }
 variable "kms_key_arn" { type = string }
+variable "throttle_classify_rate" {
+  description = "Requests per second, all callers together, to POST /public/ship-check/classify (paid AI call)."
+  type        = number
+  default     = 5
+}
+variable "throttle_classify_burst" {
+  type    = number
+  default = 10
+}
+variable "throttle_forms_rate" {
+  description = "Requests per second, all callers together, to each of POST /public/contact and /public/quote-requests."
+  type        = number
+  default     = 2
+}
+variable "throttle_forms_burst" {
+  type    = number
+  default = 5
+}
 variable "authorizer_cache_ttl" {
   description = "Seconds API Gateway caches an authorizer decision per token (0-3600)."
   type        = number

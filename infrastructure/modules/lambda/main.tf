@@ -22,6 +22,8 @@ locals {
   }
   # Functions that queue background checks.
   queue_senders = ["customer-api", "admin-api"]
+  # Verify the Turnstile bot check on the public forms.
+  captcha_verifiers = ["public-api"]
   # Post-confirmation is a separate resource: Cognito needs its ARN while the API functions
   # need Cognito's issuer — keeping them apart avoids a dependency cycle.
   api_functions = { for k, v in local.functions : k => v if k != "cognito-post-confirmation" }
@@ -145,6 +147,16 @@ data "aws_iam_policy_document" "fn" {
     }
   }
 
+  # Turnstile secret key (public form bot check) — read-only, one secret.
+  dynamic "statement" {
+    for_each = contains(local.captcha_verifiers, each.key) ? [1] : []
+    content {
+      sid       = "TurnstileSecret"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = [var.turnstile_secret_arn]
+    }
+  }
+
   # The worker consumes the queue.
   dynamic "statement" {
     for_each = each.key == "ship-check-worker" ? [1] : []
@@ -229,6 +241,8 @@ resource "aws_lambda_function" "fn" {
       ANTHROPIC_MODEL      = var.anthropic_model
       } : {}, each.value.staff ? {
       ADMIN_USER_POOL_ID = var.admin_pool_id
+      } : {}, contains(local.captcha_verifiers, each.key) ? {
+      TURNSTILE_SECRET_ARN = var.turnstile_secret_arn
       } : {}, contains(local.queue_senders, each.key) ? {
       SHIP_CHECK_QUEUE_URL = aws_sqs_queue.ship_check.url
     } : {})
@@ -353,6 +367,7 @@ variable "accept_id_tokens" {
 variable "admin_pool_id" { type = string }
 variable "payment_secret_arn" { type = string }
 variable "anthropic_secret_arn" { type = string }
+variable "turnstile_secret_arn" { type = string }
 variable "anthropic_model" {
   type    = string
   default = "claude-sonnet-5-5"

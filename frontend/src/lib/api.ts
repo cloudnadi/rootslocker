@@ -53,7 +53,9 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = (data as { error?: { code?: string; message?: string; details?: never } }).error ?? {};
-    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? 'Something went wrong.', e.details);
+    // WAF/API Gateway throttling answers with no (or a minimal) body.
+    const fallback = res.status === 429 ? 'Too many requests. Please wait a minute and try again.' : 'Something went wrong.';
+    throw new ApiError(res.status, e.code ?? (res.status === 429 ? 'RATE_LIMITED' : 'ERROR'), e.message ?? fallback, e.details);
   }
   return data as T;
 }

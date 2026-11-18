@@ -7,6 +7,7 @@ import { Alert, Button, Card, Input, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import { usePrefillContact } from '@/lib/auth/usePrefillContact';
+import { useCaptcha } from '@/lib/captcha';
 
 export function ContactForm() {
   // /contact/?topic=sourcing preselects the topic.
@@ -18,6 +19,7 @@ export function ContactForm() {
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   usePrefillContact(formRef);
+  const captcha = useCaptcha();
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -27,13 +29,14 @@ export function ContactForm() {
     try {
       const res = await api<{ ticketNumber: string; acknowledgementSent?: boolean }>('/public/contact', {
         realm: 'public',
-        body: { name: f.get('name'), email: f.get('email'), topic: f.get('topic'), subject: f.get('subject'), message: f.get('message'), website: f.get('website') || undefined },
+        body: { name: f.get('name'), email: f.get('email'), topic: f.get('topic'), subject: f.get('subject'), message: f.get('message'), website: f.get('website') || undefined, captchaToken: captcha.token() },
       });
       setSent(res.ticketNumber);
       setAcknowledged(!!res.acknowledgementSent);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('common.errorGeneric'));
     } finally {
+      captcha.reset();
       setBusy(false);
     }
   }
@@ -53,6 +56,7 @@ export function ContactForm() {
         <div className="sm:col-span-2"><Textarea name="message" label={t('contact.message')} required maxLength={5000} rows={6} /></div>
         {/* Honeypot for bots — hidden from people and assistive technology. */}
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+        {captcha.element}
         {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
         <div className="sm:col-span-2"><Button type="submit" loading={busy}>{t('contact.send')}</Button></div>
       </form>

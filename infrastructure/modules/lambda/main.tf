@@ -16,6 +16,9 @@ locals {
     "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
     # API Gateway Lambda authorizer for /me, /auth and /admin: verifies the access token and asks Cognito
     # (GetUser, which needs no IAM permission) whether it was revoked. No table, bucket, e-mail or secret access.
+    # S3 ObjectCreated trigger for customer uploads (customers/…): reads the first bytes of each object and deletes
+    # it when they do not match the type it claims to be. Reads and deletes in the uploads bucket only.
+    "upload-verifier" = { memory = 256, timeout = 30, write = false, s3 = "read", email = false, staff = false, payments = false, ai = false }
     "authorizer" = { memory = 256, timeout = 10, write = false, s3 = "none", email = false, staff = false, payments = false, ai = false }
     # Background "Can I ship this?" checks (shopping list), fed by the ship-check SQS queue.
     "ship-check-worker" = { memory = 512, timeout = 60, write = true, s3 = "none", email = false, staff = false, payments = false, ai = true }
@@ -77,7 +80,7 @@ data "aws_iam_policy_document" "fn" {
   }
 
   dynamic "statement" {
-    for_each = each.key == "authorizer" ? [] : [1]
+    for_each = contains(["authorizer", "upload-verifier"], each.key) ? [] : [1]
     content {
       sid = "Table"
       actions = concat(
@@ -144,6 +147,28 @@ data "aws_iam_policy_document" "fn" {
       sid       = "ShipCheckQueueSend"
       actions   = ["sqs:SendMessage"]
       resources = [aws_sqs_queue.ship_check.arn]
+    }
+  }
+
+  # Rejected uploads (not what they claim to be) are deleted by the verifier and by the API that finds them.
+  dynamic "statement" {
+    for_each = each.key == "upload-verifier" || each.value.s3 == "readwrite" ? [1] : []
+    content {
+      sid       = "UploadsDeleteRejected"
+      actions   = ["s3:DeleteObject"]
+      resources = ["${var.uploads_bucket_arn}/customers/*"]
+    }
+  }
+
+  # Without s3:ListBucket S3 answers 403 (not 404) for a key that does not exist, so "was it uploaded?" could not be told
+  # apart from "not allowed". (An s3:prefix condition does not apply to HeadObject/GetObject, so none is used; these
+  # roles can already read every object in the bucket.)
+  dynamic "statement" {
+    for_each = each.value.s3 == "none" ? [] : [1]
+    content {
+      sid       = "UploadsExistenceCheck"
+      actions   = ["s3:ListBucket"]
+      resources = [var.uploads_bucket_arn]
     }
   }
 
@@ -278,6 +303,30 @@ resource "aws_lambda_function" "post_confirmation" {
   depends_on = [aws_cloudwatch_log_group.fn, aws_iam_role_policy.fn]
   tags       = var.tags
 }
+
+# Customer uploads go straight to S3 with a presigned URL, so the API never sees the bytes. Every new object under
+# customers/ is checked by the upload-verifier function (magic numbers); the API checks again before an upload can be
+# attached to a request.
+resource "aws_lambda_permission" "upload_verifier_s3" {
+  statement_id   = "AllowS3Invoke"
+  action         = "lambda:InvokeFunction"
+  function_name  = aws_lambda_function.fn["upload-verifier"].function_name
+  principal      = "s3.amazonaws.com"
+  source_arn     = var.uploads_bucket_arn
+  source_account = data.aws_caller_identity.current.account_id
+}
+
+resource "aws_s3_bucket_notification" "uploads" {
+  bucket = var.uploads_bucket
+  lambda_function {
+    lambda_function_arn = aws_lambda_function.fn["upload-verifier"].arn
+    events              = ["s3:ObjectCreated:*"]
+    filter_prefix       = "customers/"
+  }
+  depends_on = [aws_lambda_permission.upload_verifier_s3]
+}
+
+data "aws_caller_identity" "current" {}
 
 # "Can I ship this?" background checks: customer-api/admin-api queue jobs; the worker runs them.
 resource "aws_sqs_queue" "ship_check_dlq" {

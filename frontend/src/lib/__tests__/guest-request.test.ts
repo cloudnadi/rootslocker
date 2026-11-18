@@ -157,13 +157,27 @@ describe('account and request creation', () => {
     const draft = filled();
     const res = await submitRequest(f, draft);
     expect(res).toEqual({ id: 'req-1', requestNumber: 'SR-1' });
-    expect(f.calls).toEqual(['signUp', 'confirm:aiko@example.com:123456', 'signIn', '/auth/profile', '/me/uploads/reference-image', 'upload', '/me/shopping-requests']);
+    expect(f.calls).toEqual(['signUp', 'confirm:aiko@example.com:123456', 'signIn', '/auth/profile', '/me/uploads/reference-image', 'upload', '/me/uploads/verify', '/me/shopping-requests']);
     expect(f.posted.find((p) => p.path === '/auth/profile')!.body).toEqual({ fullName: 'Aiko Tanaka', country: 'JP', preferredCurrency: 'JPY', preferredLanguage: 'en' });
     expect(f.posted.find((p) => p.path === '/me/uploads/reference-image')!.body).toEqual({ contentType: 'image/jpeg', contentLength: 6 });
     const request = f.posted.find((p) => p.path === '/me/shopping-requests')!.body as { items: { productName: string; referenceImageKeys: string[] }[]; customerNotes: string };
     expect(request.items.map((i) => i.productName)).toEqual(['Kanjivaram saree', 'Filter coffee powder']);
     expect(request.items[0]!.referenceImageKeys).toEqual(['customers/u1/references/up.jpg']);
     expect(request.customerNotes).toBe('Gift for my mother');
+  });
+
+  it('BUG-003: stops with the server\'s message when an image is rejected, and never creates the request', async () => {
+    const f = fakes();
+    const api = f.api;
+    const rejecting = {
+      ...f,
+      api: async <T,>(path: string, o?: { body?: unknown }) => {
+        if (path === '/me/uploads/verify') throw Object.assign(new Error('This file is not a valid JPEG, PNG, WebP or PDF, so it was not accepted. Choose a different file.'), { status: 400, code: 'UPLOAD_REJECTED' });
+        return api<T>(path, o);
+      },
+    };
+    await expect(submitRequest(rejecting, filled())).rejects.toThrow('not a valid JPEG');
+    expect(f.calls).not.toContain('/me/shopping-requests');
   });
 
   it('does not sign in or create a profile when the visitor came back without the password', async () => {

@@ -6,6 +6,7 @@ const entries = {
   'admin-api': 'src/handlers/admin-api.ts',
   'public-api': 'src/handlers/public-api.ts',
   authorizer: 'src/handlers/authorizer.ts',
+  'upload-verifier': 'src/handlers/upload-verifier.ts',
   'cognito-post-confirmation': 'src/handlers/cognito-post-confirmation.ts',
   'scheduled-jobs': 'src/handlers/scheduled-jobs.ts',
   'ship-check-worker': 'src/handlers/ship-check-worker.ts',

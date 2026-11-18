@@ -13,7 +13,7 @@ private networking, add a VPC with gateway endpoints for DynamoDB/S3.
 | Compute | Lambda (Node.js 22, arm64, X-Ray), EventBridge daily schedule | `lambda` |
 | Identity | Cognito: customer pool, admin pool (MFA required, groups) | `cognito` |
 | Data | DynamoDB on-demand, PITR, KMS CMK, deletion protection (prod) | `dynamodb` |
-| Files | S3 uploads bucket: KMS, versioning, TLS-only policy, CORS for pre-signed PUT | `storage` |
+| Files | S3 uploads bucket: KMS, versioning, TLS-only policy, CORS for pre-signed PUT; ObjectCreated (`customers/`) → `upload-verifier` Lambda (magic-number check) | `storage`, `lambda` |
 | E-mail | SES v2 domain identity, DKIM, MAIL FROM, configuration set | `ses` |
 | Secrets | Secrets Manager (origin-verify secret, payment-provider credentials) | `stack` |
 | Keys | KMS CMK with rotation | `kms` |

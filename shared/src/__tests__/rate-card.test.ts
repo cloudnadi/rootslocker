@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import rateCardJson from '../data/rate-card.json';
+import { estimateShipment } from '../shipping-estimates';
 import { RATE_DATASETS } from '../shipping-rates';
 import { datasetsFromRateCard, mergeRateRows, missingWeights, parseRateCsv, validateRateCard, type RateCardFile, type RateCardRow } from '../rate-card';
 
@@ -166,5 +167,63 @@ describe('BUG-007: a heavier parcel never costs less within one carrier service'
     }
     expect(RATE_DATASETS.length).toBeGreaterThan(1);
     expect(decreases).toEqual([]);
+  });
+});
+
+/**
+ * What a visitor sees is one price per SERVICE TYPE (Economy / Express), not per carrier service: for each weight the
+ * estimator takes the first dataset that has a row (see estimateService). So two carrier services that are each
+ * increasing can still make the Economy price drop at the weight where the answering service changes. This guard walks
+ * every destination and both service types, on every deployment stage (unvalidated data is only visible on some), and
+ * fails the build listing the rows if a heavier parcel is priced below a lighter one.
+ */
+const STAGES = ['local', 'test', 'dev', 'staging', 'production'] as const;
+const DESTINATIONS = [...new Set(RATE_DATASETS.flatMap((d) => Object.keys(d.rates)))].sort();
+
+function priceDrops(stage: string): string[] {
+  const ctx = { stage, handlingFee: { pct: 0, minInr: 0 }, carriers: [], today: new Date('2026-11-19T00:00:00Z') };
+  const drops: string[] = [];
+  for (const country of DESTINATIONS) {
+    for (const type of ['ECONOMY', 'EXPRESS'] as const) {
+      let prev: { kg: number; paise: number; by: string } | undefined;
+      for (let w = 0.5; w <= 30 + 1e-9; w += 0.5) {
+        const s = estimateShipment({ destinationCountry: country, actualWeightKg: w, contents: 'GENERAL', service: type }, ctx).services[0]!;
+        // Ranges between two rows and "quote required" are not exact prices.
+        if (s.carrierAmountInr === undefined || s.estimateType === 'quote_required' || s.estimateType === 'estimated_range') continue;
+        const cur = { kg: s.chargeableWeightKg ?? w, paise: s.carrierAmountInr, by: `${s.carrierName} ${s.serviceName}` };
+        if (prev && cur.kg > prev.kg && cur.paise < prev.paise) {
+          drops.push(`${country} ${type}: ${prev.kg} kg = ${prev.paise} paise (${prev.by}) but ${cur.kg} kg = ${cur.paise} paise (${cur.by})`);
+        }
+        prev = cur;
+      }
+    }
+  }
+  return drops;
+}
+
+/**
+ * Known violations, waiting for the rate owner (docs/bugfixes/BUG-007.md). They exist only where unvalidated rates are
+ * visible; production must have none. Remove an entry when the data is fixed: the test below fails if one goes stale.
+ */
+const KNOWN_DROPS: Record<string, string[]> = {
+  JP_ECONOMY_EMS_2KG_VS_PARCEL_5KG: [
+    'JP ECONOMY: 2 kg = 336200 paise (India Post EMS) but 5 kg = 319800 paise (India Post International Parcel)',
+  ],
+};
+const KNOWN = new Set(Object.values(KNOWN_DROPS).flat());
+
+describe('BUG-007: the price a visitor sees never drops as the weight grows', () => {
+  it.each(STAGES)('%s: no destination or service type has a heavier parcel priced below a lighter one (apart from the known, documented rows)', (stage) => {
+    const unexpected = priceDrops(stage).filter((d) => !KNOWN.has(d));
+    expect(unexpected, `Price drops with weight (fix the rate data, do not edit this test):\n${unexpected.join('\n')}`).toEqual([]);
+  });
+
+  it('production has no exceptions at all', () => {
+    expect(priceDrops('production')).toEqual([]);
+  });
+
+  it('the known exception is still real (remove it from KNOWN_DROPS once the rate owner has fixed the data)', () => {
+    const seen = new Set(STAGES.flatMap((st) => priceDrops(st)));
+    for (const k of KNOWN) expect(seen, `stale exception: ${k}`).toContain(k);
   });
 });

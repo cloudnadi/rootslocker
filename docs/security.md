@@ -14,6 +14,7 @@
 | CSRF | Not applicable: no cookies; tokens sent in the `Authorization` header; CORS restricted to the site origin |
 | Headers | HSTS (preload), CSP, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy, `Cache-Control: no-store` on API |
 | Files | Private buckets, public access blocked, TLS-only bucket policies, SSE-KMS, 5-minute pre-signed URLs, content-type/size allow-list, per-customer key prefixes validated server-side |
+| Customer uploads | Presigned PUT pinned to the declared type and exact size (SVG and other types refused); the file's real first bytes (magic numbers) are checked by `POST /me/uploads/verify`, by the `upload-verifier` Lambda on every new object under `customers/`, and again before an upload can be attached to a request; a file that is not what it claims is deleted. Customer uploads are served as `Content-Disposition: attachment` with the verified type. See [bugfixes/BUG-003.md](bugfixes/BUG-003.md) |
 | Data at rest | KMS CMK (rotation on) for DynamoDB, uploads, logs, SNS, Secrets Manager; PITR on DynamoDB |
 | Secrets | Secrets Manager / Lambda env encrypted with KMS; nothing in Git; GitHub → AWS via OIDC (no stored keys) |
 | Payments | No card data ever touches RootsLocker; provider abstraction; MVP manual provider; explicit approval with amount/currency verification |

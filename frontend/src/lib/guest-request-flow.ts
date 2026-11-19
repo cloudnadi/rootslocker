@@ -34,6 +34,8 @@ export async function uploadDraftImages(deps: Pick<FlowDeps, 'api' | 'upload' | 
     if (!blob) continue; // the file is gone from this browser: the request goes without it
     const presigned = await deps.api<{ key: string; url: string; method: 'PUT'; headers: Record<string, string> }>('/me/uploads/reference-image', { body: { contentType: img.type, contentLength: blob.size } });
     await deps.upload(presigned, blob);
+    // The server looks at the real bytes: a file that is not what it claims is deleted and the request stops with that message.
+    await deps.api('/me/uploads/verify', { body: { key: presigned.key } });
     keys[img.id] = presigned.key;
   }
   return keys;

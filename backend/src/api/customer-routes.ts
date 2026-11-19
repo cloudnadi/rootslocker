@@ -16,6 +16,7 @@ import * as shoppingList from '../services/shopping-list';
 import { badRequest } from '../lib/errors';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
+import * as uploads from '../services/uploads';
 
 type Req = Request<CustomerAuth>;
 
@@ -79,6 +80,7 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/shopping-list/check-all', active(async (req) => { await shipCheck.rateLimit(deps(), who(req)); return shoppingList.checkAllItems(deps(), uid(req)); }));
   r.post('/me/shopping-list/request', active((req) => shoppingList.requestListItems(deps(), uid(req), req.body, actor(req))), 201);
 
+  r.post('/me/uploads/verify', active((req) => uploads.verifyOwnUpload(deps(), uid(req), req.body)));
   r.post('/me/uploads/reference-image', active((req) => shopping.presignReferenceImage(deps(), uid(req), req.body)));
   r.post('/me/shopping-requests', active((req) => shopping.createShoppingRequest(deps(), uid(req), req.body, actor(req))), 201);
   r.get('/me/shopping-requests', async (req) => ({ items: await shopping.listCustomerRequests(deps(), uid(req)) }));

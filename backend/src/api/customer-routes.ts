@@ -71,8 +71,8 @@ export function customerRouter(deps: () => Deps) {
   };
   r.get('/me/ship-check/destination', async (req) => shipCheck.customerDestination(deps(), uid(req)));
   r.put('/me/ship-check/destination', active((req) => shoppingList.setDestination(deps(), uid(req), req.body)));
-  r.post('/me/ship-check/classify', active(async (req) => shipCheck.classifyProduct(deps(), { ...(req.body as object), destination: await destinationFor(req) }, who(req), shipCheck.channelOf(req.query.context))));
-  r.post('/me/ship-check/check', active(async (req) => shipCheck.checkSelection(deps(), { ...(req.body as object), destination: await destinationFor(req) }, shipCheck.channelOf(req.query.context))));
+  r.post('/me/ship-check/classify', active(async (req) => { shipCheck.validateQuantity(req.body); return shipCheck.classifyProduct(deps(), { ...(req.body as object), destination: await destinationFor(req) }, who(req), shipCheck.channelOf(req.query.context)); }));
+  r.post('/me/ship-check/check', active(async (req) => { shipCheck.validateQuantity(req.body); return shipCheck.checkSelection(deps(), { ...(req.body as object), destination: await destinationFor(req) }, shipCheck.channelOf(req.query.context)); }));
   r.get('/me/shopping-list', (req) => shoppingList.getShoppingList(deps(), uid(req)));
   r.post('/me/shopping-list/items', active((req) => shoppingList.addListItem(deps(), uid(req), req.body, who(req))), 201);
   r.patch('/me/shopping-list/items/{id}', active((req) => shoppingList.updateListItem(deps(), uid(req), req.params.id!, req.body)));

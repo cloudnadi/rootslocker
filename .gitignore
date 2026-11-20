@@ -161,7 +161,6 @@ test-results/
 playwright-report/
 .DS_Store
 .build/
-.terraform.lock.hcl
 # backend.hcl
 
 # Shop catalogue snapshot written before each frontend build (frontend/scripts/snapshot-catalog.mjs)

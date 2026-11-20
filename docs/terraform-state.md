@@ -37,6 +37,15 @@ rm -f terraform.tfstate terraform.tfstate.backup                              # 
 
 Commit `backend.tf`. After this, the bootstrap state cannot be lost with a laptop. `backend.tf` only holds the fixed settings (key and encryption); every later `terraform init` in this folder must pass `-backend-config=backend.hcl`, otherwise Terraform asks for the bucket.
 
+## Provider lock files
+
+Every Terraform root (`envs/dev`, `envs/staging`, `envs/production`, `bootstrap`, `dns`) has a committed `.terraform.lock.hcl`. It pins the exact provider versions and their hashes, so every `terraform init` (CI and laptops) installs the same providers. Without it, versions float within the constraints and a deploy can change behaviour on its own.
+
+- The hashes cover Linux and macOS on both amd64 and arm64 (`linux_amd64` is what CI uses). If you add a platform, or a provider changes, regenerate them in that root: `terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_amd64 -platform=darwin_arm64`.
+- Dependabot's Terraform updates change the lock file together with the constraint.
+- Commit lock-file changes with the infrastructure change that needs them.
+- `terraform init -upgrade` moves a root to the newest allowed provider and rewrites its lock file; do that deliberately, then plan before applying.
+
 ## "state data in S3 does not have the expected content"
 
 The checksum in DynamoDB is out of date compared with the state in S3 (usually after a run that locked in another way). Check, then repair, with the doctor script (it changes nothing unless you pass `--apply`):

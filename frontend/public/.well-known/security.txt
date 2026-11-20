@@ -1,0 +1,6 @@
+# Security contact for RootsLocker (RFC 9116).
+# If you believe you have found a security issue, please e-mail us with the details and steps to reproduce.
+# Please do not access other people's data, disrupt the service, or share the issue publicly before we have had a chance to fix it.
+Contact: mailto:rootslocker@gmail.com
+Expires: 2027-11-15T00:00:00.000Z
+Preferred-Languages: en

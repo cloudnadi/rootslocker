@@ -37,7 +37,8 @@
   },
   "devDependencies": {
     "prettier": "^3.3.3",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8"
   },
   "overrides": {
     "postcss": "^8.5.23"

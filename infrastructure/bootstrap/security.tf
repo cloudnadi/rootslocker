@@ -9,19 +9,26 @@
 # in any other region you use. The audit buckets are protected with prevent_destroy: the logs are evidence.
 
 locals {
-  security_on   = var.enable_security_baseline ? 1 : 0
-  trail_name    = "rootslocker-account-trail"
+  # Each service can be switched off on its own (an account or AWS Organization may already have it), but only matters once
+  # enable_security_baseline is true.
+  trail_on      = var.enable_security_baseline && var.enable_cloudtrail ? 1 : 0
+  guardduty_on  = var.enable_security_baseline && var.enable_guardduty ? 1 : 0
+  config_on     = var.enable_security_baseline && var.enable_config ? 1 : 0
+  alerts_on     = local.guardduty_on + local.config_on > 0 ? 1 : 0 # the alert topic serves GuardDuty and Config
+  kms_on        = local.trail_on + local.alerts_on > 0 ? 1 : 0     # the key encrypts the trail and the alert topic
   account_id    = data.aws_caller_identity.current.account_id
+  trail_name    = "rootslocker-account-trail"
   trail_bucket  = "rootslocker-cloudtrail-${local.account_id}"
   config_bucket = "rootslocker-config-${local.account_id}"
   trail_arn     = "arn:aws:cloudtrail:${var.region}:${local.account_id}:trail/${local.trail_name}"
+  audit_buckets = merge(local.trail_on == 1 ? { trail = local.trail_bucket } : {}, local.config_on == 1 ? { config = local.config_bucket } : {})
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Audit-log buckets (CloudTrail and Config): private, versioned, TLS-only, expiring after the retention period.
 # ---------------------------------------------------------------------------------------------------------------------
 resource "aws_s3_bucket" "audit" {
-  for_each = var.enable_security_baseline ? { trail = local.trail_bucket, config = local.config_bucket } : {}
+  for_each = local.audit_buckets
   bucket   = each.value
   lifecycle {
     prevent_destroy = true
@@ -75,7 +82,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "audit" {
 }
 
 data "aws_iam_policy_document" "trail_bucket" {
-  count = local.security_on
+  count = local.trail_on
   statement {
     sid       = "DenyInsecureTransport"
     effect    = "Deny"
@@ -127,14 +134,14 @@ data "aws_iam_policy_document" "trail_bucket" {
 }
 
 resource "aws_s3_bucket_policy" "trail" {
-  count      = local.security_on
+  count      = local.trail_on
   bucket     = aws_s3_bucket.audit["trail"].id
   policy     = data.aws_iam_policy_document.trail_bucket[0].json
   depends_on = [aws_s3_bucket_public_access_block.audit]
 }
 
 data "aws_iam_policy_document" "config_bucket" {
-  count = local.security_on
+  count = local.config_on
   statement {
     sid       = "DenyInsecureTransport"
     effect    = "Deny"
@@ -186,7 +193,7 @@ data "aws_iam_policy_document" "config_bucket" {
 }
 
 resource "aws_s3_bucket_policy" "config" {
-  count      = local.security_on
+  count      = local.config_on
   bucket     = aws_s3_bucket.audit["config"].id
   policy     = data.aws_iam_policy_document.config_bucket[0].json
   depends_on = [aws_s3_bucket_public_access_block.audit]
@@ -197,7 +204,7 @@ resource "aws_s3_bucket_policy" "config" {
 # CloudTrail encrypt the trail and EventBridge publish to the encrypted topic; everything else goes through IAM in this account.
 # ---------------------------------------------------------------------------------------------------------------------
 data "aws_iam_policy_document" "security_key" {
-  count = local.security_on
+  count = local.kms_on
   statement {
     sid       = "EnableAccountAdministration"
     actions   = ["kms:*"]
@@ -247,7 +254,7 @@ data "aws_iam_policy_document" "security_key" {
 }
 
 resource "aws_kms_key" "security" {
-  count                   = local.security_on
+  count                   = local.kms_on
   description             = "ROOTSLOCKER security logging: CloudTrail log files and security alerts"
   enable_key_rotation     = true
   deletion_window_in_days = 30
@@ -255,7 +262,7 @@ resource "aws_kms_key" "security" {
 }
 
 resource "aws_kms_alias" "security" {
-  count         = local.security_on
+  count         = local.kms_on
   name          = "alias/rootslocker-security"
   target_key_id = aws_kms_key.security[0].key_id
 }
@@ -264,7 +271,7 @@ resource "aws_kms_alias" "security" {
 # CloudTrail: management events from every region, with log-file integrity validation (tamper evidence).
 # ---------------------------------------------------------------------------------------------------------------------
 resource "aws_cloudtrail" "main" {
-  count                         = local.security_on
+  count                         = local.trail_on
   name                          = local.trail_name
   s3_bucket_name                = aws_s3_bucket.audit["trail"].id
   is_multi_region_trail         = true
@@ -278,7 +285,7 @@ resource "aws_cloudtrail" "main" {
 # GuardDuty: managed threat detection on CloudTrail, DNS and VPC flow logs (no agents to run).
 # ---------------------------------------------------------------------------------------------------------------------
 resource "aws_guardduty_detector" "main" {
-  count                        = local.security_on
+  count                        = local.guardduty_on
   enable                       = true
   finding_publishing_frequency = "FIFTEEN_MINUTES"
 }
@@ -287,7 +294,7 @@ resource "aws_guardduty_detector" "main" {
 # AWS Config: records configuration changes and evaluates a few managed rules against them.
 # ---------------------------------------------------------------------------------------------------------------------
 resource "aws_iam_role" "config" {
-  count = local.security_on
+  count = local.config_on
   name  = "rootslocker-aws-config"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -301,13 +308,13 @@ resource "aws_iam_role" "config" {
 }
 
 resource "aws_iam_role_policy_attachment" "config" {
-  count      = local.security_on
+  count      = local.config_on
   role       = aws_iam_role.config[0].name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWS_ConfigRole"
 }
 
 resource "aws_iam_role_policy" "config_delivery" {
-  count = local.security_on
+  count = local.config_on
   name  = "deliver-to-config-bucket"
   role  = aws_iam_role.config[0].id
   policy = jsonencode({
@@ -329,7 +336,7 @@ resource "aws_iam_role_policy" "config_delivery" {
 }
 
 resource "aws_config_configuration_recorder" "main" {
-  count    = local.security_on
+  count    = local.config_on
   name     = "default"
   role_arn = aws_iam_role.config[0].arn
   recording_group {
@@ -339,14 +346,14 @@ resource "aws_config_configuration_recorder" "main" {
 }
 
 resource "aws_config_delivery_channel" "main" {
-  count          = local.security_on
+  count          = local.config_on
   name           = "default"
   s3_bucket_name = aws_s3_bucket.audit["config"].id
   depends_on     = [aws_config_configuration_recorder.main, aws_s3_bucket_policy.config]
 }
 
 resource "aws_config_configuration_recorder_status" "main" {
-  count      = local.security_on
+  count      = local.config_on
   name       = aws_config_configuration_recorder.main[0].name
   is_enabled = true
   depends_on = [aws_config_delivery_channel.main]
@@ -355,7 +362,7 @@ resource "aws_config_configuration_recorder_status" "main" {
 # AWS-managed rules that map to the SOC 2 controls most likely to be asked about. The identifiers are AWS's; a typo would
 # be rejected by AWS at apply time, not by `terraform validate`.
 locals {
-  config_rules = var.enable_security_baseline ? toset([
+  config_rules = local.config_on == 1 ? toset([
     "CLOUD_TRAIL_ENABLED",
     "GUARDDUTY_ENABLED_CENTRALIZED",
     "ROOT_ACCOUNT_MFA_ENABLED",
@@ -384,20 +391,20 @@ resource "aws_config_config_rule" "managed" {
 # Each address must confirm the subscription e-mail AWS sends.
 # ---------------------------------------------------------------------------------------------------------------------
 resource "aws_sns_topic" "security" {
-  count             = local.security_on
+  count             = local.alerts_on
   name              = "rootslocker-security-alerts"
   kms_master_key_id = aws_kms_key.security[0].arn
 }
 
 resource "aws_sns_topic_subscription" "security_email" {
-  for_each  = var.enable_security_baseline ? toset(var.security_alert_emails) : toset([])
+  for_each  = local.alerts_on == 1 ? toset(var.security_alert_emails) : toset([])
   topic_arn = aws_sns_topic.security[0].arn
   protocol  = "email"
   endpoint  = each.value
 }
 
 resource "aws_cloudwatch_event_rule" "guardduty" {
-  count       = local.security_on
+  count       = local.guardduty_on
   name        = "rootslocker-guardduty-findings"
   description = "GuardDuty findings of medium severity or higher"
   event_pattern = jsonencode({
@@ -408,7 +415,7 @@ resource "aws_cloudwatch_event_rule" "guardduty" {
 }
 
 resource "aws_cloudwatch_event_rule" "config" {
-  count       = local.security_on
+  count       = local.config_on
   name        = "rootslocker-config-noncompliant"
   description = "An AWS Config rule evaluated a resource as NON_COMPLIANT"
   event_pattern = jsonencode({
@@ -419,13 +426,16 @@ resource "aws_cloudwatch_event_rule" "config" {
 }
 
 resource "aws_cloudwatch_event_target" "security" {
-  for_each = var.enable_security_baseline ? { guardduty = aws_cloudwatch_event_rule.guardduty[0].name, config = aws_cloudwatch_event_rule.config[0].name } : {}
-  rule     = each.value
-  arn      = aws_sns_topic.security[0].arn
+  for_each = merge(
+    local.guardduty_on == 1 ? { guardduty = aws_cloudwatch_event_rule.guardduty[0].name } : {},
+    local.config_on == 1 ? { config = aws_cloudwatch_event_rule.config[0].name } : {},
+  )
+  rule = each.value
+  arn  = aws_sns_topic.security[0].arn
 }
 
 data "aws_iam_policy_document" "security_topic" {
-  count = local.security_on
+  count = local.alerts_on
   statement {
     sid       = "AllowEventBridgePublish"
     actions   = ["sns:Publish"]
@@ -438,7 +448,7 @@ data "aws_iam_policy_document" "security_topic" {
 }
 
 resource "aws_sns_topic_policy" "security" {
-  count  = local.security_on
+  count  = local.alerts_on
   arn    = aws_sns_topic.security[0].arn
   policy = data.aws_iam_policy_document.security_topic[0].json
 }
@@ -447,6 +457,24 @@ variable "enable_security_baseline" {
   type        = bool
   default     = false
   description = "Create the account-level CloudTrail, GuardDuty, AWS Config and alerting (security.tf). Off by default: they bill per use and an AWS Organization may already provide them."
+}
+
+variable "enable_cloudtrail" {
+  type        = bool
+  default     = true
+  description = "With enable_security_baseline: create the CloudTrail trail and its log bucket. Turn off if the account or AWS Organization already has a multi-region trail."
+}
+
+variable "enable_guardduty" {
+  type        = bool
+  default     = true
+  description = "With enable_security_baseline: enable GuardDuty in var.region and alert on its findings. Turn off if it is already enabled (for example by the Organization)."
+}
+
+variable "enable_config" {
+  type        = bool
+  default     = true
+  description = "With enable_security_baseline: record configuration with AWS Config and evaluate the managed rules. Turn off if a Config recorder already exists in var.region."
 }
 
 variable "security_alert_emails" {
@@ -471,5 +499,5 @@ output "audit_log_buckets" {
 }
 
 output "security_alert_topic_arn" {
-  value = var.enable_security_baseline ? aws_sns_topic.security[0].arn : null
+  value = local.alerts_on == 1 ? aws_sns_topic.security[0].arn : null
 }

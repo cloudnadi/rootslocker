@@ -24,6 +24,8 @@ Last assessed: 2026-11-20, against staging, from the repository and Terraform pl
 
 ### Turning on the security baseline
 
+The steps below are summarised; [bootstrap-apply.md](bootstrap-apply.md) is the full runbook, and each of the three services (`enable_cloudtrail`, `enable_guardduty`, `enable_config`) can be switched off if the account already has it.
+
 It is off by default: these services bill per use, and an AWS Organization may already provide them. Check first:
 
 ```bash
@@ -88,5 +90,5 @@ Still waiting:
 ## Still to do outside the code
 
 - The policy set an auditor expects: information security, access control and periodic access reviews, change management, incident response, vendor management (Razorpay, Cloudflare Turnstile, Anthropic, AWS SES), data retention and disposal, risk assessment, onboarding and offboarding, security training. Business continuity is started in [disaster-recovery.md](disaster-recovery.md).
-- Apply the scoped deploy role from the bootstrap (the deploy role is still `PowerUserAccess` until bootstrap is applied).
+- Apply the scoped deploy role and decide on the security baseline: [bootstrap-apply.md](bootstrap-apply.md) has the pre-check (`scripts/bootstrap-precheck.sh`), the expected plan, verification and rollback. The deploy role is still `PowerUserAccess` until the bootstrap is applied.
 - Choose an auditor and an evidence-collection tool; run a Type I first, then start the Type II observation window.

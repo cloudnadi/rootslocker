@@ -27,6 +27,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Deploy role covers every AWS service the Terraform uses
+        run: scripts/check-deploy-role-coverage.sh
 
   security:
     name: Security scan

@@ -196,7 +196,7 @@ module "api" {
   authorizer_cache_ttl  = var.authorizer_cache_ttl_seconds
   lambda_function_names = module.lambda.function_names
   kms_key_arn           = module.kms.key_arn
-  log_retention_days    = var.log_retention_days
+  log_retention_days    = var.security_log_retention_days # API access log: security evidence, kept as long as the WAF log
   tags                  = local.tags
 }
 

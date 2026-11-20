@@ -50,6 +50,8 @@ any admin role. See [docs/local-development.md](docs/local-development.md).
 
 ## Documentation
 
+See the [documentation index](docs/README.md) for everything grouped by task; [CONTRIBUTING.md](CONTRIBUTING.md) covers branches and checks.
+
 - [Architecture](docs/architecture.md) — system design, business transaction types, workflows
 - [AWS architecture](docs/aws-architecture.md) — services, request flow, environments
 - [Database](docs/database.md) — DynamoDB single-table design and access patterns
@@ -60,6 +62,9 @@ any admin role. See [docs/local-development.md](docs/local-development.md).
 - ["Can I ship this?" checker](docs/ship-check.md) — multi-country checker, shopping list, rules admin, seeding (`npm run ship-check:seed`), env vars, deployment ([rules to review](RULES_TO_REVIEW.md))
 - [Payments](docs/payments.md) — Razorpay checkout, webhook, keys and the manual fallback
 - [Local development](docs/local-development.md)
+- [Configuration reference](docs/configuration.md) — every variable and secret
+- [Environment lifecycle](docs/environments.md) — create, deploy, decommission
+- [Troubleshooting](docs/troubleshooting.md)
 - [Admin guide](docs/admin-guide.md) — roles and day-to-day operations
 - [Testing](docs/testing.md)
 - [Production checklist](docs/production-checklist.md) · [Go-live gaps](docs/go-live-gaps.md) — what must be true before launch

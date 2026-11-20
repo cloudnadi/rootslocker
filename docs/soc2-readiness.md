@@ -70,13 +70,18 @@ Done:
 - [Backup and disaster recovery](disaster-recovery.md): what is protected, proposed recovery targets, restore runbooks and a restore-test record. The targets need an owner's sign-off and the restores have not been rehearsed.
 - [Privacy requests](privacy-requests.md): where personal data lives and a proposal for export and deletion. Account deletion and data export are still **not implemented**; the page lists the decisions needed first.
 
-Waiting on a decision or an input:
-- [ ] **Admin IP allow-list** (`admin_allowed_cidrs`): needs the office or VPN address ranges. It is commented out in `infrastructure/envs/staging/terraform.tfvars`.
-- [ ] **`/.well-known/security.txt`**: needs a monitored security mailbox to publish as the contact.
-- [ ] **Terraform provider lock file**: `.terraform.lock.hcl` is gitignored, so provider versions float on every `terraform init`. Committing it needs hashes for every platform you use (CI is Linux; developers may use macOS or Windows), generated with `terraform providers lock -platform=...`; decide the platforms and remove the gitignore entry.
+Done with the inputs you supplied:
+- **Admin IP allow-list (staging):** `admin_allowed_cidrs = ["218.112.123.0/24"]` in `infrastructure/envs/staging/terraform.tfvars`. `/admin/*` (the admin API and portal) returns 403 from the WAF for any other IPv4 address, and IPv6 clients are blocked too. **CI deploys use the `TF_VARS` GitHub variable, not this file**, so add the same line to the `staging` environment's `TF_VARS` for it to take effect on the next deploy. If you are locked out, remove the line from `TF_VARS` and deploy again. Production is unchanged (no allow-list); add it there once staging has proven it.
+- **`/.well-known/security.txt`:** published from `frontend/public/.well-known/security.txt` with `rootslocker@gmail.com` as the contact. It expires on 2027-11-15 (RFC 9116 wants an expiry within a year): renew it before then.
+- **Terraform provider lock files:** committed for all five roots (dev, staging, production, bootstrap, dns), with hashes for Linux and macOS on both Intel/AMD and ARM. See [terraform-state.md](terraform-state.md#provider-lock-files).
+- **Restore test:** `scripts/restore-test.sh <env> --run` rehearses the DynamoDB restore and prints the record to keep ([disaster-recovery.md](disaster-recovery.md#restore-test-to-schedule)). It needs someone with credentials for the account; run it on staging first.
+
+Decided:
+- **Customer MFA** stays optional for now. Revisit when the customer base or risk assessment changes.
+
+Still waiting:
+- [ ] **Run the first restore test** and file the record.
 - [ ] **Content-Security-Policy `'unsafe-inline'`** for scripts and styles: removing it means hashing or nonce-ing the inline scripts that Next.js emits in the static export. A real piece of work with a visual and functional check; best done on its own.
-- [ ] **Customer MFA** is optional; decide whether to prompt customers to enrol or require it.
-- [ ] **Restore test**: run the first one on staging and keep the record ([disaster-recovery.md](disaster-recovery.md#restore-test-to-schedule)).
 
 ## Still to do outside the code
 

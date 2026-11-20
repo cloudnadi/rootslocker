@@ -60,7 +60,7 @@ aws s3api copy-object --bucket rootslocker-staging-uploads --key <key> \
 
 ## Restore test (to schedule)
 
-Evidence for the auditor is a record that a restore worked, so do this at least once a year (quarterly is better) and keep the record:
+Evidence for the auditor is a record that a restore worked, so do this at least once a year (quarterly is better) and keep the record. `scripts/restore-test.sh staging --run` does the DynamoDB part (restores into a new table, verifies it, times it, deletes it) and prints the record below ready to paste; without `--run` it only checks that recovery is enabled. It never writes to the source table.
 
 - [ ] Date, environment and person
 - [ ] Source table and restore time chosen

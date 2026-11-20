@@ -124,15 +124,16 @@ describe('partialUpdate', () => {
 
 describe('scripts/check-backend-hcl.sh', () => {
   const script = resolve(__dirname, '../../../scripts/check-backend-hcl.sh');
-  const good = 'bucket = "rootslocker-terraform-state-360241254760"\nregion = "ap-south-1"\ndynamodb_table = "rootslocker-terraform-locks"\n';
+  const good = 'bucket = "rootslocker-terraform-state-360241254760"\nregion = "ap-south-1"\nuse_lockfile = "true"\n';
   const run = (hcl: string, env = 'dev') => spawnSync('bash', [script], { env: { ...process.env, ENV_NAME: env, TF_BACKEND_HCL: hcl }, encoding: 'utf8' });
   it('accepts the expected settings', () => expect(run(good).status).toBe(0));
-  it('rejects use_lockfile (Terraform 1.9.8 does not know it), a key override, a placeholder and missing settings', () => {
+  it('rejects a DynamoDB lock table, a wrong use_lockfile, a key override, a placeholder and missing settings', () => {
     for (const [hcl, why] of [
-      [`${good}use_lockfile = true\n`, /use_lockfile/],
+      [`${good}dynamodb_table = "rootslocker-terraform-locks"\n`, /dynamodb_table' must not be set/],
+      ['bucket = "rootslocker-terraform-state-1"\nregion = "ap-south-1"\nuse_lockfile = "false"\n', /use_lockfile must be "true"/],
       [`${good}key = "x"\n`, /'key' must not be set/],
-      ['bucket = "rootslocker-terraform-state-<account-id>"\nregion = "ap-south-1"\ndynamodb_table = "rootslocker-terraform-locks"\n', /placeholder/],
-      ['bucket = "rootslocker-terraform-state-1"\nregion = "ap-south-1"\n', /dynamodb_table' is missing/],
+      ['bucket = "rootslocker-terraform-state-<account-id>"\nregion = "ap-south-1"\nuse_lockfile = "true"\n', /placeholder/],
+      ['bucket = "rootslocker-terraform-state-1"\nregion = "ap-south-1"\n', /use_lockfile' is missing/],
       ['', /empty/],
     ] as const) {
       const r = run(hcl);

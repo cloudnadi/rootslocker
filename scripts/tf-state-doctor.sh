@@ -2,6 +2,10 @@
 # Reads an environment's Terraform state from S3 and the checksum Terraform keeps for it in DynamoDB, and tells you
 # whether they agree. It changes nothing unless you pass --apply.
 #
+# Only relevant while a backend still uses a DynamoDB lock table (dynamodb_table). Environments that lock with an S3 lock file
+# (use_lockfile) keep no checksum in DynamoDB, so there is nothing to compare; the state-restore steps in
+# docs/terraform-state.md still apply.
+#
 #   scripts/tf-state-doctor.sh dev                 # report only
 #   scripts/tf-state-doctor.sh dev --apply         # also repair a stale checksum (asks you to type the environment name)
 #

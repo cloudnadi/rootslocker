@@ -5,7 +5,7 @@
 # records.auto.tfvars; this stack creates, changes and removes exactly those records and nothing else.
 # Own state file (rootslocker/dns/terraform.tfstate) in the account's state bucket, so it can be applied on its own.
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.11" # S3 native state locking (use_lockfile) is stable from 1.11
   required_providers {
     aws = {
       source  = "hashicorp/aws"

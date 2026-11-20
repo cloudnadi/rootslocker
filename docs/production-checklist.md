@@ -14,7 +14,7 @@ Tick each box in order. It builds on [deployment.md](deployment.md) and [go-live
 - [x] Bootstrap applied in the production account: `cd infrastructure/bootstrap && terraform init && terraform apply -var 'environments=["production"]'`.
 - [ ] The production deploy role trusts **both** GitHub subject formats (plain and with owner/repository IDs). Check: `aws iam get-role --role-name rootslocker-github-deploy-production --query Role.AssumeRolePolicyDocument` lists `repo:cloudnadi/rootslocker:environment:production` **and** `repo:cloudnadi@311065292/rootslocker@1390082824:environment:production`.
 - [x] The bootstrap's own state is **not** only a local file. Right after the first apply, move it into the state bucket (`backend.tf.example` → `backend.tf`, `terraform init -migrate-state`; steps in [terraform-state.md](terraform-state.md)).
-- [x] State bucket versioning is on; the lock table `rootslocker-terraform-locks` exists in this account.
+- [x] State bucket versioning is on; state is locked with an S3 lock file (`use_lockfile`), so no lock table is needed.
 - [x] `infrastructure/envs/production/terraform.tfvars`: domains, sender address, alarm e-mails, `admin_allowed_cidrs`, `cognito_threat_protection`, `payment_provider`.
 - [x] `mail_domain` is not already an SES identity in the **same AWS account** (an identity and its `bounce.<domain>` records can be owned by only one stack). Staging uses `staging.rootslocker.com`; production in its own account can use `rootslocker.com`, but check that no other stack in that account or hosted zone already creates `bounce.rootslocker.com`.
 - [x] `terraform plan` run against production by a person; it creates only what you expect (nothing destroyed).
@@ -23,7 +23,7 @@ Tick each box in order. It builds on [deployment.md](deployment.md) and [go-live
 
 - [ ] Environment `production` exists with **required reviewers** (not just you alone if possible).
 - [ ] Production variables set: `AWS_DEPLOY_ROLE_ARN` (production role), `TF_BACKEND_HCL`, `TF_VARS`.
-- [x] `scripts/check-backend-hcl.sh` passes for production (the pipeline runs it first): `TF_BACKEND_HCL` uses `dynamodb_table = "rootslocker-terraform-locks"` (the workflows pin Terraform 1.9.8, which rejects `use_lockfile`). Same bucket, region and key style as dev.
+- [x] `scripts/check-backend-hcl.sh` passes for production (the pipeline runs it first): `TF_BACKEND_HCL` uses `use_lockfile = "true"` and no `dynamodb_table` (the workflows pin Terraform 1.11.4). Same bucket, region and key style as dev.
 - [x] The state key for production is its own (`rootslocker/production/terraform.tfstate`), not dev's.
 - [x] If Terraform reports a state checksum mismatch, run `scripts/tf-state-doctor.sh production` and follow [terraform-state.md](terraform-state.md); never delete the state.
 - [x] `*-plan` environments exist for `production` only if you want plan runs there.
@@ -98,7 +98,7 @@ Nothing from dev or staging is copied; production starts empty.
 
 - [ ] Staging finished green; the pipeline is waiting at **production approval**.
 - [ ] Approve. Watch: Terraform apply (read the plan lines for any destroy), frontend sync, smoke tests.
-- [ ] If Terraform reports an S3/DynamoDB **state checksum mismatch**, do not delete anything: check the latest state version is correct, then update the digest item for that key in the lock table.
+- [ ] If Terraform reports a **state checksum mismatch** (only a backend that still sets `dynamodb_table` can), do not delete anything: remove `dynamodb_table` and use `use_lockfile`, after checking the latest state version is correct.
 - [ ] Smoke tests pass against production.
 
 ## 11. Right after the release (first hour)
@@ -122,6 +122,6 @@ Nothing from dev or staging is copied; production starts empty.
 - "Email identity … already exists" / "record set … already exists" on staging: two stacks in one account used the same `mail_domain`. Give each environment in an account its own mail domain; adopt any record that already belongs to the stack with `terraform import` rather than creating it again.
 
 - "Not authorized to perform sts:AssumeRoleWithWebIdentity": GitHub put the owner and repository IDs into the token subject; the role must trust that form (done in the bootstrap Terraform).
-- "Unsupported argument use_lockfile": the workflows use Terraform 1.9.8; use `dynamodb_table` in `TF_BACKEND_HCL`.
-- "state data in S3 does not have the expected content": the digest in DynamoDB was out of date; update it to the value Terraform prints after confirming the S3 state is the right one.
+- "Unsupported argument use_lockfile": Terraform older than 1.11; the workflows now pin 1.11.4 and the backend files use `use_lockfile`.
+- "state data in S3 does not have the expected content": a leftover DynamoDB checksum from the old lock-table setup; drop `dynamodb_table` from the backend settings.
 - Lost bootstrap state: import the existing resources (never recreate them) and keep the bootstrap state in the bucket from then on.

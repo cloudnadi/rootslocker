@@ -150,8 +150,11 @@ if $purge_state; then
   aws s3api list-object-versions --bucket "$STATE_BUCKET" --prefix "$STATE_KEY" --output json \
     --query '{Objects: [Versions, DeleteMarkers][][].{Key: Key, VersionId: VersionId}}' > "$(dirname "$VARS_COPY")/del.json"
   aws s3api delete-objects --bucket "$STATE_BUCKET" --delete "file://$(dirname "$VARS_COPY")/del.json" >/dev/null
-  aws dynamodb delete-item --region "$REGION" --table-name "$LOCK_TABLE" \
-    --key "{\"LockID\":{\"S\":\"$STATE_BUCKET/$STATE_KEY-md5\"}}" >/dev/null || true
+  # The prefix above also covers the S3 lock file (<key>.tflock). Only an older backend.hcl still names a DynamoDB lock table.
+  if [ -n "$LOCK_TABLE" ]; then
+    aws dynamodb delete-item --region "$REGION" --table-name "$LOCK_TABLE" \
+      --key "{\"LockID\":{\"S\":\"$STATE_BUCKET/$STATE_KEY-md5\"}}" >/dev/null || true
+  fi
   echo "State removed."
 fi
 

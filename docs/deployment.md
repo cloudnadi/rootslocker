@@ -143,6 +143,8 @@ reviewers) and `dev-plan`, `staging-plan`. Per environment set variables:
 | `TF_VARS` | contents of `terraform.tfvars` |
 
 The `*-plan` environments need the same three variables (they reuse the environment's deploy role).
+
+`scripts/setup-github.sh` creates these environments and sets these variables for you with the GitHub CLI, taking the values from the repository (`backend.hcl`, `terraform.tfvars`, and the account id in the state bucket name for the role ARN). It is a dry run until you pass `--apply`, checks `backend.hcl` with the same check the workflows run, and can also turn deployments on (`--deploy-enabled true`), add required reviewers and branch limits to environments, and enable the repository security features. There are no GitHub secrets to set: the workflows use OIDC and read only variables. See `scripts/setup-github.sh --help`.
 If a variable is missing, the deploy job stops at its **Preflight** step and names it.
 
 No AWS keys are stored in GitHub (OIDC).

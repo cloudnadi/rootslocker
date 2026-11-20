@@ -50,6 +50,8 @@ These are the controls an auditor will ask to see evidence of. Set them in the r
 **Actions**
 - [ ] Settings, Actions, General: Actions are allowed for this repository, and the CI workflow is enabled (Actions tab, CI, check it does not say "disabled"). No check run has appeared on recent pull requests; if they still do not start, run CI by hand with "Run workflow" and look at whether runs need approval.
 
+`scripts/setup-github.sh` can apply the environment and code-security items below with the GitHub CLI (`--production-reviewer <login> --restrict-branches --security-settings`, dry run by default). It does not set branch protection: requiring status checks before CI has produced a single run would block every merge.
+
 **Branch protection (a ruleset for `main` and `develop`)**
 - [ ] Require a pull request before merging, with at least 1 approving review; dismiss stale approvals when new commits are pushed.
 - [ ] Require status checks to pass, with the branch up to date: `Lint · Type check · Unit tests`, `Security scan`, `Build`, `Integration tests (DynamoDB Local)`, `E2E (Playwright)`.

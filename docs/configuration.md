@@ -87,7 +87,7 @@ Created by Terraform per environment under `rootslocker-<env>/`, encrypted with 
 | `TF_BACKEND_HCL` | each GitHub environment (and `*-plan`) | Contents of `backend.hcl`. |
 | `TF_VARS` | each GitHub environment (and `*-plan`) | Contents of `terraform.tfvars`. |
 
-No AWS access keys are stored in GitHub.
+No AWS access keys are stored in GitHub. No GitHub secrets are needed at all. `scripts/setup-github.sh` sets all of the variables above (dry run by default).
 
 ## 6. Script environment
 

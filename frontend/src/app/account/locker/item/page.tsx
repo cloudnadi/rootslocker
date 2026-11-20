@@ -14,6 +14,7 @@ import { usePublicConfig } from '@/lib/public-config';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
 import { date, dims, money, shortId, weight } from '@/lib/format';
+import { RawImage } from '@/components/ui/RawImage';
 
 /** The courier's name from the master list, with a tracking link when the courier has a tracking page. */
 function CourierValue({ value, tracking }: { value: string; tracking?: string }) {
@@ -95,8 +96,7 @@ function ItemDetail() {
                 {photos.data.items.map((p) => (
                   <li key={p.id}>
                     <a href={p.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-charcoal-900/10">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.url} alt={`${i.productName} — ${p.kind.toLowerCase()}`} className="aspect-square w-full object-cover" />
+                      <RawImage src={p.url} alt={`${i.productName} — ${p.kind.toLowerCase()}`} className="aspect-square w-full object-cover" />
                     </a>
                     <p className="mt-1 text-xs capitalize text-charcoal-600">{p.kind.toLowerCase()}</p>
                   </li>

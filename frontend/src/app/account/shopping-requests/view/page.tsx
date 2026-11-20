@@ -13,6 +13,7 @@ import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
 import { date, money } from '@/lib/format';
+import { RawImage } from '@/components/ui/RawImage';
 
 type Detail = ShoppingRequest & { nextAction: NextAction; quotations: Quotation[]; referenceImages: { itemId: string; url: string }[]; lockerItems: { itemId: string; lockerItemId: string; status: LockerItemStatus }[] };
 
@@ -52,8 +53,7 @@ function RequestDetail() {
               {r.referenceImages.filter((x) => x.itemId === i.id).length > 0 && (
                 <div className="mt-4 flex gap-2">
                   {r.referenceImages.filter((x) => x.itemId === i.id).map((img) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><img src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
+                    <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><RawImage src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
                   ))}
                 </div>
               )}

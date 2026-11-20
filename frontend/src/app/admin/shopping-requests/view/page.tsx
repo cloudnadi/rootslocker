@@ -10,6 +10,7 @@ import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/compone
 import { Alert, Button, Card, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inCurrency, money } from '@/lib/format';
+import { RawImage } from '@/components/ui/RawImage';
 
 type Detail = ShoppingRequest & {
   customer?: { userId: string; fullName: string; email: string; country: string; lockerId?: string; preferredCurrency: string };
@@ -60,8 +61,7 @@ function RequestAdmin() {
               <AdminShipCheck check={i.shipCheck} base={`/admin/shopping-requests/${r.id}/items/${i.id}/ship-check`} canEdit={can('shopping:write')} onDone={() => void reload()} />
               <div className="mt-3 flex gap-2">
                 {r.referenceImages.filter((x) => x.itemId === i.id).map((img) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><img src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
+                  <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><RawImage src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
                 ))}
               </div>
               {can('shopping:write') && r.status === 'PURCHASE_IN_PROGRESS' && !i.purchase && (

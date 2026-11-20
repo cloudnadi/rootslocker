@@ -1,6 +1,6 @@
 # ROOTSLOCKER — production environment. Separate state file, separate AWS resources.
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.11" # S3 native state locking (use_lockfile) is stable from 1.11
   required_providers {
     aws = {
       source  = "hashicorp/aws"

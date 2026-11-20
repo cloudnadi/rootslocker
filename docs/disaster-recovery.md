@@ -8,7 +8,7 @@ What can be recovered, how, and how fast. The mechanisms below exist in the Terr
 | --- | --- | --- | --- |
 | Application data (DynamoDB table `rootslocker-<env>-main`) | Point-in-time recovery | 35 days, to the second | Restores into a **new** table. Production also has deletion protection. |
 | Customer uploads (S3 `rootslocker-<env>-uploads`) | Versioning | Noncurrent versions kept 90 days | Dev and staging buckets are force-destroyable. |
-| Terraform state | Versioned, KMS-encrypted state bucket, lock table | All versions kept | See [terraform-state.md](terraform-state.md). `prevent_destroy` on the bucket, key and table. |
+| Terraform state | Versioned, KMS-encrypted state bucket | All versions kept | See [terraform-state.md](terraform-state.md). `prevent_destroy` on the bucket, key and table. |
 | Secrets (Secrets Manager) | Recovery window on delete | 30 days in production, none in dev and staging | Real payment, Anthropic and Turnstile keys are set out of band, so keep them in the team's password manager too. |
 | Encryption keys (KMS) | Rotation on, 30-day deletion window | 30 days | |
 | Code and infrastructure definitions | Git and Terraform | n/a | Lambdas, API, CDN, WAF, Cognito pools are rebuilt by applying Terraform and deploying from the repository. |

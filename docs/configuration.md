@@ -65,7 +65,7 @@ Defined in `infrastructure/stack/variables.tf` and passed through each environme
 | `anthropic_model` | Model used for HS-code suggestions. |
 | `extra_tags` | Additional tags on all resources. |
 
-The backend is configured separately in `backend.hcl` (`bucket`, `region`, `dynamodb_table`; no `key`, no `use_lockfile`), checked by `scripts/check-backend-hcl.sh`. See [terraform-state.md](terraform-state.md).
+The backend is configured separately in `backend.hcl` (`bucket`, `region`, `use_lockfile = "true"`; no `key`, no `dynamodb_table`), checked by `scripts/check-backend-hcl.sh`. See [terraform-state.md](terraform-state.md).
 
 ## 4. Secrets (AWS Secrets Manager)
 
@@ -95,6 +95,6 @@ No AWS access keys are stored in GitHub. No GitHub secrets are needed at all. `s
 | --- | --- | --- |
 | `TURNSTILE_SITE_KEY` | `scripts/deploy-frontend.sh` | Public Turnstile key baked into the build. |
 | `AWS_REGION` | `tf-state-doctor.sh`, `decommission-environment.sh` | Region (default `ap-south-1`). |
-| `TF_STATE_BUCKET`, `TF_LOCK_TABLE` | `tf-state-doctor.sh` | Override the state bucket and lock table. |
+| `TF_STATE_BUCKET`, `TF_LOCK_TABLE` | `tf-state-doctor.sh` | Override the state bucket and lock table (the lock table only matters for a backend that still has `dynamodb_table`). |
 | `BACKEND_HCL`, `TF_VARS_FILE` | `decommission-environment.sh` | Use different backend and variable files than the committed ones. |
 | `DYNAMODB_ENDPOINT` | integration tests | Run against DynamoDB Local. |

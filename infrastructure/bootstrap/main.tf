@@ -8,7 +8,7 @@
 # with prevent_destroy: they hold the state of every environment.
 
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.11" # S3 native state locking (use_lockfile) is stable from 1.11
   required_providers {
     aws = {
       source  = "hashicorp/aws"

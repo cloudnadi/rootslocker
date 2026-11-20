@@ -4,13 +4,13 @@
 
 | Stack | Where its state lives | Key |
 |---|---|---|
-| `infrastructure/bootstrap` (state bucket, lock table, GitHub deploy roles) | the state bucket it creates, after the first apply (see below) | `bootstrap/terraform.tfstate` |
+| `infrastructure/bootstrap` (state bucket, GitHub deploy roles) | the state bucket it creates, after the first apply (see below) | `bootstrap/terraform.tfstate` |
 | `infrastructure/dns` (ad-hoc DNS records, [dns.md](dns.md)) | the same bucket | `rootslocker/dns/terraform.tfstate` |
 | `infrastructure/envs/dev`, `staging`, `production` | the same bucket | `rootslocker/<env>/terraform.tfstate` (fixed in each environment's `main.tf`) |
 
 - **Bucket** `rootslocker-terraform-state-<account id>`: versioned, KMS-encrypted, public access blocked. Every earlier version of a state file can be restored.
-- **Lock table** `rootslocker-terraform-locks` (DynamoDB): Terraform locks the state there while it runs, and stores a **checksum** of each state file next to the lock (`LockID = <bucket>/<key>-md5`).
-- **Locking is DynamoDB only.** Do not use `use_lockfile`: it needs Terraform 1.10 and the workflows pin 1.9.8, and mixing both lock styles leaves the DynamoDB checksum out of date.
+- **Locking:** Terraform locks the state with an S3 lock file (`<key>.tflock`, set by `use_lockfile`, Terraform 1.11 or newer) next to the state object. No lock table is used. The DynamoDB table `rootslocker-terraform-locks` that the bootstrap still creates is left over from the earlier setup and is not used for locking.
+- **Do not also set `dynamodb_table`.** Mixing both lock styles leaves the old DynamoDB checksum out of date. The workflows pin Terraform 1.11.4; every root requires 1.11 or newer.
 - **Protected from deletion:** the bucket, KMS key, lock table and OIDC provider have `prevent_destroy`, so a stray `terraform destroy` or a removed block fails instead of deleting the state of every environment.
 - **One account, one set:** each AWS account has its own bucket, table and bootstrap. Production lives in its own account.
 
@@ -22,7 +22,7 @@ region         = "ap-south-1"
 use_lockfile   = "true"
 ```
 
-No `key` (the environment fixes it) and no `use_lockfile`. `scripts/check-backend-hcl.sh` runs first in the deploy, shop-publish and plan workflows and stops with a clear message if the settings are wrong.
+No `key` (the environment fixes it) and no `dynamodb_table`. A checkout that was initialised with the old lock-table settings needs `terraform init -reconfigure -backend-config=backend.hcl` once (CI starts from a clean checkout, so it is not affected). `scripts/check-backend-hcl.sh` runs first in the deploy, shop-publish and plan workflows and stops with a clear message if the settings are wrong.
 
 ## First bootstrap in a new account
 
@@ -48,7 +48,7 @@ Every Terraform root (`envs/dev`, `envs/staging`, `envs/production`, `bootstrap`
 
 ## "state data in S3 does not have the expected content"
 
-The checksum in DynamoDB is out of date compared with the state in S3 (usually after a run that locked in another way). Check, then repair, with the doctor script (it changes nothing unless you pass `--apply`):
+This only happens with a backend that still sets `dynamodb_table` (S3-lock-file backends keep no checksum): the checksum in DynamoDB is out of date compared with the state in S3 (usually after a run that locked in another way). Check, then repair, with the doctor script (it changes nothing unless you pass `--apply`):
 
 ```bash
 scripts/tf-state-doctor.sh dev

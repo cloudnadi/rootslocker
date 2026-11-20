@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CURRENCIES, OCCASIONS, SUPPORTED_DESTINATION_CODES, SUPPORT_CONTACT, countryLabel, groupDestinations } from '@rootslocker/shared';
+import { CURRENCIES, OCCASIONS, SUPPORTED_DESTINATION_CODES, SUPPORT_CONTACT, groupDestinations } from '@rootslocker/shared';
 import { Alert, Button, Checkbox, Input, Select, Textarea } from '@/components/ui';
 import { useHampers } from '@/components/marketing/HampersAvailability';
 import { t } from '@/i18n';
@@ -12,7 +12,7 @@ import { api, ApiError } from '@/lib/api';
 import { submitHamperRequest } from '@/lib/hamper-submit';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 import { useCaptcha } from '@/lib/captcha';
-import { EMPTY_HAMPER_REQUEST, buildHamperRequestMessage, earliestDeliveryDate, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
+import { EMPTY_HAMPER_REQUEST, earliestDeliveryDate, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
 import { inr } from '@/lib/format';
 import { usePublicConfig } from '@/lib/public-config';
 

@@ -11,7 +11,7 @@ import { Alert, Button, Card, DefinitionList, ErrorState, LinkButton, Loading, P
 import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
-import { date, inCurrency, inr } from '@/lib/format';
+import { date, inr } from '@/lib/format';
 
 type Detail = GiftOrder & { nextAction: NextAction; quotations: Quotation[] };
 

@@ -14,7 +14,7 @@ are from that commit and will drift. Everything under "Responsible files" is rel
 ## 1. Architecture in brief
 
 - **Monorepo (npm workspaces):** `shared` (domain model, pricing, rates, ship-check rules), `backend`
-  (TypeScript Lambda handlers + local dev server), `frontend` (Next.js 15, React 19, Tailwind 3), `tests`
+  (TypeScript Lambda handlers + local dev server), `frontend` (Next.js 16, React 19, Tailwind 3), `tests`
   (integration + Playwright E2E + smoke). Node 22 (`.nvmrc` = v22.22.0).
 - **Rendering:** Next.js App Router with `output: 'export'` and `trailingSlash: true`
   (`frontend/next.config.mjs`). The whole site is a **static export** (S3 + CloudFront). There is no Node

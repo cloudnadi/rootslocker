@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { CtaBandClient } from './CtaBandClient';
 

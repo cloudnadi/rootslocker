@@ -1,6 +1,5 @@
 import { LockerCta } from './LockerCta';
 import Link from 'next/link';
-import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { Eyebrow, SiteSection } from './Landing';
 

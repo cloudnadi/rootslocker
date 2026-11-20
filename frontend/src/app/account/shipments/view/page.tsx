@@ -8,11 +8,11 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
 import { RelatedPayment } from '@/components/account/RelatedPayment';
-import { Alert, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
+import { Alert, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader } from '@/components/ui';
 import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
-import { date, dims, inr, money, weight } from '@/lib/format';
+import { date, dims, inr, weight } from '@/lib/format';
 
 
 

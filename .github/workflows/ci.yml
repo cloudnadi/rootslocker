@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main, develop]
+  workflow_dispatch: # lets a person run CI on any branch by hand, e.g. when pull-request runs are not starting
 
 permissions:
   contents: read

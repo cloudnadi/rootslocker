@@ -30,6 +30,8 @@ If a deploy fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity"
 
 Records that do not belong to an environment (verification TXT, partner MX, delegations, CAA, and so on) are managed by their own stack: see [dns.md](dns.md).
 
+Optional but recommended once per account: the CloudTrail, GuardDuty and AWS Config security baseline (`-var enable_security_baseline=true`), described in [soc2-readiness.md](soc2-readiness.md#turning-on-the-security-baseline).
+
 ## 3. Configure each environment
 
 ```bash

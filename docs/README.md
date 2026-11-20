@@ -24,6 +24,7 @@ Start with the [project README](../README.md) for what the platform is and how t
 - [DNS](dns.md): hosted zones and ad-hoc records
 - [Payments](payments.md): Razorpay, webhook, keys, manual fallback
 - [Troubleshooting](troubleshooting.md): symptoms, causes, fixes
+- [SOC 2 readiness](soc2-readiness.md): controls in place, the security baseline, GitHub settings, open items
 
 ## Product and content
 - [Website](website.md): landing, pricing, shipping calculator

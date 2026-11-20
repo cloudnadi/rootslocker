@@ -220,6 +220,31 @@ resource "aws_wafv2_web_acl" "this" {
   tags = var.tags
 }
 
+# Request log for the web ACL (SOC 2: evidence of what the WAF allowed, blocked and rate-limited). The log group name must start
+# with "aws-waf-logs-" and live in the ACL's region (us-east-1, via this module's provider). The credentials in the
+# Authorization header and cookies are redacted so the log never holds a usable token or session.
+resource "aws_cloudwatch_log_group" "waf" {
+  name              = "aws-waf-logs-${var.name}"
+  retention_in_days = var.log_retention_days
+  tags              = var.tags
+}
+
+resource "aws_wafv2_web_acl_logging_configuration" "this" {
+  resource_arn            = aws_wafv2_web_acl.this.arn
+  log_destination_configs = [aws_cloudwatch_log_group.waf.arn]
+
+  redacted_fields {
+    single_header {
+      name = "authorization"
+    }
+  }
+  redacted_fields {
+    single_header {
+      name = "cookie"
+    }
+  }
+}
+
 resource "aws_wafv2_ip_set" "admin" {
   count              = length(var.admin_allowed_cidrs) > 0 ? 1 : 0
   name               = "${var.name}-admin"
@@ -229,6 +254,11 @@ resource "aws_wafv2_ip_set" "admin" {
 }
 
 variable "name" { type = string }
+variable "log_retention_days" {
+  description = "Retention of the WAF request log in CloudWatch Logs."
+  type        = number
+  default     = 365
+}
 variable "rate_limit_per_5min" {
   type    = number
   default = 2000

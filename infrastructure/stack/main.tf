@@ -206,6 +206,7 @@ module "waf" {
   name                = local.prefix
   admin_allowed_cidrs = var.admin_allowed_cidrs
   cors_allow_origin   = local.web_origin
+  log_retention_days  = var.security_log_retention_days
   tags                = local.tags
 }
 

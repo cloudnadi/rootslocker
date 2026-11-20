@@ -131,3 +131,9 @@ variable "anthropic_model" {
   type        = string
   default     = "claude-sonnet-5-5"
 }
+
+variable "security_log_retention_days" {
+  description = "Retention of security logs kept in CloudWatch Logs (the WAF request log). SOC 2 auditors typically expect about a year; this is separate from log_retention_days, which covers application logs."
+  type        = number
+  default     = 365
+}

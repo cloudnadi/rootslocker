@@ -12,6 +12,7 @@ import { useCountry } from '@/lib/country';
 import { env } from '@/lib/env';
 import { inr, weight } from '@/lib/format';
 import type { PublicProduct } from '@/lib/products';
+import { RawImage } from '@/components/ui/RawImage';
 
 interface Option { carrierName: string; amountInr: number }
 
@@ -57,8 +58,7 @@ export function ProductDetail({ slug, initial, path }: { slug: string; initial?:
       />
       <div className="flex aspect-square items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-mist-200 to-accent-100">
         {p.images[0] ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.images[0]} alt={p.name} className="h-full w-full object-cover" />
+          <RawImage src={p.images[0]} alt={p.name} className="h-full w-full object-cover" />
         ) : (
           <span className="font-display text-6xl text-accent-700" aria-hidden="true">{p.name.slice(0, 1)}</span>
         )}

@@ -10,6 +10,7 @@ import { useOptionalAuth } from '@/lib/auth/AuthProvider';
 import { authClient } from '@/lib/auth/client';
 import type { Realm, SignInResult } from '@/lib/auth/types';
 import { isLocalDevAuth } from '@/lib/env';
+import { RawImage } from '@/components/ui/RawImage';
 
 /** QR code + manual setup key for enrolling an authenticator app (TOTP). */
 function AuthenticatorEnrolment({ secret, otpauthUri }: { secret: string; otpauthUri: string }) {
@@ -22,8 +23,7 @@ function AuthenticatorEnrolment({ secret, otpauthUri }: { secret: string; otpaut
   return (
     <div className="space-y-3 text-sm text-charcoal-800">
       <p>{t('auth.mfaSetupScan')}</p>
-      {/* eslint-disable-next-line @next/next/no-img-element -- local data: URL, no optimisation needed */}
-      {qr && <img src={qr} alt={t('auth.mfaSetupQrAlt')} width={200} height={200} className="rounded-xl border border-charcoal-900/10 bg-white p-2" />}
+      {qr && <RawImage src={qr} alt={t('auth.mfaSetupQrAlt')} width={200} height={200} className="rounded-xl border border-charcoal-900/10 bg-white p-2" />}
       <p>{t('auth.mfaSetupManual')}</p>
       <code className="block break-all rounded-lg bg-mist-100 px-3 py-2 font-mono text-xs tracking-wider">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
       <p>{t('auth.mfaSetupCode')}</p>

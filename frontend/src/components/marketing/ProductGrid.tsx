@@ -9,6 +9,7 @@ import { useApi } from '@/lib/api';
 import { useCountry } from '@/lib/country';
 import { inr } from '@/lib/format';
 import { matchesFilter, productPath, type PublicProduct } from '@/lib/products';
+import { RawImage } from '@/components/ui/RawImage';
 
 export type { PublicProduct };
 
@@ -63,8 +64,7 @@ export function ProductGrid({ collection, category, kind, catalog = [], empty, o
         <li key={p.id} className="flex flex-col overflow-hidden rounded-3xl border border-charcoal-900/10 bg-white shadow-card">
           <div className="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-mist-200 to-accent-100">
             {p.images[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.images[0]} alt="" className="h-full w-full object-cover" />
+              <RawImage src={p.images[0]} alt="" className="h-full w-full object-cover" />
             ) : (
               <span className="font-display text-2xl text-accent-700" aria-hidden="true">{p.name.slice(0, 1)}</span>
             )}

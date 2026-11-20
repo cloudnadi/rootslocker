@@ -19,6 +19,7 @@ Last assessed: 2026-11-20, against staging, from the repository and Terraform pl
 
 - **WAF request log** (on by default): every environment's web ACL now logs to a CloudWatch log group `aws-waf-logs-<env prefix>` in us-east-1, with the `Authorization` header and cookies redacted. Retention is `security_log_retention_days` (default 365) on the stack.
 - **Account security baseline** (opt-in): `infrastructure/bootstrap/security.tf` creates, once per AWS account, a multi-region CloudTrail with log-file validation encrypted with a customer-managed key, GuardDuty, AWS Config with ten managed rules, versioned and TLS-only log buckets with the retention period, and e-mail alerts for GuardDuty findings (medium and above) and non-compliant Config rules.
+- **API access log retention** now follows `security_log_retention_days` (365 days) instead of the per-environment 30 or 90 days. CloudFront access logs in S3 already expire after 365 days. Lambda application logs keep the per-environment `log_retention_days`.
 - **CI can be started by hand** (`workflow_dispatch` on `ci.yml`), so there is evidence of the checks even if pull-request runs are not starting.
 
 ### Turning on the security baseline
@@ -62,9 +63,23 @@ These are the controls an auditor will ask to see evidence of. Set them in the r
 - [ ] Enable Dependabot alerts and Dependabot security updates (currently disabled).
 - [ ] Enable secret scanning and push protection.
 
+## Second batch (P1)
+
+Done:
+- Security-log retention of about a year for the WAF log and the API access log (above).
+- [Backup and disaster recovery](disaster-recovery.md): what is protected, proposed recovery targets, restore runbooks and a restore-test record. The targets need an owner's sign-off and the restores have not been rehearsed.
+- [Privacy requests](privacy-requests.md): where personal data lives and a proposal for export and deletion. Account deletion and data export are still **not implemented**; the page lists the decisions needed first.
+
+Waiting on a decision or an input:
+- [ ] **Admin IP allow-list** (`admin_allowed_cidrs`): needs the office or VPN address ranges. It is commented out in `infrastructure/envs/staging/terraform.tfvars`.
+- [ ] **`/.well-known/security.txt`**: needs a monitored security mailbox to publish as the contact.
+- [ ] **Terraform provider lock file**: `.terraform.lock.hcl` is gitignored, so provider versions float on every `terraform init`. Committing it needs hashes for every platform you use (CI is Linux; developers may use macOS or Windows), generated with `terraform providers lock -platform=...`; decide the platforms and remove the gitignore entry.
+- [ ] **Content-Security-Policy `'unsafe-inline'`** for scripts and styles: removing it means hashing or nonce-ing the inline scripts that Next.js emits in the static export. A real piece of work with a visual and functional check; best done on its own.
+- [ ] **Customer MFA** is optional; decide whether to prompt customers to enrol or require it.
+- [ ] **Restore test**: run the first one on staging and keep the record ([disaster-recovery.md](disaster-recovery.md#restore-test-to-schedule)).
+
 ## Still to do outside the code
 
-- The policy set an auditor expects: information security, access control and periodic access reviews, change management, incident response, vendor management (Razorpay, Cloudflare Turnstile, Anthropic, AWS SES), business continuity and disaster recovery with recovery targets and a restore test, data retention and disposal, risk assessment, onboarding and offboarding, security training.
-- Privacy: account deletion and data export are not implemented.
+- The policy set an auditor expects: information security, access control and periodic access reviews, change management, incident response, vendor management (Razorpay, Cloudflare Turnstile, Anthropic, AWS SES), data retention and disposal, risk assessment, onboarding and offboarding, security training. Business continuity is started in [disaster-recovery.md](disaster-recovery.md).
 - Apply the scoped deploy role from the bootstrap (the deploy role is still `PowerUserAccess` until bootstrap is applied).
 - Choose an auditor and an evidence-collection tool; run a Type I first, then start the Type II observation window.

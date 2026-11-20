@@ -133,7 +133,7 @@ variable "anthropic_model" {
 }
 
 variable "security_log_retention_days" {
-  description = "Retention of security logs kept in CloudWatch Logs (the WAF request log). SOC 2 auditors typically expect about a year; this is separate from log_retention_days, which covers application logs."
+  description = "Retention of security logs kept in CloudWatch Logs: the WAF request log and the API Gateway access log. SOC 2 auditors typically expect about a year. Separate from log_retention_days, which covers the Lambda application logs. (CloudFront access logs in S3 already expire after 365 days, set in the storage module.)"
   type        = number
   default     = 365
 }

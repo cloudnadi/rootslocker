@@ -1,5 +1,7 @@
 # Audit map (discovery only)
 
+> **Historical snapshot (2026-10-30).** Kept for reference; file paths and line numbers have drifted. For current documentation see the [index](README.md).
+
 > **Update 2026-10-30, after the discovery pass.** The map below describes the repo *before* these first changes
 > (so the quoted strings and line numbers are the old ones): brand text is now "RootsLocker" everywhere except
 > the registered company name `ROOTSLOCKER GLOBAL PRIVATE LIMITED` and infrastructure names; "Contact us" links

@@ -12,14 +12,19 @@
 # non-prod account
 export AWS_PROFILE=cn
 cd infrastructure/bootstrap
+rm -rf .terraform .terraform.lock.hcl
 terraform init -backend-config=backend.preprod.hcl --migrate-state
-terraform apply -var 'environments=["staging"]'
+terraform apply -var 'environments=["staging"]' -var 'hosted_zone_names=["stg.rootslocker.com"]' -var enable_security_baseline=false -var 'security_alert_emails=["security@rootslocker.com"]'
+cd ../..
 
 # production account
-export AWS_PROFILE=cn
+export AWS_PROFILE=rl-prd
 cd infrastructure/bootstrap
+rm -rf .terraform .terraform.lock.hcl
 terraform init -backend-config=backend.production.hcl --migrate-state
-terraform apply -var 'environments=["production"]'
+terraform apply -var 'environments=["production"]' -var 'hosted_zone_names=["rootslocker.com"]' -var enable_security_baseline=false -var 'security_alert_emails=["security@rootslocker.com"]'
+cd ../..
+
 ```
 
 Outputs: state bucket, lock table, GitHub OIDC deploy-role ARNs and (when created) the hosted zone id and name servers.
@@ -53,7 +58,7 @@ npm ci
 npm run build --workspace backend
 cd infrastructure/envs/dev
 terraform init -backend-config=backend.hcl --migrate-state
-terraform plan && terraform apply --auto-approve
+terraform apply --auto-approve
 cd ../../.. && TURNSTILE_SITE_KEY=0x4AAAAAAGE1nVpaAmlR3a0a scripts/deploy-frontend.sh dev 
 WEB_URL=https://dev.rootslocker.com API_URL=https://api.dev.rootslocker.com node tests/smoke/smoke.mjs
 ```
@@ -64,7 +69,7 @@ npm ci
 npm run build --workspace backend
 cd infrastructure/envs/staging
 terraform init -backend-config=backend.hcl --migrate-state
-terraform plan && terraform apply
+terraform apply --auto-approve
 cd ../../.. && TURNSTILE_SITE_KEY=0x4AAAAAAGE3NMQPxbIe1_ln scripts/deploy-frontend.sh staging 
 WEB_URL=https://stg.rootslocker.com API_URL=https://api.stg.rootslocker.com node tests/smoke/smoke.mjs
 ```
@@ -75,7 +80,7 @@ npm ci
 npm run build --workspace backend
 cd infrastructure/envs/production
 terraform init -backend-config=backend.hcl --migrate-state
-terraform plan && terraform apply
+terraform apply
 cd ../../.. && TURNSTILE_SITE_KEY=0x4AAAAAAGE3RslvyXpnBY-b scripts/deploy-frontend.sh production 
 WEB_URL=https://beta.rootslocker.com API_URL=https://api.rootslocker.com node tests/smoke/smoke.mjs
 ```

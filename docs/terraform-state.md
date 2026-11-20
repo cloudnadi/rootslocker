@@ -19,7 +19,7 @@
 ```
 bucket         = "rootslocker-terraform-state-<account id>"
 region         = "ap-south-1"
-dynamodb_table = "rootslocker-terraform-locks"
+use_lockfile   = "true"
 ```
 
 No `key` (the environment fixes it) and no `use_lockfile`. `scripts/check-backend-hcl.sh` runs first in the deploy, shop-publish and plan workflows and stops with a clear message if the settings are wrong.

@@ -1,6 +1,6 @@
 'use client';
 
-import { ITEM_CONDITIONS, PHOTO_KINDS, type Locker, type LockerItem, type UserProfile, countryLabel } from '@rootslocker/shared';
+import { ITEM_CONDITIONS, type Locker, type LockerItem, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission } from '@/components/admin/AdminShell';

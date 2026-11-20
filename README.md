@@ -17,7 +17,7 @@ portal, serverless API, infrastructure-as-code, CI/CD and tests.
 
 | Directory | Contents |
 | --- | --- |
-| [`frontend/`](frontend) | Next.js 15 + TypeScript + Tailwind. Public site, customer app (`/account`), admin portal (`/admin`). Static export → S3 + CloudFront. |
+| [`frontend/`](frontend) | Next.js 16 + TypeScript + Tailwind. Public site, customer app (`/account`), admin portal (`/admin`). Static export → S3 + CloudFront. |
 | [`backend/`](backend) | TypeScript AWS Lambda handlers (public, customer, admin APIs; Cognito trigger; scheduled jobs), services, DynamoDB repositories, local dev server. |
 | [`shared/`](shared) | Domain model shared by frontend and backend: statuses & state machines, RBAC, pricing/quotation engine, restriction rules, currencies, countries. |
 | [`infrastructure/`](infrastructure) | Terraform: modules + `dev` / `staging` / `production` environments + account bootstrap. |
@@ -62,6 +62,11 @@ any admin role. See [docs/local-development.md](docs/local-development.md).
 - [Local development](docs/local-development.md)
 - [Admin guide](docs/admin-guide.md) — roles and day-to-day operations
 - [Testing](docs/testing.md)
+- [Production checklist](docs/production-checklist.md) · [Go-live gaps](docs/go-live-gaps.md) — what must be true before launch
+- [Terraform state](docs/terraform-state.md) — where state lives, repairing and restoring it
+- [DNS](docs/dns.md) — public zones and ad-hoc records
+- [Rate cards](docs/rate-cards.md) — loading and validating carrier rates
+- [Repacking](docs/repacking.md) · [Guest shopping request](docs/guest-shopping-request.md) · [Brand](docs/brand.md)
 - [Roadmap & extensibility](docs/roadmap.md) — phase status and how to add payment providers, carriers, WhatsApp, languages
 
 ## Status

@@ -12,7 +12,7 @@ import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
-import { date, inCurrency, money } from '@/lib/format';
+import { date, money } from '@/lib/format';
 
 type Detail = ShoppingRequest & { nextAction: NextAction; quotations: Quotation[]; referenceImages: { itemId: string; url: string }[]; lockerItems: { itemId: string; lockerItemId: string; status: LockerItemStatus }[] };
 

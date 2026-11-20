@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { Alert, Button, Card, Checkbox, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, useApi } from '@/lib/api';
-import { date, inCurrency, inr } from '@/lib/format';
+import { date, inr } from '@/lib/format';
 
 /** The shipment or shopping request this quotation is for. */
 function QuotationRecords({ q }: { q: Quotation }) {

@@ -168,3 +168,16 @@ API must be reachable from where you build.
 - Frontend: re-run `deploy-frontend.sh` from the previous commit (S3 sync + invalidation).
 - Backend/infrastructure: re-run the deploy workflow on the previous commit (`workflow_dispatch`).
 - Data: DynamoDB point-in-time recovery (35 days) restores to a new table.
+
+## Decommissioning an environment
+
+`scripts/decommission-environment.sh <dev|staging>` removes one environment completely: the frontend (web bucket, CloudFront) and all Terraform-managed infrastructure. Production is refused on purpose.
+
+```bash
+scripts/decommission-environment.sh staging              # dry run: prints the destroy plan, changes nothing
+scripts/decommission-environment.sh staging --destroy    # asks you to type the environment name
+```
+
+With `--destroy` it takes a DynamoDB on-demand backup first (skip with `--no-backup`), empties the web bucket, runs `terraform destroy`, then checks for leftover tagged resources. `--purge-state` also deletes the environment's Terraform state; `--yes --confirm <env>` is for non-interactive use. It needs AWS credentials for the account that holds the environment.
+
+Afterwards, do by hand: delete the GitHub `<env>` and `<env>-plan` environments and their variables, remove the environment from the workflows, drop it from `var.environments` in `infrastructure/bootstrap` (deletes its deploy role), and remove any parent-domain NS delegation.

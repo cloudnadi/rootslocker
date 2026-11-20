@@ -9,9 +9,17 @@
 ## 2. Bootstrap (once per AWS account)
 
 ```bash
+# non-prod account
+export AWS_PROFILE=cn
 cd infrastructure/bootstrap
-terraform init && terraform apply -var 'environments=["dev","staging"]'   # non-prod account
-# in the production account:  -var 'environments=["production"]'
+terraform init -backend-config=backend.preprod.hcl --migrate-state
+terraform apply -var 'environments=["staging"]'
+
+# production account
+export AWS_PROFILE=cn
+cd infrastructure/bootstrap
+terraform init -backend-config=backend.production.hcl --migrate-state
+terraform apply -var 'environments=["production"]'
 ```
 
 Outputs: state bucket, lock table, GitHub OIDC deploy-role ARNs and (when created) the hosted zone id and name servers.
@@ -38,16 +46,18 @@ cp terraform.tfvars.example terraform.tfvars  # domains, sender, alarm e-mails
 > access** — until then SES only delivers to verified addresses.
 
 ```bash
+export AWS_PROFILE=cn
 npm ci
 npm run build --workspace backend
 cd infrastructure/envs/dev
 terraform init -backend-config=backend.hcl --migrate-state
-terraform plan && terraform apply
+terraform plan && terraform apply --auto-approve
 cd ../../.. && TURNSTILE_SITE_KEY=0x4AAAAAAGE1nVpaAmlR3a0a scripts/deploy-frontend.sh dev 
 WEB_URL=https://dev.rootslocker.com API_URL=https://api.dev.rootslocker.com node tests/smoke/smoke.mjs
 ```
 
 ```bash
+export AWS_PROFILE=cn
 npm ci
 npm run build --workspace backend
 cd infrastructure/envs/staging
@@ -58,6 +68,7 @@ WEB_URL=https://stg.rootslocker.com API_URL=https://api.stg.rootslocker.com node
 ```
 
 ```bash
+export AWS_PROFILE=rl-prd
 npm ci
 npm run build --workspace backend
 cd infrastructure/envs/production

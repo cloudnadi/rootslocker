@@ -21,6 +21,7 @@
 | Logging | Structured JSON; secrets redacted by key; e-mails and phone numbers masked; no request bodies/tokens in API access logs |
 | Audit | Every sensitive action (status changes, quotations, payments, refunds, suspensions, config, content, catalog) written with actor, IP, before/after diff |
 | Least privilege | Separate IAM role per Lambda, scoped to table/indexes, bucket prefix actions, SES `FromAddress` condition |
+| Content-Security-Policy | CloudFront header (default-src 'self', fixed script hosts, frame-ancestors none) plus a per-page script-hash policy in a `<meta>` tag, so inline scripts that are not part of the page are blocked. Contributors do not manage hashes (the build computes them); an inline script created at runtime, or a new script host, needs a code change: add the host to `SCRIPT_SRC_HOSTS` in `frontend/scripts/csp-lib.mjs` and to the header in `infrastructure/modules/cdn/main.tf` |
 | Supply chain | `npm audit` (prod deps, high+), gitleaks, Trivy IaC scan, CodeQL, Dependabot |
 | Environments | Local-dev auth is compile/run-time guarded (`STAGE` must be `local`/`test`; Lambdas crash if `AUTH_MODE` is set); frontend defaults to Cognito/production settings |
 

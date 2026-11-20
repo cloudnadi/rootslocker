@@ -93,7 +93,11 @@ resource "aws_cloudfront_response_headers_policy" "web" {
     }
     content_security_policy {
       override = true
-      # Next.js static export hydrates with inline scripts, hence 'unsafe-inline' for scripts.
+      # Next.js static export hydrates with inline scripts, hence 'unsafe-inline' for scripts in this header: one header cannot list
+      # the hash of every page's inline data script. Each page therefore also carries its own script-hash policy in a <meta> tag
+      # (frontend/scripts/add-csp-hashes.mjs, added by `npm run build`); a browser enforces both, so an inline script that is not in
+      # the page's own list is blocked. Keep the script hosts below in step with SCRIPT_SRC_HOSTS in frontend/scripts/csp-lib.mjs
+      # (a unit test compares them).
       # Razorpay Checkout: script from checkout.razorpay.com, iframe from api.razorpay.com.
       content_security_policy = join("; ", [
         "default-src 'self'",

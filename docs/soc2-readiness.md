@@ -83,7 +83,8 @@ Decided:
 
 Still waiting:
 - [ ] **Run the first restore test** and file the record.
-- [ ] **Content-Security-Policy `'unsafe-inline'`** for scripts and styles: removing it means hashing or nonce-ing the inline scripts that Next.js emits in the static export. A real piece of work with a visual and functional check; best done on its own.
+- [x] **Content-Security-Policy, scripts:** every exported page now carries a script-hash policy in a `<meta>` tag (`frontend/scripts/add-csp-hashes.mjs`, run by `npm run build`), so a browser blocks any inline script that is not one of that page's own. The CloudFront header still lists `'unsafe-inline'` for scripts, because one header cannot carry the hash of every page's data script; the browser enforces the stricter of the two. Checked in Chromium on all 96 pages (no violations) and with an injected script (blocked). A scanner that only reads the header will still flag `'unsafe-inline'`.
+- [ ] **Content-Security-Policy, styles:** `style-src` keeps `'unsafe-inline'` (React inline `style` attributes). Lower risk than scripts; removing it means moving every inline style to classes.
 
 ## Still to do outside the code
 

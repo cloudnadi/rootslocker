@@ -135,11 +135,27 @@ resource "aws_iam_role" "deploy" {
   })
 }
 
-# Deployment needs broad infrastructure permissions; scope further once the stack settles.
-resource "aws_iam_role_policy_attachment" "deploy" {
-  for_each   = aws_iam_role.deploy
-  role       = each.value.name
-  policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+# The deploy role may manage only the AWS services the stacks use (envs/*, stack, modules/*) plus the state bucket and
+# lock table, instead of PowerUserAccess (which also allows EC2, RDS, ECS and the rest of the account). Add a service
+# here when a new module needs one; a missing action shows up as AccessDenied in the deploy or plan job. IAM is limited
+# to rootslocker-* roles by the separate statement below. This is service-level, not resource-level: resource-level
+# scoping needs every ARN pattern verified against a real apply, which is a follow-up.
+resource "aws_iam_role_policy" "deploy_services" {
+  for_each = aws_iam_role.deploy
+  name     = "manage-rootslocker-services"
+  role     = each.value.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "s3:*", "dynamodb:*", "lambda:*", "apigateway:*", "cloudfront:*", "wafv2:*", "acm:*", "route53:*",
+        "cognito-idp:*", "ses:*", "sqs:*", "sns:*", "kms:*", "secretsmanager:*", "events:*", "logs:*", "cloudwatch:*",
+        "tag:*", "iam:CreateServiceLinkedRole",
+      ]
+      Resource = "*"
+    }]
+  })
 }
 
 resource "aws_iam_role_policy" "deploy_iam" {

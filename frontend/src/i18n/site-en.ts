@@ -421,6 +421,8 @@ const siteEn = {
     chooseCountry: 'Choose a country',
     quantity: 'Quantity',
     quantityHint: 'Optional — some countries limit pieces per item.',
+    quantityError: 'Enter a whole number, 1 or more',
+    quantityTooMany: 'The quantity can be at most 10,000',
     submit: 'Check this product',
     checking: 'Checking…',
     again: 'Check another product',

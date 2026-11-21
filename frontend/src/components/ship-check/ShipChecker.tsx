@@ -8,6 +8,7 @@ import { messages, t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
 import { useCaptcha } from '@/lib/captcha';
+import { checkQuantity } from '@/lib/ship-check-quantity';
 import { CategoryPanel, ICON, LineIcon, NoticeBanner, ResultPanel, WhatsAppButton, exampleProducts, type PublicNotice } from './ShipCheckResult';
 
 interface Options {
@@ -41,12 +42,13 @@ export function ShipChecker() {
   const [destination, setDestination] = useState((params.get('country') ?? '').toUpperCase());
   const [quantity, setQuantity] = useState('');
   const [view, setView] = useState<View>({ kind: 'idle' });
-  const [errors, setErrors] = useState<{ query?: string; destination?: string }>({});
+  const [errors, setErrors] = useState<{ query?: string; destination?: string; quantity?: string }>({});
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const whatsapp = options?.whatsappNumber ?? FALLBACK_WHATSAPP;
-  const qty = Number(quantity) > 0 ? Math.floor(Number(quantity)) : undefined;
+  const qtyCheck = checkQuantity(quantity);
+  const qty = qtyCheck.ok ? qtyCheck.value : undefined;
 
   useEffect(() => {
     api<Options>('/public/ship-check/options', { realm: 'public' }).then(setOptions).catch(() => setOptions({ countries: [], categories: [], whatsappNumber: FALLBACK_WHATSAPP }));
@@ -56,9 +58,20 @@ export function ShipChecker() {
   }, [view.kind]);
 
   async function run(q: string) {
-    const next = { query: q.trim() ? undefined : t('site.shipCheck.emptyError'), destination: destination ? undefined : t('site.shipCheck.countryError') };
+    // type=number hides text it cannot read (badInput), so ask the field itself as well as the value.
+    const qtyField = document.querySelector<HTMLInputElement>('input[name="quantity"]');
+    const qtyResult = checkQuantity(quantity, !!qtyField?.validity.badInput);
+    const next = {
+      query: q.trim() ? undefined : t('site.shipCheck.emptyError'),
+      destination: destination ? undefined : t('site.shipCheck.countryError'),
+      quantity: qtyResult.ok ? undefined : t(qtyResult.reason === 'tooMany' ? 'site.shipCheck.quantityTooMany' : 'site.shipCheck.quantityError'),
+    };
     setErrors(next);
-    if (next.query || next.destination) return;
+    if (next.query || next.destination || next.quantity) {
+      // Block the request and put the focus on the first field to fix.
+      (next.query ? inputRef.current : next.destination ? document.querySelector<HTMLElement>('select') : qtyField)?.focus();
+      return;
+    }
     setView({ kind: 'loading' });
     try {
       const out = await api<Outcome>('/public/ship-check/classify', { realm: 'public', body: { query: q, destination, quantity: qty, captchaToken: captcha.token() } });
@@ -118,9 +131,24 @@ export function ShipChecker() {
             <option value="">{t('site.shipCheck.chooseCountry')}</option>
             {options?.countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
           </Select>
-          <Input label={t('site.shipCheck.quantity')} type="number" min={1} max={10000} inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} optional />
+          <Input
+            name="quantity"
+            label={t('site.shipCheck.quantity')}
+            type="number"
+            min={1}
+            max={10000}
+            step={1}
+            inputMode="numeric"
+            value={quantity}
+            onChange={(e) => { setQuantity(e.target.value); setErrors((s) => (s.quantity ? { ...s, quantity: undefined } : s)); }}
+            aria-invalid={errors.quantity ? true : undefined}
+            aria-describedby={errors.quantity ? 'quantity-error quantity-hint' : 'quantity-hint'}
+            optional
+          />
         </div>
-        <p className="mt-1 text-xs text-muted">{t('site.shipCheck.quantityHint')}</p>
+        {/* Shown under both fields (the quantity column is narrow); the input points at it with aria-describedby. */}
+        {errors.quantity && <p id="quantity-error" role="alert" className="mt-1 text-sm font-semibold text-earth-clay" data-testid="quantity-error">{errors.quantity}</p>}
+        <p id="quantity-hint" className="mt-1 text-xs text-muted">{t('site.shipCheck.quantityHint')}</p>
         {captcha.element}
         <Button type="submit" loading={loading} className="mt-4 w-full px-7 py-3 text-base sm:w-auto">
           {loading ? t('site.shipCheck.checking') : t('site.shipCheck.submit')}

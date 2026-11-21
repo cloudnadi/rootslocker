@@ -14,7 +14,7 @@
 #   per environment       AWS_DEPLOY_ROLE_ARN   derived from the account id in that environment's backend.hcl bucket name
 #                         TF_BACKEND_HCL        contents of infrastructure/envs/<env>/backend.hcl (checked by check-backend-hcl.sh first)
 #                         TF_VARS               contents of infrastructure/envs/<env>/terraform.tfvars
-#   environments          dev, staging, production, and dev-plan, staging-plan (the plan workflow's environments)
+#   environments          dev, staging, production, and dev-plan, staging-plan (the plan workflow's environments; the plan workflow now uses staging-plan only)
 # The *-plan environments get the same values as their deploy environment (they reuse its role).
 #
 # Override a role ARN with AWS_DEPLOY_ROLE_ARN_DEV / _STAGING / _PRODUCTION. Never prints variable values unless --show-values.

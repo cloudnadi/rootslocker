@@ -21,7 +21,7 @@ Tick each box in order. It builds on [deployment.md](deployment.md) and [go-live
 
 ## 2. GitHub setup **(you)**
 
-- [ ] Environment `production` exists with **required reviewers** (not just you alone if possible).
+- [ ] Environment `production` exists. Required reviewers need a GitHub plan that supports them; without one, the gate is the manual "Run workflow" trigger of the Deploy workflow.
 - [ ] Production variables set: `AWS_DEPLOY_ROLE_ARN` (production role), `TF_BACKEND_HCL`, `TF_VARS`.
 - [x] `scripts/check-backend-hcl.sh` passes for production (the pipeline runs it first): `TF_BACKEND_HCL` uses `use_lockfile = "true"` and no `dynamodb_table` (the workflows pin Terraform 1.11.4). Same bucket, region and key style as dev.
 - [x] The state key for production is its own (`rootslocker/production/terraform.tfstate`), not dev's.
@@ -96,8 +96,8 @@ Nothing from dev or staging is copied; production starts empty.
 
 ## 10. The release
 
-- [ ] Staging finished green; the pipeline is waiting at **production approval**.
-- [ ] Approve. Watch: Terraform apply (read the plan lines for any destroy), frontend sync, smoke tests.
+- [ ] Staging finished green (the push to `main` deployed it).
+- [ ] Actions → Deploy → Run workflow on `main`, target `production`, confirmation `production`. Watch: Terraform apply (read the plan lines for any destroy), frontend sync, smoke tests.
 - [ ] If Terraform reports a **state checksum mismatch** (only a backend that still sets `dynamodb_table` can), do not delete anything: remove `dynamodb_table` and use `use_lockfile`, after checking the latest state version is correct.
 - [ ] Smoke tests pass against production.
 

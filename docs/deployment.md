@@ -132,11 +132,14 @@ pushes to `main` run CI only and the Deploy workflow reports "Deployment skipped
 ```
 Pull request → Lint → Type check → Unit tests → Security scan → Build → Integration (DynamoDB Local) → E2E
              → Terraform fmt/validate (+ plan for dev/staging when infrastructure changes)
-main         → deploy staging → smoke tests → MANUAL APPROVAL → deploy production → smoke tests   (dev is not deployed by the pipeline)
+main         → deploy staging → smoke tests                                                     (dev is not deployed by the pipeline)
+Run workflow → deploy production → smoke tests   (Actions → Deploy → Run workflow on main: target production, type "production")
 ```
 
-Create GitHub **Environments** `dev`, `staging`, `production` (production with required
-reviewers) and `dev-plan`, `staging-plan`. Per environment set variables:
+**Production is deployed by hand.** A push to `main` deploys staging only. When staging is green, open Actions → Deploy → Run workflow, choose branch `main`, target `production` and type `production` in the confirmation box. The job refuses any other branch or a wrong confirmation. This is the approval gate because this repository is on a GitHub plan without required reviewers on environments (see [soc2-readiness.md](soc2-readiness.md#github-settings)); if you move to a plan that has them, add reviewers to `production` as well.
+
+Create GitHub **Environments** `dev`, `staging`, `production` (required reviewers on
+`production` only where the plan supports them) and `dev-plan`, `staging-plan`. Per environment set variables:
 
 | Variable | Value |
 | --- | --- |

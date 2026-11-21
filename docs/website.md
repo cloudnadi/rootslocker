@@ -146,8 +146,8 @@ never silently removes the shop pages; local and test builds carry on without th
 **Publishing new products.** A product published or edited after the last build is live
 straight away at `/shop/item/?slug=<slug>` (rendered in the browser, `noindex`). It gets its own
 page, and changes appear in search results, at the next build: any deploy, or **Actions → Publish
-shop pages → Run workflow**, which rebuilds and uploads the frontend only (a few minutes; the
-production environment asks for approval as usual). Locally: `scripts/deploy-frontend.sh <env>`.
+shop pages → Run workflow**, which rebuilds and uploads the frontend only (a few minutes; run it for
+production only when you mean to). Locally: `scripts/deploy-frontend.sh <env>`.
 The old URL redirects to the product's own page once it exists. A product unpublished after a
 build keeps its static page until the next build, which then says it is no longer available and
 can't be added to the cart.

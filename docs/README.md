@@ -21,6 +21,7 @@ Start with the [project README](../README.md) for what the platform is and how t
 - [Deployment](deployment.md): bootstrap, first deploy, CI/CD, rollback
 - [Production checklist](production-checklist.md) and [go-live gaps](go-live-gaps.md): release readiness
 - [Terraform state](terraform-state.md): where state lives, repair and restore
+- [Applying bootstrap changes](bootstrap-apply.md): the scoped deploy role and the security baseline, with a pre-check, plan, verification and rollback
 - [DNS](dns.md): hosted zones and ad-hoc records
 - [Payments](payments.md): Razorpay, webhook, keys, manual fallback
 - [Troubleshooting](troubleshooting.md): symptoms, causes, fixes

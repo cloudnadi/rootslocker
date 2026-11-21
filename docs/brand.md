@@ -1,6 +1,6 @@
 # Brand
 
-Colours and type follow the ROOTSLOCKER brand sheet. The tokens live in one place,
+Colours and type follow the RootsLocker brand sheet. The tokens live in one place,
 `frontend/tailwind.config.ts`.
 
 | Role | Value | Token |
@@ -17,13 +17,12 @@ Colours and type follow the ROOTSLOCKER brand sheet. The tokens live in one plac
 - Navy text on an orange fill passes AA. That is the `accent` button variant.
 - Body text is `charcoal-900` and secondary text is `muted`, both AA on white and `mist-100`.
 
-## Logo — unchanged for now
+## Logo
 
-The new logo (wordmark plus "R" mark with an orange dot) is waiting for trademark registration.
-Until then the site keeps the **current** gold key / "R" logo exactly as it is:
+The logo is the "R" key mark with an orange dot, plus the ROOTSLOCKER wordmark and the tagline "From Indian Roots to Your Doorstep". The master artwork is `frontend/public/brand/rootslocker-logo.svg`.
 
-- `frontend/src/components/brand/Logo.tsx` uses fixed colours, not theme tokens, so theme
-  changes do not alter it.
-- `frontend/public/logo-mark.svg`, the app icons, `og-image.png` and `public/brand/*` are untouched.
-
-Swap in the new logo only after the trademark is granted.
+- `frontend/src/components/brand/Logo.tsx` draws the mark and wordmark from `logo-paths.ts`, which is generated from the master SVG (navy `#1A245A`, orange `#EE7300`; white on dark surfaces).
+- Favicon: `frontend/src/app/icon.svg` (the mark) and `frontend/public/favicon.ico` (16, 32 and 48 px).
+- App icons and social image: `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `og-image.png` in `frontend/public`; `logo-mark.svg` is used by the web manifest and the structured data.
+- Mark-only SVGs for print and social media: `frontend/public/brand/rootslocker-mark.svg` (navy) and `rootslocker-mark-white.svg`.
+- The earlier gold key logo (`docs/brand/rootslocker-logo-source.png`) is retired. Check the trademark position before using the new logo on printed material.

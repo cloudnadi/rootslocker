@@ -5,21 +5,23 @@
 | Area | Implementation |
 | --- | --- |
 | Authentication | Amazon Cognito, SRP (password never sent), e-mail verification, 12+ char complex passwords, optional TOTP MFA for customers, **mandatory MFA for admins**, separate admin user pool without self sign-up, token revocation, short-lived ID tokens (60 min), admin refresh tokens 1 day |
-| JWT validation | API Gateway JWT authorizers (signature, expiry, issuer, audience) per route group; Lambdas additionally pin issuer and `token_use=id`, and reject admin identities on the customer API |
+| Token validation | API Gateway **Lambda authorizer** (`backend/src/handlers/authorizer.ts`): verifies the Cognito **access** token (signature, issuer, expiry, `client_id`) and calls Cognito `GetUser`, so tokens revoked by sign-out get 401 (max delay = authorizer cache TTL, default 30 s). ID tokens are rejected (they cannot be revoked) unless `authorizer_accept_id_tokens` is set during a rollout. Lambdas pin the issuer and reject admin identities on the customer API |
 | Authorization | RBAC per admin route (`requirePermission`), tenant isolation in every customer service (`getOwned` → 404 for others' records), internal fields stripped from customer views, internal ticket notes never returned |
 | Edge | CloudFront (HTTPS only, TLS 1.2+), WAF managed rule groups, per-IP rate limits, stricter contact-form limit, optional admin IP allow-list; API only reachable through CloudFront (origin-verify secret) |
-| Rate limiting | WAF rate-based rules + API Gateway stage throttling + reserved concurrency for the public API in production |
+| Rate limiting & bot check | WAF per-IP rate rules (429) on `/public/*`, with tighter ones for the classifier and the contact/quote forms; API Gateway route throttling on those routes; exact per-IP limits in the API (5 form submissions per 5 min); Turnstile bot check and honeypot on the public forms; reserved concurrency for the public API in production. See [bugfixes/BUG-002.md](bugfixes/BUG-002.md) |
 | Input validation | zod schemas on every mutating route, length limits, control-character rejection, http(s)-only URLs, 256 KB body limit, JSON content-type enforced |
 | Output encoding | React escaping; admin-managed content rendered by a restricted markdown renderer that emits React elements (no raw HTML); JSON-LD `<` escaped; API responses `application/json` + `nosniff` |
 | CSRF | Not applicable: no cookies; tokens sent in the `Authorization` header; CORS restricted to the site origin |
 | Headers | HSTS (preload), CSP, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy, `Cache-Control: no-store` on API |
 | Files | Private buckets, public access blocked, TLS-only bucket policies, SSE-KMS, 5-minute pre-signed URLs, content-type/size allow-list, per-customer key prefixes validated server-side |
+| Customer uploads | Presigned PUT pinned to the declared type and exact size (SVG and other types refused); the file's real first bytes (magic numbers) are checked by `POST /me/uploads/verify`, by the `upload-verifier` Lambda on every new object under `customers/`, and again before an upload can be attached to a request; a file that is not what it claims is deleted. Customer uploads are served as `Content-Disposition: attachment` with the verified type. See [bugfixes/BUG-003.md](bugfixes/BUG-003.md) |
 | Data at rest | KMS CMK (rotation on) for DynamoDB, uploads, logs, SNS, Secrets Manager; PITR on DynamoDB |
 | Secrets | Secrets Manager / Lambda env encrypted with KMS; nothing in Git; GitHub → AWS via OIDC (no stored keys) |
-| Payments | No card data ever touches ROOTSLOCKER; provider abstraction; MVP manual provider; explicit approval with amount/currency verification |
+| Payments | No card data ever touches RootsLocker; provider abstraction; MVP manual provider; explicit approval with amount/currency verification |
 | Logging | Structured JSON; secrets redacted by key; e-mails and phone numbers masked; no request bodies/tokens in API access logs |
 | Audit | Every sensitive action (status changes, quotations, payments, refunds, suspensions, config, content, catalog) written with actor, IP, before/after diff |
 | Least privilege | Separate IAM role per Lambda, scoped to table/indexes, bucket prefix actions, SES `FromAddress` condition |
+| Content-Security-Policy | CloudFront header (default-src 'self', fixed script hosts, frame-ancestors none) plus a per-page script-hash policy in a `<meta>` tag, so inline scripts that are not part of the page are blocked. Contributors do not manage hashes (the build computes them); an inline script created at runtime, or a new script host, needs a code change: add the host to `SCRIPT_SRC_HOSTS` in `frontend/scripts/csp-lib.mjs` and to the header in `infrastructure/modules/cdn/main.tf` |
 | Supply chain | `npm audit` (prod deps, high+), gitleaks, Trivy IaC scan, CodeQL, Dependabot |
 | Environments | Local-dev auth is compile/run-time guarded (`STAGE` must be `local`/`test`; Lambdas crash if `AUTH_MODE` is set); frontend defaults to Cognito/production settings |
 

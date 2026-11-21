@@ -1,5 +1,6 @@
 'use client';
 
+import { useDocumentTitle } from '@/lib/page-title';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { SupportMessage, SupportTicket } from '@rootslocker/shared';
@@ -11,6 +12,7 @@ import { date } from '@/lib/format';
 function TicketView() {
   const id = useSearchParams().get('id');
   const { data, error, loading, reload } = useApi<SupportTicket & { messages: SupportMessage[] }>(id ? `/me/support/tickets/${id}` : null);
+  useDocumentTitle(data ? `Support ${data.ticketNumber}` : undefined);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   if (loading) return <Loading />;

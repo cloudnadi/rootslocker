@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Input } from '@/components/ui';
@@ -10,6 +10,7 @@ import { useOptionalAuth } from '@/lib/auth/AuthProvider';
 import { authClient } from '@/lib/auth/client';
 import type { Realm, SignInResult } from '@/lib/auth/types';
 import { isLocalDevAuth } from '@/lib/env';
+import { RawImage } from '@/components/ui/RawImage';
 
 /** QR code + manual setup key for enrolling an authenticator app (TOTP). */
 function AuthenticatorEnrolment({ secret, otpauthUri }: { secret: string; otpauthUri: string }) {
@@ -22,8 +23,7 @@ function AuthenticatorEnrolment({ secret, otpauthUri }: { secret: string; otpaut
   return (
     <div className="space-y-3 text-sm text-charcoal-800">
       <p>{t('auth.mfaSetupScan')}</p>
-      {/* eslint-disable-next-line @next/next/no-img-element -- local data: URL, no optimisation needed */}
-      {qr && <img src={qr} alt={t('auth.mfaSetupQrAlt')} width={200} height={200} className="rounded-xl border border-charcoal-900/10 bg-white p-2" />}
+      {qr && <RawImage src={qr} alt={t('auth.mfaSetupQrAlt')} width={200} height={200} className="rounded-xl border border-charcoal-900/10 bg-white p-2" />}
       <p>{t('auth.mfaSetupManual')}</p>
       <code className="block break-all rounded-lg bg-mist-100 px-3 py-2 font-mono text-xs tracking-wider">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
       <p>{t('auth.mfaSetupCode')}</p>
@@ -38,7 +38,6 @@ export function safeNext(next: string | null, fallback: string) {
 
 export function SignInForm({ realm }: { realm: Realm }) {
   const router = useRouter();
-  const params = useSearchParams();
   const home = realm === 'admin' ? '/admin/' : '/account/';
   // The admin login page shares its AuthProvider with the admin pages, so the provider must
   // learn about the new session before navigating — otherwise the guard sees "signed out".
@@ -51,7 +50,7 @@ export function SignInForm({ realm }: { realm: Realm }) {
   async function handle(result: SignInResult) {
     if (result.status === 'SIGNED_IN') {
       await auth?.refresh();
-      router.replace(safeNext(params.get('next'), home));
+      router.replace(safeNext(new URLSearchParams(window.location.search).get('next'), home));
     }
     else if (result.status === 'MFA_REQUIRED') setStep('mfa');
     else if (result.status === 'NEW_PASSWORD_REQUIRED') setStep('newPassword');

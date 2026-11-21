@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
-import { OTHER_CATEGORY, normalizeHsCode, type HsClassification, type HsSuggestion } from '@rootslocker/shared';
+import { OTHER_CATEGORY, matchKnownProduct, normalizeHsCode, type HsClassification, type HsSuggestion } from '@rootslocker/shared';
 import { logger } from '../lib/logger';
 
 /**
@@ -144,26 +144,10 @@ export class UnconfiguredHsClassifier implements HsClassifier {
  * ============================================================================
  * Deterministic keyword matching so the checker works offline and E2E tests are stable.
  */
-const k = (hsCode: string, description: string, category: string, confidence: HsClassification['confidence'] = 'high', alternatives: HsSuggestion[] = []): HsClassification =>
-  ({ hsCode, description, category, confidence, alternatives });
-const KEYWORDS: Array<[RegExp, HsClassification]> = [
-  [/power ?bank/i, k('850760', 'Lithium-ion power bank (battery)', 'electronics_battery', 'high', [{ hsCode: '850440', description: 'Charger or power adapter' }])],
-  [/\bghee\b/i, k('040590', 'Ghee (clarified butter)', 'dairy_ghee', 'high', [{ hsCode: '040510', description: 'Butter' }])],
-  [/lipstick|lip ?balm|kajal|face ?wash|cleanser|moisturi[sz]er/i, k('330410', 'Lip and eye make-up', 'cosmetics', 'high', [{ hsCode: '340130', description: 'Face wash (skin cleanser)' }])],
-  [/garam masala|masala|spice mix|turmeric|haldi/i, k('091091', 'Mixed spices (masala)', 'spices', 'high', [{ hsCode: '091030', description: 'Turmeric' }])],
-  [/khus ?khus|poppy seed/i, k('120791', 'Poppy seeds', 'poppy_seeds')],
-  [/basmati|\brice\b/i, k('100630', 'Rice (milled, e.g. basmati)', 'rice_grains_pulses', 'high', [{ hsCode: '100640', description: 'Broken rice' }])],
-  [/saree|sari|kurta/i, k('621142', 'Women’s cotton garment (saree, kurta)', 'clothing', 'medium', [{ hsCode: '500720', description: 'Silk fabric' }])],
-  [/\bbook\b|novel/i, k('490199', 'Printed book', 'books')],
-  [/perfume|attar|\bitr\b/i, k('330300', 'Perfume or attar', 'perfume_attar')],
-  [/pickle|achar/i, k('200190', 'Vegetable pickle', 'pickles_veg')],
-];
-
 export class KeywordHsClassifier implements HsClassifier {
   readonly name = 'keyword (local only)';
   async classify(input: ClassifyInput): Promise<HsClassification> {
-    const hit = KEYWORDS.find(([re]) => re.test(input.productText));
-    const out = hit ? structuredClone(hit[1]) : k('970600', 'Unclear product', 'other', 'low');
+    const out = matchKnownProduct(input.productText) ?? { hsCode: '970600', description: 'Unclear product', category: 'other', confidence: 'low' as const, alternatives: [] };
     return { ...out, category: input.categories.some((c) => c.id === out.category) ? out.category : 'other' };
   }
 }

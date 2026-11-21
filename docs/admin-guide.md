@@ -35,7 +35,7 @@ Never give every employee Super Admin.
 ## Daily operations
 
 ### Brand assets
-The approved logo master is `docs/brand/rootslocker-logo-source.png`; vector versions for print, stickers and social media are in `frontend/public/brand/` (dark background, and dark/light transparent variants).
+The logo master is `frontend/public/brand/rootslocker-logo.svg`; mark-only vector versions (navy and white) for print, stickers and social media are in `frontend/public/brand/`.
 
 ### Receiving packages
 1. **Receive package** → scan/type the locker ID (e.g. `ROOTS-001234`) → *Find locker*.
@@ -118,7 +118,7 @@ service availability flags and whether the storage policy is confirmed. Website 
 **Support** as "Shipping quote request" tickets; set **Website enquiry e-mails → Team alert recipients** so
 the team is e-mailed about each new quote request and contact message (reply goes straight to the customer).
 
-Supported destination countries (worldwide by default — remove any you cannot yet serve), fees, storage period, exchange rates, supported countries/currencies, carriers & rate cards,
+fees, storage period, exchange rates, supported currencies, carriers & rate cards,
 country restriction rules, notification templates, business & legal details (legal name,
 registered address, grievance officer, jurisdiction — shown on the legal pages) and the warehouse address. Changes are
 versioned; if someone else saved first you'll be asked to reload.
@@ -142,3 +142,55 @@ checks. Customers see ❓ "We'll check this for you" until a rule is verified. W
 **To verify** tab (low confidence first) and [RULES_TO_REVIEW.md](../RULES_TO_REVIEW.md); use the
 **Review queue** for ❓ shopping-list items customers have asked us to buy. On a shopping request or
 locker item, use **Confirm result** or **Override…** before buying or shipping. Details: [ship-check.md](ship-check.md).
+
+## Couriers (master data)
+
+**Admin → Couriers** is the list customers choose from when they register an expected package.
+
+- Add a courier with its name; the code is made from the name and is fixed once saved (items keep it).
+- Switch a courier off to hide it from new registrations. Items that already use it keep its name.
+- The tracking page is optional. Use `{{tracking}}` where the tracking number goes, for example `https://example.com/track/{{tracking}}`; customers then see a "Track on …" link on the item. The default list has no tracking pages because none have been confirmed.
+- Use Up and Down to change the order customers see.
+
+## GST invoices
+
+A GST tax invoice is issued automatically when a payment is marked paid (online, by the payment provider's confirmation, or recorded by finance). It is issued once, numbered in sequence (for example `RL/26-27/000042`, restarting each April), and never edited. Customers download it from **Payments**; staff find every invoice under **Admin → GST Invoices**.
+
+Set it up under **Admin → Configuration → GST invoices**:
+
+1. Enter the company **GSTIN** and its **state of registration**. Until both are set the dashboard warns "GST details are not set" and no invoice can be issued: customers see the invoice button **disabled** with the reason and when to expect it (their receipt works as before), and you get an e-mail (to the enquiry alert addresses, at most one a day) listing the paid payments waiting for an invoice. **The moment you save valid GST details, every waiting invoice is issued** (numbers follow the normal sequence). A daily job (09:00 IST) also retries any invoice that failed for another reason and e-mails you while it is still missing.
+2. Check the **SAC codes**, **rates** and **export treatment** with your tax adviser. The defaults (18%, SAC 998599, SAC 996812 for shipping, exports zero-rated under a Letter of Undertaking) are suggestions only.
+3. Add the **LUT reference** and any bank details or declaration to print on every invoice.
+
+How the tax is worked out, so the invoice always adds up to what the customer paid:
+
+- If the quotation carried **tax lines**, that tax is the GST: it is shared across the other lines and shown as CGST + SGST (customer in your state) or IGST.
+- If it did not, the amounts are treated as **including GST** at the configured rate and the tax is taken out of them. Customers outside India get a zero-rated export invoice (no GST) when that option is on.
+
+Payments made before GST was set up can also be issued from a terminal, with a dry run first:
+
+```bash
+npm run invoices:backfill
+```
+
+```bash
+npm run invoices:backfill -- --apply
+```
+
+Refunds and credit notes are not generated yet.
+
+## Clearing test data (dev and staging only)
+
+To remove the test locker items and test orders of named test accounts, run a dry run first (it lists what would be deleted and changes nothing):
+
+```bash
+npm run test-data:clear -- --user tester@example.com
+```
+
+then, once the list is right (it shows the counts and asks you to type the account e-mail to confirm; `--yes` skips the question):
+
+```bash
+npm run test-data:clear -- --user tester@example.com --apply
+```
+
+It deletes the account's locker items, orders (with their payments and refunds), quotations (including ones that never became an order), shopping requests and shopping-list entries. It keeps the account itself, orders with an issued GST invoice (add `--include-invoiced` to delete those too), orders with a shipment in flight and items inside a shipment, and lists each one it kept. Uploaded photos stay in S3. `--only <kind>` (items, orders, quotations, shopping-requests, shopping-list; repeatable) limits it. A quotation or request that a kept order still uses is kept too. If it finds nothing, check that `STAGE` and `TABLE_NAME` point at dev and that `--user` is the account's sign-in e-mail. It refuses to run in production and always needs `--user`.

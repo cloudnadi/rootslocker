@@ -4,6 +4,8 @@ import { actorFrom, type Deps } from '../services/context';
 import { customerDashboard } from '../services/dashboard';
 import * as locker from '../services/locker';
 import { markAllRead, markRead } from '../services/notifications';
+import * as invoices from '../services/invoices';
+import * as receipts from '../services/receipts';
 import * as payments from '../services/payments';
 import * as profile from '../services/profile';
 import * as quotations from '../services/quotations';
@@ -14,6 +16,7 @@ import * as shoppingList from '../services/shopping-list';
 import { badRequest } from '../lib/errors';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
+import * as uploads from '../services/uploads';
 
 type Req = Request<CustomerAuth>;
 
@@ -52,6 +55,9 @@ export function customerRouter(deps: () => Deps) {
     const item = await deps().repos.items.getOwned(req.params.id!, uid(req), 'Item');
     return { items: await locker.getItemPhotoUrls(deps(), item) };
   });
+  r.post('/me/uploads/invoice', active((req) => locker.presignInvoice(deps(), uid(req), req.body)));
+  r.post('/me/packages/bulk', active((req) => locker.registerExpectedPackages(deps(), uid(req), req.body, actor(req))), 201);
+  r.get('/me/locker/items/{id}/invoice', (req) => locker.getItemInvoiceUrl(deps(), uid(req), req.params.id!));
   r.post('/me/packages', active((req) => locker.registerExpectedPackage(deps(), uid(req), req.body, actor(req))), 201);
   r.post('/me/packages/{id}/cancel', active((req) => locker.cancelExpectedPackage(deps(), uid(req), req.params.id!, actor(req))));
 
@@ -74,6 +80,7 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/shopping-list/check-all', active(async (req) => { await shipCheck.rateLimit(deps(), who(req)); return shoppingList.checkAllItems(deps(), uid(req)); }));
   r.post('/me/shopping-list/request', active((req) => shoppingList.requestListItems(deps(), uid(req), req.body, actor(req))), 201);
 
+  r.post('/me/uploads/verify', active((req) => uploads.verifyOwnUpload(deps(), uid(req), req.body)));
   r.post('/me/uploads/reference-image', active((req) => shopping.presignReferenceImage(deps(), uid(req), req.body)));
   r.post('/me/shopping-requests', active((req) => shopping.createShoppingRequest(deps(), uid(req), req.body, actor(req))), 201);
   r.get('/me/shopping-requests', async (req) => ({ items: await shopping.listCustomerRequests(deps(), uid(req)) }));
@@ -86,7 +93,10 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/quotations/{id}/request-changes', active((req) => quotations.requestQuotationChanges(deps(), uid(req), req.params.id!, req.body, actor(req))));
 
   r.get('/me/payments', async (req) => ({ items: await payments.listCustomerPayments(deps(), uid(req)) }));
+  r.get('/me/payments/{id}/invoice', (req) => invoices.customerInvoice(deps(), uid(req), req.params.id!));
+  r.get('/me/payments/{id}/receipt', (req) => receipts.customerReceipt(deps(), uid(req), req.params.id!));
   r.post('/me/payments', active((req) => payments.retryPayment(deps(), uid(req), req.body)), 201);
+  r.post('/me/payments/{id}/pay-online', active((req) => payments.switchToOnlinePayment(deps(), uid(req), req.params.id!)));
   r.post('/me/payments/{id}/razorpay/confirm', (req) => payments.confirmRazorpayPayment(deps(), uid(req), req.params.id!, req.body));
   r.get('/me/orders', async (req) => ({ items: await deps().repos.orders.listAllByOwner(uid(req)) }));
   r.post('/me/store-orders', active((req) => payments.createStoreOrder(deps(), uid(req), req.body, actor(req))), 201);
@@ -97,6 +107,7 @@ export function customerRouter(deps: () => Deps) {
   r.get('/me/shipments/{id}', (req) => shipments.getCustomerShipment(deps(), uid(req), req.params.id!));
 
   r.get('/me/gift-orders', async (req) => ({ items: await gifts.listCustomerGifts(deps(), uid(req)) }));
+  r.post('/me/gift-orders/custom-request', active((req) => gifts.createCustomGiftRequest(deps(), uid(req), req.body, actor(req))), 201);
   r.post('/me/gift-orders', active((req) => gifts.createGiftOrder(deps(), uid(req), req.body, actor(req))), 201);
   r.get('/me/gift-orders/{id}', (req) => gifts.getCustomerGift(deps(), uid(req), req.params.id!));
   r.post('/me/gift-orders/{id}/cancel', active((req) => gifts.cancelCustomerGift(deps(), uid(req), req.params.id!, actor(req))));

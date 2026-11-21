@@ -1,6 +1,7 @@
 import type { AdminAuth, AuthContext } from '../auth/context';
 import type { Repositories } from '../data/repositories';
 import type { CarrierRegistry } from '../integrations/carriers';
+import type { CaptchaVerifier } from '../integrations/captcha';
 import type { EmailSender } from '../integrations/email';
 import type { FxProvider } from '../integrations/fx';
 import type { HsClassifier } from '../integrations/hs-classifier';
@@ -26,6 +27,8 @@ export interface Deps {
   /** "Can I ship this?": HS-code suggestions and shop product pages. */
   hsClassifier: HsClassifier;
   productPages: ProductPageReader;
+  /** Bot check for the public forms (Turnstile); disabled until its secret is configured. */
+  captcha: CaptchaVerifier;
   /** Background "Can I ship this?" checks (SQS in AWS, in-process locally). */
   jobs: JobQueue;
   clock: Clock;

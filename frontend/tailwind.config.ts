@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * ROOTSLOCKER design tokens — the single place brand colours are defined (brand sheet, docs/brand.md).
+ * RootsLocker design tokens — the single place brand colours are defined (brand sheet, docs/brand.md).
  * Primary: navy #1A245A (navy-800). Secondary: white. Accent: orange #EE7300 (accent-400).
  * Contrast: accent-400 is for dark (navy) surfaces, fills and decoration only — text in orange on
  * light backgrounds uses accent-600 or darker for WCAG AA. Navy text on an accent-400 fill passes AA.

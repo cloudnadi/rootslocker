@@ -9,9 +9,9 @@ import { useApi } from '@/lib/api';
 import { date, inr, money, weight } from '@/lib/format';
 
 interface Dashboard {
-  locker: { lockerId: string; status: string; itemCount: number; expectedCount: number; totalWeightGrams: number; storageDays: number; freeStorageDays: number; accruedStorageFeeInr: number };
+  locker: { lockerId: string; status: string; itemCount: number; readyCount: number; inProgressCount: number; expectedCount: number; totalWeightGrams: number; storageDays: number; freeStorageDays: number; accruedStorageFeeInr: number };
   shoppingRequests: Record<'pending' | 'inProgress' | 'purchased' | 'completed', number>;
-  shipments: Record<'preparing' | 'quotationPending' | 'paymentPending' | 'shipped' | 'delivered', number>;
+  shipments: Record<'preparing' | 'quotationPending' | 'paymentPending' | 'beingPacked' | 'shipped' | 'delivered', number>;
   payments: Record<'pending' | 'paid' | 'failed' | 'refunded', number>;
   actionRequired: { quotationsToReview: { id: string; quotationNumber: string }[]; paymentsDue: { id: string; paymentId: string; amount: Money }[] };
   notifications: AppNotification[];
@@ -72,7 +72,11 @@ export default function DashboardPage() {
             <LinkButton href="/account/locker/" variant="accent">{t('services.consolidation.cta')}</LinkButton>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 [&_*]:!text-mist-100">
-            <Stat label={t('account.cards.items')} value={data.locker.itemCount} sub={data.locker.expectedCount ? `+${data.locker.expectedCount} ${t('status.lockerItem.EXPECTED').toLowerCase()}` : undefined} />
+            <Stat
+              label={t('account.cards.items')}
+              value={data.locker.readyCount}
+              sub={[data.locker.inProgressCount ? t('account.cards.itemsInProgress', { count: data.locker.inProgressCount }) : '', data.locker.expectedCount ? t('account.cards.itemsExpected', { count: data.locker.expectedCount }) : ''].filter(Boolean).join(' · ') || undefined}
+            />
             <Stat label={t('account.cards.weight')} value={weight(data.locker.totalWeightGrams)} />
             <Stat label={t('account.cards.storage')} value={`${data.locker.storageDays}d`} sub={t('account.cards.storageDays', { days: data.locker.storageDays, free: data.locker.freeStorageDays })} />
             <Stat label={t('common.status')} value={t(`status.locker.${data.locker.status}`)} sub={data.locker.accruedStorageFeeInr ? inr(data.locker.accruedStorageFeeInr) : undefined} />

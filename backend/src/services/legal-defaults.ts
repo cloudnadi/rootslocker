@@ -1,4 +1,4 @@
-import { formatMoney, type PlatformConfig } from '@rootslocker/shared';
+import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, type PlatformConfig } from '@rootslocker/shared';
 
 /**
  * Built-in legal pages, served until an administrator saves their own version under
@@ -6,25 +6,25 @@ import { formatMoney, type PlatformConfig } from '@rootslocker/shared';
  * live configuration (fees, storage days, business details) — stored pages may use the
  * same placeholders, so prices on legal pages never drift from the pricing engine.
  *
- * These are drafts written for ROOTSLOCKER's service model. They must be reviewed by a
+ * These are drafts written for RootsLocker's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
-export const LEGAL_DEFAULTS_UPDATED_AT = '2026-10-27T00:00:00.000Z';
+export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-02T00:00:00.000Z';
 
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
     title: 'Terms & Conditions',
-    body: `These terms form an agreement between you and ROOTSLOCKER and govern your use of the ROOTSLOCKER website, your customer account and our services. By creating an account, placing a request or using the site you confirm that you are at least 18 years old and agree to these terms. If you do not agree, please do not use the service.
+    body: `These terms form an agreement between you and RootsLocker and govern your use of the RootsLocker website, your customer account and our services. By creating an account, placing a request or using the site you confirm that you are at least 18 years old and agree to these terms. If you do not agree, please do not use the service.
 
 ## 1. Who we are
-ROOTSLOCKER is operated by **{{legalName}}**, {{registeredAddress}} ("ROOTSLOCKER", "we", "us"). We help people outside India buy from Indian sellers, receive and store those purchases at our India hub, combine them and ship them internationally. We also sell Indian products and gift hampers and deliver them within India and abroad.
+RootsLocker is operated by **{{legalName}}**, {{registeredAddress}} ("RootsLocker", "we", "us"). We help people outside India buy from Indian sellers, receive and store those purchases at our India hub, combine them and ship them internationally. We also sell Indian products and gift hampers and deliver them within India and abroad.
 
 ## 2. Our services
 - **India locker:** a personal locker ID and our India hub address, which you use when buying from Indian sellers.
 - **Personal shopping:** we purchase items on your behalf after you approve and pay a quotation.
 - **Consolidation and repacking:** we combine items in your locker into fewer parcels to reduce shipping cost.
 - **International shipping:** we arrange delivery of your parcel to your address abroad through an independent carrier.
-- **ROOTSLOCKER Shop and gift hampers:** products and hampers sold by us, delivered to your locker or directly to a recipient.
+- **RootsLocker Shop and gift hampers:** products and hampers sold by us, delivered to your locker or directly to a recipient.
 
 These terms incorporate our [Privacy Policy](/legal/privacy/) and the service policies: [Personal Shopping Terms](/legal/personal-shopping-terms/), [Locker Terms](/legal/locker-terms/), [Shipping Policy](/legal/shipping-policy/), [Customs & Duties](/legal/customs-duties/), [Restricted Products](/legal/restricted-products/), [Refund Policy](/legal/refund-policy/) and [Cancellation Policy](/legal/cancellation-policy/).
 
@@ -50,7 +50,7 @@ You must not use the site or our services to:
 
 ## 6. Quotations and prices
 - Shopping requests, shipments and international gift orders are priced by **quotation**. A quotation lists every charge and is valid for {{quotationValidityDays}} days.
-- Our standard fees are published on the [Pricing](/pricing/) page. Quotations may be shown in your local currency; the exchange rate is fixed on the quotation when it is issued.
+- Our standard fees are published on the [Pricing](/pricing/) page. You are billed in INR (₹); quotations, payments and shipments also show an approximate amount in your own currency, for information only.
 - We act only after you approve and pay the quotation. If something changes before we act — for example a seller raises a price — we send a revised quotation and will not proceed without your approval.
 
 ## 7. Payment and billing
@@ -59,16 +59,16 @@ You must not use the site or our services to:
 - Please check every charge. Tell us about any billing error within **30 days** of the charge so we can investigate and correct it.
 
 ## 8. Receiving parcels
-Parcels must be addressed with your name and locker ID. We receive, inspect and handle parcels as described in the [Locker Terms](/legal/locker-terms/), including what happens to parcels we cannot identify. We forward goods only — we do not forward letters, passports or identity documents, bank or credit cards, gift cards or SIM cards.
+Parcels must be addressed with your name and locker ID. We receive and handle parcels as described in the [Locker Terms](/legal/locker-terms/), including what happens to parcels we cannot identify. We forward goods only — we do not forward letters, passports or identity documents, bank or credit cards, gift cards or SIM cards.
 
 ## 9. Inspection
-We open and inspect every item that arrives at our hub to record its condition, confirm what it is and check that it can be shipped, and we photograph it for your locker. Inspection is not a test of whether an item works, and it is not a guarantee of quality or authenticity.
+We photograph every parcel on arrival at our hub, so that its condition on arrival is on record. We may open a package where needed to identify it, to check that it can be shipped, or where the law requires. These checks are not a test of whether an item works, and they are not a guarantee of quality or authenticity.
 
 ## 10. Exports and customs
-When you ship with us, you appoint ROOTSLOCKER as your agent to prepare export documents (such as the commercial invoice and air waybill) and to hand your parcel to a carrier. You remain the exporter and importer of the goods. You are responsible for describing your items accurately and for complying with the import rules of the destination country. Duties and taxes are payable by you or your recipient. See [Customs & Duties](/legal/customs-duties/).
+When you ship with us, you appoint RootsLocker as your agent to prepare export documents (such as the commercial invoice and air waybill) and to hand your parcel to a carrier. You remain the exporter and importer of the goods. You are responsible for describing your items accurately and for complying with the import rules of the destination country. Duties and taxes are payable by you or your recipient. See [Customs & Duties](/legal/customs-duties/).
 
 ## 11. Prohibited and restricted items
-You must not ask us to buy, receive, store or ship anything listed as prohibited in [Restricted Products](/legal/restricted-products/), or anything that is illegal in India or the destination country. Customs and law-enforcement authorities may inspect parcels at our hub or in transit. If a prohibited item is found, it may be seized by the authorities or held by us, your account may be placed on hold while we review it, and we may report the matter where the law requires.
+You must not ask us to buy, receive, store or ship anything listed as prohibited in our [Restricted Products Policy](/legal/restricted-products/) and on the [Prohibited items](/prohibited-items/) page, or anything that is illegal in India or the destination country. Customs and law-enforcement authorities may inspect parcels at our hub or in transit. If a prohibited item is found, it may be seized by the authorities or held by us, your account may be placed on hold while we review it, and we may report the matter where the law requires.
 
 ## 12. Shipping and carriers
 International transport is performed by independent carriers such as express couriers and postal services, and their conditions of carriage also apply to your shipment. If a carrier re-measures or re-weighs a parcel and charges more because the details differ from those declared, we will pass the difference on to you. Delivery dates are estimates and are not guaranteed. See the [Shipping Policy](/legal/shipping-policy/).
@@ -96,7 +96,7 @@ If an account has had no sign-in, items or orders for 24 months, we may close it
 You may close your account at any time once there are no items, open orders or unpaid charges on it. We may suspend or close an account, or refuse service, if it is used in breach of these terms, for fraud or for prohibited goods, or if charges remain unpaid. Where possible we will tell you why and let you arrange for any lawful items in your locker to be shipped or returned.
 
 ## 18. Website content and intellectual property
-The ROOTSLOCKER name, logo, website content and software belong to us or our licensors. You may use the site for your personal use of our services only. You may not copy, reproduce, reverse engineer or commercially exploit any part of it without our written permission. If you believe content on our site infringes your rights, email {{supportEmail}} with the details and we will review it promptly.
+The RootsLocker name, logo, website content and software belong to us or our licensors. You may use the site for your personal use of our services only. You may not copy, reproduce, reverse engineer or commercially exploit any part of it without our written permission. If you believe content on our site infringes your rights, email {{supportEmail}} with the details and we will review it promptly.
 
 ## 19. Events beyond our control
 We are not responsible for delays or failures caused by events beyond our reasonable control, including natural disasters, epidemics, war, civil unrest, strikes, government or customs action, carrier or airline disruption, and failures of utilities or telecommunications networks.
@@ -119,7 +119,7 @@ Questions: {{supportEmail}}. Complaints are handled by our Grievance Officer, **
 
   privacy: {
     title: 'Privacy Policy',
-    body: `This policy explains what personal data **{{legalName}}** ("ROOTSLOCKER") collects, why, and the choices you have. We process personal data in accordance with India's Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000, and — where they apply to you — the data protection laws of the country you live in.
+    body: `This policy explains what personal data **{{legalName}}** ("RootsLocker") collects, why, and the choices you have. We process personal data in accordance with India's Digital Personal Data Protection Act, 2023 and the Information Technology Act, 2000, and — where they apply to you — the data protection laws of the country you live in.
 
 ## What we collect
 - **Account data:** name, email address, phone number, country, preferred currency and password (stored by our identity provider in hashed form — we never see it).
@@ -189,22 +189,22 @@ See also the [Data Processing & Privacy Notice](/legal/data-processing/).`,
   'shipping-policy': {
     title: 'Shipping Policy',
     body: `## Where we ship
-We ship from our India hub to the countries listed in your account's country selector. Some items cannot be sent to some countries — see [Restricted Products](/legal/restricted-products/).
+We ship from our India hub to {{destinations}}. Ask us about other countries. Some items cannot be sent to some countries — see [Restricted Products](/legal/restricted-products/).
 
 ## Carriers and service levels
 We work with international express couriers and postal services. When you request a shipment you choose from the options available for your parcel and destination, each with its price and estimated delivery time. The carrier's conditions of carriage apply to your shipment.
 
 ## How shipping is priced
-Carriers charge by **chargeable weight** — the greater of the actual weight and the volumetric weight (length × width × height in cm ÷ 5,000). Good packing keeps volumetric weight down, which is why consolidating and repacking can save money. The price is confirmed on a quotation before you pay. If a carrier re-weighs or re-measures a parcel and charges more, the difference is payable by you; we will show you the carrier's figures.
+Carriers charge by **chargeable weight** — the greater of the actual weight and the volumetric weight (length × width × height in cm ÷ 5,000). Good packing keeps volumetric weight down, which is why consolidating and repacking can sometimes lower the cost, though not always. The price is confirmed on a quotation before you pay. If a carrier re-weighs or re-measures a parcel and charges more, the difference is payable by you; we will show you the carrier's figures.
 
 ## Size and weight limits
 Each carrier sets its own limits. As a guide, a single piece usually cannot exceed 70 kg or about 120 cm on its longest side. Larger consignments may need to be split into several parcels or shipped by a freight service on request.
 
 ## Consolidation and packing
-You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; special repacking, when you request it, is {{repackFee}}. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. Because every item is photographed on arrival, you can check the contents before you ship.
+You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; when you ask for them, removing the seller boxes is {{repackFee}} per shipment, extra protection for fragile items is {{fragileProtectionFee}} per item, and gift preparation starts from {{giftPreparationFee}}. Repacking may change the weight of your parcel (removing boxes usually lowers it, protection and gift materials add to it), so the estimate you see is only a guide. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. Because we photograph every parcel on arrival, you can see what has arrived before you ship.
 
 ## How long each step takes
-- **Arrival:** parcels are received, photographed and added to your locker within 1–2 business days of reaching our hub.
+- **Arrival:** every parcel is photographed on arrival and added to your locker within 1–2 business days of reaching our hub.
 - **Consolidation:** packed within 1–2 business days of your request.
 - **Dispatch:** handed to the carrier within 1–2 business days of payment.
 
@@ -250,12 +250,12 @@ When a seller refunds a personal-shopping purchase, we pass the refund on to you
 If a seller will not accept a return, we can, at your choice: forward the item to an address in India (at cost), ship it to you with your next parcel, donate it, or dispose of it with your written permission. We cannot refund the price of an item on a seller's behalf.
 
 ## Items that arrive damaged or wrong at our hub
-We photograph items on arrival. If an item arrives damaged or is not what was ordered, we tell you and, for personal-shopping orders, contact the seller for a replacement or refund on your behalf.
+We photograph every parcel on arrival. If an item arrives damaged or is not what was ordered, we tell you and, for personal-shopping orders, contact the seller for a replacement or refund on your behalf.
 
 ## Shipping charges
 Shipping charges are refunded in full if we cancel a paid shipment before it is handed to the carrier. Once a parcel is with the carrier, shipping charges are not refundable. For loss or damage in transit, see the claims section of the [Shipping Policy](/legal/shipping-policy/).
 
-## ROOTSLOCKER Shop and gift hampers
+## RootsLocker Shop and gift hampers
 - Food, sweets and perishable products cannot be returned for hygiene reasons unless they arrive damaged, defective or expired.
 - If a Shop product or hamper arrives damaged or incorrect, tell us within **48 hours** of delivery with photos. We will replace it or refund it.
 - Cancellations of gift orders are covered by the [Cancellation Policy](/legal/cancellation-policy/).
@@ -286,7 +286,7 @@ Quotations expire after {{quotationValidityDays}} days. An expired quotation is 
 ## Shipments
 You may cancel a shipment request until the parcel has been packed. After packing, cancellation may incur the packaging charge. After the parcel is handed to the carrier, it cannot be cancelled.
 
-## ROOTSLOCKER Shop orders
+## RootsLocker Shop orders
 You may cancel a Shop order before it is dispatched to your locker for a full refund.
 
 ## Gift hampers
@@ -299,48 +299,20 @@ We may cancel an order if an item is unavailable, cannot lawfully be shipped to 
   },
 
   'restricted-products': {
-    title: 'Restricted Products',
-    body: `Rules on what can be exported from India and imported into your country change often and differ by carrier. We check every item before shipping, and an item marked as restricted in your locker or in the Shop cannot be shipped until it has been verified. The lists below are guidance, not a complete list — **please ask us before buying** if you are unsure.
+    title: 'Restricted Products Policy',
+    body: `This policy sets out how we treat prohibited and restricted items. The lists of items, with examples and the conditions for each, are on our [Prohibited items](/prohibited-items/) page, which forms part of this policy. You can check a single item with [Can I ship this?](/can-i-ship-this/). Rules on what can be exported from India and imported into your country change often and differ by carrier, so the lists are guidance, not a complete list — **please ask us before buying** if you are unsure.
 
 ## Prohibited and restricted: the difference
 **Prohibited** items cannot be shipped by us to any destination. **Restricted** items can be shipped only under conditions — to certain countries, in limited quantities, with documents, or by particular carrier services.
 
-## Never shipped
-- Weapons, firearms, ammunition, military equipment, and replicas or parts of them.
-- Explosives, fireworks and crackers, including festival crackers.
-- **Dangerous goods** as defined by the IATA Dangerous Goods Regulations: explosives; compressed or flammable gases; flammable liquids and solids (for example petrol, lighter fluid, matches, lighters); oxidisers; toxic and infectious substances; radioactive material; corrosives such as acids and batteries containing acid; and miscellaneous dangerous goods such as dry ice and strong magnets.
-- Aerosol cans, paints, glues and adhesives, and loose powders or chemicals.
-- Machinery or parts containing oil, grease or fuel.
-- Narcotics, controlled substances, and medicines that do not meet the conditions below.
-- Cash, coins, bearer cheques and drafts, and other negotiable instruments in bearer form.
-- Gold, silver and platinum items, and precious or semi-precious stones and jewellery made from them.
-- Passports and identity documents, bank, credit and gift cards, and SIM cards.
-- Counterfeit, pirated or stolen goods.
-- Obscene or pornographic material, and anything prohibited under Indian postal law.
-- Live animals, plants, seeds and soil.
-- Wildlife products, ivory and items made from protected species.
-- Antiques over 100 years old and other items whose export from India is restricted.
-- Anything illegal in India or the destination country.
+## How we decide
+We check every item before shipping against three sets of rules: India's export rules, the customs rules of the destination country, and our carriers' rules. An item that fails any one of them cannot be shipped. An item marked as restricted in your locker or in the Shop cannot be shipped until it has been verified.
 
-## Restricted — may ship with conditions
-- **Packaged food:** sealed, commercially labelled products with an ingredients list and expiry date usually ship to most countries.
-- **Homemade food:** accepted by some countries only, sealed and labelled with its contents, and with at least three weeks' shelf life. Not accepted for Australia or New Zealand, which admit only commercially packaged and labelled food.
-- **Sweets, pickles and perishables:** by express service only, to countries that accept them, with enough shelf life for the journey. Fresh fruit and vegetables, meat, fish and eggs are not accepted.
-- **Dairy:** ghee, milk powder and chocolate are accepted by many countries; most other dairy products are not.
-- **Liquids and oils:** branded, factory-sealed, leak-proof containers, typically up to 250 ml each, with a limit on the number of bottles per shipment that depends on the carrier.
-- **Cosmetics and toiletries:** personal-use quantities of creams, gels, shampoos and similar products. Aerosols are not accepted.
-- **Perfumes and attars:** those containing alcohol are dangerous goods and are shipped only where a carrier offers a dangerous-goods service for the destination; otherwise they cannot be sent.
-- **Medicines:** see the section below.
-- **Electronics and mobile phones:** lithium batteries only when installed in the device, within carrier limits. Power banks and loose batteries are not accepted. Erase your data from used devices before shipping — we are not responsible for data or software on them.
-- **Imitation and fashion jewellery:** accepted with a purchase invoice.
-- **Incense and agarbatti:** generally accepted; some countries inspect them on arrival.
-- **Used items:** can be shipped when they are clean, in a condition allowed by the destination country, and declared at a fair value.
-
-## Medicines
-- Prescription medicines are shipped only with a valid prescription issued in the name of the patient who will receive them, and in quantities for personal use.
-- A shipment may contain medicines for one patient only and is packed separately from other goods.
-- Ayurvedic, herbal and homeopathic products are accepted by many countries in personal-use quantities; some forms (for example tablets or capsules) or ingredients may be refused.
-- You are responsible for checking that the destination country allows the import and for confirming the medicine, strength and quantity before we ship. We do not give medical advice.
+## Your responsibilities
+- Do not ask us to buy, receive, store or ship a prohibited item.
+- Describe and declare every item accurately, and follow the conditions that apply to restricted items (packing, quantity, documents and carrier service).
+- For medicines, follow the conditions on the [Prohibited items](/prohibited-items/) page. You are responsible for checking that the destination country allows the import and for confirming the medicine, strength and quantity before we ship. We do not give medical advice.
+- Erase your data from used phones and computers before shipping; we are not responsible for data or software on them.
 
 ## Country-specific rules
 Your destination's customs authority decides what is admitted. Where we know a country blocks a category, items in that category are marked as not shippable to that country in your account. If you are unsure about an item, ask us at {{supportEmail}} before buying.
@@ -352,7 +324,7 @@ If a prohibited or apparently counterfeit item arrives at our hub, we will not s
   'customs-duties': {
     title: 'Customs & Duties',
     body: `## Who pays
-Import duties, taxes (such as VAT, GST or sales tax) and clearance fees are charged by the destination country and are payable by the recipient, usually to the carrier before or at delivery. They are **not included** in ROOTSLOCKER prices unless a quotation says so.
+Import duties, taxes (such as VAT, GST or sales tax) and clearance fees are charged by the destination country and are payable by the recipient, usually to the carrier before or at delivery. They are **not included** in RootsLocker prices unless a quotation says so.
 
 ## Our role
 We act as your agent to prepare export documents and hand your parcel to the carrier. You remain the exporter and importer of the goods and are responsible for complying with the import rules of your country.
@@ -425,7 +397,7 @@ Seller prices, stock and delivery charges can change. If the price we would pay 
 We buy as your agent from sellers you choose or approve, in shops or online anywhere in India. The contract of sale is with the seller, and the seller's warranty, return and quality terms apply. We choose reputable sellers where you leave the choice to us, but we cannot guarantee the quality, authenticity, fit or performance of third-party products, or a seller's delivery times. If we cannot complete a purchase for any reason, we refund you as set out in the [Refund Policy](/legal/refund-policy/).
 
 ## Checks and restrictions
-We will not buy items that cannot legally be exported from India, cannot be shipped to your country, or appear counterfeit. Medicines are bought only under the conditions in [Restricted Products](/legal/restricted-products/). If we find a problem after quoting, we tell you and refund the affected items.
+We will not buy items that cannot legally be exported from India, cannot be shipped to your country, or appear counterfeit. Medicines are bought only under the conditions in our [Restricted Products Policy](/legal/restricted-products/). If we find a problem after quoting, we tell you and refund the affected items.
 
 ## Returns and exchanges
 If an item arrives wrong or damaged, we contact the seller on your behalf. Returns depend on the seller's policy and time limits; return postage within India is charged at cost. See the [Refund Policy](/legal/refund-policy/).
@@ -443,13 +415,13 @@ Every account receives a free India locker with a unique locker ID. When you buy
 If a parcel arrives without a locker ID, or with a name or ID we cannot match, we try to identify its owner from the name, order number and tracking details. You can help by registering expected parcels in your account. Parcels we cannot identify within 30 days may be returned to the sender or disposed of.
 
 ## Receiving items
-When a parcel arrives we match it to your locker, record its weight and dimensions, inspect and photograph the contents and add it to your locker, usually within 1–2 business days. Receiving and registering items is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). Please check the photos and tell us straight away if an item is not what you ordered.
+When a parcel arrives we match it to your locker, record its weight and dimensions and add it to your locker, usually within 1–2 business days. We photograph every parcel on arrival. Receiving and registering items is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). Please check the photos and tell us straight away if an item is not what you ordered.
 
 ## What we cannot accept
 - Parcels requiring payment on delivery (cash on delivery) — please pay sellers in full online.
 - Parcels that arrive visibly damaged or leaking, which are refused where possible.
 - Letters, identity documents, bank, credit and gift cards, and SIM cards, which we do not forward.
-- Items listed as never shipped in [Restricted Products](/legal/restricted-products/). We may refuse, return or hand such items to the authorities.
+- Items listed as never shipped on the [Prohibited items](/prohibited-items/) page. We may refuse, return or hand such items to the authorities.
 
 ## Storage
 {{storageTerms}}
@@ -501,6 +473,8 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
     handlingFee: inr(config.handlingFeeInr),
     packagingFee: inr(config.packagingFeeInr),
     repackFee: inr(config.repackFeeInr),
+    fragileProtectionFee: inr(config.fragileProtectionPerItemInr),
+    giftPreparationFee: inr(config.giftPackagingFromInr),
     freeStorageDays: String(config.freeStorageDays),
     storageFeePerDay: inr(config.storageFeePerDayInr),
     shippingHandlingFee: `${config.shippingHandlingFeePct}% of the international shipping cost (minimum ${inr(config.shippingHandlingFeeMinInr)})`,
@@ -510,6 +484,7 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
       : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),
+    destinations: describeDestinations(SUPPORTED_DESTINATION_CODES),
     giftLocalDeliveryFee: inr(config.giftLocalDeliveryFeeInr),
     giftLocalDeliveryDays: `${config.giftLocalDeliveryDays.min}–${config.giftLocalDeliveryDays.max}`,
   };

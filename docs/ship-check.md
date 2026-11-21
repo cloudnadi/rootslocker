@@ -5,16 +5,16 @@ Nykaa…), choose a destination country (and optionally a quantity), and get one
 
 | Rule status | Shown as |
 | --- | --- |
-| `prohibited` | ❌ **Not allowed** |
-| `restricted` | ❌ **Not shippable by RootsLocker** |
-| `needs_review` | ❓ **We'll check this for you** |
-| `limited` | ⚠️ **Allowed with limits** |
+| `prohibited` | ❌ **We can't ship this to <country>** |
+| `restricted` | ❌ **We can't ship this to <country>** |
+| `needs_review` | ❓ **We need to check this** |
+| `limited` | ⚠️ **Allowed, with limits** |
 | `allowed` | ✅ **Allowed** |
 
 Every result lists the matching rules' customer explanations grouped as **India export**,
 **Destination customs** and **Carrier**, any country notice as a banner, the disclaimer *"This is an
 indicative result, not a guarantee. Customs and carrier rules change. We'll confirm before you
-buy."*, and a WhatsApp button (`https://wa.me/917306813737`) prefilled with the product, HS code,
+buy."*, and a WhatsApp button (`https://wa.me/917994972262`) prefilled with the product, HS code,
 destination and result. Errors (AI down, link unreadable, rate limit) also show the WhatsApp button.
 
 Destinations: **JP, US, CA, GB, AU, AE** and the **EU** (27 member states). Customers pick a

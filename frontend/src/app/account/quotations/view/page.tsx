@@ -1,17 +1,33 @@
 'use client';
 
+import { useDocumentTitle } from '@/lib/page-title';
+import { BilledMoney } from '@/components/account/BilledMoney';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { Quotation } from '@rootslocker/shared';
+import { RelatedPayment } from '@/components/account/RelatedPayment';
+import Link from 'next/link';
 import { Alert, Button, Card, Checkbox, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, useApi } from '@/lib/api';
-import { date, inCurrency, inr } from '@/lib/format';
+import { date, inr } from '@/lib/format';
+
+/** The shipment or shopping request this quotation is for. */
+function QuotationRecords({ q }: { q: Quotation }) {
+  const href = q.subjectType === 'SHIPMENT' ? `/account/shipments/view/?id=${q.subjectId}` : q.subjectType === 'SHOPPING_REQUEST' ? `/account/shopping-requests/view/?id=${q.subjectId}` : undefined;
+  if (!href) return null;
+  return (
+    <p className="mb-4 text-sm text-charcoal-800" data-testid="quotation-subject-link">
+      {t(q.subjectType === 'SHIPMENT' ? 'quotations.relatedShipment' : 'quotations.relatedShoppingRequest')}: <Link className="font-semibold underline" href={href}>{t(`quotations.subject.${q.subjectType}`)}</Link>
+    </p>
+  );
+}
 
 function QuotationDetail() {
   const id = useSearchParams().get('id');
   const router = useRouter();
   const { data: q, error, loading, reload } = useApi<Quotation>(id ? `/me/quotations/${id}` : null);
+  useDocumentTitle(q ? `Quotation ${q.quotationNumber}` : undefined);
   const [mode, setMode] = useState<'idle' | 'confirm' | 'changes'>('idle');
   const [accepted, setAccepted] = useState(false);
   const [message, setMessage] = useState('');
@@ -21,7 +37,6 @@ function QuotationDetail() {
 
   if (loading) return <Loading />;
   if (error || !q) return <ErrorState error={error} onRetry={reload} />;
-  const total = inCurrency(q.totalDisplay, q.displayCurrency);
 
   async function approve() {
     setBusy(true);
@@ -56,6 +71,8 @@ function QuotationDetail() {
   return (
     <>
       <PageHeader title={`${t('quotations.number')} ${q.quotationNumber}`} intro={t(`quotations.subject.${q.subjectType}`)} actions={<StatusBadge entity="quotation" status={q.status} />} />
+      <RelatedPayment quotationId={q.id} />
+      <QuotationRecords q={q} />
       {done && <div className="mb-6"><Alert tone="success">{done}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card>
@@ -77,9 +94,9 @@ function QuotationDetail() {
           </table>
           <div className="mt-6 flex items-end justify-between rounded-xl bg-navy-800 px-5 py-4 text-mist-50">
             <span className="text-sm">{t('quotations.total')}</span>
-            <span className="text-2xl font-bold" data-testid="quotation-total">{total}</span>
+            <span className="text-2xl font-bold" data-testid="quotation-total"><BilledMoney amount={{ amount: q.totalBase, currency: 'INR' }} /></span>
           </div>
-          {q.displayCurrency !== 'INR' && <p className="mt-2 text-xs text-charcoal-600">{t('quotations.rateNote', { currency: q.displayCurrency, rate: q.exchangeRate })}</p>}
+          <p className="mt-2 text-xs text-charcoal-600">{t('quotations.billedNote')}</p>
           {q.notesToCustomer && <div className="mt-6"><Alert title={t('quotations.notes')}>{q.notesToCustomer}</Alert></div>}
           <p className="mt-4 text-sm text-charcoal-600">{t('quotations.validUntil')}: {date(q.validUntil)}</p>
         </Card>
@@ -96,7 +113,7 @@ function QuotationDetail() {
           {mode === 'confirm' && (
             <Card className="border-accent-400">
               <h2 className="font-bold">{t('quotations.confirmTitle')}</h2>
-              <p className="mt-2 text-sm">{t('quotations.confirmText', { total })}</p>
+              <p className="mt-2 text-sm">{t('quotations.confirmText', { total: inr(q.totalBase) })}</p>
               <div className="mt-4"><Checkbox label={t('quotations.acceptTerms')} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /></div>
               {err && <div className="mt-3"><Alert tone="error">{err}</Alert></div>}
               <div className="mt-4 flex gap-2">

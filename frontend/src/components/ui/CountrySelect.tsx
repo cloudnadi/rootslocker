@@ -1,16 +1,23 @@
 'use client';
 
-import { DESTINATION_COUNTRIES } from '@rootslocker/shared';
-import type { SelectHTMLAttributes } from 'react';
+import { SUPPORTED_DESTINATION_CODES, getCountry, groupDestinations } from '@rootslocker/shared';
+import type { ReactNode, SelectHTMLAttributes } from 'react';
 import { t } from '@/i18n';
 import { Select } from './index';
 
-/** Destination-country picker with an explicit "select" prompt — no market is pre-assumed. */
-export function CountrySelect({ label, ...rest }: { label: string } & SelectHTMLAttributes<HTMLSelectElement>) {
+/** Destination-country picker (the countries we ship to) with an explicit "select" prompt — no market is pre-assumed. */
+export function CountrySelect({ label, error, hint, ...rest }: { label: string; error?: string; hint?: ReactNode } & SelectHTMLAttributes<HTMLSelectElement>) {
+  // An existing customer whose country is not a launch destination keeps seeing it, so saving never silently changes it.
+  // The countries we ship to: the same list as the calculator, footer and FAQ (the shared destination list), A–Z.
+  const { europe, other } = groupDestinations(SUPPORTED_DESTINATION_CODES);
+  const destinations = [...europe, ...other].sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  const chosen = rest.value ?? rest.defaultValue;
+  const current = typeof chosen === 'string' ? getCountry(chosen) : undefined;
+  const extra = current && !destinations.some((c) => c.code === current.code) ? [current] : [];
   return (
-    <Select label={label} {...rest}>
+    <Select label={label} error={error} hint={hint} {...rest}>
       <option value="" disabled>{t('common.selectCountryPlaceholder')}</option>
-      {DESTINATION_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+      {[...destinations, ...extra].map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
     </Select>
   );
 }

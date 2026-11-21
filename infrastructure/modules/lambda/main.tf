@@ -14,11 +14,19 @@ locals {
     "admin-api"                 = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = true, payments = true, ai = true }
     "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
     "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
+    # API Gateway Lambda authorizer for /me, /auth and /admin: verifies the access token and asks Cognito
+    # (GetUser, which needs no IAM permission) whether it was revoked. No table, bucket, e-mail or secret access.
+    # S3 ObjectCreated trigger for customer uploads (customers/…): reads the first bytes of each object and deletes
+    # it when they do not match the type it claims to be. Reads and deletes in the uploads bucket only.
+    "upload-verifier" = { memory = 256, timeout = 30, write = false, s3 = "read", email = false, staff = false, payments = false, ai = false }
+    "authorizer"      = { memory = 256, timeout = 10, write = false, s3 = "none", email = false, staff = false, payments = false, ai = false }
     # Background "Can I ship this?" checks (shopping list), fed by the ship-check SQS queue.
     "ship-check-worker" = { memory = 512, timeout = 60, write = true, s3 = "none", email = false, staff = false, payments = false, ai = true }
   }
   # Functions that queue background checks.
   queue_senders = ["customer-api", "admin-api"]
+  # Verify the Turnstile bot check on the public forms.
+  captcha_verifiers = ["public-api"]
   # Post-confirmation is a separate resource: Cognito needs its ARN while the API functions
   # need Cognito's issuer — keeping them apart avoids a dependency cycle.
   api_functions = { for k, v in local.functions : k => v if k != "cognito-post-confirmation" }
@@ -71,13 +79,16 @@ data "aws_iam_policy_document" "fn" {
     resources = ["${aws_cloudwatch_log_group.fn[each.key].arn}:*"]
   }
 
-  statement {
-    sid = "Table"
-    actions = concat(
-      ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:ConditionCheckItem"],
-      each.value.write ? ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"] : [],
-    )
-    resources = [var.table_arn, "${var.table_arn}/index/*"]
+  dynamic "statement" {
+    for_each = contains(["authorizer", "upload-verifier"], each.key) ? [] : [1]
+    content {
+      sid = "Table"
+      actions = concat(
+        ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:ConditionCheckItem"],
+        each.value.write ? ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"] : [],
+      )
+      resources = [var.table_arn, "${var.table_arn}/index/*"]
+    }
   }
 
   statement {
@@ -136,6 +147,38 @@ data "aws_iam_policy_document" "fn" {
       sid       = "ShipCheckQueueSend"
       actions   = ["sqs:SendMessage"]
       resources = [aws_sqs_queue.ship_check.arn]
+    }
+  }
+
+  # Rejected uploads (not what they claim to be) are deleted by the verifier and by the API that finds them.
+  dynamic "statement" {
+    for_each = each.key == "upload-verifier" || each.value.s3 == "readwrite" ? [1] : []
+    content {
+      sid       = "UploadsDeleteRejected"
+      actions   = ["s3:DeleteObject"]
+      resources = ["${var.uploads_bucket_arn}/customers/*"]
+    }
+  }
+
+  # Without s3:ListBucket S3 answers 403 (not 404) for a key that does not exist, so "was it uploaded?" could not be told
+  # apart from "not allowed". (An s3:prefix condition does not apply to HeadObject/GetObject, so none is used; these
+  # roles can already read every object in the bucket.)
+  dynamic "statement" {
+    for_each = each.value.s3 == "none" ? [] : [1]
+    content {
+      sid       = "UploadsExistenceCheck"
+      actions   = ["s3:ListBucket"]
+      resources = [var.uploads_bucket_arn]
+    }
+  }
+
+  # Turnstile secret key (public form bot check) — read-only, one secret.
+  dynamic "statement" {
+    for_each = contains(local.captcha_verifiers, each.key) ? [1] : []
+    content {
+      sid       = "TurnstileSecret"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = [var.turnstile_secret_arn]
     }
   }
 
@@ -212,13 +255,19 @@ resource "aws_lambda_function" "fn" {
       ORIGIN_VERIFY_SECRET = var.origin_verify_secret
       CUSTOMER_POOL_ISSUER = var.customer_pool_issuer
       ADMIN_POOL_ISSUER    = var.admin_pool_issuer
-      }, each.value.payments ? {
+      }, each.key == "authorizer" ? {
+      CUSTOMER_CLIENT_ID = var.customer_client_id
+      ADMIN_CLIENT_ID    = var.admin_client_id
+      ACCEPT_ID_TOKENS   = tostring(var.accept_id_tokens)
+      } : {}, each.value.payments ? {
       PAYMENT_SECRET_ARN = var.payment_secret_arn
       } : {}, each.value.ai ? {
       ANTHROPIC_SECRET_ARN = var.anthropic_secret_arn
       ANTHROPIC_MODEL      = var.anthropic_model
       } : {}, each.value.staff ? {
       ADMIN_USER_POOL_ID = var.admin_pool_id
+      } : {}, contains(local.captcha_verifiers, each.key) ? {
+      TURNSTILE_SECRET_ARN = var.turnstile_secret_arn
       } : {}, contains(local.queue_senders, each.key) ? {
       SHIP_CHECK_QUEUE_URL = aws_sqs_queue.ship_check.url
     } : {})
@@ -254,6 +303,30 @@ resource "aws_lambda_function" "post_confirmation" {
   depends_on = [aws_cloudwatch_log_group.fn, aws_iam_role_policy.fn]
   tags       = var.tags
 }
+
+# Customer uploads go straight to S3 with a presigned URL, so the API never sees the bytes. Every new object under
+# customers/ is checked by the upload-verifier function (magic numbers); the API checks again before an upload can be
+# attached to a request.
+resource "aws_lambda_permission" "upload_verifier_s3" {
+  statement_id   = "AllowS3Invoke"
+  action         = "lambda:InvokeFunction"
+  function_name  = aws_lambda_function.fn["upload-verifier"].function_name
+  principal      = "s3.amazonaws.com"
+  source_arn     = var.uploads_bucket_arn
+  source_account = data.aws_caller_identity.current.account_id
+}
+
+resource "aws_s3_bucket_notification" "uploads" {
+  bucket = var.uploads_bucket
+  lambda_function {
+    lambda_function_arn = aws_lambda_function.fn["upload-verifier"].arn
+    events              = ["s3:ObjectCreated:*"]
+    filter_prefix       = "customers/"
+  }
+  depends_on = [aws_lambda_permission.upload_verifier_s3]
+}
+
+data "aws_caller_identity" "current" {}
 
 # "Can I ship this?" background checks: customer-api/admin-api queue jobs; the worker runs them.
 resource "aws_sqs_queue" "ship_check_dlq" {
@@ -327,9 +400,23 @@ variable "admin_pool_issuer" {
   type    = string
   default = ""
 }
+variable "customer_client_id" {
+  type    = string
+  default = ""
+}
+variable "admin_client_id" {
+  type    = string
+  default = ""
+}
+variable "accept_id_tokens" {
+  description = "Authorizer also accepts non-revocable ID tokens (transition aid)."
+  type        = bool
+  default     = false
+}
 variable "admin_pool_id" { type = string }
 variable "payment_secret_arn" { type = string }
 variable "anthropic_secret_arn" { type = string }
+variable "turnstile_secret_arn" { type = string }
 variable "anthropic_model" {
   type    = string
   default = "claude-sonnet-5-5"

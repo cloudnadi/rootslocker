@@ -1,6 +1,6 @@
 'use client';
 
-import { GIFT_ORDER_STATUSES, GIFT_ORDER_TRANSITIONS, type AuditLogEntry, type GiftOrder, type Quotation } from '@rootslocker/shared';
+import { GIFT_ORDER_STATUSES, GIFT_ORDER_TRANSITIONS, type AuditLogEntry, type GiftOrder, type Quotation, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { GiftCardPreview } from '@/components/account/GiftCardPreview';
@@ -60,10 +60,11 @@ function GiftAdmin() {
             <h2 className="mb-3 font-bold">Recipient & delivery</h2>
             <DefinitionList rows={[
               ['Recipient', `${r.name} · ${r.phone}${r.email ? ` · ${r.email}` : ''}`],
-              ['Address', `${r.line1}${r.line2 ? `, ${r.line2}` : ''}, ${r.city} ${r.region} ${r.postalCode}, ${r.country}`],
+              ['Address', `${r.line1}${r.line2 ? `, ${r.line2}` : ''}, ${r.city} ${r.region} ${r.postalCode}, ${countryLabel(r.country)}`],
               ['Preferred delivery', g.preferredDeliveryDate ? date(g.preferredDeliveryDate) : 'Not specified'],
               ['Instructions', g.specialInstructions],
-              ['Price', g.mode === 'LOCAL' ? `${inr(g.unitPriceInr * g.quantity)} + ${inr(g.deliveryFeeInr)} delivery` : `${inr(g.unitPriceInr * g.quantity)} + quoted shipping`],
+              ...(g.status === 'REQUESTED' || g.budget || g.requestDetails ? ([['Budget', g.budget ? `${g.budget.amount} ${g.budget.currency}` : 'Not given'], ['Customer request', g.requestDetails]] as [string, string | undefined][]) : []),
+              ['Price', g.status === 'REQUESTED' ? 'To be quoted' : g.mode === 'LOCAL' ? `${inr(g.unitPriceInr * g.quantity)} + ${inr(g.deliveryFeeInr)} delivery` : `${inr(g.unitPriceInr * g.quantity)} + quoted shipping`],
               ['Shipping estimate', g.shippingEstimate ? `${inr(g.shippingEstimate.amountInr)} · ${g.shippingEstimate.carrierName}` : undefined],
               ['Carrier / tracking', g.trackingNumber ? `${g.carrierCode ?? ''} ${g.trackingNumber}` : undefined],
             ]} />

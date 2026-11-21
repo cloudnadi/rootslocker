@@ -1,8 +1,9 @@
-import Image from 'next/image';
+import { DestinationsText } from '@/components/site/DestinationsText';
 import { JsonLd } from '@/components/JsonLd';
-import { ProductGrid } from '@/components/marketing/ProductGrid';
+import { HamperHeroImage } from '@/components/marketing/HamperHeroImage';
+import { HampersAvailability, SendAsGiftButton, WhenHampers } from '@/components/marketing/HampersAvailability';
+import { HampersSection } from '@/components/marketing/HampersSection';
 import { CheckList, CtaBand, Section } from '@/components/marketing/Sections';
-import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { env } from '@/lib/env';
 import { catalogProducts } from '@/lib/catalog';
@@ -11,8 +12,9 @@ import { pageMetadata } from '@/lib/seo';
 export const metadata = pageMetadata({ title: t('nav.giftHampers'), description: t('gifts.pageIntro'), path: '/gift-hampers/' });
 
 export default function GiftHampersPage() {
+  const catalog = catalogProducts();
   return (
-    <>
+    <HampersAvailability catalog={catalog}>
       <JsonLd data={{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: t('gifts.pageTitle'), description: t('gifts.pageIntro'), url: `${env.siteUrl}/gift-hampers/` }} />
       <section className="bg-mist-100">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:py-20">
@@ -23,27 +25,25 @@ export default function GiftHampersPage() {
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-charcoal-900/10 bg-white p-5">
                 <h2 className="font-bold">🇮🇳 {t('gifts.localTitle')}</h2>
-                <p className="mt-2 text-sm text-charcoal-700">{t('gifts.localText')}</p>
+                <p className="mt-2 text-sm text-charcoal-700"><WhenHampers ready={t('gifts.localText')} custom={t('gifts.localTextCustom')} /></p>
               </div>
               <div className="rounded-2xl border border-charcoal-900/10 bg-white p-5">
                 <h2 className="font-bold">🌍 {t('gifts.intlTitle')}</h2>
-                <p className="mt-2 text-sm text-charcoal-700">{t('gifts.intlText')}</p>
+                <p className="mt-2 text-sm text-charcoal-700"><DestinationsText template={t('gifts.intlText')} /></p>
               </div>
             </div>
-            <div className="mt-8"><LinkButton href="/account/gifts/new/" className="px-7 py-3 text-base">{t('gifts.sendAsGift')}</LinkButton></div>
+            <SendAsGiftButton />
           </div>
           <figure className="mx-auto w-full max-w-md overflow-hidden rounded-3xl shadow-card">
-            <Image src="/campaigns/diwali-2026-hamper.jpg" alt={t('gifts.campaignAlt')} width={1086} height={1448} priority className="h-auto w-full" />
+            <HamperHeroImage />
           </figure>
         </div>
       </section>
       <Section title={t('gifts.stepsTitle')} tone="tint">
-        <CheckList items={messages<string[]>('gifts.steps')} />
+        <WhenHampers ready={<CheckList items={messages<string[]>('gifts.steps')} />} custom={<CheckList items={messages<string[]>('gifts.customSteps')} />} />
       </Section>
-      <Section title={t('gifts.hampersTitle')}>
-        <ProductGrid kind="HAMPER" catalog={catalogProducts()} />
-      </Section>
+      <HampersSection catalog={catalog} />
       <CtaBand />
-    </>
+    </HampersAvailability>
   );
 }

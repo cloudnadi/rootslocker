@@ -10,6 +10,7 @@ import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, I
 import { t } from '@/i18n';
 import { uploadToPresignedUrl } from '@/lib/api';
 import { date, dims, weight } from '@/lib/format';
+import { RawImage } from '@/components/ui/RawImage';
 
 type Item = LockerItem & { photoUrls: { id: string; kind: string; url: string }[]; audit: AuditLogEntry[] };
 
@@ -74,7 +75,7 @@ function ItemAdmin() {
   return (
     <>
       <PageHeader title={item.productName} intro={`${item.id} · ${item.source}`} actions={<StatusBadge entity="lockerItem" status={item.status} />} />
-      {params.get('received') && <div className="mb-4"><Alert tone="success">Package received. The customer has been notified. Add photos below.</Alert></div>}
+      {params.get('received') && <div className="mb-4"><Alert tone="success">Package received. The customer has been notified. Add more photos below if needed.</Alert></div>}
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
@@ -92,8 +93,7 @@ function ItemAdmin() {
           <ul className="mb-4 grid grid-cols-3 gap-2">
             {item.photoUrls.map((p) => (
               <li key={p.id}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <a href={p.url} target="_blank" rel="noopener noreferrer"><img src={p.url} alt={p.kind} className="aspect-square w-full rounded-lg object-cover" /></a>
+                <a href={p.url} target="_blank" rel="noopener noreferrer"><RawImage src={p.url} alt={p.kind} className="aspect-square w-full rounded-lg object-cover" /></a>
                 <p className="text-xs">{p.kind}</p>
               </li>
             ))}

@@ -1,6 +1,7 @@
 'use client';
 
 import { isNotShippable } from '@rootslocker/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { ItemShipCheckField, NotShippableConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
@@ -8,7 +9,7 @@ import { Alert, Button, Card, Input, PageHeader, Textarea } from '@/components/u
 import { t } from '@/i18n';
 import { api, ApiError, uploadToPresignedUrl } from '@/lib/api';
 
-interface ItemDraft { key: number; referenceImageKeys: string[]; uploading: boolean; check?: ChosenShipCheck }
+interface ItemDraft { key: number; referenceImageKeys: string[]; uploading: boolean; uploadError?: string; check?: ChosenShipCheck }
 
 export default function NewShoppingRequestPage() {
   const router = useRouter();
@@ -24,19 +25,22 @@ export default function NewShoppingRequestPage() {
 
   async function upload(idx: number, files: FileList | null) {
     if (!files?.length) return;
-    setItems((s) => s.map((it, i) => (i === idx ? { ...it, uploading: true } : it)));
+    setItems((s) => s.map((it, i) => (i === idx ? { ...it, uploading: true, uploadError: undefined } : it)));
+    const keys: string[] = [];
+    let uploadError: string | undefined;
     try {
-      const keys: string[] = [];
       for (const file of Array.from(files).slice(0, 5)) {
         const presigned = await api<{ key: string; url: string; method: 'PUT'; headers: Record<string, string> }>('/me/uploads/reference-image', { body: { contentType: file.type, contentLength: file.size } });
         await uploadToPresignedUrl(presigned, file);
+        // The server checks what the file really is (not what its name says); a rejected file is deleted and explained here.
+        await api('/me/uploads/verify', { body: { key: presigned.key } });
         keys.push(presigned.key);
       }
-      setItems((s) => s.map((it, i) => (i === idx ? { ...it, referenceImageKeys: [...it.referenceImageKeys, ...keys].slice(0, 5), uploading: false } : it)));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('common.errorGeneric'));
-      setItems((s) => s.map((it, i) => (i === idx ? { ...it, uploading: false } : it)));
+      uploadError = err instanceof ApiError ? err.message : t('common.errorGeneric');
     }
+    // Files accepted before a rejected one stay attached.
+    setItems((s) => s.map((it, i) => (i === idx ? { ...it, referenceImageKeys: [...it.referenceImageKeys, ...keys].slice(0, 5), uploading: false, uploadError } : it)));
   }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -85,6 +89,7 @@ export default function NewShoppingRequestPage() {
   return (
     <>
       <PageHeader title={t('shopping.formTitle')} intro={t('shopping.formIntro')} />
+      <p className="mb-4 text-sm text-muted">{t('help.prohibitedHint')} <Link href="/prohibited-items/" className="font-semibold text-navy-800 underline underline-offset-2">{t('help.prohibitedLink')}</Link></p>
       <form ref={formRef} onSubmit={submit} className="space-y-6">
         {items.map((it, idx) => {
           const p = `item-${it.key}-`;
@@ -117,6 +122,7 @@ export default function NewShoppingRequestPage() {
                 <div className="sm:col-span-2">
                   <Input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple label={t('shopping.images')} hint={t('shopping.uploadHint')} optional onChange={(e) => upload(idx, e.target.files)} />
                   <p className="mt-1 text-xs text-charcoal-600" aria-live="polite">{it.uploading ? t('shopping.uploading') : it.referenceImageKeys.length ? `✓ ${it.referenceImageKeys.length}` : ''}</p>
+                  {it.uploadError && <p role="alert" className="mt-1 text-sm font-semibold text-earth-clay" data-testid="upload-error">{it.uploadError}</p>}
                 </div>
                 {items.length > 1 && (
                   <div className="sm:col-span-2">

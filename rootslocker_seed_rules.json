@@ -253,12 +253,18 @@
     },
     {
       "id": "electronics_battery",
-      "name": "Electronics with lithium batteries, power banks",
+      "name": "Devices with built-in lithium batteries (phones, laptops, tablets)",
       "hs_prefixes": [
-        "8507",
-        "8504",
         "8517",
         "8471"
+      ]
+    },
+    {
+      "id": "power_banks",
+      "name": "Power banks and loose batteries",
+      "hs_prefixes": [
+        "8507",
+        "8504"
       ]
     },
     {
@@ -1857,14 +1863,29 @@
       "rule_type": "carrier",
       "country": "ALL",
       "category": "electronics_battery",
-      "status": "restricted",
-      "customer_explanation": "Devices with built-in lithium batteries may need special packing. Loose batteries and power banks usually can't be shipped by air.",
-      "internal_notes": "Replace with the exact rules from each carrier we use (Express/Standard).",
+      "status": "limited",
+      "customer_explanation": "Phones, laptops and tablets can be shipped with the battery installed in the device and within the carriers’ limits.",
+      "internal_notes": "Owner decision, 10 Nov 2026: devices with a built-in battery are allowed with conditions (battery installed, within carrier limits). Country import rules are left for review.",
       "source_url": null,
-      "research_confidence": "low",
+      "research_confidence": "medium",
       "max_quantity": null,
-      "verified": false,
-      "last_verified_date": null
+      "verified": true,
+      "last_verified_date": "2026-11-10",
+      "verified_by": "RootsLocker owner decision"
+    },
+    {
+      "rule_type": "carrier",
+      "country": "ALL",
+      "category": "power_banks",
+      "status": "restricted",
+      "customer_explanation": "Carriers do not accept power banks or loose lithium batteries, so we can’t ship them.",
+      "internal_notes": "Owner decision, 10 Nov 2026: power banks and loose batteries are not shippable. Country import rules are left for review.",
+      "source_url": null,
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": true,
+      "last_verified_date": "2026-11-10",
+      "verified_by": "RootsLocker owner decision"
     },
     {
       "rule_type": "carrier",

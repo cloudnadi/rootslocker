@@ -9,7 +9,7 @@ Complements the [go-live checklist](deployment.md#go-live-checklist). Tick items
 - [ ] **Storage policy** confirmed (`storagePolicyConfirmed` is `false`; currently 45 free days, ₹20/day).
 - [ ] **Warehouse address** set (code uses `ADDRESS TO BE CONFIGURED` until then).
 - [ ] **Legal pages** reviewed by a lawyer and saved under Content; business details and grievance officer filled in.
-- [ ] **Real contact details**: `NEXT_PUBLIC_CONTACT_EMAIL`, a monitored `security@` mailbox, confirm the WhatsApp number in config, enquiry alert recipients.
+- [ ] **Real contact details**: a monitored `security@` mailbox, confirm the WhatsApp number in config, enquiry alert recipients.
 - [ ] **Payments**: Razorpay keys + webhook (`payment_provider = "RAZORPAY"`), or sign off on a `MANUAL` launch. Razorpay is INR-only by default.
 - [ ] **SES** production access + DKIM, then `cognito_email_via_ses = true` (sign-up codes and resets depend on it).
 - [ ] **Production environment**: `terraform.tfvars`, `admin_allowed_cidrs`, alarm emails confirmed, admin MFA enrolled, `cognito_threat_protection`, `terraform plan` against the AWS provider.
@@ -21,7 +21,7 @@ Complements the [go-live checklist](deployment.md#go-live-checklist). Tick items
 
 - [ ] Legal pages are fetched client-side (static HTML only says "Loading…"). Snapshot the *published* legal pages at build time, like `scripts/snapshot-catalog.mjs`, **after** legal review so unreviewed drafts are not baked into HTML.
 - [ ] `/.well-known/security.txt` once the security mailbox exists.
-- [ ] CAPTCHA/Turnstile on contact, quote-request and sign-up (honeypot fields and WAF rate limits already exist). Needs CSP allowance for the provider.
+- [ ] Turnstile keys created and set per environment (code, CSP and secret are in place; steps in [bugfixes/BUG-002.md](bugfixes/BUG-002.md)). Sign-up is not covered (Cognito).
 - [ ] Cookie/analytics consent banner before enabling `NEXT_PUBLIC_ANALYTICS_ENABLED`.
 - [ ] `/pricing/` is a client-side redirect stub (static hosting cannot 301). Optionally add a CloudFront redirect.
 - [ ] Hero photo (`NEXT_PUBLIC_HERO_IMAGE`) and licensed imagery.

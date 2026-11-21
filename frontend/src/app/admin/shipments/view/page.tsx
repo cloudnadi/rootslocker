@@ -1,6 +1,6 @@
 'use client';
 
-import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, type Quotation, type UserProfile } from '@rootslocker/shared';
+import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
@@ -43,9 +43,9 @@ function ShipmentAdmin() {
         <div className="space-y-6">
           <Card>
             <DefinitionList rows={[
-              ['Destination', `${d.name}, ${d.line1}${d.line2 ? `, ${d.line2}` : ''}, ${d.city} ${d.region} ${d.postalCode}, ${d.country} · ${d.phone}`],
+              ['Destination', `${d.name}, ${d.line1}${d.line2 ? `, ${d.line2}` : ''}, ${d.city} ${d.region} ${d.postalCode}, ${countryLabel(d.country)} · ${d.phone}`],
               ['Items weight', weight(s.totalWeightGrams)], ['Packed weight', weight(s.packedWeightGrams)], ['Packed dimensions', dims(s.packedDimensions)],
-              ['Repack requested', s.repackRequested ? 'Yes' : 'No'], ['Customer notes', s.customerNotes],
+              ['Repacking', s.repackOptions ? [s.repackOptions.removeSellerBoxes && 'Remove seller boxes', s.repackOptions.fragileItemIds.length > 0 && `Extra protection for ${s.repackOptions.fragileItemIds.length} fragile item${s.repackOptions.fragileItemIds.length === 1 ? '' : 's'}`, s.repackOptions.giftPreparation && 'Gift preparation'].filter(Boolean).join(' · ') + ` (customer was shown ${inr(s.repackOptions.estimatedFeeInr)}; weight may change ${s.repackOptions.estimatedWeightDeltaGrams.min} to ${s.repackOptions.estimatedWeightDeltaGrams.max} g)` : s.repackRequested ? 'Yes (older request)' : 'No'], ['Speed asked for', s.servicePreference ? s.servicePreference.charAt(0) + s.servicePreference.slice(1).toLowerCase() : undefined], ['Insurance interest', s.insuranceInterest ? 'Yes' : undefined], ['Customer notes', s.customerNotes],
               ['System estimate', s.estimate ? `${inr(s.estimate.amountInr)} (${s.estimate.carrierCode})` : 'No rate card'],
               ['Carrier', s.carrierName], ['Tracking', s.trackingNumber],
             ]} />
@@ -58,7 +58,7 @@ function ShipmentAdmin() {
             </ul>
           </Card>
           {can('quotations:write') && ['PREPARING', 'QUOTATION_PENDING'].includes(s.status) && (
-            <QuotationBuilder subjectType="SHIPMENT" subjectId={s.id} defaultCurrency={s.customer?.preferredCurrency ?? 'INR'} suggestedShippingInr={s.estimate?.amountInr} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
+            <QuotationBuilder subjectType="SHIPMENT" subjectId={s.id} repackPreset={s.repackOptions ? { removeSellerBoxes: s.repackOptions.removeSellerBoxes || undefined, fragileItems: s.repackOptions.fragileItemIds.length, giftPreparation: s.repackOptions.giftPreparation } : s.repackRequested ? { removeSellerBoxes: true, fragileItems: 0, giftPreparation: false } : undefined} defaultCurrency={s.customer?.preferredCurrency ?? 'INR'} suggestedShippingInr={s.estimate?.amountInr} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
           )}
           {can('shipments:write') && (
             <Card>
@@ -95,12 +95,13 @@ function ShipmentAdmin() {
           {can('shipments:write') && next.length > 0 && (
             <Card>
               <h2 className="mb-3 font-bold">Update status</h2>
-              <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void update({ status: f.get('status'), eventDescription: f.get('desc') || undefined, eventLocation: f.get('loc') || undefined }); }}>
+              <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void update({ status: f.get('status'), eventDescription: f.get('desc') || undefined, eventLocation: f.get('loc') || undefined, eventVisibleToCustomer: f.get('visible') === 'on' }); }}>
                 <Select name="status" label="Move to" defaultValue={next[0]}>
                   {SHIPMENT_STATUSES.filter((x) => next.includes(x)).map((x) => <option key={x} value={x}>{t(`status.shipment.${x}`)}</option>)}
                 </Select>
-                <Input name="desc" label="Event description (customer-visible)" optional />
+                <Input name="desc" label="Note on this step" optional />
                 <Input name="loc" label="Location" optional />
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" className="h-4 w-4" /> {t('admin.visibleToCustomer')}</label>
                 <Button type="submit">Update</Button>
               </form>
               <p className="mt-3 text-xs text-charcoal-600">Payment status moves automatically when Finance records the payment.</p>
@@ -114,7 +115,7 @@ function ShipmentAdmin() {
                 const form = e.currentTarget;
                 const f = new FormData(form);
                 try {
-                  await adminApi(`/admin/shipments/${s.id}/tracking-events`, { body: { description: f.get('description'), location: f.get('location') || undefined } });
+                  await adminApi(`/admin/shipments/${s.id}/tracking-events`, { body: { description: f.get('description'), location: f.get('location') || undefined, customerVisible: f.get('visible') === 'on' } });
                   form.reset();
                   void reload();
                 } catch (err) {
@@ -123,6 +124,7 @@ function ShipmentAdmin() {
               }}>
                 <Textarea name="description" label="Description" rows={2} required />
                 <Input name="location" label="Location" optional />
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" className="h-4 w-4" /> {t('admin.visibleToCustomer')}</label>
                 <Button type="submit" variant="secondary">Add event</Button>
               </form>
             </Card>

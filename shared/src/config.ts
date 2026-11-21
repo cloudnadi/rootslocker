@@ -1,3 +1,6 @@
+import { DEFAULT_COURIERS, type CourierConfig } from './couriers';
+import { DEFAULT_GST, type GstSettings } from './gst';
+import { DEFAULT_REPACK_EFFECTS, type RepackEffects } from './repack';
 import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
 import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
@@ -79,13 +82,17 @@ export interface PlatformConfig {
   handlingFeeInr: number;
   /** Parcel forwarding & consolidation fee, charged once per OUTBOUND shipment. */
   packagingFeeInr: number;
-  /** Special repacking (charged only when requested). */
+  /** Repacking: remove the seller boxes (charged only when requested, once per shipment). */
   repackFeeInr: number;
+  /** Repacking: extra protection for fragile items, per protected item. */
+  fragileProtectionPerItemInr: number;
+  /** How much each repacking option may change the estimated weight. */
+  repackEffects: RepackEffects;
   /** Local Sourcing & Concierge: starting price per request (complex requests are quoted). */
   conciergeFeeFromInr: number;
   /** Premium packaging / gift preparation: starting price. */
   giftPackagingFromInr: number;
-  /** ROOTSLOCKER handling fee on international shipping: max(carrier cost × pct, minimum). */
+  /** RootsLocker handling fee on international shipping: max(carrier cost × pct, minimum). */
   shippingHandlingFeePct: number;
   shippingHandlingFeeMinInr: number;
   /** Website availability of each service and optional service. */
@@ -112,7 +119,6 @@ export interface PlatformConfig {
   giftMinLeadDays: number;
   giftLocalDeliveryDays: { min: number; max: number };
   giftMessageMaxLength: number;
-  supportedCountries: string[];
   supportedCurrencies: CurrencyCode[];
   /** INR per 1 unit of currency. Snapshot onto every quotation. */
   exchangeRates: Partial<Record<CurrencyCode, number>>;
@@ -126,6 +132,10 @@ export interface PlatformConfig {
    */
   fxAutoUpdate: { enabled: boolean; marginPct: number; maxDailyChangePct: number };
   carriers: CarrierConfig[];
+  /** Courier master data for the expected-package form (Admin → Couriers). */
+  couriers: CourierConfig[];
+  /** GST invoice settings (Admin → Configuration → GST). */
+  gst: GstSettings;
   /** Restriction flags that block shipping to specific countries. */
   countryRestrictions: Record<string, RestrictionFlag[]>;
   notificationTemplates: Partial<Record<NotificationEvent, NotificationTemplate>>;
@@ -171,6 +181,9 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   handlingFeeInr: 0,
   packagingFeeInr: 29900,
   repackFeeInr: 25000,
+  // Proposed launch values, to be confirmed: the price per fragile item and the weight estimates below.
+  fragileProtectionPerItemInr: 14900,
+  repackEffects: DEFAULT_REPACK_EFFECTS,
   conciergeFeeFromInr: 99900,
   giftPackagingFromInr: 19900,
   shippingHandlingFeePct: 10,
@@ -191,7 +204,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   enquiryAlertEmails: [],
   enquiryAcknowledgements: true,
   shipCheck: {
-    whatsappNumber: '917306813737',
+    whatsappNumber: '917994972262',
     dailyClassificationLimit: 500,
     storeDomains: [
       'amazon.in', 'amzn.in', 'amzn.to', 'flipkart.com', 'nykaa.com', 'myntra.com', 'ajio.com', 'meesho.com',
@@ -207,9 +220,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   giftMinLeadDays: 3,
   giftLocalDeliveryDays: { min: 3, max: 7 },
   giftMessageMaxLength: 300,
-  // Worldwide by default; administrators can narrow this list in Configuration.
-  supportedCountries: ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'MY', 'NL', 'NZ', 'OM', 'QA', 'SA', 'SE', 'SG', 'US'],
-  supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'SGD', 'AED'],
+  supportedCurrencies: ['INR', 'JPY', 'USD', 'GBP', 'EUR', 'AUD', 'CAD', 'SGD', 'AED'],
   exchangeRates: {},
   fxAutoUpdate: { enabled: true, marginPct: 2, maxDailyChangePct: 5 },
   carriers: [
@@ -218,6 +229,8 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     { code: 'UPS', name: 'UPS', enabled: true, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'INDIA_POST', name: 'India Post', enabled: true, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
   ],
+  couriers: DEFAULT_COURIERS,
+  gst: DEFAULT_GST,
   countryRestrictions: {},
   notificationTemplates: {},
   business: {
@@ -230,7 +243,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   },
   warehouse: {
     id: 'IN-01',
-    name: 'ROOTSLOCKER India Hub',
+    name: 'RootsLocker India Hub',
     line1: 'ADDRESS TO BE CONFIGURED',
     city: 'City',
     state: 'State',

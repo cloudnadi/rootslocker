@@ -338,3 +338,43 @@ export async function loadStarterDataset(deps: Deps, actor: AdminActor) {
   const legacy = await retireLegacyRules(deps, actor);
   return { ...imported, legacy };
 }
+
+// ── One-off data change: devices vs power banks ───────────────────────────────────────────
+
+/** The records that split "electronics with lithium batteries" into devices and power banks (from the seed file). */
+const BATTERY_CATEGORY_IDS = ['electronics_battery', 'power_banks'];
+const BATTERY_RULE_IDS = ['carrier.ALL.electronics_battery', 'carrier.ALL.power_banks'];
+
+/**
+ * Brings an existing database in line with the seed file for the battery rules only (the seed loader never changes
+ * records that already exist): devices with a built-in battery become "allowed with limits" and power banks and loose
+ * batteries "not shippable", as carrier rules for every destination. Country import rules are not touched. With
+ * `apply: false` nothing is written; the returned plan shows each record's before and after.
+ */
+export async function migrateBatteryRules(deps: Deps, actor: AdminActor, opts: { apply: boolean }) {
+  const parsed = parseDataset(STARTER_DATASET);
+  const r = deps.repos;
+  const now = deps.clock.now().toISOString();
+  const plan: Array<{ kind: 'category' | 'rule'; id: string; action: 'add' | 'update' | 'unchanged'; before?: unknown; after: unknown }> = [];
+  for (const cat of parsed.categories.filter((c) => BATTERY_CATEGORY_IDS.includes(c.id))) {
+    const current = await r.shipCategories.get(cat.id);
+    const action = !current ? 'add' : same(current, cat) ? 'unchanged' : 'update';
+    plan.push({ kind: 'category', id: cat.id, action, before: current, after: cat });
+    if (opts.apply && action !== 'unchanged') await r.shipCategories.put(cat);
+  }
+  for (const rule of parsed.rules.filter((x) => BATTERY_RULE_IDS.includes(x.id))) {
+    const current = await r.shipRules.get(rule.id);
+    const { createdAt: _c, updatedAt: _u, version: _v, ...comparable } = current ?? ({} as Record<string, unknown>);
+    const action = !current ? 'add' : same({ ...comparable, verifiedBy: (comparable as { verifiedBy?: string }).verifiedBy ?? undefined }, { ...rule, verifiedBy: rule.verifiedBy ?? undefined }) ? 'unchanged' : 'update';
+    plan.push({ kind: 'rule', id: rule.id, action, before: current && { status: current.status, verified: current.verified, customerExplanation: current.customerExplanation }, after: { status: rule.status, verified: rule.verified, customerExplanation: rule.customerExplanation } });
+    if (!opts.apply || action === 'unchanged') continue;
+    if (current) await r.shipRules.save({ ...current, ...rule, createdAt: current.createdAt, updatedAt: current.updatedAt, version: current.version }, now);
+    else await r.shipRules.create({ ...rule, createdAt: now, updatedAt: now, version: 1 });
+  }
+  const changed = plan.filter((p) => p.action !== 'unchanged');
+  if (opts.apply && changed.length) {
+    await audit(deps, actor, 'ship_rules.batteries_split', { type: 'SHIPCHECK_DATASET', id: 'BATTERIES' }, undefined, { changed: changed.map((c) => `${c.kind}:${c.id}:${c.action}`) });
+    await markStale(deps, { ruleIds: BATTERY_RULE_IDS, categories: BATTERY_CATEGORY_IDS, prefixMatched: true });
+  }
+  return { applied: opts.apply, plan };
+}

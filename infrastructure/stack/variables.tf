@@ -70,6 +70,30 @@ variable "cognito_threat_protection" {
   default     = false
 }
 
+variable "access_token_minutes" {
+  description = "Lifetime of Cognito access tokens (customer and admin pools), 5-1440 minutes. Shorter = less exposure if a token leaks."
+  type        = number
+  default     = 60
+}
+
+variable "id_token_minutes" {
+  description = "Lifetime of Cognito ID tokens (customer and admin pools), 5-1440 minutes."
+  type        = number
+  default     = 60
+}
+
+variable "authorizer_accept_id_tokens" {
+  description = "Transition aid: let the API authorizer also accept (non-revocable) ID tokens, so browsers still running the old front end keep working while it is redeployed. Set back to false once the new front end is live; ID tokens are then rejected with 401."
+  type        = bool
+  default     = false
+}
+
+variable "authorizer_cache_ttl_seconds" {
+  description = "How long API Gateway caches an authorizer decision per token (0-3600). This is the maximum delay before a signed-out access token starts getting 401."
+  type        = number
+  default     = 30
+}
+
 variable "reserved_concurrency" {
   description = "Optional reserved Lambda concurrency per function, e.g. { \"public-api\" = 50 }. New AWS accounts have a concurrency quota of 10 — request an increase before setting this."
   type        = map(number)
@@ -106,4 +130,10 @@ variable "anthropic_model" {
   description = "Claude model used for \"Can I ship this?\" HS-code suggestions."
   type        = string
   default     = "claude-sonnet-5-5"
+}
+
+variable "security_log_retention_days" {
+  description = "Retention of security logs kept in CloudWatch Logs: the WAF request log and the API Gateway access log. SOC 2 auditors typically expect about a year. Separate from log_retention_days, which covers the Lambda application logs. (CloudFront access logs in S3 already expire after 365 days, set in the storage module.)"
+  type        = number
+  default     = 365
 }

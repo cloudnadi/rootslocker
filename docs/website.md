@@ -14,11 +14,12 @@
 | Service fees (Personal Shopper %, minimum, forwarding & consolidation per outbound shipment, concierge "from", gift packaging "from", shipping handling fee % and minimum, storage) | `PlatformConfig` — the same values the quotation engine charges | **Admin → Configuration** (versioned, audited). Defaults in `shared/src/config.ts` |
 | Service availability (Available / Enquire / Coming soon / Disabled) for the five services and optional services | `PlatformConfig.serviceAvailability` | Admin → Configuration ("Website service availability") |
 | Free-storage promise | Hidden until `storagePolicyConfirmed` is ticked | Admin → Configuration |
+| Destination countries (calculator, Can I Ship This?, register, hampers, footer, FAQ, shipping policy) | `shared/src/destinations.ts` (one list; European countries are grouped under "Europe (N countries)") | **A code change** (no admin setting) |
 | Brand, featured destinations, transit planning ranges, parcel content categories, weight presets, origin (India / Kerala) | `shared/src/site.ts` | Code change (reviewed) |
-| Carrier rate data (benchmarks / verified rates), volumetric divisors and rounding | `shared/src/shipping-rates.ts` | Code change (reviewed) — see below |
+| Carrier rate data (benchmarks / verified rates), volumetric divisors, rounding and fuel surcharge | `shared/src/data/rate-card.json` (one row per carrier, service, destination and 0.5 kg step, each with `source` and `checked_on`) | `npm run rates:import` then `npm run rates:validate` — see `docs/rate-cards.md` |
 | Admin-entered carrier rate cards ("configured estimates") | `PlatformConfig.carriers[].rateCard` | Admin → Configuration |
 | Page copy | `frontend/src/i18n/site-en.ts` | Code change |
-| Contact address, hero photo, analytics | `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_HERO_IMAGE`, `NEXT_PUBLIC_ANALYTICS_ENABLED` (see `frontend/.env.example`) | Build environment |
+| Hero photo, analytics ("Contact us" links always go to `/contact/`) | `NEXT_PUBLIC_HERO_IMAGE`, `NEXT_PUBLIC_ANALYTICS_ENABLED` (see `frontend/.env.example`) | Build environment |
 
 Launch defaults (proposed, all configurable): Personal Shopper **7 %, minimum ₹299**; forwarding &
 consolidation **₹299 per outbound shipment** (receiving is included: per-item receiving fee ₹0);
@@ -34,14 +35,15 @@ records the estimate the customer saw on each quote request). For each requested
 
 | Estimate type | When | Shown as |
 | --- | --- | --- |
-| `verified_quote` | A `VERIFIED_RATE` dataset covers the destination and the exact chargeable weight, and has not passed `validUntil` | "Verified carrier rate" |
-| `published_tariff_benchmark` | A `PUBLIC_BENCHMARK` dataset covers it and may be used in this stage | "Public tariff benchmark — not a carrier quote"; handling fee and total marked illustrative |
-| `configured_estimate` | An admin rate card covers it (checked **before** public benchmarks) | "Configured estimate — not a carrier quote" |
-| `quote_required` | Anything else | No amount; "Request a quote" |
+| `verified_quote` | A `VERIFIED_RATE` dataset covers the destination and the exact chargeable weight, and has not passed `validUntil` | "Based on our current rates" |
+| `published_tariff_benchmark` | A `PUBLIC_BENCHMARK` dataset covers it and may be used in this stage | "Public benchmark"; handling fee and total marked illustrative |
+| `configured_estimate` | An admin rate card covers it (checked **before** public benchmarks) | "Based on our current rates" |
+| `estimated_range` | The exact weight step has no row, but rows exist either side | "Estimated range" between those two published prices (handling fee on each end) |
+| `quote_required` | Anything else | "We don't have a published rate for this yet…" with a button to the pre-filled quote form |
 
 Rules: chargeable weight = max(actual, L×W×H ÷ divisor) rounded up to the carrier's step, using the
-divisor stored **per dataset/carrier**. Rates are looked up for the **exact** chargeable weight row —
-never interpolated. Economy has **no seeded data**, so it always asks for a quote until real rates
+divisor stored **per dataset/carrier**. Rates are looked up for the **exact** chargeable weight row; a
+missing row is never given one made-up figure (a range between the published rows either side, or a quote). Economy has **no seeded data**, so it always asks for a quote until real rates
 exist. The handling fee is always a separate line from the carrier charge.
 
 ### Validating the DHL benchmark for production
@@ -96,7 +98,7 @@ Any carrier `code` can be added (e.g. `USA_EXPRESS_DP`) with these optional fiel
 The `name` is what customers see. When several services cover a destination and weight, the calculator
 shows the **cheapest** one for each speed. The RootsLocker handling fee is added on top as usual.
 
-Results appear as "Configured estimate — not a carrier quote" in the calculator and rate table, and
+Results appear as "Based on our current rates" in the calculator and rate table, and
 in the customer's shipment estimate.
 
 ## Quote requests
@@ -149,3 +151,10 @@ production environment asks for approval as usual). Locally: `scripts/deploy-fro
 The old URL redirects to the product's own page once it exists. A product unpublished after a
 build keeps its static page until the next build, which then says it is no longer available and
 can't be added to the cart.
+
+## Calculator: fuel surcharge, all-in total, transit
+
+- **Fuel surcharge** is dated config on the rate dataset (`fuel_surcharge` in `shared/src/data/rate-card.json`). A missing or 0% value hides the line (the card says fuel is not included); never shown as "0%".
+- **"Which service?"** adds the service fee on top of the shipping total: *Ship my own purchases* = the forwarding & consolidation fee (`packagingFeeInr`, once per shipment); *Personal Shopper* = `personalShoppingFeePct` of the product value, never below `minimumServiceFeeInr`. Both come from platform config (Admin → Pricing), not code. Personal Shopper needs a product value; without one no all-in total is shown. See `allInTotal` in `shared/src/shipping-estimates.ts`.
+- **Transit** always uses `TRANSIT_ESTIMATES` in `shared/src/site.ts` (Express and Economy 3–7 business days; Economy "may be longer"), the same values as the public pages. A rate card's own day range is no longer shown in the calculator.
+- Result labels: "Based on our current rates" (verified or admin-configured rates) and "Public benchmark".

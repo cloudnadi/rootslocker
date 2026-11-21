@@ -24,7 +24,7 @@ export interface ApiOptions {
 }
 
 /**
- * Calls the ROOTSLOCKER API with the realm's ID token. Tokens are sent as a Bearer header
+ * Calls the RootsLocker API with the realm's access token (revoked on sign-out). Tokens are sent as a Bearer header
  * (not cookies), so CSRF does not apply; CORS on API Gateway only allows our own origins.
  */
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
@@ -34,7 +34,7 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
   if (realm !== 'public') {
     const session = await authClient(realm).currentSession();
     if (!session) throw new ApiError(401, 'UNAUTHORIZED', 'Please sign in again.');
-    headers.authorization = `Bearer ${session.idToken}`;
+    headers.authorization = `Bearer ${session.accessToken}`;
   }
   let res: Response;
   try {
@@ -47,13 +47,15 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
     });
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
-    throw new ApiError(0, 'NETWORK', 'Could not reach ROOTSLOCKER. Check your connection and try again.');
+    throw new ApiError(0, 'NETWORK', 'Could not reach RootsLocker. Check your connection and try again.');
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = (data as { error?: { code?: string; message?: string; details?: never } }).error ?? {};
-    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? 'Something went wrong.', e.details);
+    // WAF/API Gateway throttling answers with no (or a minimal) body.
+    const fallback = res.status === 429 ? 'Too many requests. Please wait a minute and try again.' : 'Something went wrong.';
+    throw new ApiError(res.status, e.code ?? (res.status === 429 ? 'RATE_LIMITED' : 'ERROR'), e.message ?? fallback, e.details);
   }
   return data as T;
 }
@@ -90,7 +92,7 @@ export function useApi<T>(path: string | null, realm: ApiOptions['realm'] = 'cus
 }
 
 /** Uploads a file to a pre-signed URL returned by the API. */
-export async function uploadToPresignedUrl(upload: { url: string; method: 'PUT'; headers: Record<string, string> }, file: File) {
+export async function uploadToPresignedUrl(upload: { url: string; method: 'PUT'; headers: Record<string, string> }, file: Blob) {
   const res = await fetch(upload.url, { method: upload.method, headers: upload.headers, body: file });
   if (!res.ok) throw new ApiError(res.status, 'UPLOAD_FAILED', 'Upload failed. Please try again.');
 }

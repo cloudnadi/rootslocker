@@ -1,11 +1,12 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { FEATURED_DESTINATIONS, getCountry } from '@rootslocker/shared';
 import { JsonLd } from '@/components/JsonLd';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { siteConfig } from '@/lib/site';
+import { DestinationTiles } from './DestinationTiles';
+import { LockerCta } from './LockerCta';
 import { ParcelIllustration } from './ParcelIllustration';
 
 // Server component: local class joiner (the ui module's cx is client-only).
@@ -22,7 +23,7 @@ export function SiteSection({
 }: {
   id?: string;
   title?: string;
-  intro?: string;
+  intro?: ReactNode;
   tone?: 'light' | 'tint' | 'dark';
   children: ReactNode;
   headingLevel?: 1 | 2;
@@ -60,7 +61,7 @@ export function HeroSection() {
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{t('site.home.heroText')}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <LinkButton href="/shipping-calculator/" className="px-7 py-3.5 text-base">{t('site.home.heroPrimary')}</LinkButton>
-            <LinkButton href="/register/" variant="accent" className="px-7 py-3.5 text-base">{t('site.home.heroLocker')}</LinkButton>
+            <LockerCta variant="accent" className="px-7 py-3.5 text-base" label={t('site.home.heroLocker')} signedInLabel={t('site.home.heroLockerSignedIn')} />
           </div>
           <p className="mt-4 text-sm">
             <Link href="/plans-pricing/" className="font-semibold text-navy-800 underline underline-offset-2">{t('site.home.heroSecondary')}</Link>
@@ -153,24 +154,7 @@ export function WhySection() {
 export function DestinationsSection() {
   return (
     <SiteSection id="destinations" title={t('site.home.destinationsTitle')} intro={t('site.home.destinationsIntro')} tone="tint">
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        {FEATURED_DESTINATIONS.map((code) => {
-          const name = getCountry(code)?.name ?? code;
-          return (
-            <li key={code}>
-              <Link
-                href={`/shipping-calculator/?country=${code}`}
-                className="group flex h-full flex-col justify-between rounded-2xl border border-line bg-mist-50 p-5 transition hover:border-navy-700"
-                aria-label={t('site.home.destinationsCta', { country: name })}
-              >
-                <span className="text-xs font-bold tracking-widest text-accent-700">{code}</span>
-                <span className="mt-6 font-semibold text-navy-900">{name}</span>
-                <span className="mt-1 text-xs text-muted group-hover:text-navy-800" aria-hidden="true">→</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <DestinationTiles />
     </SiteSection>
   );
 }
@@ -205,7 +189,7 @@ export function FaqSection() {
 }
 
 /** H. Final conversion section */
-export function FinalCtaSection() {
+export function FinalCtaSection({ showPlansLink = true }: { showPlansLink?: boolean }) {
   return (
     <section className="bg-navy-800">
       <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-20">
@@ -215,9 +199,11 @@ export function FinalCtaSection() {
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <LinkButton href="/shipping-calculator/" variant="accent" className="px-7 py-3.5 text-base">{t('site.home.finalPrimary')}</LinkButton>
-          <Link href="/plans-pricing/" className="px-2 py-3 text-center font-semibold text-mist-50 underline decoration-accent-400 underline-offset-4 hover:text-white">
-            {t('site.home.finalSecondary')}
-          </Link>
+          {showPlansLink && (
+            <Link href="/plans-pricing/" className="px-2 py-3 text-center font-semibold text-mist-50 underline decoration-accent-400 underline-offset-4 hover:text-white">
+              {t('site.home.finalSecondary')}
+            </Link>
+          )}
         </div>
       </div>
     </section>

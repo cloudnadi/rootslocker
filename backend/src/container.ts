@@ -11,6 +11,7 @@ import { HttpProductPageReader, OfflineProductPageReader } from './integrations/
 import { InlineJobQueue, SqsJobQueue } from './integrations/job-queue';
 import { processShipCheckJob } from './services/shopping-list';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
+import { DisabledCaptcha, TurnstileCaptcha, turnstileSecretLoader } from './integrations/captcha';
 import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
 import { LocalFileStorage, S3FileStorage, type FileStorage } from './integrations/storage';
@@ -44,8 +45,9 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     storage = new LocalFileStorage(base, localSigner(process.env.LOCAL_SIGNING_SECRET ?? 'local-dev-only'));
     email = new OutboxEmailSender();
   } else {
-    storage = new S3FileStorage(required('UPLOADS_BUCKET'));
-    email = new SesEmailSender(required('EMAIL_FROM'), process.env.SES_CONFIGURATION_SET);
+    // Only built when not supplied, so maintenance scripts that never upload or send need neither setting.
+    storage = overrides.storage ?? new S3FileStorage(required('UPLOADS_BUCKET'));
+    email = overrides.email ?? new SesEmailSender(required('EMAIL_FROM'), process.env.SES_CONFIGURATION_SET);
   }
 
   // Only the admin API is given the admin pool id (and IAM access to it).
@@ -92,6 +94,7 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     staff: overrides.staff ?? staff,
     fx: overrides.fx ?? new FrankfurterFxProvider(),
     hsClassifier: overrides.hsClassifier ?? hsClassifier,
+    captcha: overrides.captcha ?? (turnstileSecretLoader() ? new TurnstileCaptcha(turnstileSecretLoader()!) : new DisabledCaptcha()),
     productPages: overrides.productPages ?? (isLocal && process.env.PRODUCT_PAGES !== 'live' ? new OfflineProductPageReader() : new HttpProductPageReader()),
     clock: overrides.clock ?? systemClock,
     settings: overrides.settings ?? { stage, appUrl: process.env.APP_URL ?? 'http://localhost:3000' },

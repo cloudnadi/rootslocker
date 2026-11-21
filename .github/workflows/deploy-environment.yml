@@ -34,6 +34,8 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v7
+      - name: Check the Terraform backend settings
+        run: scripts/check-backend-hcl.sh
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -41,13 +43,28 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build --workspace backend
+      # Diagnostic: prints the identity claims GitHub sends to AWS (never the token itself), so a role-assumption failure
+      # can be compared with the role's trust policy (the `sub` must match what AWS expects). Safe to remove once deploys work.
+      - name: Show OIDC claims (diagnostic)
+        continue-on-error: true
+        run: |
+          node -e '
+            (async () => {
+              const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL + "&audience=sts.amazonaws.com";
+              const res = await fetch(url, { headers: { Authorization: "Bearer " + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+              const { value } = await res.json();
+              const c = JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString());
+              for (const k of ["sub", "aud", "iss", "repository", "repository_owner", "repository_id", "environment", "ref", "job_workflow_ref", "workflow_ref", "event_name", "runner_environment"]) console.log(k.padEnd(18), c[k]);
+              console.log("expected sub".padEnd(18), "repo:" + process.env.GITHUB_REPOSITORY + ":environment:" + process.env.ENV_NAME);
+            })().catch((e) => console.log("could not read the OIDC token:", e.message));
+          '
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ap-south-1
       - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: 1.9.8
+          terraform_version: 1.11.4
           terraform_wrapper: false
       - name: Terraform apply
         working-directory: infrastructure/envs/${{ inputs.environment }}

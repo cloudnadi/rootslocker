@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useState, type ButtonHTMLAttributes, type Ref, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { Children, cloneElement, isValidElement, useId, useState, type ButtonHTMLAttributes, type ReactElement, type Ref, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { t } from '@/i18n';
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
@@ -80,14 +80,36 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 
 const STATUS_TONE: Record<string, Tone> = {
   DELIVERED: 'green', PAID: 'green', COMPLETED: 'green', STORED: 'green', APPROVED: 'green', RESOLVED: 'green', ACTIVE: 'green', PUBLISHED: 'green', ALLOWED: 'green', GOOD: 'green',
-  CUSTOMER_APPROVAL_REQUIRED: 'accent', QUOTATION_PENDING: 'accent', PAYMENT_PENDING: 'accent', SENT: 'accent', PENDING: 'accent', WAITING_FOR_CUSTOMER: 'accent', PENDING_PAYMENT: 'accent', INSPECTION_PENDING: 'accent', RESTRICTED: 'accent', UNVERIFIED: 'accent',
+  CUSTOMER_APPROVAL_REQUIRED: 'accent', REQUESTED: 'accent', QUOTATION_PENDING: 'accent', PAYMENT_PENDING: 'accent', SENT: 'accent', PENDING: 'accent', WAITING_FOR_CUSTOMER: 'accent', PENDING_PAYMENT: 'accent', INSPECTION_PENDING: 'accent', RESTRICTED: 'accent', UNVERIFIED: 'accent',
   FAILED: 'red', CANCELLED: 'red', EXCEPTION: 'red', SUSPENDED: 'red', DAMAGED: 'red', NOT_ALLOWED: 'red', REFUNDED: 'blue', PARTIALLY_REFUNDED: 'blue',
   IN_TRANSIT: 'blue', CUSTOMS: 'blue', OUT_FOR_DELIVERY: 'blue', PICKED_UP: 'blue', SHIPPED: 'blue',
 };
 
 /** Renders a status via the dictionary (status.<entity>.<VALUE>) — never raw codes. */
-export function StatusBadge({ entity, status }: { entity: string; status: string }) {
-  return <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{t(`status.${entity}.${status}`)}</Badge>;
+/** The words for a shipment status: a one-item shipment is "Shipping requested", never "Consolidation requested". */
+export function shipmentStatusLabel(status: string, itemCount?: number) {
+  const single = itemCount === 1 ? t(`status.shipmentSingle.${status}`) : undefined;
+  return single && single !== `status.shipmentSingle.${status}` ? single : t(`status.shipment.${status}`);
+}
+
+export function StatusBadge({ entity, status, itemCount }: { entity: string; status: string; /** Shipments: how many items, so one item is not called a consolidation. */ itemCount?: number }) {
+  return <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{entity === 'shipment' ? shipmentStatusLabel(status, itemCount) : t(`status.${entity}.${status}`)}</Badge>;
+}
+
+/** "My Locker › Item name": every link but the last; the last is the current page. */
+export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
+  return (
+    <nav aria-label={t('common.breadcrumb')} className="mb-3 text-sm text-charcoal-600">
+      <ol className="flex flex-wrap items-center gap-1.5">
+        {items.map((it, n) => (
+          <li key={it.label} className="flex items-center gap-1.5">
+            {n > 0 && <span aria-hidden="true">›</span>}
+            {it.href ? <Link href={it.href} className="font-semibold text-navy-800 underline underline-offset-2">{it.label}</Link> : <span aria-current="page" className="text-charcoal-900">{it.label}</span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
 }
 
 export function Alert({ tone = 'info', title, children }: { tone?: 'info' | 'warning' | 'error' | 'success'; title?: string; children?: ReactNode }) {
@@ -135,7 +157,7 @@ export function EmptyState({ title, action }: { title: string; action?: ReactNod
 interface FieldProps {
   label: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
   optional?: boolean;
 }
 
@@ -146,7 +168,7 @@ function FieldShell({ id, label, error, hint, optional, children }: FieldProps &
         {label} {optional && <span className="font-normal text-charcoal-500">({t('common.optional')})</span>}
       </label>
       {children}
-      {hint && !error && <p id={`${id}-hint`} className="text-xs text-charcoal-600">{hint}</p>}
+      {hint && !error && (typeof hint === 'string' ? <p id={`${id}-hint`} className="text-xs text-charcoal-600">{hint}</p> : <div id={`${id}-hint`}>{hint}</div>)}
       {error && <p id={`${id}-error`} className="text-xs font-semibold text-[#7A3522]">{error}</p>}
     </div>
   );
@@ -155,47 +177,100 @@ function FieldShell({ id, label, error, hint, optional, children }: FieldProps &
 const inputCls =
   'w-full rounded-xl border border-charcoal-900/20 bg-white px-3.5 py-2.5 text-sm text-charcoal-900 placeholder:text-charcoal-500 focus:border-navy-700 focus:outline-none focus:ring-2 focus:ring-navy-200 aria-[invalid=true]:border-earth-clay';
 
-function describedBy(id: string, error?: string, hint?: string) {
+function describedBy(id: string, error?: string, hint?: ReactNode) {
   return error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 }
 
-export function Input({ label, error, hint, optional, className, ...rest }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+/** What is wrong with a field, in our wording (not the browser's), from its HTML constraints. */
+function validityMessage(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string {
+  const v = el.validity;
+  const input = el as HTMLInputElement;
+  if (v.valueMissing) return t('common.fieldErrors.required');
+  if (v.typeMismatch) return input.type === 'url' ? t('common.fieldErrors.url') : t('common.fieldErrors.email');
+  if (v.tooShort) return t('common.fieldErrors.minLength', { min: input.minLength });
+  if (v.rangeUnderflow) return t('common.fieldErrors.min', { min: input.min });
+  if (v.rangeOverflow) return t('common.fieldErrors.max', { max: input.max });
+  if (v.badInput || v.stepMismatch) return t('common.fieldErrors.number');
+  if (v.patternMismatch) return el.title || t('common.fieldErrors.pattern');
+  return t('common.fieldErrors.invalid');
+}
+
+// When a form is submitted with several invalid fields the browser fires `invalid` on each, in order:
+// only the first should take focus.
+let focusClaimed = false;
+
+type FieldEl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/**
+ * Inline validation for every field: when the browser finds a field invalid on submit, its own pop-up
+ * bubble is replaced by our styled message under the field, the first invalid field gets focus, and the
+ * message clears as soon as the person edits it. An `error` passed in (server or custom rules) wins.
+ */
+function useInlineError<E extends FieldEl>(error: string | undefined, handlers: { onInvalid?: React.FormEventHandler<E>; onInput?: React.FormEventHandler<E> }) {
+  const [local, setLocal] = useState<string>();
+  return {
+    error: error ?? local,
+    onInvalid: (e: React.FormEvent<E>) => {
+      e.preventDefault(); // no browser bubble
+      setLocal(validityMessage(e.currentTarget));
+      if (!focusClaimed) {
+        focusClaimed = true;
+        e.currentTarget.focus();
+        setTimeout(() => { focusClaimed = false; }, 0);
+      }
+      handlers.onInvalid?.(e);
+    },
+    onInput: (e: React.FormEvent<E>) => {
+      if (local) setLocal(undefined);
+      handlers.onInput?.(e);
+    },
+  };
+}
+
+export function Input({ label, error, hint, optional, className, onInvalid, onInput, ...rest }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
+  const f = useInlineError<HTMLInputElement>(error, { onInvalid, onInput });
   return (
-    <FieldShell id={id} label={label} error={error} hint={hint} optional={optional}>
-      <input id={id} className={cx(inputCls, className)} aria-invalid={!!error || undefined} aria-describedby={describedBy(id, error, hint)} required={!optional && rest.required} {...rest} />
+    <FieldShell id={id} label={label} error={f.error} hint={hint} optional={optional}>
+      <input id={id} className={cx(inputCls, className)} aria-invalid={!!f.error || undefined} aria-describedby={describedBy(id, f.error, hint)} required={!optional && rest.required} {...rest} onInvalid={f.onInvalid} onInput={f.onInput} />
     </FieldShell>
   );
 }
 
-export function Select({ label, error, hint, optional, children, className, ...rest }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ label, error, hint, optional, children, className, onInvalid, onInput, ...rest }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
   const id = useId();
+  const f = useInlineError<HTMLSelectElement>(error, { onInvalid, onInput });
   return (
-    <FieldShell id={id} label={label} error={error} hint={hint} optional={optional}>
-      <select id={id} className={cx(inputCls, className)} aria-invalid={!!error || undefined} aria-describedby={describedBy(id, error, hint)} {...rest}>
+    <FieldShell id={id} label={label} error={f.error} hint={hint} optional={optional}>
+      <select id={id} className={cx(inputCls, className)} aria-invalid={!!f.error || undefined} aria-describedby={describedBy(id, f.error, hint)} {...rest} onInvalid={f.onInvalid} onInput={f.onInput}>
         {children}
       </select>
     </FieldShell>
   );
 }
 
-export function Textarea({ label, error, hint, optional, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
+export function Textarea({ label, error, hint, optional, className, onInvalid, onInput, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
   const id = useId();
+  const f = useInlineError<HTMLTextAreaElement>(error, { onInvalid, onInput });
   return (
-    <FieldShell id={id} label={label} error={error} hint={hint} optional={optional}>
-      <textarea id={id} rows={4} className={cx(inputCls, className)} aria-invalid={!!error || undefined} aria-describedby={describedBy(id, error, hint)} {...rest} />
+    <FieldShell id={id} label={label} error={f.error} hint={hint} optional={optional}>
+      <textarea id={id} rows={4} className={cx(inputCls, className)} aria-invalid={!!f.error || undefined} aria-describedby={describedBy(id, f.error, hint)} {...rest} onInvalid={f.onInvalid} onInput={f.onInput} />
     </FieldShell>
   );
 }
 
-export function Checkbox({ label, ...rest }: { label: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
+export function Checkbox({ label, error, onInvalid, onInput, ...rest }: { label: ReactNode; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
+  const f = useInlineError<HTMLInputElement>(error, { onInvalid, onInput });
   return (
-    <div className="flex items-start gap-3">
-      <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-charcoal-900/30 accent-navy-800" {...rest} />
-      <label htmlFor={id} className="text-sm text-charcoal-800">
-        {label}
-      </label>
+    <div>
+      <div className="flex items-start gap-3">
+        <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-charcoal-900/30 accent-navy-800" aria-invalid={!!f.error || undefined} aria-describedby={f.error ? `${id}-error` : undefined} {...rest} onInvalid={f.onInvalid} onInput={f.onInput} />
+        <label htmlFor={id} className="text-sm text-charcoal-800">
+          {label}
+        </label>
+      </div>
+      {f.error && <p id={`${id}-error`} className="mt-1 text-xs font-semibold text-[#7A3522]">{f.error}</p>}
     </div>
   );
 }
@@ -227,28 +302,47 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
   );
 }
 
+/**
+ * A data table that becomes a stack of cards below 768 px: every row is a card and every cell shows its
+ * column heading above its value, so Status and "What happens next" are always in view and nothing needs
+ * sideways scrolling. Explicit roles keep it a table for screen readers when the layout changes.
+ */
 export function DataTable({ head, children, caption }: { head: string[]; children: ReactNode; caption?: string }) {
+  const rows = Children.toArray(children).map((row) =>
+    isValidElement<{ children?: ReactNode }>(row) && row.type === 'tr'
+      ? cloneElement(
+          row as ReactElement<{ children?: ReactNode; className?: string; role?: string }>,
+          { role: 'row', className: 'mb-3 block rounded-2xl border border-charcoal-900/10 bg-white p-4 shadow-sm last:mb-0 md:mb-0 md:table-row md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none' },
+          Children.toArray(row.props.children).map((cell, i) => (isValidElement<{ label?: string }>(cell) ? cloneElement(cell, { label: head[i] }) : cell)),
+        )
+      : row,
+  );
   return (
-    <div className="overflow-x-auto rounded-2xl border border-charcoal-900/10 bg-white">
-      <table className="w-full min-w-[640px] text-left text-sm">
+    <div className="md:overflow-x-auto md:rounded-2xl md:border md:border-charcoal-900/10 md:bg-white">
+      <table role="table" className="block w-full text-left text-sm md:table md:min-w-[640px]">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="bg-mist-100 text-xs uppercase tracking-wider text-charcoal-600">
-          <tr>
+        <thead className="hidden bg-mist-100 text-xs uppercase tracking-wider text-charcoal-600 md:table-header-group">
+          <tr role="row">
             {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-3 font-semibold">
+              <th key={h} role="columnheader" scope="col" className="px-4 py-3 font-semibold">
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-charcoal-900/5">{children}</tbody>
+        <tbody className="block md:table-row-group md:divide-y md:divide-charcoal-900/5">{rows}</tbody>
       </table>
     </div>
   );
 }
 
-export function Td({ children, className }: { children?: ReactNode; className?: string }) {
-  return <td className={cx('px-4 py-3 align-top', className)}>{children}</td>;
+export function Td({ children, className, label }: { children?: ReactNode; className?: string; label?: string }) {
+  return (
+    <td role="cell" className={cx('block py-1.5 align-top md:table-cell md:px-4 md:py-3', className)}>
+      {label && <span className="block text-xs font-semibold uppercase tracking-wider text-charcoal-600 md:hidden">{label}</span>}
+      {children}
+    </td>
+  );
 }
 
 export function DefinitionList({ rows }: { rows: Array<[string, ReactNode]> }) {
@@ -265,3 +359,16 @@ export function DefinitionList({ rows }: { rows: Array<[string, ReactNode]> }) {
 }
 
 export { cx };
+
+/**
+ * A wide table in a box that scrolls sideways on narrow screens. It always says so ("Swipe sideways…") and the box can
+ * be scrolled with the keyboard, so nobody misses the columns that are out of sight.
+ */
+export function ScrollableTable({ children, label, className }: { children: ReactNode; label: string; className?: string }) {
+  return (
+    <div data-scroll-hint>
+      <p className="mb-2 text-xs text-muted sm:hidden" data-testid="scroll-hint"><span aria-hidden="true">⇆ </span>{t('common.scrollHint')}</p>
+      <div role="region" aria-label={label} tabIndex={0} className={cx('overflow-x-auto', className)}>{children}</div>
+    </div>
+  );
+}

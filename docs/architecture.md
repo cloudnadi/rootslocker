@@ -22,8 +22,8 @@ flowchart LR
   A -->|ID token + MFA| CFA
   W -->|anonymous| CFA
   CFA -->|x-origin-verify| APIGW[API Gateway HTTP API]
-  APIGW -->|customer JWT authorizer| LC[customer-api λ]
-  APIGW -->|admin JWT authorizer| LA[admin-api λ]
+  APIGW -->|Lambda authorizer (customer pool)| LC[customer-api λ]
+  APIGW -->|Lambda authorizer (admin pool)| LA[admin-api λ]
   APIGW --> LP[public-api λ]
   LC & LA & LP --> DDB[(DynamoDB single table)]
   LC & LA --> S3U[(S3 uploads · KMS)]
@@ -62,15 +62,15 @@ frontend/src
 
 ## Business transaction types
 
-ROOTSLOCKER is not just a courier. Orders carry an explicit `transactionType`:
+RootsLocker is not just a courier. Orders carry an explicit `transactionType`:
 
 | Type | Meaning | Flow |
 | --- | --- | --- |
-| `PERSONAL_SHOPPING` | ROOTSLOCKER buys on the customer's behalf | Shopping request → quotation → approval → payment → purchase → received into locker |
+| `PERSONAL_SHOPPING` | RootsLocker buys on the customer's behalf | Shopping request → quotation → approval → payment → purchase → received into locker |
 | `CUSTOMER_PURCHASE` | Customer buys from an Indian retailer and ships to their locker | (Optional) expected-package registration → received into locker |
-| `STORE_ORDER` | ROOTSLOCKER sells its own/curated products | Cart → restriction check → order → payment → fulfilled into locker |
-| `INTERNATIONAL_SHIPPING` | ROOTSLOCKER ships eligible goods abroad | Consolidation request → shipping quotation → approval → payment → pack → label → track → deliver |
-| `GIFT_HAMPER` | ROOTSLOCKER packs a curated hamper and delivers it to a recipient | **Within India:** priced at checkout (hamper + configured delivery fee) → payment → prepare → pack → dispatch → deliver. **Abroad:** eligibility check → shipping quotation → approval → payment → prepare → dispatch → deliver |
+| `STORE_ORDER` | RootsLocker sells its own/curated products | Cart → restriction check → order → payment → fulfilled into locker |
+| `INTERNATIONAL_SHIPPING` | RootsLocker ships eligible goods abroad | Consolidation request → shipping quotation → approval → payment → pack → label → track → deliver |
+| `GIFT_HAMPER` | RootsLocker packs a curated hamper and delivers it to a recipient | **Within India:** priced at checkout (hamper + configured delivery fee) → payment → prepare → pack → dispatch → deliver. **Abroad:** eligibility check → shipping quotation → approval → payment → prepare → dispatch → deliver |
 
 Locker goods can be consolidated into a single international shipment. Gift hampers are the
 exception: they are packed and sent straight to the recipient (in India or abroad) with a

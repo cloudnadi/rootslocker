@@ -23,6 +23,19 @@ describe('legal content', () => {
     for (const slug of LEGAL_SLUGS) expect((await getPublishedContent(deps, slug)).body).not.toMatch(/\{\{\w+\}\}/);
   });
 
+  it('keeps the item lists on the Prohibited items page, not in the Restricted Products Policy', () => {
+    const policy = LEGAL_DEFAULTS['restricted-products']!;
+    expect(policy.title).toBe('Restricted Products Policy');
+    expect(policy.body).toContain('(/prohibited-items/)');
+    // The lists (and their examples) live on /prohibited-items/; the policy holds the terms.
+    for (const listed of ['Weapons, firearms', 'Aerosol cans', 'Gold, silver and platinum', 'Incense and agarbatti', 'Power banks']) expect(policy.body).not.toContain(listed);
+    for (const heading of ['Prohibited and restricted: the difference', 'How we decide', 'Your responsibilities', 'Country-specific rules', 'What happens to prohibited or counterfeit items']) expect(policy.body).toContain(`## ${heading}`);
+    // Other policies that point at "the list" now point at the page that has it.
+    expect(LEGAL_DEFAULTS['terms']!.body).toContain('[Prohibited items](/prohibited-items/)');
+    expect(LEGAL_DEFAULTS['locker-terms']!.body).toContain('[Prohibited items](/prohibited-items/)');
+    expect(LEGAL_DEFAULTS['personal-shopping-terms']!.body).toContain('[Restricted Products Policy](/legal/restricted-products/)');
+  });
+
   it('prefers a published admin version, which may use the same placeholders', async () => {
     const { deps } = testDeps();
     await upsertContent(deps, 'terms', { kind: 'LEGAL', title: 'Our Terms', body: 'Free storage: {{freeStorageDays}} days. {{unknown}}', published: true }, ADMIN);

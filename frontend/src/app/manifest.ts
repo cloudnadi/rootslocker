@@ -5,8 +5,8 @@ export const dynamic = 'force-static';
 /** PWA manifest — the site is installable and ready for a future offline/app shell. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'ROOTSLOCKER',
-    short_name: 'ROOTSLOCKER',
+    name: 'RootsLocker',
+    short_name: 'RootsLocker',
     description: 'Your personal shopping and shipping partner in India.',
     start_url: '/account/',
     display: 'standalone',

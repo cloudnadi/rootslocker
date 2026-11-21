@@ -20,6 +20,12 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /(public|calculator|ship-check)\.spec\.ts/ },
+    // Launch QA (tests/launch): the seven launch scenarios and the link and content crawl, at the two sizes the launch plan names.
+    // Opt-in (about 4 minutes): `npm run test:launch --workspace tests`.
+    ...(process.env.LAUNCH_QA ? [
+    { name: 'launch-desktop', testDir: './launch', timeout: 60_000, use: { ...devices['Desktop Chrome'], viewport: { width: 1324, height: 900 } } },
+    { name: 'launch-mobile', testDir: './launch', timeout: 60_000, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
+    ] : []),
   ],
   webServer: [
     {

@@ -113,6 +113,10 @@ export interface LockerItem extends BaseEntity {
   trackingNumber?: string;
   expectedDeliveryDate?: string;
   expectedPackageCount?: number;
+  /** Courier the seller is using (one of COURIERS), when the customer knows it. */
+  courier?: string;
+  /** Storage key of the purchase invoice the customer uploaded (PDF, JPG or PNG). */
+  invoiceKey?: string;
   declaredValue?: Money;
   receivedAt?: string;
   weightGrams?: number;
@@ -121,6 +125,8 @@ export interface LockerItem extends BaseEntity {
   storageLocation?: string;
   storageDeadline?: string;
   photos: ItemPhoto[];
+  /** Set when staff received the parcel without photos: why, by whom and when. */
+  photoOverride?: { reason: string; by: string; at: string };
   restrictionFlags: RestrictionFlag[];
   shippingEligibility: ShippingEligibility;
   customerActionRequired?: string;
@@ -190,6 +196,14 @@ export interface QuotationLine {
   estimated?: boolean;
 }
 
+/** What a shipment quotation commits to, copied onto the shipment when the customer accepts it. */
+export interface ShipmentTerms {
+  carrierCode?: string;
+  serviceLevel?: string;
+  estimatedDeliveryDays?: { min: number; max: number };
+  packageDimensions?: Dimensions;
+}
+
 export interface Quotation extends BaseEntity {
   quotationNumber: string;
   userId: string;
@@ -204,6 +218,8 @@ export interface Quotation extends BaseEntity {
   /** INR per 1 unit of displayCurrency, snapshot used for this quotation. */
   exchangeRate: number;
   totalDisplay: number;
+  /** Shipment quotations: carrier, service, transit estimate and package size being quoted. */
+  shipmentTerms?: ShipmentTerms;
   validUntil?: string;
   notesToCustomer?: string;
   changeRequest?: string;
@@ -288,6 +304,17 @@ export interface Shipment extends BaseEntity {
   destinationAddress: Omit<Address, keyof BaseEntity | 'userId' | 'isDefault' | 'type'>;
   customerNotes?: string;
   repackRequested: boolean;
+  /** What the customer chose when asking for repacking, with the fee and weight estimate shown at the time. */
+  repackOptions?: {
+    removeSellerBoxes: boolean;
+    fragileItemIds: string[];
+    giftPreparation: boolean;
+    estimatedFeeInr: number;
+    estimatedWeightDeltaGrams: { min: number; max: number };
+  };
+  /** What the customer asked for when requesting shipping (informs the quotation; not a promise). */
+  servicePreference?: 'ECONOMY' | 'EXPRESS' | 'EITHER';
+  insuranceInterest?: boolean;
   totalWeightGrams: number;
   packedWeightGrams?: number;
   packedDimensions?: Dimensions;
@@ -310,6 +337,10 @@ export interface TrackingEvent {
   location?: string;
   occurredAt: string;
   source: 'ADMIN' | 'CARRIER' | 'SYSTEM';
+  /** Staff-written events: the description and location reach the customer only when this is true (off by default). */
+  customerVisible?: boolean;
+  /** A note added without a status change; hidden from customers unless customerVisible. */
+  noteOnly?: boolean;
 }
 
 export interface AppNotification extends BaseEntity {
@@ -394,10 +425,15 @@ export interface GiftOrder extends BaseEntity {
   userId: string;
   mode: GiftDeliveryMode;
   status: GiftOrderStatus;
-  productId: string;
+  /** Absent for a custom hamper request (status REQUESTED): there is no catalogue product yet. */
+  productId?: string;
   productName: string;
   quantity: number;
   unitPriceInr: number;
+  /** Custom hamper request: what the sender wants to spend. */
+  budget?: { amount: number; currency: string };
+  /** Custom hamper request: what the sender has in mind (contents, dietary needs). */
+  requestDetails?: string;
   /** LOCAL only: delivery fee charged at checkout (from configuration at order time). */
   deliveryFeeInr: number;
   recipient: GiftRecipient;
@@ -464,4 +500,30 @@ export interface CustomerNote {
 export interface PaginatedResult<T> {
   items: T[];
   nextCursor?: string;
+}
+
+/** A GST tax invoice, issued once for a paid payment and never edited afterwards. */
+export interface Invoice extends BaseEntity {
+  /** "RL/26-27/000042": unique and sequential within the financial year. */
+  invoiceNumber: string;
+  financialYear: string;
+  userId: string;
+  paymentId: string;
+  orderId: string;
+  orderNumber: string;
+  paymentRef: string;
+  issuedAt: string;
+  status: 'ISSUED';
+  supplier: { legalName: string; gstin: string; address: string; stateCode: string; email: string };
+  customer: { name: string; email: string; lockerId?: string; country: string; stateCode?: string; address?: string };
+  supply: import('./gst').SupplyType;
+  placeOfSupply: string;
+  taxBasis: import('./gst').TaxBasis;
+  lines: import('./gst').InvoiceLine[];
+  totals: import('./gst').InvoiceTotals;
+  /** What the customer was actually charged (may be another currency) and the rate used. */
+  charged: Money;
+  exchangeRate: number;
+  lutNumber?: string;
+  notes?: string;
 }

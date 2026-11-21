@@ -17,6 +17,24 @@ const valid = {
   consent: true,
 };
 
+describe('phone numbers need a country code', () => {
+  it('quote requests, profiles and addresses reject a phone without one, and accept one with it', async () => {
+    const { quoteRequestInput } = await import('../services/quote-requests');
+    const { profileInput, addressInput } = await import('../services/profile');
+    const base = { ...valid };
+    expect(quoteRequestInput.safeParse({ ...base, phone: '98470 12345' }).success).toBe(false);
+    expect(quoteRequestInput.safeParse({ ...base, phone: '+91 98470 12345' }).success).toBe(true);
+    expect(quoteRequestInput.safeParse({ ...base }).success).toBe(true); // still optional
+    const profile = { fullName: 'A', country: 'IN', preferredCurrency: 'INR' };
+    expect(profileInput.safeParse({ ...profile, phone: '9847012345' }).success).toBe(false);
+    expect(profileInput.safeParse({ ...profile, phone: '+91 9847012345' }).success).toBe(true);
+    expect(profileInput.safeParse(profile).success).toBe(true); // the profile phone stays optional
+    const address = { type: 'SHIPPING', name: 'A', line1: '1 Rd', city: 'Kochi', postalCode: '682001', country: 'IN' };
+    expect(addressInput.safeParse({ ...address, phone: '9847012345' }).success).toBe(false);
+    expect(addressInput.safeParse({ ...address, phone: '+91 9847012345' }).success).toBe(true);
+  });
+});
+
 describe('shipping quote requests', () => {
   it('stores a validated request as a SHIPPING_QUOTE ticket with the estimate that was shown', async () => {
     const { deps } = testDeps();
@@ -25,10 +43,34 @@ describe('shipping quote requests', () => {
     const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
     expect(ticket).toMatchObject({ category: 'SHIPPING_QUOTE', guestEmail: 'anita@example.com', ticketNumber: reference });
     const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
-    expect(msg!.body).toContain('Origin: India, PIN 682001');
-    expect(msg!.body).toContain('ECONOMY: quote required');
+    expect(msg!.body).toContain('Origin: India, Kerala, PIN 682001');
+    // 2 kg to Japan has an India Post EMS rate on file; a destination without Economy data says "quote required".
+    expect(msg!.body).toContain('ECONOMY: verified_quote');
     // The test stage may show the (labelled) public benchmark.
-    expect(msg!.body).toContain('EXPRESS: published_tariff_benchmark');
+    expect(msg!.body).toContain('EXPRESS: verified_quote'); // the contracted FedEx rate comes first
+  });
+
+  it('accepts any enabled destination, including the European Union member states', async () => {
+    const { deps } = testDeps();
+    const { reference } = await createQuoteRequest(deps, { ...valid, destinationCountry: 'de', destinationPostcode: '10115' });
+    expect(reference).toMatch(/^Q-/);
+    const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
+    const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
+    expect(msg!.body).toContain('Destination: Germany, 10115');
+    expect(msg!.body).toContain('EXPRESS: verified_quote'); // Germany is FedEx zone F
+  });
+
+  it('asks for a quote, and never guesses, for a weight beyond the rate card', async () => {
+    const { deps } = testDeps();
+    await createQuoteRequest(deps, { ...valid, actualWeightKg: 40 });
+    const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
+    const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
+    expect(msg!.body).toContain('EXPRESS: quote required');
+  });
+
+  it('rejects a destination that is not enabled in the configuration', async () => {
+    const { deps } = testDeps();
+    await expect(createQuoteRequest(deps, { ...valid, destinationCountry: 'ZZ' })).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it('rejects invalid input, missing consent and bots', async () => {

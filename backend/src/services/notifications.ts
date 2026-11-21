@@ -50,7 +50,7 @@ export async function notify(
       await deps.email.send({
         to: user.email,
         subject: title,
-        text: `${body}\n\n${link ? `${deps.settings.appUrl}${link}\n\n` : ''}— ROOTSLOCKER`,
+        text: `${body}\n\n${link ? `${deps.settings.appUrl}${link}\n\n` : ''}— RootsLocker`,
       });
       channels.push('EMAIL');
     } catch (err) {

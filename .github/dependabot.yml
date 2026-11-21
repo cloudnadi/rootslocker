@@ -1,17 +1,35 @@
 version: 2
+# Pull requests target `develop`, the integration branch, so they are built against the code that is actually deployed
+# (the default branch `main` is the release branch and lags behind). Related updates are grouped to keep the PR count low.
 updates:
   - package-ecosystem: npm
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
     groups:
       aws-sdk:
         patterns: ['@aws-sdk/*']
+      eslint:
+        patterns: ['eslint', 'eslint-*', '@eslint/*', 'typescript-eslint', '@typescript-eslint/*']
+      vitest:
+        patterns: ['vitest', 'vite', '@vitest/*']
+      minor-and-patch:
+        update-types: ['minor', 'patch']
+    ignore:
+      # Majors that need a migration or are blocked upstream; do these as planned work, not as a bot PR.
+      - dependency-name: tailwindcss
+        update-types: ['version-update:semver-major'] # v4 needs a config and PostCSS migration
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major'] # typescript-eslint does not support TypeScript 7 yet
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
   - package-ecosystem: terraform
-    directories: ['/infrastructure/envs/*', '/infrastructure/bootstrap']
+    directories: ['/infrastructure/envs/*', '/infrastructure/bootstrap', '/infrastructure/stack']
+    target-branch: develop
     schedule:
       interval: weekly

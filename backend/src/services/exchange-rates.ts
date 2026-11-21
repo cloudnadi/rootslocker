@@ -1,4 +1,4 @@
-import type { CurrencyCode, PlatformConfig } from '@rootslocker/shared';
+import { DISPLAY_CURRENCIES, SWITCHER_CURRENCIES, type CurrencyCode, type PlatformConfig } from '@rootslocker/shared';
 import type { FxProvider } from '../integrations/fx';
 import { logger } from '../lib/logger';
 import { audit } from './audit';
@@ -30,7 +30,9 @@ export async function updateExchangeRates(deps: Deps, provider: FxProvider, opts
   const empty = { applied: {}, held: {}, missing: [] };
   if (!current.fxAutoUpdate.enabled && !opts.manual) return { status: 'DISABLED', ...empty };
 
-  const currencies = current.supportedCurrencies.filter((c) => c !== 'INR');
+  // The supported list, plus the currencies the shipping calculator shows beside INR (JPY, USD, GBP, CAD, AUD, AED),
+  // so a destination's rate is never missing just because it is not a customer-selectable currency.
+  const currencies = [...new Set<CurrencyCode>([...current.supportedCurrencies, ...DISPLAY_CURRENCIES, ...SWITCHER_CURRENCIES])].filter((c) => c !== 'INR');
   let quote;
   try {
     quote = await provider.fetch(currencies);
@@ -85,7 +87,7 @@ export async function updateExchangeRates(deps: Deps, provider: FxProvider, opts
       try {
         await deps.email.send({
           to,
-          subject: '[ROOTSLOCKER] Exchange-rate update held for review',
+          subject: '[RootsLocker] Exchange-rate update held for review',
           text: [
             `These rates moved more than the allowed ${maxDailyChangePct}% in one update, so they were NOT applied:`,
             '',

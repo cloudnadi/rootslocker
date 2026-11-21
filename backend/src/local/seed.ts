@@ -28,7 +28,9 @@ export const LOCAL_PERSONAS = [
 const seedAdmin: AdminActor = { type: 'ADMIN', id: 'local-admin-super', email: 'super@rootslocker.local' };
 
 const SAMPLE_CONFIG: Partial<PlatformConfig> = {
-  exchangeRates: { JPY: 0.58, USD: 84, GBP: 106, EUR: 91, AUD: 55, SGD: 62, AED: 22.9 },
+  // SAMPLE GST details (a well-formed but made-up GSTIN) so invoices can be tried locally. Never use in production.
+  gst: { gstin: '32AAAAA0000A1ZB', stateCode: '32', invoicePrefix: 'RL', defaultRatePct: 18, rateByCode: {}, sacByCode: { DEFAULT: '998599', DOMESTIC_SHIPPING: '996812', INTERNATIONAL_SHIPPING: '996812' }, exportZeroRated: true, lutNumber: 'SAMPLE-LUT-0000', invoiceNotes: 'SAMPLE invoice from local test data.' },
+  exchangeRates: { JPY: 0.58, USD: 84, GBP: 106, EUR: 91, AUD: 55, CAD: 61, SGD: 62, AED: 22.9 },
   carriers: [
     {
       code: 'DHL', name: 'DHL Express (SAMPLE RATES)', enabled: true, volumetricDivisor: 5000,
@@ -52,7 +54,7 @@ const SAMPLE_CONFIG: Partial<PlatformConfig> = {
     jurisdiction: 'Kochi, Kerala',
   },
   warehouse: {
-    id: 'IN-01', name: 'ROOTSLOCKER India Hub (SAMPLE)', line1: 'Sample Building, 1st Floor', line2: 'Sample Road',
+    id: 'IN-01', name: 'RootsLocker India Hub (SAMPLE)', line1: 'Sample Building, 1st Floor', line2: 'Sample Road',
     city: 'Kochi', state: 'Kerala', pin: '682001', country: 'India', phone: '+91 00000 00000',
   },
 };
@@ -111,9 +113,18 @@ export async function seedLocalData(deps: Deps) {
   const u1 = (await deps.repos.users.get(c1.sub))!;
   const actor = { type: 'CUSTOMER' as const, id: c1.sub };
   await registerExpectedPackage(deps, c1.sub, { seller: 'Amazon India', orderNumber: '402-0000000-0000000', productDescription: 'Cotton kurta set', packageCount: 1 }, actor);
-  const saree = await receivePackage(deps, { lockerId: u1.lockerId, productName: 'Kanjivaram silk saree', seller: 'Sample Silks', weightGrams: 900, dimensions: { lengthCm: 35, widthCm: 28, heightCm: 6 }, condition: 'GOOD', storageLocation: 'A-01-03' }, seedAdmin);
-  const books = await receivePackage(deps, { lockerId: u1.lockerId, productName: 'Malayalam novels (3 books)', seller: 'Sample Books', weightGrams: 1400, dimensions: { lengthCm: 25, widthCm: 20, heightCm: 12 }, condition: 'NOT_INSPECTED', storageLocation: 'A-01-04' }, seedAdmin);
+  const saree = await receivePackage(deps, { lockerId: u1.lockerId, noPhotosReason: 'Sample data', productName: 'Kanjivaram silk saree', seller: 'Sample Silks', weightGrams: 900, dimensions: { lengthCm: 35, widthCm: 28, heightCm: 6 }, condition: 'GOOD', storageLocation: 'A-01-03' }, seedAdmin);
+  const books = await receivePackage(deps, { lockerId: u1.lockerId, noPhotosReason: 'Sample data', productName: 'Malayalam novels (3 books)', seller: 'Sample Books', weightGrams: 1400, dimensions: { lengthCm: 25, widthCm: 20, heightCm: 12 }, condition: 'NOT_INSPECTED', storageLocation: 'A-01-04' }, seedAdmin);
   void saree;
+  // Two more parcels in the locker, so Aiko has three items "ready to ship" (the saree and these) and one still
+  // being checked in (the books): enough to try selecting several and requesting a shipping quote.
+  for (const [name, seller, grams, dims, where] of [
+    ['Brass pooja lamp', 'Sample Handicrafts', 1200, { lengthCm: 24, widthCm: 24, heightCm: 20 }, 'A-01-05'],
+    ['Handloom cotton towels (set of 4)', 'Sample Weavers', 700, { lengthCm: 30, widthCm: 22, heightCm: 12 }, 'A-01-06'],
+  ] as const) {
+    const it = await receivePackage(deps, { lockerId: u1.lockerId, noPhotosReason: 'Sample data', productName: name, seller, weightGrams: grams, dimensions: dims, condition: 'GOOD', storageLocation: where }, seedAdmin);
+    await adminUpdateItem(deps, it.id, { expectedVersion: it.version, restrictionFlags: [], shippingEligibility: 'ALLOWED' }, seedAdmin);
+  }
   await adminUpdateItem(deps, books.id, { expectedVersion: books.version, restrictionFlags: [], shippingEligibility: 'ALLOWED' }, seedAdmin);
 
   await createShoppingRequest(deps, c1.sub, {

@@ -10,6 +10,7 @@ import {
   type Locker,
   type LockerItem,
   type Order,
+  type Invoice,
   type Payment,
   type PlatformConfig,
   type Product,
@@ -102,6 +103,17 @@ export class OrderRepository extends EntityRepository<Order> {
 export class PaymentRepository extends EntityRepository<Payment> {
   constructor(store: Store) {
     super(store, { type: 'PAYMENT', prefix: 'PAYMENT', owner: (p) => p.userId, status: (p) => p.status });
+  }
+}
+
+export class InvoiceRepository extends EntityRepository<Invoice> {
+  constructor(store: Store) {
+    super(store, { type: 'INVOICE', prefix: 'INVOICE', owner: (i) => i.userId, status: (i) => i.status });
+  }
+
+  /** The next invoice number in a financial year (atomic, sequential, restarts each April). */
+  nextSequence(financialYear: string) {
+    return this.store.increment(`COUNTER#INVOICE#${financialYear}`, 'COUNTER', 'value');
   }
 }
 
@@ -238,7 +250,8 @@ export class ConfigRepository {
   async get(): Promise<PlatformConfig> {
     const item = await this.store.get('CONFIG', 'CURRENT');
     if (!item) return structuredClone(DEFAULT_CONFIG);
-    const { PK: _pk, SK: _sk, _type: _t, ...rest } = item;
+    // `supportedCountries` was once an admin setting; the destination list now lives only in shared/src/destinations.ts.
+    const { PK: _pk, SK: _sk, _type: _t, supportedCountries: _legacy, ...rest } = item;
     return { ...structuredClone(DEFAULT_CONFIG), ...(rest as unknown as PlatformConfig) };
   }
 
@@ -266,6 +279,7 @@ export interface Repositories extends ShipCheckRepos {
   quotations: QuotationRepository;
   orders: OrderRepository;
   payments: PaymentRepository;
+  invoices: InvoiceRepository;
   refunds: RefundRepository;
   shipments: ShipmentRepository;
   giftOrders: GiftOrderRepository;
@@ -289,6 +303,7 @@ export function createRepositories(store: Store): Repositories {
     quotations: new QuotationRepository(store),
     orders: new OrderRepository(store),
     payments: new PaymentRepository(store),
+    invoices: new InvoiceRepository(store),
     refunds: new RefundRepository(store),
     shipments: new ShipmentRepository(store),
     giftOrders: new GiftOrderRepository(store),

@@ -1,6 +1,7 @@
 'use client';
 
-import { getCountry, shipCheckWhatsAppUrl, type HsClassification, type HsSuggestion, type ShipCheckResult, type ShipRuleView, type ShipStatus } from '@rootslocker/shared';
+import Link from 'next/link';
+import { decidingRuleType, getCountry, isNotShippable, shipCheckWhatsAppUrl, verdictOf, type HsClassification, type HsSuggestion, type ShipCheckResult, type ShipRuleView, type ShipStatus } from '@rootslocker/shared';
 import { Badge, cx } from '@/components/ui';
 import { messages, t } from '@/i18n';
 
@@ -163,6 +164,11 @@ export function ResultPanel({ result, product, category, whatsappNumber, compact
 }) {
   const s = result.status;
   const country = countryName(result.destination);
+  // Name the kind of rule that decided the result (export / destination customs / carrier).
+  const cause = decidingRuleType(result);
+  // One headline per verdict, the same words wherever a result is shown; the intro below says which rules decided it.
+  const headline = t(`site.shipCheck.verdict.${verdictOf(s)}`, { country });
+  const intro = cause ? t(`site.shipCheck.headlineIntro.${s as 'limited' | 'restricted' | 'prohibited'}.${cause}`, { country }) : t(`site.shipCheck.statusIntro.${s}`);
   const reasons = s === 'needs_review' ? result.reviewReasons.map((r) => t(`site.shipCheck.reviewReason.${r}`)) : [];
   const ring = { allowed: 'border-earth-sage', limited: 'border-accent-400', needs_review: 'border-navy-300', restricted: 'border-earth-clay', prohibited: 'border-earth-clay' }[s];
   const groups = (['export', 'import', 'carrier'] as const).filter((g) => result.rules[g].length);
@@ -175,9 +181,9 @@ export function ResultPanel({ result, product, category, whatsappNumber, compact
         }[s])}>
           <LineIcon d={ICON[s]} className={compact ? 'h-4 w-4' : 'h-6 w-6'} />
         </span>
-        <span data-testid="ship-check-status">{t(`site.shipCheck.status.${s}`)}</span>
+        <span data-testid="ship-check-status" data-cause={cause}>{headline}</span>
       </h2>
-      <p className="mt-3 text-charcoal-800">{t(`site.shipCheck.statusIntro.${s}`)}</p>
+      <p className="mt-3 text-charcoal-800" data-testid="ship-check-intro">{intro}</p>
       {reasons.length > 0 && (
         <ul className="mt-2 space-y-1">
           {reasons.map((r) => <li key={r} className="flex gap-2 text-sm text-charcoal-900"><span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-500" />{r}</li>)}
@@ -194,6 +200,11 @@ export function ResultPanel({ result, product, category, whatsappNumber, compact
         </div>
       )}
       <p className="mt-5 rounded-xl border-l-4 border-accent-400 bg-accent-50 px-4 py-3 text-sm text-charcoal-900" data-testid="ship-check-disclaimer">{t('site.shipCheck.disclaimer')}</p>
+      {!compact && !isNotShippable(s) && (
+        <p className="mt-5">
+          <Link href={`/shipping-calculator/?country=${result.destination}`} className="font-semibold text-navy-800 underline underline-offset-2" data-testid="ship-check-next">{t('site.shipCheck.nextEstimate')} →</Link>
+        </p>
+      )}
       <WhatsAppButton number={whatsappNumber} product={product} quantity={result.quantity} category={category} hsCode={result.hsCode} destination={result.destination} status={s} className="mt-5 w-full sm:w-auto" />
     </section>
   );

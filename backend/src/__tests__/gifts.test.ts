@@ -35,7 +35,7 @@ describe('gift hampers — local delivery within India', () => {
     if (!('giftOrder' in res)) throw new Error('expected order');
     expect(res.giftOrder.status).toBe('PENDING_PAYMENT');
     expect(res.order?.transactionType).toBe('GIFT_HAMPER');
-    expect(res.order?.amount.currency).toBe('AED');
+    expect(res.order?.amount.currency).toBe('INR');
     expect(email.outbox.some((m) => m.subject.includes('Gift order'))).toBe(true);
 
     await recordPayment(deps, res.payment!.id, { status: 'PAID' }, ADMIN);

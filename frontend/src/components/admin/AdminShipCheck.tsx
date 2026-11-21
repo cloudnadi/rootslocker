@@ -46,12 +46,13 @@ export function AdminShipCheck({ check, base, canEdit, onDone }: { check?: ItemS
         <form className="mt-3 grid gap-2 sm:grid-cols-[auto_1fr_auto] sm:items-end" onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          void run(`${base}/review`, { status: 'OVERRIDDEN', result: f.get('result'), note: f.get('note') });
+          void run(`${base}/review`, { status: 'OVERRIDDEN', result: f.get('result'), note: f.get('note'), noteForCustomer: f.get('noteForCustomer') === 'on' });
         }}>
           <Select name="result" label={t('admin.shipCheck.correctResult')} defaultValue={check?.status}>
             {SHIP_STATUSES.map((v) => <option key={v} value={v}>{t(`site.shipCheck.status.${v}`)}</option>)}
           </Select>
           <Input name="note" label={t('admin.shipCheck.note')} required maxLength={500} placeholder={t('admin.shipCheck.notePlaceholder')} />
+          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="noteForCustomer" className="h-4 w-4" /> {t('admin.visibleToCustomer')}</label>
           <Button type="submit" loading={busy}>{t('admin.shipCheck.saveOverride')}</Button>
         </form>
       )}

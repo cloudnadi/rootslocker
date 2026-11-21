@@ -49,7 +49,7 @@ export async function openRazorpayCheckout(
       order_id: checkout.orderId,
       amount: checkout.amount,
       currency: checkout.currency,
-      name: 'ROOTSLOCKER',
+      name: 'RootsLocker',
       description: details.description,
       prefill: { email: details.email, name: details.name },
       theme: { color: '#1A245A' },

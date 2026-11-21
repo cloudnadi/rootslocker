@@ -7,11 +7,18 @@ import * as catalog from '../services/catalog';
 import { getPublicConfig } from '../services/config';
 import { getPublishedContent } from '../services/content';
 import type { Deps } from '../services/context';
+import { FORM_LIMIT, limitByIp, rejectHoneypot, requireCaptcha } from '../services/abuse';
 import { createContactTicket } from '../services/support';
 import { previewGift } from '../services/gifts';
 import { handlePaymentWebhook } from '../services/payments';
 import { createQuoteRequest } from '../services/quote-requests';
 import * as shipCheck from '../services/ship-check';
+
+async function guardForm(deps: Deps, scope: string, req: { body: unknown; ip?: string }) {
+  rejectHoneypot(req.body);
+  await limitByIp(deps, { scope, ...FORM_LIMIT }, req.ip);
+  await requireCaptcha(deps, req.body, req.ip);
+}
 
 /** Unauthenticated endpoints. Protected by WAF rate-based rules; responses contain no PII. */
 export function publicRouter(deps: () => Deps) {
@@ -27,11 +34,21 @@ export function publicRouter(deps: () => Deps) {
   r.post('/public/gift-quote', (req) => previewGift(deps(), req.body));
   // Razorpay → us. Authenticated by the HMAC signature over the raw body, not by a user token.
   r.post('/public/webhooks/razorpay', (req) => handlePaymentWebhook(deps(), 'RAZORPAY', req.headers, req.rawBody));
-  r.post('/public/contact', (req) => createContactTicket(deps(), req.body), 201);
-  r.post('/public/quote-requests', (req) => createQuoteRequest(deps(), req.body), 201);
+  // Forms (each one can send e-mail or create a ticket): honeypot, then per-IP limit (5 per 5 min), then bot check.
+  r.post('/public/contact', async (req) => {
+    await guardForm(deps(), 'contact', req);
+    return createContactTicket(deps(), req.body);
+  }, 201);
+  r.post('/public/quote-requests', async (req) => {
+    await guardForm(deps(), 'quote', req);
+    return createQuoteRequest(deps(), req.body);
+  }, 201);
   // "Can I ship this?" — rate-limited per IP here and by WAF; AI calls are also capped per day.
   r.get('/public/ship-check/options', () => shipCheck.publicOptions(deps()));
-  r.post('/public/ship-check/classify', (req) => shipCheck.classifyProduct(deps(), req.body, [{ kind: 'ip', ip: req.ip }]));
+  r.post('/public/ship-check/classify', async (req) => {
+    await requireCaptcha(deps(), req.body, req.ip); // before any AI call
+    return shipCheck.classifyProduct(deps(), req.body, [{ kind: 'ip', ip: req.ip }]);
+  });
   r.post('/public/ship-check/check', (req) => shipCheck.checkSelection(deps(), req.body));
   r.post('/public/shipping-estimate', async (req) => {
     const data = parse(z.object({ weightGrams: z.number().int().positive().max(100_000), country: z.string().length(2) }), req.body);

@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { UserProfile } from '@rootslocker/shared';
-import { Logo } from '@/components/brand/Logo';
-import { Alert, Loading, cx } from '@/components/ui';
+import { LogoFull } from '@/components/brand/Logo';
+import { Alert, cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
+import { ACCOUNT_TITLES, SITE_NAME } from '@/lib/page-title';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
+import { AccountBottomNav } from './AccountBottomNav';
 
 interface MeResponse { profile: UserProfile | null; needsProfile: boolean }
 const ProfileContext = createContext<{ profile: UserProfile; reload: () => Promise<void> } | null>(null);
@@ -30,8 +32,23 @@ const NAV = [
   ['/account/payments/', 'payments'],
   ['/account/notifications/', 'notifications'],
   ['/account/support/', 'support'],
+  ['/account/help/', 'help'],
   ['/account/profile/', 'profile'],
 ] as const;
+
+/** Empty cards in the shape of a page, shown while sign-in and the profile are checked. */
+function PageSkeleton() {
+  return (
+    <div role="status" aria-label={t('common.loading')} className="space-y-6" data-testid="account-skeleton">
+      <div className="h-9 w-64 animate-pulse rounded-lg bg-charcoal-900/10" />
+      <div className="h-40 animate-pulse rounded-2xl bg-white shadow-card" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="h-32 animate-pulse rounded-2xl bg-white shadow-card" />
+        <div className="h-32 animate-pulse rounded-2xl bg-white shadow-card" />
+      </div>
+    </div>
+  );
+}
 
 function Guarded({ children }: { children: ReactNode }) {
   const { session, loading, signOut } = useAuth();
@@ -43,33 +60,37 @@ function Guarded({ children }: { children: ReactNode }) {
     if (!loading && !session) router.replace(`/login/?next=${encodeURIComponent(pathname)}`);
   }, [loading, session, router, pathname]);
 
+  // Pages named after a record (a shipment, an item…) set their own title; the rest are named here.
+  useEffect(() => {
+    const title = ACCOUNT_TITLES[pathname.endsWith('/') ? pathname : `${pathname}/`];
+    if (title) document.title = `${title} | ${SITE_NAME}`;
+  }, [pathname]);
+
   const needsProfile = !!me.data && (me.data.needsProfile || !me.data.profile);
   const onOnboarding = pathname.startsWith('/account/onboarding');
   useEffect(() => {
     if (needsProfile && !onOnboarding) router.replace('/account/onboarding/');
   }, [needsProfile, onOnboarding, router]);
 
-  if (loading || !session || me.loading || !me.data) {
-    return me.error ? <div className="p-8"><Alert tone="error">{me.error.message}</Alert></div> : <div className="p-8"><Loading /></div>;
-  }
-  if (needsProfile && !onOnboarding) return <div className="p-8"><Loading /></div>;
-  const profile = me.data.profile;
+  // The frame (header, sidebar, bottom bar) is always drawn at once; only the page itself waits for sign-in and profile.
+  const ready = !loading && !!session && !me.loading && !!me.data && !(needsProfile && !onOnboarding);
+  const profile = me.data?.profile;
   const isActive = (href: string) => (href === '/account/' ? pathname === '/account/' : pathname.startsWith(href));
 
   return (
     <div className="min-h-screen bg-mist-50">
       <header className="border-b border-charcoal-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/account/" aria-label="ROOTSLOCKER dashboard"><Logo /></Link>
-          <div className="flex items-center gap-3 text-sm">
+          <Link href="/account/" aria-label="RootsLocker dashboard"><LogoFull className="h-12 w-auto sm:h-14" /></Link>
+          <div className="flex items-center gap-3 text-sm max-sm:gap-4">
+            <Link href="/plans-pricing/" aria-label={t('site.nav.helpAndPrices')} className="whitespace-nowrap font-semibold text-navy-800 underline-offset-4 hover:underline"><span className="sm:hidden" aria-hidden="true">{t('site.nav.helpShort')}</span><span className="hidden sm:inline">{t('site.nav.helpAndPrices')}</span></Link>
             {profile?.lockerId && <span className="hidden rounded-full bg-navy-800 px-3 py-1 font-mono text-xs font-bold text-accent-300 sm:inline">{profile.lockerId}</span>}
-            <Link href="/shop/" className="hidden font-semibold text-charcoal-700 hover:text-charcoal-950 sm:inline">{t('account.nav.shop')}</Link>
-            <button className="font-semibold text-charcoal-700 underline-offset-4 hover:underline" onClick={async () => { await signOut(); router.replace('/'); }}>
+            <button className="whitespace-nowrap font-semibold text-charcoal-700 underline-offset-4 hover:underline" onClick={async () => { await signOut(); router.replace('/'); }}>
               {t('common.signOut')}
             </button>
           </div>
         </div>
-        <nav aria-label="Account" className="mx-auto max-w-7xl overflow-x-auto px-2 sm:px-4 lg:hidden">
+        <nav aria-label="Account" className="mx-auto hidden max-w-7xl overflow-x-auto px-2 sm:px-4 md:block lg:hidden">
           <ul className="flex gap-1 pb-2">
             {NAV.map(([href, key]) => (
               <li key={href}>
@@ -81,7 +102,7 @@ function Guarded({ children }: { children: ReactNode }) {
           </ul>
         </nav>
       </header>
-      <div className="mx-auto flex max-w-7xl gap-8 px-4 py-8 sm:px-6">
+      <div className="mx-auto flex max-w-7xl gap-8 px-4 py-8 pb-28 sm:px-6 md:pb-8">
         <nav aria-label="Account" className="hidden w-56 shrink-0 lg:block">
           <ul className="sticky top-8 space-y-1">
             {NAV.map(([href, key]) => (
@@ -95,13 +116,18 @@ function Guarded({ children }: { children: ReactNode }) {
         </nav>
         <main id="main" className="min-w-0 flex-1">
           {profile?.status === 'SUSPENDED' && <div className="mb-6"><Alert tone="error">This account is suspended. Please contact support.</Alert></div>}
-          {profile ? (
+          {me.error && !me.data ? (
+            <Alert tone="error">{me.error.message}</Alert>
+          ) : !ready ? (
+            <PageSkeleton />
+          ) : profile ? (
             <ProfileContext.Provider value={{ profile, reload: me.reload }}>{children}</ProfileContext.Provider>
           ) : (
             children
           )}
         </main>
       </div>
+      <AccountBottomNav />
     </div>
   );
 }

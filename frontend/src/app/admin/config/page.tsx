@@ -1,10 +1,10 @@
 'use client';
 
-import type { PlatformConfig } from '@rootslocker/shared';
+import { COUNTRIES, GST_STATES, type PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
-import { Alert, Button, Card, Checkbox, ErrorState, Input, Loading, PageHeader, Textarea } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, ErrorState, Input, Loading, PageHeader, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 
 type Config = PlatformConfig & { warnings: string[] };
@@ -13,7 +13,8 @@ const MONEY_FIELDS: [keyof PlatformConfig, string][] = [
   ['minimumServiceFeeInr', 'Personal Shopper minimum fee per order (₹)'],
   ['packagingFeeInr', 'Forwarding & consolidation fee per outbound shipment (₹)'],
   ['handlingFeeInr', 'Receiving fee per item (₹, 0 = included in consolidation)'],
-  ['repackFeeInr', 'Special repacking fee (₹)'],
+  ['repackFeeInr', 'Repacking: remove seller boxes, per shipment (₹)'],
+  ['fragileProtectionPerItemInr', 'Repacking: extra protection for fragile items, per item (₹)'],
   ['shippingHandlingFeeMinInr', 'Shipping handling fee minimum (₹)'],
   ['conciergeFeeFromInr', 'Local Sourcing & Concierge from (₹ per request)'],
   ['giftPackagingFromInr', 'Premium packaging / gift preparation from (₹)'],
@@ -114,6 +115,11 @@ export default function ConfigPage() {
       for (const [k] of MONEY_FIELDS) body[k] = Math.round(Number(f.get(k)) * 100);
       for (const [k] of NUMBER_FIELDS) body[k] = Number(f.get(k));
       body.storagePolicyConfirmed = f.get('storagePolicyConfirmed') === 'on';
+      body.repackEffects = {
+        removeBoxesWeightPct: { minPct: Number(f.get('repackBoxesMinPct')), maxPct: Number(f.get('repackBoxesMaxPct')) },
+        fragileWeightGramsPerItem: Number(f.get('repackFragileGrams')),
+        giftWeightGrams: Number(f.get('repackGiftGrams')),
+      };
       body.fxAutoUpdate = {
         enabled: f.get('fxEnabled') === 'on',
         marginPct: Number(f.get('fxMarginPct')),
@@ -121,8 +127,25 @@ export default function ConfigPage() {
       };
       body.enquiryAcknowledgements = f.get('enquiryAcknowledgements') === 'on';
       body.enquiryAlertEmails = String(f.get('enquiryAlertEmails')).split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
-      body.supportedCountries = String(f.get('supportedCountries')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       body.supportedCurrencies = String(f.get('supportedCurrencies')).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+      const gstJson = (name: string, label: string) => {
+        try {
+          return JSON.parse(String(f.get(name)) || '{}');
+        } catch {
+          throw new Error(`${label}: invalid JSON`);
+        }
+      };
+      body.gst = {
+        gstin: String(f.get('gstin')).trim().toUpperCase(),
+        stateCode: String(f.get('gstStateCode')),
+        invoicePrefix: String(f.get('invoicePrefix')).trim().toUpperCase(),
+        defaultRatePct: Number(f.get('gstDefaultRatePct')),
+        rateByCode: gstJson('gstRateByCode', 'GST rate by line type'),
+        sacByCode: gstJson('gstSacByCode', 'SAC/HSN code by line type'),
+        exportZeroRated: f.get('gstExportZeroRated') === 'on',
+        lutNumber: String(f.get('lutNumber')).trim() || undefined,
+        invoiceNotes: String(f.get('invoiceNotes')).trim() || undefined,
+      };
       for (const [k, label] of JSON_FIELDS) {
         try {
           body[k] = JSON.parse(String(f.get(k)));
@@ -156,6 +179,16 @@ export default function ConfigPage() {
             </div>
           </Card>
           <Card>
+            <h2 className="font-bold">Repacking: effect on weight (estimates shown to customers)</h2>
+            <p className="mt-1 text-sm text-charcoal-600">Used on the “ship selected” step to show how each repacking option may change the weight. Customers always see these as estimates; the fees are the repacking amounts above and the gift preparation starting price.</p>
+            <div className="mt-4 grid gap-4 md:grid-cols-4">
+              <Input name="repackBoxesMinPct" type="number" step="0.5" min="-60" max="0" label="Remove boxes: larger saving (%)" hint="Negative, e.g. -12" defaultValue={String(data.repackEffects.removeBoxesWeightPct.minPct)} required />
+              <Input name="repackBoxesMaxPct" type="number" step="0.5" min="-60" max="0" label="Remove boxes: smaller saving (%)" hint="Negative, e.g. -4" defaultValue={String(data.repackEffects.removeBoxesWeightPct.maxPct)} required />
+              <Input name="repackFragileGrams" type="number" step="1" min="0" label="Extra protection: grams added per item" defaultValue={String(data.repackEffects.fragileWeightGramsPerItem)} required />
+              <Input name="repackGiftGrams" type="number" step="1" min="0" label="Gift preparation: grams added" defaultValue={String(data.repackEffects.giftWeightGrams)} required />
+            </div>
+          </Card>
+          <Card>
             <h2 className="font-bold">Exchange rates</h2>
             <p className="mt-1 text-sm text-charcoal-600">
               {data.exchangeRatesUpdatedAt
@@ -170,6 +203,30 @@ export default function ConfigPage() {
               <Input name="fxMaxChangePct" type="number" step="0.5" min="0.5" max="50" label="Hold if a rate moves more than (%)" hint="Larger moves are not applied; the team is e-mailed to review." defaultValue={String(data.fxAutoUpdate.maxDailyChangePct)} required />
             </div>
             {editable && <FxRefresh onDone={reload} />}
+          </Card>
+          <Card>
+            <h2 className="font-bold">GST invoices</h2>
+            <p className="mt-1 text-sm text-charcoal-600">
+              A tax invoice is issued automatically when a payment is marked paid. Invoices need a valid GSTIN and the state code it belongs to. The defaults below are a starting point: confirm the rates, SAC codes and how exports are treated with your tax adviser.
+            </p>
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
+              <Input name="gstin" label="GSTIN" defaultValue={data.gst.gstin} maxLength={15} optional hint="15 characters. Leave empty until registered; invoices are not issued without it." />
+              <Select name="gstStateCode" label="State of registration" defaultValue={data.gst.stateCode}>
+                <option value="">Not set</option>
+                {GST_STATES.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
+              </Select>
+              <Input name="invoicePrefix" label="Invoice number prefix" defaultValue={data.gst.invoicePrefix} maxLength={3} required hint="1-3 letters or digits. Numbers look like RL/26-27/000001 and restart each financial year (April to March)." />
+              <Input name="gstDefaultRatePct" type="number" step="0.01" min="0" max="40" label="Default GST rate (%)" defaultValue={String(data.gst.defaultRatePct)} required hint="Used when a quotation carries no tax line: the amounts are treated as including GST at this rate." />
+              <Input name="lutNumber" label="LUT reference (for zero-rated exports)" defaultValue={data.gst.lutNumber ?? ''} optional />
+              <div className="md:col-span-1 self-end">
+                <Checkbox name="gstExportZeroRated" defaultChecked={data.gst.exportZeroRated} label="Show services to customers outside India as zero-rated exports" />
+              </div>
+              <div className="md:col-span-3"><Textarea name="invoiceNotes" label="Text at the bottom of every invoice" defaultValue={data.gst.invoiceNotes ?? ''} optional rows={3} hint="For example bank details or a declaration." /></div>
+              <div className="md:col-span-3 grid gap-4 md:grid-cols-2">
+                <Textarea name="gstSacByCode" label="SAC / HSN code by line type (JSON)" defaultValue={JSON.stringify(data.gst.sacByCode, null, 2)} rows={6} className="font-mono" hint="Keys: DEFAULT, SERVICE_FEE, HANDLING, PACKAGING, STORAGE, DOMESTIC_SHIPPING, INTERNATIONAL_SHIPPING, PRODUCT, OTHER." />
+                <Textarea name="gstRateByCode" label="GST rate (%) by line type (JSON)" defaultValue={JSON.stringify(data.gst.rateByCode, null, 2)} rows={6} className="font-mono" hint="Only lines that differ from the default rate, for example { &quot;PRODUCT&quot;: 0 }." />
+              </div>
+            </div>
           </Card>
           <Card>
             <h2 className="mb-4 font-bold">Website enquiry e-mails</h2>
@@ -188,11 +245,14 @@ export default function ConfigPage() {
             </div>
           </Card>
           <Card>
-            <h2 className="mb-4 font-bold">Markets</h2>
+            <h2 className="mb-4 font-bold">Currencies</h2>
             <div className="grid gap-4 md:grid-cols-2">
-              <Input name="supportedCountries" label="Supported destination countries" defaultValue={data.supportedCountries.join(', ')} />
               <Input name="supportedCurrencies" label="Supported currencies" defaultValue={data.supportedCurrencies.join(', ')} />
             </div>
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer font-semibold">Country code reference (for the JSON sections below)</summary>
+              <p className="mt-2 text-muted">{COUNTRIES.map((c) => `${c.code} = ${c.name}`).join(' · ')}</p>
+            </details>
           </Card>
           {JSON_FIELDS.map(([k, label]) => (
             <Card key={k}>

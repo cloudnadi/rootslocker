@@ -42,4 +42,4 @@
 
 ## Reporting
 
-Report vulnerabilities privately to security@rootslocker.com (placeholder — configure before launch).
+Report vulnerabilities privately to rootslocker@gmail.com.

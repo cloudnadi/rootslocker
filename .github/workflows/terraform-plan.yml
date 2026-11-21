@@ -17,7 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [dev, staging]
+      # dev is not planned by the pipeline any more (see deploy.yml); its role trust is not maintained here.
+        environment: [staging]
     environment: ${{ matrix.environment }}-plan
     env:
       TF_BACKEND_HCL: ${{ vars.TF_BACKEND_HCL }}

@@ -33,6 +33,23 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci && npm run build --workspace backend
+      # Diagnostic (same as the deploy workflow): prints the identity claims GitHub sends to AWS, never the token itself, so a failed
+      # role assumption can be compared with the role's trust policy. The `sub` must be one the role trusts.
+      - name: Show OIDC claims (diagnostic)
+        continue-on-error: true
+        env:
+          EXPECTED_ENV: ${{ matrix.environment }}-plan
+        run: |
+          node -e '
+            (async () => {
+              const url = process.env.ACTIONS_ID_TOKEN_REQUEST_URL + "&audience=sts.amazonaws.com";
+              const res = await fetch(url, { headers: { Authorization: "Bearer " + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+              const { value } = await res.json();
+              const c = JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString());
+              for (const k of ["sub", "aud", "iss", "repository", "repository_owner", "repository_id", "environment", "ref", "event_name"]) console.log(k.padEnd(18), c[k]);
+              console.log("expected sub".padEnd(18), "repo:" + process.env.GITHUB_REPOSITORY + ":environment:" + process.env.EXPECTED_ENV);
+            })().catch((e) => console.log("could not read the OIDC token:", e.message));
+          '
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}

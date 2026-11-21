@@ -19,7 +19,7 @@ locals {
     # S3 ObjectCreated trigger for customer uploads (customers/…): reads the first bytes of each object and deletes
     # it when they do not match the type it claims to be. Reads and deletes in the uploads bucket only.
     "upload-verifier" = { memory = 256, timeout = 30, write = false, s3 = "read", email = false, staff = false, payments = false, ai = false }
-    "authorizer" = { memory = 256, timeout = 10, write = false, s3 = "none", email = false, staff = false, payments = false, ai = false }
+    "authorizer"      = { memory = 256, timeout = 10, write = false, s3 = "none", email = false, staff = false, payments = false, ai = false }
     # Background "Can I ship this?" checks (shopping list), fed by the ship-check SQS queue.
     "ship-check-worker" = { memory = 512, timeout = 60, write = true, s3 = "none", email = false, staff = false, payments = false, ai = true }
   }

@@ -41,6 +41,16 @@ else
     fi
     echo "  $r: $state"
     echo "      managed: ${attached:-none}   inline: ${inline:-none}"
+    # Which GitHub environments may assume this role? The bootstrap trusts <env> and <env>-plan, in the plain and the id-based subject form.
+    env_of="${r#rootslocker-github-deploy-}"
+    subs="$(a iam get-role --role-name "$r" --query 'Role.AssumeRolePolicyDocument.Statement[].Condition.StringEquals."token.actions.githubusercontent.com:sub"' --output text 2>/dev/null || true)"
+    missing=""
+    for want in "environment:$env_of" "environment:$env_of-plan"; do
+      printf '%s' "$subs" | tr '\t' '\n' | grep -q ":$want\$" || missing="$missing $want"
+    done
+    if [ -z "$subs" ]; then echo "      trust: could not read the trust policy"
+    elif [ -z "$missing" ]; then echo "      trust: allows environment:$env_of and environment:$env_of-plan"
+    else echo "      trust: MISSING$missing (a GitHub job in that environment cannot assume this role; re-apply the bootstrap, or compare with the other deploy roles)"; fi
   done
 fi
 

@@ -66,13 +66,22 @@ for (const [name, size] of [['desktop 1150×762', { width: 1150, height: 762 }],
       for (let i = 0; i < 3; i++) await boxes.nth(i).check();
       const bar = page.getByTestId('ship-bar');
       await expect(bar).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await page.waitForTimeout(400);
       const cards = page.getByRole('main').getByRole('listitem');
+      // Scroll to the very bottom, then measure; scroll again on every attempt. Photos and fonts can still be settling after the
+      // first scroll (slower on a CI runner), which grows the page and leaves the view a little above the true bottom.
+      await expect
+        .poll(
+          async () => {
+            await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            const last = (await cards.last().boundingBox())!;
+            const barBox = (await bar.boundingBox())!;
+            return Math.round(last.y + last.height - barBox.y);
+          },
+          { message: 'the last card ends above the bar (px below the bar top, 1 allowed)', timeout: 10_000, intervals: [200, 400, 800] },
+        )
+        .toBeLessThanOrEqual(1);
       const last = (await cards.last().boundingBox())!;
-      const barBox = (await bar.boundingBox())!;
       const fab = (await page.getByTestId('whatsapp-button').boundingBox())!;
-      expect(last.y + last.height, 'the last card ends above the bar').toBeLessThanOrEqual(barBox.y + 1);
       expect(overlaps(last, fab), 'and the WhatsApp button does not cover it').toBe(false);
     });
   });

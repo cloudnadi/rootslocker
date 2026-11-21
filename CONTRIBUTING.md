@@ -14,7 +14,7 @@ No AWS account is needed locally. See [docs/local-development.md](docs/local-dev
 ## Branches and pull requests
 
 - `develop` is the integration branch; open pull requests against it.
-- `main` is the release branch. A push to `main` runs the [Deploy workflow](docs/deployment.md#6-cicd-github-actions) (staging, then a manual approval for production; dev is not deployed by the pipeline), and only when the repository variable `DEPLOY_ENABLED=true`.
+- `main` is the release branch. A push to `main` runs the [Deploy workflow](docs/deployment.md#6-cicd-github-actions) (staging only; production is deployed by hand with Actions → Deploy → Run workflow, target `production`; dev is not deployed by the pipeline), and only when the repository variable `DEPLOY_ENABLED=true`.
 - CI runs on every pull request and on pushes to `main` and `develop`.
 - Use a short-lived branch per change (for example `fix/…`, `docs/…`, `cleanup/…`). Keep each pull request to one purpose so it can be reviewed and reverted on its own.
 - Never commit secrets or real credentials. CI runs gitleaks, `npm audit` (production dependencies) and a Trivy scan of the Terraform. Real keys live in Secrets Manager (see [docs/payments.md](docs/payments.md) and [docs/configuration.md](docs/configuration.md)).

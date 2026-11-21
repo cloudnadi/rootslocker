@@ -13,7 +13,7 @@ Last assessed: 2026-11-20, against staging, from the repository and Terraform pl
 | Encryption | HTTPS only with HSTS preload, KMS key with rotation, S3 and DynamoDB encryption, TLS-only bucket policies | `modules/kms`, `modules/storage`, `modules/cdn` |
 | Monitoring | CloudWatch alarms to a mailbox, structured logs with redaction, in-app audit log, X-Ray tracing | `modules/monitoring`, `backend/src/services/audit.ts` |
 | Resilience | DynamoDB point-in-time recovery, S3 versioning, documented rollback | `modules/dynamodb`, [deployment.md](deployment.md#rollback) |
-| Change | Pull requests, CI (lint, types, tests, `npm audit`, gitleaks, Trivy, CodeQL), approval gate for production, OIDC (no stored AWS keys) | `.github/workflows` |
+| Change | Pull requests, CI (lint, types, tests, `npm audit`, gitleaks, Trivy), production deployed only by a manual, confirmed workflow run on `main`, OIDC (no stored AWS keys) | `.github/workflows` |
 
 ## Added for SOC 2 (P0)
 
@@ -49,21 +49,23 @@ Not verified: this was checked with `terraform validate` only. It has not been p
 
 These are the controls an auditor will ask to see evidence of. Set them in the repository settings, then keep a screenshot or export as evidence.
 
+**This repository is on a personal GitHub account without branch rulesets, required reviewers on environments or code scanning (GitHub Advanced Security).** Those items below are marked *not available* and are an accepted gap, not a to-do. Compensating controls: every change goes through a pull request with CI (lint, types, tests, `npm audit`, gitleaks, Trivy, E2E); the repository has a single owner; production is deployed only by a manual "Run workflow" on `main` that needs a typed confirmation, so a merge never reaches production by itself; deploys use OIDC with no stored AWS keys; and Dependabot is on. The CodeQL workflow was removed because it can never pass on this plan. An auditor would likely want the gap closed (a plan that has these controls) before a Type II period starts.
+
 **Actions**
 - [ ] Settings, Actions, General: Actions are allowed for this repository, and the CI workflow is enabled (Actions tab, CI, check it does not say "disabled"). No check run has appeared on recent pull requests; if they still do not start, run CI by hand with "Run workflow" and look at whether runs need approval.
 
-`scripts/setup-github.sh` can apply the environment and code-security items below with the GitHub CLI (`--production-reviewer <login> --restrict-branches --security-settings`, dry run by default). It does not set branch protection: requiring status checks before CI has produced a single run would block every merge.
+`scripts/setup-github.sh` can apply the environment and code-security items below with the GitHub CLI (`--production-reviewer <login> --restrict-branches --security-settings`, dry run by default; the reviewer and secret-scanning parts are refused on a plan without them, which is expected here). It does not set branch protection: requiring status checks before CI has produced a single run would block every merge.
 
-**Branch protection (a ruleset for `main` and `develop`)**
+**Branch protection (a ruleset for `main` and `develop`) — *not available on this plan***
 - [ ] Require a pull request before merging, with at least 1 approving review; dismiss stale approvals when new commits are pushed.
 - [ ] Require status checks to pass, with the branch up to date: `Lint · Type check · Unit tests`, `Security scan`, `Build`, `Integration tests (DynamoDB Local)`, `E2E (Playwright)`.
 - [ ] Require conversation resolution; block force pushes and branch deletion; apply the rules to administrators too.
 
 **Environments (Settings, Environments)**
-- [ ] `production`: required reviewers, with "Prevent self-review" on.
+- [ ] `production`: required reviewers, with "Prevent self-review" on. *Not available on this plan; replaced by the manual production trigger.*
 - [ ] `dev`, `staging`, `production`: deployment branches limited to `main` (and `develop` if dev deploys from it), so nothing can be deployed from a feature branch.
 
-**Code security**
+**Code security** (code scanning / CodeQL is not available on this plan)
 - [ ] Enable Dependabot alerts and Dependabot security updates (currently disabled).
 - [ ] Enable secret scanning and push protection.
 

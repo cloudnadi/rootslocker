@@ -22,7 +22,7 @@
 | Audit | Every sensitive action (status changes, quotations, payments, refunds, suspensions, config, content, catalog) written with actor, IP, before/after diff |
 | Least privilege | Separate IAM role per Lambda, scoped to table/indexes, bucket prefix actions, SES `FromAddress` condition |
 | Content-Security-Policy | CloudFront header (default-src 'self', fixed script hosts, frame-ancestors none) plus a per-page script-hash policy in a `<meta>` tag, so inline scripts that are not part of the page are blocked. Contributors do not manage hashes (the build computes them); an inline script created at runtime, or a new script host, needs a code change: add the host to `SCRIPT_SRC_HOSTS` in `frontend/scripts/csp-lib.mjs` and to the header in `infrastructure/modules/cdn/main.tf` |
-| Supply chain | `npm audit` (prod deps, high+), gitleaks, Trivy IaC scan, CodeQL, Dependabot |
+| Supply chain | `npm audit` (prod deps, high+), gitleaks, Trivy IaC scan, Dependabot (no CodeQL: code scanning needs a GitHub plan this repository does not have) |
 | Environments | Local-dev auth is compile/run-time guarded (`STAGE` must be `local`/`test`; Lambdas crash if `AUTH_MODE` is set); frontend defaults to Cognito/production settings |
 
 ## OWASP Top 10 (2021) mapping
@@ -34,9 +34,9 @@
 | A03 Injection | DynamoDB expression attribute values only; zod validation; no HTML rendering of user content |
 | A04 Insecure design | Server-side state machines; explicit approval; amount/currency re-verification; optimistic locking |
 | A05 Security misconfiguration | Terraform-only infrastructure, Trivy scan, public access blocks, security headers |
-| A06 Vulnerable components | Dependabot, `npm audit`, CodeQL |
+| A06 Vulnerable components | Dependabot, `npm audit` |
 | A07 Identification & authentication failures | Cognito policies, MFA, user-existence errors suppressed, advanced security (prod) |
-| A08 Software & data integrity | CI gates, OIDC deploy roles scoped per GitHub environment, manual production approval |
+| A08 Software & data integrity | CI gates, OIDC deploy roles scoped per GitHub environment, manual production trigger (workflow_dispatch on `main`) |
 | A09 Logging & monitoring failures | Audit log, structured logs, alarms → SNS |
 | A10 SSRF | The backend never fetches customer-supplied URLs (product links are stored and displayed only, `rel="noopener noreferrer nofollow"`) |
 

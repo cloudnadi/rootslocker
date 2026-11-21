@@ -32,7 +32,7 @@ Tick each box in order. It builds on [deployment.md](deployment.md) and [go-live
 ## 3. Before the pipeline runs
 
 - [ ] CI is green on the commit being released (lint, type check, unit, integration, e2e, security scan).
-- [ ] Dev and staging both deployed this exact commit and their **smoke tests passed**.
+- [ ] Staging deployed this exact commit and its **smoke tests passed** (the pipeline no longer deploys dev).
 - [ ] Staging walkthrough done by a person: sign-up, locker, shopping request, quotation, payment, shipment, invoice download, contact and quote forms.
 - [ ] Dev-only pages are absent in the published artifact (`/dev-login/` is removed by `scripts/deploy-frontend.sh`).
 - [ ] Production frontend is built with `NEXT_PUBLIC_STAGE=production` (so it is indexable); `NEXT_PUBLIC_CONTACT_EMAIL` and the hero image are set if used.

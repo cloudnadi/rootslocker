@@ -1,0 +1,21 @@
+# Step 2 of the bootstrap: keep THIS directory's state in the bucket it created, not in a local file.
+#
+#   1. First apply with local state (the bucket does not exist yet):
+#        terraform init && terraform apply -var 'environments=["dev","staging"]'
+#   2. Copy this file to backend.tf, put the bucket details in backend.hcl, and move the state into the bucket:
+#        cp backend.tf.example backend.tf
+#        cp backend.hcl.example backend.hcl      # fill in the account id
+#        terraform init -migrate-state -backend-config=backend.hcl
+#      Answer "yes" to copy the existing state. Afterwards delete the local terraform.tfstate*.
+#   3. Every later `terraform init` in this folder needs the same option (this file only holds the fixed settings;
+#      the bucket, region and lock table differ per AWS account, so Terraform asks for them if you leave it out):
+#        terraform init -backend-config=backend.hcl
+#
+# backend.tf is committed on purpose once you have done this: from then on `terraform init` in this
+# directory always uses the bucket (the same bucket as the environments, a different key).
+terraform {
+  backend "s3" {
+    key     = "bootstrap/terraform.tfstate"
+    encrypt = true
+  }
+}

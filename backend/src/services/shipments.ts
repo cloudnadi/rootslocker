@@ -8,34 +8,62 @@ import {
   SHIPMENT_TRANSITIONS,
   TRACKING_MILESTONES,
   assertTransition,
+  buildRepackPreview,
+  isRepackSelected,
+  repackFeeLines,
+  repackFeeTotal,
+  repackWeightDelta,
   checkRestrictions,
   estimateConsolidatedDimensions,
   estimateInternationalShipping,
   type LockerItem,
+  type RepackSelection,
   type LockerItemStatus,
+  type Money,
   type Shipment,
   type ShipmentStatus,
   type TrackingEvent,
+  SUPPORTED_DESTINATION_CODES,
 } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
 import { dimensions, parse, text } from '../lib/validation';
 import { audit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
+import { publicTrackingUrl } from '../integrations/carriers';
 import { notify } from './notifications';
 import { getActiveProfile } from './profile';
+
+const repackOptionsInput = z.object({
+  removeSellerBoxes: z.boolean().optional(),
+  /** Locker items that get extra protection (a fee applies per item). */
+  fragileItemIds: z.array(z.string().min(1)).max(50).optional(),
+  giftPreparation: z.boolean().optional(),
+});
+
+/** What the customer chose: the options object, or the older single "repack" yes/no (which meant removing seller boxes). */
+const selectionOf = (d: { repack?: boolean; repackOptions?: z.infer<typeof repackOptionsInput> }): RepackSelection => ({
+  removeSellerBoxes: d.repackOptions?.removeSellerBoxes ?? d.repack ?? false,
+  fragileItemIds: [...new Set(d.repackOptions?.fragileItemIds ?? [])],
+  giftPreparation: d.repackOptions?.giftPreparation ?? false,
+});
 
 const consolidationInput = z.object({
   itemIds: z.array(z.string().min(1)).min(1).max(50),
   addressId: z.string().min(1),
+  /** Older clients: remove the seller boxes. */
   repack: z.boolean().default(false),
+  repackOptions: repackOptionsInput.optional(),
+  /** Which kind of shipping the customer would like quoted. */
+  servicePreference: z.enum(['ECONOMY', 'EXPRESS', 'EITHER']).default('EITHER'),
+  insuranceInterest: z.boolean().default(false),
   notes: text(1000).optional(),
   acknowledgeWarnings: z.boolean().default(false),
 });
 
 /** Customer: preview weight/dimensions/estimate for a selection of locker items. */
 export async function estimateSelection(deps: Deps, userId: string, input: unknown) {
-  const data = parse(consolidationInput.pick({ itemIds: true }).extend({ country: z.string().length(2).optional() }), input);
+  const data = parse(consolidationInput.pick({ itemIds: true, repack: true, repackOptions: true }).extend({ country: z.string().length(2).optional() }), input);
   const profile = await deps.repos.users.getOrThrow(userId);
   const config = await deps.repos.config.get();
   const items = await Promise.all(data.itemIds.map((id) => deps.repos.items.getOwned(id, userId, 'Item')));
@@ -47,6 +75,14 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
     productName: i.productName,
     ...withShipCheck(checkRestrictions({ flags: i.restrictionFlags, eligibility: i.shippingEligibility, destinationCountry: country, countryRestrictions: config.countryRestrictions }), i.shipCheck),
   }));
+  const repack = buildRepackPreview({
+    items: items.map((i) => ({ id: i.id, weightGrams: i.weightGrams, fragile: i.restrictionFlags.includes('FRAGILE') })),
+    selection: selectionOf(data),
+    config,
+    carriers: config.carriers,
+    country,
+    dimensions: dims,
+  });
   return {
     country,
     itemCount: items.length,
@@ -54,6 +90,7 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
     estimatedDimensions: dims,
     packagingFeeInr: config.packagingFeeInr,
     repackFeeInr: config.repackFeeInr,
+    repack,
     shippingOptions: estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country }, config.carriers),
     restrictions,
     disclaimerKey: 'shipping.estimate.disclaimer',
@@ -70,7 +107,7 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
   const profile = await getActiveProfile(deps, userId);
   const config = await deps.repos.config.get();
   const address = await deps.repos.addresses.getOwned(data.addressId, userId, 'Address');
-  if (!config.supportedCountries.includes(address.country)) throw badRequest('We do not ship to this country yet');
+  if (!SUPPORTED_DESTINATION_CODES.includes(address.country)) throw badRequest('We do not ship to this country yet');
   const uniqueIds = [...new Set(data.itemIds)];
   const items = await Promise.all(uniqueIds.map((id) => deps.repos.items.getOwned(id, userId, 'Item')));
   const notReady = items.filter((i) => i.status !== 'STORED');
@@ -88,6 +125,10 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
   const notShippable = items.filter((i) => isNotShippable(effectiveStatus(i.shipCheck))).map((i) => ({ id: i.id, productName: i.productName, status: effectiveStatus(i.shipCheck)! }));
   if (notShippable.length) warnings.add('restriction.warning.SHIP_CHECK_NOT_SHIPPABLE');
   if (warnings.size && !data.acknowledgeWarnings) return { requiresAcknowledgement: true, warningKeys: [...warnings], notShippable };
+
+  const selection = selectionOf(data);
+  const protectedIds = selection.fragileItemIds;
+  if (protectedIds.some((id) => !uniqueIds.includes(id))) throw badRequest('Extra protection can only be added to items in this shipment');
 
   const weight = items.reduce((s, i) => s + (i.weightGrams ?? 0), 0);
   const dims = estimateConsolidatedDimensions(items.flatMap((i) => (i.dimensions ? [i.dimensions] : [])));
@@ -112,7 +153,19 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
       phone: address.phone,
     },
     customerNotes: data.notes,
-    repackRequested: data.repack,
+    repackRequested: isRepackSelected(selection),
+    ...(isRepackSelected(selection)
+      ? {
+          repackOptions: {
+            ...selection,
+            // What the customer was shown when they chose: the fees come from the pricing configuration at this moment.
+            estimatedFeeInr: repackFeeTotal(repackFeeLines(selection, uniqueIds, config)),
+            estimatedWeightDeltaGrams: repackWeightDelta(selection, items, config.repackEffects),
+          },
+        }
+      : {}),
+    servicePreference: data.servicePreference,
+    insuranceInterest: data.insuranceInterest,
     totalWeightGrams: weight,
     estimate: cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode } : undefined,
     restrictionWarnings: [...flagged] as Shipment['restrictionWarnings'],
@@ -138,6 +191,7 @@ export async function addTrackingEvent(
   source: TrackingEvent['source'],
   location?: string,
   occurredAt?: string,
+  flags: Pick<TrackingEvent, 'customerVisible' | 'noteOnly'> = {},
 ) {
   const ev: TrackingEvent = {
     id: newId(),
@@ -148,6 +202,8 @@ export async function addTrackingEvent(
     location,
     occurredAt: occurredAt ?? deps.clock.now().toISOString(),
     source,
+    ...(flags.customerVisible ? { customerVisible: true } : {}),
+    ...(flags.noteOnly ? { noteOnly: true } : {}),
   };
   await deps.repos.shipments.events.add(shipment.id, ev);
   return ev;
@@ -182,25 +238,57 @@ export async function listCustomerShipments(deps: Deps, userId: string) {
   return (await deps.repos.shipments.listAllByOwner(userId)).map((s) => ({ ...s, nextAction: SHIPMENT_NEXT_ACTION[s.status] }));
 }
 
-export async function getShipmentDetail(deps: Deps, shipment: Shipment) {
+/**
+ * What the customer pays for this shipment, from the strongest source available: the payment actually
+ * received, else the order they approved, else the active quotation, else our estimate.
+ */
+export async function shipmentPrice(deps: Deps, shipment: Shipment): Promise<{ kind: 'PAID' | 'ORDERED' | 'QUOTED' | 'ESTIMATED'; amount: Money; paidAt?: string; reference?: string } | undefined> {
+  const orders = shipment.orderId ? [await deps.repos.orders.get(shipment.orderId)] : await deps.repos.orders.listAllByOwner(shipment.userId);
+  const order = orders.find((o) => o && (shipment.orderId ? true : o.subjectType === 'SHIPMENT' && o.subjectId === shipment.id));
+  if (order) {
+    const payments = (await deps.repos.payments.listAllByOwner(shipment.userId)).filter((p) => p.orderId === order.id && (p.status === 'PAID' || p.status === 'PARTIALLY_REFUNDED'));
+    const paid = payments.sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? ''))[0];
+    if (paid) return { kind: 'PAID', amount: paid.amount, paidAt: paid.paidAt, reference: paid.paymentId };
+    return { kind: 'ORDERED', amount: order.amount, reference: order.orderNumber };
+  }
+  const quotation = shipment.activeQuotationId ? await deps.repos.quotations.get(shipment.activeQuotationId) : undefined;
+  if (quotation) return { kind: 'QUOTED', amount: { amount: quotation.totalDisplay, currency: quotation.displayCurrency }, reference: quotation.quotationNumber };
+  if (shipment.estimate) return { kind: 'ESTIMATED', amount: { amount: shipment.estimate.amountInr, currency: 'INR' } };
+  return undefined;
+}
+
+/** What a customer may see of a shipment's events: staff-written notes only when switched on for customers. */
+export function customerEvents(events: TrackingEvent[]): TrackingEvent[] {
+  return events.flatMap((e) => {
+    if (e.source !== 'ADMIN' || e.customerVisible) return [e];
+    if (e.noteOnly) return []; // a staff note that was not marked for the customer
+    const { description: _d, location: _l, ...rest } = e;
+    return [{ ...rest, description: '' } as TrackingEvent]; // the status step stays, the staff text does not
+  });
+}
+
+export async function getShipmentDetail(deps: Deps, shipment: Shipment, audience: 'customer' | 'staff' = 'staff') {
   const config = await deps.repos.config.get();
   const events = await deps.repos.shipments.events.list(shipment.id, false);
   const items = await Promise.all(shipment.itemIds.map((id) => deps.repos.items.get(id)));
   const adapter = shipment.carrierCode ? deps.carriers.resolve(shipment.carrierCode, config.carriers) : undefined;
   const carrier = config.carriers.find((c) => c.code === shipment.carrierCode);
+  const price = await shipmentPrice(deps, shipment);
   return {
     ...shipment,
+    price,
     nextAction: SHIPMENT_NEXT_ACTION[shipment.status],
     carrierName: carrier?.name,
-    trackingUrl: shipment.trackingNumber ? adapter?.trackingUrl(shipment.trackingNumber) : undefined,
+    serviceLevelName: carrier?.serviceLevels.find((l) => l.code === shipment.serviceLevel)?.name,
+    trackingUrl: shipment.trackingNumber ? adapter?.trackingUrl(shipment.trackingNumber) ?? publicTrackingUrl(shipment.carrierCode, shipment.trackingNumber) : undefined,
     items: items.filter(Boolean).map((i) => ({ id: i!.id, productName: i!.productName, weightGrams: i!.weightGrams, status: i!.status })),
-    events: events.slice().reverse(),
+    events: (audience === 'customer' ? customerEvents(events) : events).slice().reverse(),
     timeline: buildTimeline(events, shipment.status),
   };
 }
 
 export async function getCustomerShipment(deps: Deps, userId: string, id: string) {
-  return getShipmentDetail(deps, await deps.repos.shipments.getOwned(id, userId, 'Shipment'));
+  return getShipmentDetail(deps, await deps.repos.shipments.getOwned(id, userId, 'Shipment'), 'customer');
 }
 
 // ---------------------------------------------------------------------------
@@ -225,6 +313,8 @@ export const adminUpdateShipmentInput = z.object({
   estimatedDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }).optional(),
   eventDescription: text(300).optional(),
   eventLocation: text(120).optional(),
+  /** Show the description and location to the customer (off by default; the status step itself always shows). */
+  eventVisibleToCustomer: z.boolean().optional(),
 });
 
 export async function adminUpdateShipment(deps: Deps, id: string, input: unknown, actor: AdminActor) {
@@ -233,7 +323,7 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
   if (s.version !== data.expectedVersion) throw badRequest('Shipment was modified by someone else. Reload and retry.');
   const config = await deps.repos.config.get();
   if (data.carrierCode && !deps.carriers.resolve(data.carrierCode, config.carriers)) throw badRequest('Unknown or disabled carrier');
-  const { expectedVersion: _v, eventDescription, eventLocation, status, ...changes } = data;
+  const { expectedVersion: _v, eventDescription, eventLocation, eventVisibleToCustomer, status, ...changes } = data;
   const next: Shipment = { ...s, ...changes };
 
   if (status && status !== s.status) {
@@ -257,12 +347,12 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
         await deps.repos.items.save({ ...item, status: itemStatus, shipmentId: status === 'CANCELLED' ? undefined : item.shipmentId });
       }
     }
-    await addTrackingEvent(deps, saved, status, eventDescription || `Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`, 'ADMIN', eventLocation);
+    await addTrackingEvent(deps, saved, status, eventDescription || `Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`, 'ADMIN', eventLocation, undefined, { customerVisible: eventVisibleToCustomer });
     const link = `/account/shipments/view/?id=${id}`;
     const carrierName = config.carriers.find((c) => c.code === saved.carrierCode)?.name ?? saved.carrierCode;
     if (status === 'PACKED') await notify(deps, s.userId, 'CONSOLIDATION_COMPLETED', { shipmentNumber: s.shipmentNumber }, link);
     if (status === 'PICKED_UP') await notify(deps, s.userId, 'SHIPMENT_DISPATCHED', { shipmentNumber: s.shipmentNumber, carrier: carrierName, trackingNumber: saved.trackingNumber }, link);
-    if (status === 'CUSTOMS') await notify(deps, s.userId, 'CUSTOMS_UPDATE', { shipmentNumber: s.shipmentNumber, message: eventDescription ?? 'Your shipment is being processed by customs.' }, link);
+    if (status === 'CUSTOMS') await notify(deps, s.userId, 'CUSTOMS_UPDATE', { shipmentNumber: s.shipmentNumber, message: (eventVisibleToCustomer && eventDescription) || 'Your shipment is being processed by customs.' }, link);
     if (status === 'DELIVERED') await notify(deps, s.userId, 'SHIPMENT_DELIVERED', { shipmentNumber: s.shipmentNumber }, link);
   }
   await audit(deps, actor, 'shipment.updated', { type: 'SHIPMENT', id, userId: s.userId }, s, saved);
@@ -273,13 +363,15 @@ export const trackingEventInput = z.object({
   description: text(300).pipe(z.string().min(2)),
   location: text(120).optional(),
   occurredAt: z.string().datetime().optional(),
+  /** Show this note to the customer (off by default). */
+  customerVisible: z.boolean().optional(),
 });
 
 /** Adds an informational event without changing status (e.g. "Arrived at hub"). */
 export async function adminAddTrackingEvent(deps: Deps, id: string, input: unknown, actor: AdminActor) {
   const data = parse(trackingEventInput, input);
   const s = await deps.repos.shipments.getOrThrow(id, 'Shipment');
-  const ev = await addTrackingEvent(deps, s, s.status, data.description, 'ADMIN', data.location, data.occurredAt);
+  const ev = await addTrackingEvent(deps, s, s.status, data.description, 'ADMIN', data.location, data.occurredAt, { customerVisible: data.customerVisible, noteOnly: true });
   await audit(deps, actor, 'shipment.tracking_event.added', { type: 'SHIPMENT', id, userId: s.userId }, undefined, { description: data.description });
   return { ...ev, milestone: undefined };
 }

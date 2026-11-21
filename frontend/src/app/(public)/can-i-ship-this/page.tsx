@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { ShipChecker } from '@/components/ship-check/ShipChecker';
 import { Eyebrow } from '@/components/site/Landing';
@@ -18,6 +19,9 @@ export default function CanIShipThisPage() {
       <Suspense fallback={<Loading />}>
         <ShipChecker />
       </Suspense>
+      <p className="mx-auto max-w-3xl px-4 pb-12 text-sm sm:px-6">
+        <Link href="/prohibited-items/" className="font-semibold text-navy-800 underline underline-offset-2">{t('site.shipCheck.seeList')}</Link>
+      </p>
     </div>
   );
 }

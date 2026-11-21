@@ -3,7 +3,7 @@ import { env } from './env';
 import { t } from '@/i18n';
 
 /** Per-page metadata with canonical URL, Open Graph and Twitter/X cards. */
-/** `absoluteTitle` skips the "%s | ROOTSLOCKER" template when the title already names the brand. */
+/** `absoluteTitle` skips the "%s | RootsLocker" template when the title already names the brand. */
 export function pageMetadata({ title, description, path, absoluteTitle = false }: { title: string; description: string; path: string; absoluteTitle?: boolean }): Metadata {
   const url = `${env.siteUrl}${path}`;
   return {
@@ -19,7 +19,7 @@ export function organizationJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'ROOTSLOCKER',
+    name: 'RootsLocker',
     url: env.siteUrl,
     logo: `${env.siteUrl}/logo-mark.svg`,
     description: t('brand.proposition'),

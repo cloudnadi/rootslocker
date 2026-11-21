@@ -126,5 +126,5 @@ const server = createServer(async (req, res) => {
 
 await seedLocalData(deps);
 server.listen(PORT, () => {
-  console.warn(`\n  ROOTSLOCKER local API (in-memory data, LOCAL-DEV AUTH) → http://localhost:${PORT}\n`);
+  console.warn(`\n  RootsLocker local API (in-memory data, LOCAL-DEV AUTH) → http://localhost:${PORT}\n`);
 });

@@ -7,6 +7,8 @@ import {
 } from 'amazon-cognito-identity-js';
 import type { AuthClient, Realm, Session, SignInResult, SignUpParams } from './types';
 
+const REVOKE_TIMEOUT_MS = 4000;
+
 /**
  * Amazon Cognito (SRP) client. Customers and administrators use SEPARATE user pools;
  * the admin pool enforces MFA (TOTP). Tokens are refreshed automatically by the SDK.
@@ -37,6 +39,7 @@ export class CognitoAuthClient implements AuthClient {
       name: p.name,
       groups: (p['cognito:groups'] as string[] | undefined) ?? [],
       idToken: id.getJwtToken(),
+      accessToken: s.getAccessToken().getJwtToken(),
       expiresAt: id.getExpiration() * 1000,
     };
   }
@@ -94,7 +97,7 @@ export class CognitoAuthClient implements AuthClient {
   }
 
   private otpauthUri(user: CognitoUser, secret: string) {
-    const issuer = this.realm === 'admin' ? 'ROOTSLOCKER Admin' : 'ROOTSLOCKER';
+    const issuer = this.realm === 'admin' ? 'RootsLocker Admin' : 'RootsLocker';
     const label = encodeURIComponent(`${issuer}:${user.getUsername()}`);
     return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}`;
   }
@@ -103,7 +106,7 @@ export class CognitoAuthClient implements AuthClient {
     const user = this.pendingUser;
     if (!user) return Promise.reject(new Error('No sign-in in progress'));
     return new Promise<SignInResult>((ok, fail) =>
-      user.verifySoftwareToken(code.trim(), this.realm === 'admin' ? 'ROOTSLOCKER Admin' : 'ROOTSLOCKER', {
+      user.verifySoftwareToken(code.trim(), this.realm === 'admin' ? 'RootsLocker Admin' : 'RootsLocker', {
         // While answering the MFA_SETUP challenge the SDK completes sign-in and returns the session.
         onSuccess: (s: CognitoUserSession) => ok({ status: 'SIGNED_IN', session: this.toSession(s) }),
         onFailure: fail,
@@ -133,7 +136,20 @@ export class CognitoAuthClient implements AuthClient {
     );
   }
 
+  /**
+   * Revokes the refresh token at Cognito (RevokeToken) so it can no longer mint tokens, then clears
+   * the cached tokens. Revocation is best-effort: if it fails (offline, Cognito error) the browser
+   * is still signed out locally.
+   */
   async signOut() {
-    this.pool.getCurrentUser()?.signOut();
+    const user = this.pool.getCurrentUser();
+    if (!user) return;
+    // Capped so a slow or offline network cannot leave the person stuck on "Sign out".
+    await Promise.race([
+      new Promise<void>((done) => user.signOut(() => done())),
+      new Promise<void>((done) => setTimeout(done, REVOKE_TIMEOUT_MS)),
+    ]);
+    // The SDK skips its local cleanup when the session lookup fails; always clear it.
+    user.signOut();
   }
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { Address, AuditLogEntry, CustomerNote, Locker, LockerItem, Order, Payment, Quotation, Shipment, ShoppingRequest, SupportTicket, UserProfile } from '@rootslocker/shared';
@@ -49,11 +50,11 @@ function Customer() {
           <h2 className="mb-3 font-bold">Profile</h2>
           <DefinitionList rows={[
             [t('common.status'), <StatusBadge key="s" entity="user" status={p.status} />],
-            ['Country', p.country], ['Currency', p.preferredCurrency], ['Phone', p.phone], ['Joined', date(p.createdAt)],
+            ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', p.phone], ['Joined', date(p.createdAt)],
             ['Locker', data.locker ? <AdminLink key="l" href={`/admin/lockers/view/?id=${data.locker.lockerId}`}>{data.locker.lockerId}</AdminLink> : '—'],
           ]} />
           <h3 className="mb-2 mt-5 text-sm font-bold">Addresses</h3>
-          <ul className="space-y-1 text-sm">{data.addresses.map((a) => <li key={a.id}>{a.type}: {a.name}, {a.line1}, {a.city} {a.postalCode}, {a.country}</li>)}</ul>
+          <ul className="space-y-1 text-sm">{data.addresses.map((a) => <li key={a.id}>{a.type}: {a.name}, {a.line1}, {a.city} {a.postalCode}, {countryLabel(a.country)}</li>)}</ul>
         </Card>
         <Card>
           <h2 className="mb-3 font-bold">Internal notes</h2>

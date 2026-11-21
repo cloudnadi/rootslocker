@@ -236,6 +236,18 @@ export function evaluateShipCheck(p: {
   };
 }
 
+/**
+ * Which kind of rule decided a "limited", "restricted" or "prohibited" result, so the headline can
+ * name the real cause (India's export rules, the destination's customs rules or the carriers' rules)
+ * instead of one generic sentence. When several kinds agree, the first a parcel meets wins:
+ * export, then import, then carrier. `undefined` for allowed / needs_review results.
+ */
+export function decidingRuleType(result: Pick<ShipCheckResult, 'status' | 'rules'>): ShipRuleType | undefined {
+  if (result.status !== 'limited' && result.status !== 'restricted' && result.status !== 'prohibited') return undefined;
+  const decides = (r: ShipRuleView) => r.effectiveStatus === result.status || (result.status === 'limited' && r.verified && !!r.quantityExceeded);
+  return SHIP_RULE_TYPES.find((type) => result.rules[type].some(decides));
+}
+
 /** Countries a customer can pick: every active destination except the EU group, plus EU members when 'EU' is active. */
 export function selectableCountries(destinations: readonly ShipDestination[], euMembers: readonly string[]): string[] {
   const active = destinations.filter((d) => d.active);
@@ -252,11 +264,18 @@ export function noticesFor(notices: readonly ShipNotice[], destination: string, 
 export const SHIP_STATUS_EMOJI: Record<ShipStatus, string> = { allowed: '✅', limited: '⚠️', needs_review: '❓', restricted: '❌', prohibited: '❌' };
 export const SHIP_STATUS_LABEL: Record<ShipStatus, string> = {
   allowed: 'Allowed',
-  limited: 'Allowed with limits',
-  needs_review: 'We’ll check this for you',
+  limited: 'Allowed, with limits',
+  needs_review: 'We need to check this',
   restricted: 'Not shippable by RootsLocker',
   prohibited: 'Not allowed',
 };
+/**
+ * What every screen says about a result, in four words. The headline of a result and the badge on a list item both come
+ * from this, so a "can't ship" result never reads as "needs a check" and vice versa.
+ */
+export type ShipVerdict = 'ALLOWED' | 'LIMITS' | 'NEEDS_CHECK' | 'CANNOT_SHIP';
+export const verdictOf = (s: ShipStatus): ShipVerdict => (s === 'allowed' ? 'ALLOWED' : s === 'limited' ? 'LIMITS' : s === 'needs_review' ? 'NEEDS_CHECK' : 'CANNOT_SHIP');
+
 /** Statuses that mean the item cannot be shipped (shown as ❌). */
 export const isNotShippable = (s?: ShipStatus) => s === 'prohibited' || s === 'restricted';
 
@@ -285,8 +304,19 @@ export interface ItemShipCheck {
   status: ShipStatus;
   checkedAt: string;
   source: 'CUSTOMER' | 'AUTO' | 'STAFF';
-  review?: { status: 'CONFIRMED' | 'OVERRIDDEN'; result: ShipStatus; note?: string; by: string; at: string };
+  review?: { status: 'CONFIRMED' | 'OVERRIDDEN'; result: ShipStatus; note?: string; /** The note is shown to the customer only when this is true (off by default). */ noteForCustomer?: boolean; by: string; at: string };
 }
+
+/** What a customer may see of a check: staff notes stay internal unless staff switched "visible to customer" on. */
+export function customerShipCheck<T extends ItemShipCheck | undefined>(check: T): T {
+  if (!check?.review?.note || check.review.noteForCustomer) return check;
+  const { note: _internal, ...review } = check.review;
+  return { ...check, review } as T;
+}
+
+/** The placeholder code and category the checker uses when it could not classify a product. */
+export const UNCLASSIFIED_HS_CODE = '999999';
+export const isUnclassified = (c: Pick<ItemShipCheck, 'hsCode' | 'category'>) => !c.hsCode || c.hsCode === UNCLASSIFIED_HS_CODE || c.category === OTHER_CATEGORY;
 
 /** The status the team works with: the staff review when there is one. */
 export const effectiveStatus = (c: ItemShipCheck | undefined): ShipStatus | undefined => (c ? (c.review?.result ?? c.status) : undefined);

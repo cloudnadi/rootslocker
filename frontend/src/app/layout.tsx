@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
 import { LocalModeBanner } from '@/components/layout/LocalModeBanner';
+import { WhatsAppButton } from '@/components/layout/WhatsAppButton';
 import { env } from '@/lib/env';
 import { t } from '@/i18n';
 
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
   description: t('home.heroText'),
   applicationName: t('brand.name'),
   manifest: '/manifest.webmanifest',
-  icons: { apple: '/apple-touch-icon.png' },
+  // Listed explicitly: setting `icons` here replaces the automatic link to app/icon.svg.
+  icons: { icon: [{ url: '/favicon.ico', sizes: '48x48' }, { url: '/icon.svg', type: 'image/svg+xml', sizes: 'any' }], apple: '/apple-touch-icon.png' },
   robots: env.stage === 'production' ? { index: true, follow: true } : { index: false, follow: false },
 };
 
@@ -26,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <LocalModeBanner />
         {children}
+        <WhatsAppButton />
       </body>
     </html>
   );

@@ -2,13 +2,13 @@ import { createHash, createHmac } from 'node:crypto';
 import { z } from 'zod';
 import {
   OTHER_CATEGORY,
+  matchKnownProduct,
   SHIP_STATUSES,
   evaluateShipCheck,
   getCountry,
   isNotShippable,
   normalizeHsCode,
   noticesFor,
-  selectableCountries,
   type HsClassification,
   type ItemShipCheck,
   type ShipCategory,
@@ -18,6 +18,7 @@ import {
   type ShipNotice,
   type ShipRule,
   type ShipSource,
+  SUPPORTED_DESTINATION_CODES,
 } from '@rootslocker/shared';
 import { ClassifierUnavailableError } from '../integrations/hs-classifier';
 import { AppError, badRequest } from '../lib/errors';
@@ -61,13 +62,18 @@ export async function loadShipData(deps: Deps): Promise<ShipData> {
 
 export const countryName = (code: string) => getCountry(code)?.name ?? code;
 
-/** Countries a customer can choose (EU members by name, never "EU"), sorted by name. */
-export function countryOptions(data: ShipData) {
-  return selectableCountries(data.destinations, data.euMembers).map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
+/**
+ * The countries a customer can choose on every checker surface: exactly the countries we ship to (the one shared
+ * destination list, as on the calculator and the footer), by name, sorted. The rules data may know more countries or
+ * the "EU" group; that never widens this list. A served country with no rule yet simply comes out as "we need to check this".
+ */
+export function countryOptions(_data?: unknown) {
+  return [...new Set(SUPPORTED_DESTINATION_CODES.map((c) => c.toUpperCase()))].filter((c) => c !== 'IN').map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
 }
+const supportedOptions = (_supported?: readonly string[]) => countryOptions();
 
-function assertDestination(data: ShipData, destination: string) {
-  if (!selectableCountries(data.destinations, data.euMembers).includes(destination)) throw badRequest('We don’t check this destination yet');
+function assertDestination(_data: ShipData, destination: string) {
+  if (!SUPPORTED_DESTINATION_CODES.includes(destination)) throw badRequest('We don’t check this destination yet');
 }
 
 /** Notices as customers see them (no internal notes). */
@@ -116,6 +122,9 @@ export async function logSearch(deps: Deps, e: Omit<ShipCheckLogEntry, 'id' | 'a
 
 /** Classification with the 30-day cache and the daily cap (cache hits are free). */
 export async function classifyText(deps: Deps, productText: string, destination: string, categories: readonly ShipCategory[]): Promise<{ classification: HsClassification; cached: boolean }> {
+  // Products we know by name are classified the same way every time, on every surface, without asking the AI.
+  const known = matchKnownProduct(productText);
+  if (known) return { classification: { ...known, category: categories.some((c) => c.id === known.category) ? known.category : OTHER_CATEGORY }, cached: false };
   const now = deps.clock.now();
   const key = cacheKey(productText, categories);
   const hit = await deps.repos.hsCache.get(key, now);
@@ -127,6 +136,17 @@ export async function classifyText(deps: Deps, productText: string, destination:
   const classification = await deps.hsClassifier.classify({ productText, destination, categories: categories.map(({ id, name }) => ({ id, name })) });
   await deps.repos.hsCache.put(key, { classification, classifier: deps.hsClassifier.name }, now);
   return { classification, cached: false };
+}
+
+/**
+ * THE check: classify a product's text (known names first, then the cached AI classifier) and evaluate it against the
+ * rules for a destination. The public checker, the shopping list, shopping requests, expected packages and the
+ * "Can this ship to…?" buttons all call this, so one product to one country gets one verdict everywhere.
+ */
+export async function checkProductText(deps: Deps, ship: ShipData, p: { productText: string; destination: string; quantity?: number; categoryOverride?: string }) {
+  const { classification, cached } = await classifyText(deps, p.productText, p.destination, ship.categories);
+  const result = evaluate(ship, { hsCode: classification.hsCode, classifierCategory: classification.category, categoryOverride: p.categoryOverride, confidence: classification.confidence, destination: p.destination, quantity: p.quantity });
+  return { classification, cached, result };
 }
 
 export function evaluate(data: ShipData, p: { hsCode?: string; classifierCategory?: string; categoryOverride?: string; confidence: HsClassification['confidence']; destination: string; quantity?: number }): ShipCheckResult {
@@ -184,8 +204,7 @@ export async function classifyProduct(deps: Deps, input: unknown, who: RateSubje
     return { status: 'NEED_PRODUCT_NAME', notices };
   }
   try {
-    const { classification, cached } = await classifyText(deps, p.productText, data.destination, ship.categories);
-    const result = evaluate(ship, { hsCode: classification.hsCode, classifierCategory: classification.category, confidence: classification.confidence, destination: data.destination, quantity: data.quantity });
+    const { classification, cached, result } = await checkProductText(deps, ship, { productText: p.productText, destination: data.destination, quantity: data.quantity });
     await logSearch(deps, { ...base, productText: p.label, outcome: 'RESULT', hsCode: classification.hsCode, category: result.categoryIds.join(',') || OTHER_CATEGORY, confidence: classification.confidence, status: result.status, reviewReasons: result.reviewReasons, cached });
     return { status: 'OK', productLabel: p.label, source: base.source, classification, categoryNames: categoryNames(ship, result.categoryIds), result, notices };
   } catch (err) {
@@ -223,7 +242,7 @@ export async function previewCheck(deps: Deps, input: unknown) {
 export async function publicOptions(deps: Deps) {
   const [ship, config] = await Promise.all([loadShipData(deps), deps.repos.config.get()]);
   return {
-    countries: countryOptions(ship),
+    countries: supportedOptions(SUPPORTED_DESTINATION_CODES),
     categories: ship.categories.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     whatsappNumber: config.shipCheck.whatsappNumber,
   };
@@ -274,8 +293,8 @@ export const channelOf = (context?: string): ShipCheckChannel =>
  * is their default address (or profile) country if we cover it, for the one-time question.
  */
 export async function customerDestination(deps: Deps, userId: string): Promise<{ destination?: string; suggested?: string }> {
-  const [profile, addresses, ship] = await Promise.all([deps.repos.users.get(userId), deps.repos.addresses.listAllByOwner(userId), loadShipData(deps)]);
-  const covered = selectableCountries(ship.destinations, ship.euMembers);
+  const [profile, addresses] = await Promise.all([deps.repos.users.get(userId), deps.repos.addresses.listAllByOwner(userId)]);
+  const covered = countryOptions().map((c) => c.code);
   const saved = profile?.destinationCountry && covered.includes(profile.destinationCountry) ? profile.destinationCountry : undefined;
   const fallback = ((addresses.find((a) => a.isDefault) ?? addresses[0])?.country ?? profile?.country)?.toUpperCase();
   return { destination: saved, suggested: saved ?? (fallback && covered.includes(fallback) ? fallback : undefined) };
@@ -355,12 +374,12 @@ export function shipCheckConfirmError(flagged: ReturnType<typeof notShippableIte
 }
 
 export const reviewInput = z
-  .object({ status: z.enum(['CONFIRMED', 'OVERRIDDEN']), result: z.enum(SHIP_STATUSES).optional(), note: text(500).optional() })
+  .object({ status: z.enum(['CONFIRMED', 'OVERRIDDEN']), result: z.enum(SHIP_STATUSES).optional(), note: text(500).optional(), noteForCustomer: z.boolean().optional() })
   .refine((r) => r.status === 'CONFIRMED' || (r.result && r.note), { message: 'An override needs the correct result and a note' });
 
 /** Staff confirm the checker's result or override it with their own (with a note). */
 export function reviewedCheck(check: ItemShipCheck | undefined, input: unknown, actor: AdminActor, now: string): ItemShipCheck {
   if (!check) throw badRequest('Run the check first');
   const data = parse(reviewInput, input);
-  return { ...check, review: { status: data.status, result: data.status === 'CONFIRMED' ? check.status : data.result!, note: data.note, by: actor.email ?? actor.id, at: now } };
+  return { ...check, review: { status: data.status, result: data.status === 'CONFIRMED' ? check.status : data.result!, note: data.note, ...(data.note && data.noteForCustomer ? { noteForCustomer: true } : {}), by: actor.email ?? actor.id, at: now } };
 }

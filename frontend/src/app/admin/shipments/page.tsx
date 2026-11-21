@@ -1,6 +1,6 @@
 'use client';
 
-import { SHIPMENT_STATUSES, type Shipment } from '@rootslocker/shared';
+import { SHIPMENT_STATUSES, type Shipment, countryLabel } from '@rootslocker/shared';
 import { RequirePermission } from '@/components/admin/AdminShell';
 import { AdminLink, StatusFilteredList } from '@/components/admin/common';
 import { PageHeader, StatusBadge, Td } from '@/components/ui';
@@ -21,7 +21,7 @@ export default function AdminShipments() {
           <>
             <Td><AdminLink href={`/admin/shipments/view/?id=${s.id}`}>{s.shipmentNumber}</AdminLink></Td>
             <Td className="font-mono">{s.lockerId}</Td>
-            <Td>{s.destinationAddress.city}, {s.destinationAddress.country}</Td>
+            <Td>{s.destinationAddress.city}, {countryLabel(s.destinationAddress.country)}</Td>
             <Td>{s.itemIds.length}</Td>
             <Td>{weight(s.packedWeightGrams ?? s.totalWeightGrams)}</Td>
             <Td><StatusBadge entity="shipment" status={s.status} /></Td>

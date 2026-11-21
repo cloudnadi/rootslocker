@@ -35,7 +35,7 @@ test('customer registers, verifies email and completes onboarding', async () => 
   await customer.getByLabel('Password', { exact: true }).fill(password);
   await customer.getByLabel('Confirm password').fill(password);
   await customer.getByLabel(/I agree to the Terms/).check();
-  await customer.getByRole('button', { name: 'Create account' }).click();
+  await customer.getByRole('button', { name: 'Get my free India address' }).click();
 
   await expect(customer.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
   await customer.getByLabel('Verification code').fill('123456');
@@ -57,6 +57,9 @@ test('customer views locker address and ID', async () => {
   await customer.getByRole('navigation', { name: 'Account' }).first().getByRole('link', { name: 'My Locker' }).click();
   lockerId = (await customer.getByTestId('locker-id').textContent())!.trim();
   expect(lockerId).toMatch(/^ROOTS-\d{6}$/);
+  // The hub's phone is labelled for couriers; help always points to the one support number.
+  await expect(customer.getByText('Hub phone (couriers only)')).toBeVisible();
+  await expect(customer.getByTestId('hub-phone-note').getByRole('link', { name: '+91 79949 72262' })).toHaveAttribute('href', /^https:\/\/wa\.me\/917994972262/);
   await expect(customer.getByRole('button', { name: 'Copy Address' })).toBeVisible();
   await expect(customer.getByRole('button', { name: 'Copy Locker ID' })).toBeVisible();
 });
@@ -98,6 +101,31 @@ test('customer approves the quotation with explicit confirmation', async () => {
   await expect(customer.getByText('Pending').first()).toBeVisible();
 });
 
+test('the payment links to its quotation and shopping request, and each links back to the payment', async () => {
+  await customer.goto('/account/payments/');
+  const card = customer.getByRole('listitem').filter({ has: customer.getByTestId('payment-related') }).first();
+  const related = card.getByTestId('payment-related');
+  await expect(related).toContainText(/Quotation Q-/);
+  await expect(related).toContainText(/Shopping request SR-/);
+  await related.getByRole('link', { name: /^Q-/ }).click();
+  await expect(customer.getByTestId('related-payments')).toContainText('Payment');
+  await customer.getByTestId('related-payments').getByRole('link').first().click();
+  await expect(customer).toHaveURL(/\/account\/payments\/#payment-/);
+  await customer.goBack();
+  await customer.getByTestId('quotation-subject-link').getByRole('link').click();
+  await expect(customer.getByRole('heading', { name: /^Request SR-/ })).toBeVisible();
+  await expect(customer.getByTestId('related-payments')).toBeVisible();
+});
+
+test('a quotation row opens to its cost breakdown', async () => {
+  await customer.goto('/account/quotations/');
+  const row = customer.locator('details').first();
+  await expect(row.getByText('Equivalent in INR')).toBeHidden();
+  await row.getByText('Cost breakdown').click();
+  await expect(row.getByText('Equivalent in INR')).toBeVisible();
+  await expect(row.getByRole('row').first()).toBeVisible();
+});
+
 async function recordFirstPendingPayment() {
   await admin.goto('/admin/payments/');
   await admin.getByRole('button', { name: 'Record' }).first().click();
@@ -131,6 +159,11 @@ test('finance records payment; agent purchases; operations receives the package'
   await admin.getByLabel('Width (cm)').fill('28');
   await admin.getByLabel('Height (cm)').fill('6');
   await admin.getByLabel('Condition').selectOption('GOOD');
+  // A parcel cannot be received without a photo (or a reason).
+  await admin.getByRole('button', { name: 'Receive package' }).click();
+  await expect(admin.getByText('Add at least one photo of the parcel')).toBeVisible();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await admin.getByTestId('receive-photos').locator('input[type=file]').setInputFiles({ name: 'parcel.png', mimeType: 'image/png', buffer: png });
   await admin.getByRole('button', { name: 'Receive package' }).click();
   await expect(admin.getByText('Package received. The customer has been notified.')).toBeVisible();
 });
@@ -141,10 +174,18 @@ test('customer sees the item and requests consolidated shipping', async () => {
   await customer.getByRole('checkbox', { name: /Kanjivaram silk saree/ }).check();
   await customer.getByRole('button', { name: 'Request shipping' }).click();
   await expect(customer.getByRole('heading', { name: 'Request consolidation & shipping' })).toBeVisible();
-  await expect(customer.getByText(/Shipping eligibility has not yet been verified/)).toBeVisible();
+  await expect(customer.getByText(/Eligibility check pending/).first()).toBeVisible();
   await customer.getByLabel('I understand the shipping warnings above').check();
-  await customer.getByRole('button', { name: 'Request Consolidation' }).click();
+  await customer.getByRole('button', { name: 'Request shipping quote', exact: true }).click();
   await expect(customer.getByText(/Shipping request SH-\w+ received/)).toBeVisible();
+
+  // The item page names the shipment it now belongs to, with that shipment's own status.
+  await customer.goto('/account/locker/');
+  await customer.getByRole('link', { name: 'Kanjivaram silk saree' }).click();
+  const shipmentRow = customer.getByTestId('item-shipment');
+  await expect(shipmentRow).toContainText(/SH-\w+/);
+  await expect(shipmentRow).toContainText('Shipping requested');
+  await expect(shipmentRow).toContainText('This item moves with its shipment.');
 });
 
 test('operations quotes the shipment; customer approves; payment recorded', async () => {
@@ -185,14 +226,31 @@ test('operations packs, labels and ships; customer tracks to delivery', async ()
     await admin.getByLabel('Move to').selectOption(status);
     await admin.getByRole('button', { name: 'Update', exact: true }).click();
     await expect(admin.getByText('Shipment updated.')).toBeVisible();
+    // The "updated" message of the previous step may still be showing: wait until this step is in the event list.
+    await expect(admin.getByText(`Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`)).toBeVisible();
   }
 
   await customer.goto('/account/shipments/');
   await customer.getByRole('link', { name: /^SH-/ }).first().click();
   await expect(customer.getByText('Delivered — enjoy!')).toBeVisible();
   await expect(customer.getByText('JD014600003RU')).toBeVisible();
-  const timeline = customer.getByRole('list').filter({ hasText: 'Shipping label created' });
-  await expect(timeline.getByText('Delivered')).toBeVisible();
+  // What was paid, the carrier's tracking page, and times that name their time zone.
+  await expect(customer.getByTestId('shipment-price')).toContainText(/paid \d{1,2} \w{3} \d{4}, \d{2}:\d{2} \S+/);
+  await expect(customer.getByText('Amount paid')).toBeVisible();
+  await expect(customer.getByTestId('shipment-tracking').getByRole('link', { name: 'JD014600003RU' })).toHaveAttribute('href', /tracking-id=JD014600003RU/);
+  await expect(customer.locator('time').first()).toHaveText(/\d{2}:\d{2} (IST|GMT([+-]\d+(:\d+)?)?|UTC)$/);
+  // One timeline, latest first, each step once.
+  const timeline = customer.getByTestId('shipment-timeline');
+  await expect(timeline).toContainText('Label created');
+  await expect(timeline.getByText(/^Delivered/)).toHaveCount(1);
+  await expect(timeline.getByRole('listitem').first()).toContainText('Delivered');
+
+  // …and the item follows: its page shows the delivered shipment.
+  await customer.goto('/account/locker/');
+  await expect(customer.getByTestId('ready-section')).not.toContainText('Kanjivaram silk saree'); // shipped items leave "Ready to ship"…
+  await customer.getByTestId('history-section').locator('summary').click(); // …and wait in the collapsed History
+  await customer.getByRole('link', { name: 'Kanjivaram silk saree' }).click();
+  await expect(customer.getByTestId('item-shipment')).toContainText('Delivered');
 
   await customer.goto('/account/notifications/');
   await expect(customer.getByText('Delivered!')).toBeVisible();

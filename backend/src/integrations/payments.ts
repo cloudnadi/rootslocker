@@ -1,7 +1,7 @@
 import type { Money, PaymentNextAction, PaymentStatus } from '@rootslocker/shared';
 
 /**
- * Payment provider abstraction. Card data never touches ROOTSLOCKER servers — providers
+ * Payment provider abstraction. Card data never touches RootsLocker servers — providers
  * host the payment page (redirect) or the payment is arranged offline (manual).
  * Adding Razorpay/Stripe/PayPal/Japanese methods = implementing this interface and
  * registering it in `PaymentProviderRegistry`; no workflow code changes.

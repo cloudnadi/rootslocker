@@ -10,6 +10,8 @@ export const env = {
   customerClientId: process.env.NEXT_PUBLIC_CUSTOMER_CLIENT_ID ?? '',
   adminPoolId: process.env.NEXT_PUBLIC_ADMIN_POOL_ID ?? '',
   adminClientId: process.env.NEXT_PUBLIC_ADMIN_CLIENT_ID ?? '',
+  /** Cloudflare Turnstile site key (public). Empty = no bot check widget. */
+  turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '',
 };
 
 export const isLocalDevAuth = env.authMode === 'local-dev';

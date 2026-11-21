@@ -1,14 +1,18 @@
 'use client';
 
-import type { Address, Dimensions } from '@rootslocker/shared';
+import { NO_REPACK, isRepackSelected, type Address, type Dimensions, type RepackPreview, type RepackSelection } from '@rootslocker/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Checkbox, DefinitionList, ErrorState, Loading, PageHeader, Select, Textarea } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, ErrorState, Loading, PageHeader, Select, Textarea } from '@/components/ui';
+import { ChoiceGroup } from '@/components/site/ChoiceGroup';
+import { NoItemsSelected } from '@/components/account/NoItemsSelected';
+import { RepackOptions } from '@/components/account/RepackOptions';
 import { RestrictionNotice, type RestrictionInfo } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, ApiError, useApi } from '@/lib/api';
 import { dims, inr, weight } from '@/lib/format';
+import { shippingEffectText, weightRangeText } from '@/lib/repack-copy';
 
 interface Estimate {
   country: string;
@@ -17,8 +21,23 @@ interface Estimate {
   estimatedDimensions?: Dimensions;
   packagingFeeInr: number;
   repackFeeInr: number;
+  repack: RepackPreview;
   shippingOptions: { carrierName: string; amountInr: number; estimatedDays: { min: number; max: number } }[];
   restrictions: (RestrictionInfo & { itemId: string; productName: string })[];
+}
+
+/** One column of label and value, so the repacking lines have room in the narrow summary card. */
+function SummaryList({ rows }: { rows: Array<[string, React.ReactNode]> }) {
+  return (
+    <dl className="space-y-3">
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt className="text-xs font-semibold uppercase tracking-wider text-charcoal-600">{k}</dt>
+          <dd className="mt-0.5 text-sm text-charcoal-900">{v ?? '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function NewShipment() {
@@ -29,7 +48,9 @@ function NewShipment() {
   const shipping = addresses.data?.items.filter((a) => a.type !== 'BILLING') ?? [];
   const [addressId, setAddressId] = useState<string>();
   const [estimate, setEstimate] = useState<Estimate>();
-  const [repack, setRepack] = useState(false);
+  const [repack, setRepack] = useState<RepackSelection>(NO_REPACK);
+  const [servicePreference, setServicePreference] = useState<'EITHER' | 'ECONOMY' | 'EXPRESS'>('EITHER');
+  const [insuranceInterest, setInsuranceInterest] = useState(false);
   const [ack, setAck] = useState(false);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string>();
@@ -37,14 +58,21 @@ function NewShipment() {
 
   const selectedAddress = shipping.find((a) => a.id === (addressId ?? shipping.find((x) => x.isDefault)?.id ?? shipping[0]?.id));
 
+  // The estimate is asked again when the destination or the repacking choices change; the previous one stays on screen meanwhile.
+  const repackKey = JSON.stringify(repack);
   useEffect(() => {
     if (!itemIds.length) return;
-    api<Estimate>('/me/shipping-estimate', { body: { itemIds, country: selectedAddress?.country } })
-      .then(setEstimate)
-      .catch((e) => setError(e instanceof ApiError ? e.message : t('common.errorGeneric')));
-  }, [itemIds, selectedAddress?.country]);
+    let live = true;
+    api<Estimate>('/me/shipping-estimate', { body: { itemIds, country: selectedAddress?.country, repackOptions: JSON.parse(repackKey) } })
+      .then((e) => live && setEstimate(e))
+      .catch((e) => live && setError(e instanceof ApiError ? e.message : t('common.errorGeneric')));
+    return () => {
+      live = false;
+    };
+  }, [itemIds, selectedAddress?.country, repackKey]);
 
-  if (!itemIds.length) return <ErrorState error={{ message: t('locker.selectForShipping') }} />;
+  // Opened without items (not from My Locker): an empty state or a pointer back, not an error.
+  if (!itemIds.length) return <NoItemsSelected />;
   if (addresses.loading || !estimate) return error ? <ErrorState error={{ message: error }} /> : <Loading />;
   const warnings = estimate.restrictions.some((r) => r.warningKeys.length);
   const blocked = estimate.restrictions.some((r) => !r.canProceed);
@@ -55,7 +83,7 @@ function NewShipment() {
     setError(undefined);
     try {
       const res = await api<{ shipment?: { id: string }; requiresAcknowledgement?: boolean }>('/me/consolidations', {
-        body: { itemIds, addressId: selectedAddress.id, repack, notes: notes || undefined, acknowledgeWarnings: ack },
+        body: { itemIds, addressId: selectedAddress.id, repack: repack.removeSellerBoxes, repackOptions: repack, servicePreference, insuranceInterest, notes: notes || undefined, acknowledgeWarnings: ack },
       });
       if (res.shipment) router.push(`/account/shipments/view/?id=${res.shipment.id}&created=1`);
       else setError(t('shipments.acknowledge'));
@@ -67,6 +95,8 @@ function NewShipment() {
   }
 
   const cheapest = estimate.shippingOptions[0];
+  const chosen = isRepackSelected(repack);
+  const sel = estimate.repack.selected;
   return (
     <>
       <PageHeader title={t('shipments.newTitle')} intro={t('shipments.newIntro')} />
@@ -92,19 +122,51 @@ function NewShipment() {
             ) : (
               <Alert tone="warning"><Link className="font-semibold underline" href="/account/profile/">{t('shipments.addAddress')}</Link></Alert>
             )}
-            <div className="mt-4 space-y-3">
-              <Checkbox label={`${t('shipments.repack')} (+${inr(estimate.repackFeeInr)})`} checked={repack} onChange={(e) => setRepack(e.target.checked)} />
+            <div className="mt-4 space-y-4">
+              <ChoiceGroup
+                legend={t('shipments.servicePreference')}
+                name="servicePreference"
+                value={servicePreference}
+                onChange={setServicePreference}
+                hint={t('shipments.servicePreferenceHint')}
+                options={(['EITHER', 'ECONOMY', 'EXPRESS'] as const).map((v) => ({ value: v, label: t(`shipments.servicePreferenceOptions.${v}`) }))}
+              />
+              <RepackOptions
+                preview={estimate.repack}
+                items={estimate.restrictions.map((r) => ({ id: r.itemId, productName: r.productName }))}
+                selection={repack}
+                weightKnown={estimate.totalWeightGrams > 0}
+                onChange={setRepack}
+              />
+              <Checkbox label={t('shipments.insuranceInterest')} checked={insuranceInterest} onChange={(e) => setInsuranceInterest(e.target.checked)} />
               <Textarea label={t('shipments.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} optional maxLength={1000} rows={3} />
             </div>
           </Card>
         </div>
         <Card className="h-fit">
-          <DefinitionList
+          <SummaryList
             rows={[
               [t('shipments.totalWeight'), weight(estimate.totalWeightGrams)],
               [t('shipments.estimatedDimensions'), dims(estimate.estimatedDimensions)],
-              [t('shipments.packaging'), inr(estimate.packagingFeeInr + (repack ? estimate.repackFeeInr : 0))],
+              ...(chosen ? ([[t('shipments.repackOptions.summaryWeight'), weightRangeText(sel.estimatedWeightGrams)]] as Array<[string, React.ReactNode]>) : []),
+              [t('shipments.packaging'), inr(estimate.packagingFeeInr)],
+              ...(chosen
+                ? ([[t('shipments.repackOptions.summaryFees'), (
+                    <span key="fees" className="block" data-testid="repack-fees">
+                      {sel.lines.map((l) => (
+                        <span key={l.option} className="flex justify-between gap-3"><span>{t(`shipments.repackChoice.${l.option}`, { count: l.quantity })}{l.from ? ` (${t('shipments.repackOptions.fromLabel')})` : ''}</span><span>{inr(l.amountInr)}</span></span>
+                      ))}
+                      <span className="mt-1 flex justify-between gap-3 font-semibold"><span>{t('common.total')}</span><span>{inr(sel.feeInr)}</span></span>
+                    </span>
+                  )]] as Array<[string, React.ReactNode]>)
+                : []),
               [t('shipments.estimatedShipping'), cheapest ? `${inr(cheapest.amountInr)} · ${cheapest.carrierName}` : t('shipments.noEstimate')],
+              ...(chosen && sel.shippingAmountInr ? ([[t('shipments.repackOptions.summaryShipping'), (
+                <span key="ship" className="block" data-testid="repack-shipping-summary">
+                  {sel.shippingAmountInr.min === sel.shippingAmountInr.max ? inr(sel.shippingAmountInr.min) : `${inr(sel.shippingAmountInr.min)} – ${inr(sel.shippingAmountInr.max)}`}
+                  <span className="block text-xs font-normal text-charcoal-600">{shippingEffectText(sel.shippingDeltaInr)}</span>
+                </span>
+              )]] as Array<[string, React.ReactNode]>) : []),
             ]}
           />
           <p className="mt-4 text-xs text-charcoal-600">{t('shipments.estimateDisclaimer')}</p>

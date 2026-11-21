@@ -6,8 +6,12 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Input, Select } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
+import { PasswordChecklist } from './PasswordChecklist';
 import { detectCountry } from '@/lib/country';
+import { passwordMeetsPolicy } from '@/lib/password';
 import { t } from '@/i18n';
+import { PHONE_INPUT } from '@/lib/phone';
+import { DestinationsText } from '@/components/site/DestinationsText';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth/client';
 import { isLocalDevAuth } from '@/lib/env';
@@ -19,12 +23,14 @@ export function RegisterFlow() {
   const router = useRouter();
   const client = authClient('customer');
   const [step, setStep] = useState<'details' | 'verify'>('details');
-  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', country: '', currency: 'USD', password: '' });
+  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', country: '', currency: 'INR', password: '' });
 
-  // Pre-fill from the browser locale when it matches a destination; never assume a market.
+  // Pre-fill from the browser language when it clearly names a destination (ja-JP → Japan). "en-US" is the factory
+  // default of most browsers wherever they are used, so it is not trusted: the country then stays on the
+  // "Select your country" prompt and the visitor chooses. Picking a country suggests its usual currency.
   useEffect(() => {
     const detected = detectCountry();
-    if (detected) setForm((f) => (f.country ? f : { ...f, country: detected, currency: getCountry(detected)?.defaultCurrency ?? f.currency }));
+    if (detected && detected !== 'US') setForm((f) => (f.country ? f : { ...f, country: detected, currency: getCountry(detected)?.defaultCurrency ?? f.currency }));
   }, []);
   const [error, setError] = useState<string>();
   const [info, setInfo] = useState<string>();
@@ -38,6 +44,7 @@ export function RegisterFlow() {
   async function submitDetails(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const confirm = String(new FormData(e.currentTarget).get('confirm'));
+    if (!passwordMeetsPolicy(form.password)) return setError(t('auth.passwordHint'));
     if (confirm !== form.password) return setError(t('auth.passwordsDontMatch'));
     setBusy(true);
     setError(undefined);
@@ -99,12 +106,12 @@ export function RegisterFlow() {
       <form onSubmit={submitDetails} className="mt-6 grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><Input label={t('auth.fullName')} value={form.fullName} onChange={set('fullName')} autoComplete="name" required maxLength={120} /></div>
         <Input label={t('auth.email')} type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
-        <Input label={t('auth.phone')} type="tel" value={form.phone} onChange={set('phone')} autoComplete="tel" optional pattern="\+?[0-9 ()-]{6,20}" />
-        <CountrySelect label={t('auth.country')} value={form.country} onChange={set('country')} required />
+        <Input label={t('auth.phone')} {...PHONE_INPUT} value={form.phone} onChange={set('phone')} optional />
+        <CountrySelect label={t('auth.country')} value={form.country} onChange={set('country')} hint={<>{t('auth.shipsToNote')} <DestinationsText /></>} required />
         <Select label={t('auth.currency')} value={form.currency} onChange={set('currency')} required>
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
-        <Input label={t('auth.password')} type="password" value={form.password} onChange={set('password')} autoComplete="new-password" minLength={12} hint={t('auth.passwordHint')} required />
+        <Input label={t('auth.password')} type="password" value={form.password} onChange={set('password')} autoComplete="new-password" minLength={12} hint={<PasswordChecklist id="register-password-checklist" password={form.password} />} required />
         <Input name="confirm" label={t('auth.confirmPassword')} type="password" autoComplete="new-password" minLength={12} required />
         <div className="sm:col-span-2">
           <Checkbox required label={<>{t('auth.acceptTerms')} (<Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link>, <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link>)</>} />

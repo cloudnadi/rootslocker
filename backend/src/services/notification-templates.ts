@@ -5,12 +5,13 @@ import type { NotificationEvent, NotificationTemplate } from '@rootslocker/share
  * placeholders use {{name}} syntax and are HTML-free plain text.
  */
 export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> = {
-  ACCOUNT_CREATED: { subject: 'Welcome to ROOTSLOCKER', body: 'Hi {{name}}, your ROOTSLOCKER account is ready.' },
+  ACCOUNT_CREATED: { subject: 'Welcome to RootsLocker', body: 'Hi {{name}}, your RootsLocker account is ready.' },
   LOCKER_ACTIVATED: { subject: 'Your India locker {{lockerId}} is active', body: 'Use locker ID {{lockerId}} on every Indian order you send to us.' },
   PACKAGE_EXPECTED: { subject: 'We are expecting your package', body: 'We will look out for "{{item}}" and let you know when it arrives.' },
   PACKAGE_RECEIVED: { subject: 'Your package has arrived', body: 'We received "{{item}}". Weight: {{weight}}. Next: add more items or request shipping.' },
   PACKAGE_PHOTOGRAPHED: { subject: 'New photos of your package', body: 'Photos of "{{item}}" are now available in your locker.' },
   PACKAGE_STORED: { subject: 'Package stored in your locker', body: '"{{item}}" is stored safely. Free storage until {{deadline}}.' },
+  STORAGE_PERIOD_ENDING_TOMORROW: { subject: 'Free storage ends tomorrow', body: 'Free storage for "{{item}}" ends tomorrow, {{deadline}}. Request shipping now to avoid daily storage fees.' },
   STORAGE_PERIOD_APPROACHING: { subject: 'Free storage ends soon', body: 'Free storage for "{{item}}" ends on {{deadline}}. Request shipping to avoid storage fees.' },
   CUSTOMER_ACTION_REQUIRED: { subject: 'We need your input', body: '{{message}}' },
   QUOTATION_READY: { subject: 'Your quotation {{quotationNumber}} is ready', body: 'Total: {{total}}. Please review and approve, or request changes.' },

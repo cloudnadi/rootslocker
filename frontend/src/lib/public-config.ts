@@ -20,10 +20,15 @@ export type PublicConfig = Pick<
   | 'storagePolicyConfirmed'
   | 'freeStorageDays'
   | 'storageFeePerDayInr'
-> & { carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'> };
+  | 'supportedCurrencies'
+  | 'exchangeRates'
+  | 'exchangeRatesUpdatedAt'
+  | 'giftMinLeadDays'
+  | 'couriers'
+> & { invoicesEnabled: boolean; carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'>; business: Pick<PlatformConfig['business'], 'legalName' | 'registeredAddress'> };
 
 /** Launch defaults, used only until the live configuration has loaded (static export). */
-export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, carriers: [] };
+export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, invoicesEnabled: false, carriers: [], business: { legalName: DEFAULT_CONFIG.business.legalName, registeredAddress: DEFAULT_CONFIG.business.registeredAddress } };
 
 let cache: Promise<PublicConfig> | undefined;
 

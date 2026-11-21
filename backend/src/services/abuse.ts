@@ -1,0 +1,46 @@
+import { createHmac } from 'node:crypto';
+import { AppError } from '../lib/errors';
+import type { Deps } from './context';
+
+/**
+ * Abuse controls for the anonymous endpoints. AWS WAF (per-IP rate rules) and API Gateway route throttling are the
+ * outer layers; these checks are the exact per-IP limits, the bot check and the honeypot, enforced in the Lambda.
+ */
+
+export interface IpLimit {
+  /** Counter name, e.g. "contact". */
+  scope: string;
+  max: number;
+  windowSeconds: number;
+}
+
+/** Public form limits: 5 submissions per IP per 5 minutes. */
+export const FORM_LIMIT = { max: 5, windowSeconds: 300 } as const;
+
+/** Counts this request against the caller's IP (stored only as a keyed hash) and throws 429 once over the limit. */
+export async function limitByIp(deps: Deps, limit: IpLimit, ip: string | undefined) {
+  const key = createHmac('sha256', process.env.ORIGIN_VERIFY_SECRET ?? 'local-dev-only').update(ip ?? 'unknown').digest('hex').slice(0, 32);
+  const count = await deps.repos.shipCheckCounters.hit(`RATE#${limit.scope}#${key}`, limit.windowSeconds, deps.clock.now());
+  if (count > limit.max) {
+    throw new AppError(429, 'RATE_LIMITED', 'Too many requests from your network. Please wait a few minutes and try again.');
+  }
+}
+
+/** Rejects a missing or invalid bot-check token. A no-op while the bot check is not configured. */
+export async function requireCaptcha(deps: Deps, body: unknown, ip: string | undefined) {
+  if (!deps.captcha.enabled) return;
+  const token = (body as { captchaToken?: unknown } | undefined)?.captchaToken;
+  let ok: boolean;
+  try {
+    ok = await deps.captcha.verify(typeof token === 'string' ? token : undefined, ip);
+  } catch {
+    throw new AppError(503, 'CAPTCHA_UNAVAILABLE', 'We could not verify you are human right now. Please try again in a moment.');
+  }
+  if (!ok) throw new AppError(400, 'CAPTCHA_FAILED', 'Please complete the verification ("I am human") and try again.');
+}
+
+/** The hidden "website" field is for bots only: any value means a bot filled in the form. */
+export function rejectHoneypot(body: unknown) {
+  const v = (body as { website?: unknown } | undefined)?.website;
+  if (v !== undefined && v !== null && v !== '') throw new AppError(400, 'INVALID_SUBMISSION', 'Invalid submission.');
+}

@@ -4,7 +4,7 @@ test.describe('public website', () => {
   test('homepage explains the service and links to the quote and pricing pages', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('RootsLocker | Your Personal Shopper & Shipping Partner in India');
-    await expect(page.getByRole('heading', { level: 1, name: "Shop from India. We'll deliver it to you, anywhere in the world." })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Shop from India, and we’ll ship it to you, wherever you are.' })).toBeVisible();
     const main = page.getByRole('main');
     await expect(main.getByRole('link', { name: 'Get a Shipping Quote' })).toHaveAttribute('href', '/shipping-calculator/');
     await expect(main.getByRole('link', { name: 'Explore Plans & Pricing' })).toHaveAttribute('href', '/plans-pricing/');
@@ -14,9 +14,9 @@ test.describe('public website', () => {
     }
     // Planned / enquiry-only services are never presented as available.
     const gifting = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Festival Hampers & Gifting' }) });
-    await expect(gifting.getByText('Enquire', { exact: true }).first()).toBeVisible();
+    await expect(gifting.getByText('Request a quote', { exact: true }).first()).toBeVisible();
     for (const c of ['Japan', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates']) {
-      await expect(page.locator('#destinations').getByText(c, { exact: true })).toBeVisible();
+      await expect(page.locator('#destinations').getByRole('link', { name: `Check shipping to ${c}` })).toBeVisible();
     }
     await expect(page.locator('#faq details')).toHaveCount(10);
     await page.getByText('Are customs duties and destination taxes included?').click();
@@ -37,11 +37,18 @@ test.describe('public website', () => {
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,350');
     await expect(page.locator('#concierge')).toContainText('₹999');
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
-    await expect(japan).toContainText('₹9,975');
-    await expect(japan).toContainText('Public tariff benchmark — not a carrier quote');
-    await expect(japan.getByRole('link', { name: 'Request a quote' })).toBeVisible(); // economy: never priced
+    await expect(japan).toContainText('₹4,745'); // Express: the contracted FedEx rate
+    // Economy to Japan at 2 kg has a rate on file (India Post EMS); destinations without data link to the quote form.
+    await expect(japan).toContainText('₹3,362');
+    await expect(japan).toContainText('From ₹3,198 (5 kg)');
+    await expect(japan).toContainText('Based on our current rates');
+    const uk = page.locator('#rates tr').filter({ hasText: 'United Kingdom' });
+    await expect(uk.getByRole('link', { name: 'Request a quote' })).toHaveAttribute('href', '/shipping-calculator/?country=GB&weight=2&service=ECONOMY#quote');
+    await expect(uk.getByTestId('from-price')).toContainText('From ₹4,537 (5 kg)'); // India Post parcels start at 5 kg
+    const us = page.locator('#rates tr').filter({ hasText: 'United States' });
+    await expect(us.getByTestId('from-price')).toContainText('From ₹5,050 (5 kg)');
     await page.locator('#rates').getByText('10 kg', { exact: true }).click();
-    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹14,654');
+    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹12,430');
     await expect(page.getByText(/Planning estimates only/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Refund Policy' }).first()).toBeVisible();
   });
@@ -59,17 +66,17 @@ test.describe('public website', () => {
       if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
     };
     await openMenu();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Plans & Pricing' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Prices' }).click();
     await expect(page).toHaveURL(/\/plans-pricing\/$/);
     await openMenu();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Shipping Calculator' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Shipping calculator' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Estimate your shipping cost from India.' })).toBeVisible();
     await openMenu();
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'How It Works' }).click();
-    await expect(page).toHaveURL(/\/#how-it-works$/);
-    await expect(page.getByRole('heading', { name: 'How it works' })).toBeInViewport();
+    if (!isMobile) await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Help' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'How it works' }).click();
+    await expect(page).toHaveURL(/\/how-it-works\/$/);
     const footer = page.getByRole('contentinfo');
-    for (const name of ['Shipping Policy', 'Privacy Policy', 'Terms & Conditions', 'Restricted Products', 'Customs & Duties']) {
+    for (const name of ['Shipping Policy', 'Privacy Policy', 'Terms & Conditions', 'Restricted Products Policy', 'Customs & Duties']) {
       await expect(footer.getByRole('link', { name })).toBeVisible();
     }
     await expect(footer).toContainText('From Indian Roots to Your Doorstep.');
@@ -100,7 +107,7 @@ test.describe('public website', () => {
     // The static HTML, as a crawler without JavaScript receives it.
     const html = await (await request.get('/shop/kerala-banana-chips/')).text();
     expect(html).toMatch(/<h1[^>]*>Kerala Banana Chips \(SAMPLE\)<\/h1>/);
-    expect(html).toContain('<title>Kerala Banana Chips (SAMPLE) | ROOTSLOCKER</title>');
+    expect(html).toContain('<title>Kerala Banana Chips (SAMPLE) | RootsLocker</title>');
     expect(html).toContain('<meta name="description" content="Thin, crisp banana chips fried in coconut oil."/>');
     expect(html).toContain('<link rel="canonical" href="http://localhost:3100/shop/kerala-banana-chips/"/>');
     expect(html).toContain('₹349');

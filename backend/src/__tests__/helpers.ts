@@ -9,12 +9,12 @@ import { KeywordHsClassifier } from '../integrations/hs-classifier';
 import { OfflineProductPageReader } from '../integrations/product-page';
 import type { InlineJobQueue } from '../integrations/job-queue';
 
-export function testDeps(now = '2026-09-01T09:00:00.000Z') {
+export function testDeps(now = '2026-09-01T09:00:00.000Z', overrides: Partial<Deps> = {}) {
   let current = new Date(now);
   const email = new OutboxEmailSender();
   const deps = createDeps({
     store: new MemoryStore(), email, clock: { now: () => new Date(current) },
-    hsClassifier: new KeywordHsClassifier(), productPages: new OfflineProductPageReader(),
+    hsClassifier: new KeywordHsClassifier(), productPages: new OfflineProductPageReader(), ...overrides,
   });
   return {
     deps,

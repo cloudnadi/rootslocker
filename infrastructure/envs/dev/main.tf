@@ -1,10 +1,10 @@
 # ROOTSLOCKER — dev environment. Separate state file, separate AWS resources.
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.11" # S3 native state locking (use_lockfile) is stable from 1.11
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.70"
+      version = "~> 6.72"
     }
     archive = {
       source  = "hashicorp/archive"
@@ -56,11 +56,15 @@ module "stack" {
   lambda_dist_dir     = "${path.root}/../../../backend/dist"
   log_retention_days  = var.log_retention_days
 
-  cognito_email_via_ses     = var.cognito_email_via_ses
-  cognito_threat_protection = var.cognito_threat_protection
-  reserved_concurrency      = var.reserved_concurrency
-  payment_provider          = var.payment_provider
-  razorpay_currencies       = var.razorpay_currencies
+  cognito_email_via_ses        = var.cognito_email_via_ses
+  cognito_threat_protection    = var.cognito_threat_protection
+  reserved_concurrency         = var.reserved_concurrency
+  access_token_minutes         = var.access_token_minutes
+  id_token_minutes             = var.id_token_minutes
+  authorizer_accept_id_tokens  = var.authorizer_accept_id_tokens
+  authorizer_cache_ttl_seconds = var.authorizer_cache_ttl_seconds
+  payment_provider             = var.payment_provider
+  razorpay_currencies          = var.razorpay_currencies
 }
 
 variable "region" {
@@ -93,6 +97,26 @@ variable "cognito_threat_protection" {
 variable "reserved_concurrency" {
   type    = map(number)
   default = {}
+}
+variable "access_token_minutes" {
+  description = "Cognito access token lifetime in minutes (5-1440). 30 for BUG-001."
+  type        = number
+  default     = 30
+}
+variable "id_token_minutes" {
+  description = "Cognito ID token lifetime in minutes (5-1440). 30 for BUG-001."
+  type        = number
+  default     = 30
+}
+variable "authorizer_accept_id_tokens" {
+  description = "Transition aid: authorizer also accepts non-revocable ID tokens. Keep false except while rolling out the new front end."
+  type        = bool
+  default     = false
+}
+variable "authorizer_cache_ttl_seconds" {
+  description = "Authorizer decision cache per token (0-3600 s); the maximum delay before a signed-out token gets 401."
+  type        = number
+  default     = 30
 }
 variable "log_retention_days" {
   type    = number

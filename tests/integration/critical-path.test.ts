@@ -64,8 +64,8 @@ describe('critical path', () => {
 
   it('customer approves with explicit confirmation', async () => {
     const q = await h.ok(customer, 'GET', `/me/quotations/${state.q1}`);
-    expect(q.displayCurrency).toBe('JPY');
-    const res = await h.ok(customer, 'POST', `/me/quotations/${state.q1}/approve`, { confirm: true, acceptTerms: true, expectedTotal: q.totalDisplay, expectedCurrency: 'JPY' });
+    expect(q.displayCurrency).toBe('INR');
+    const res = await h.ok(customer, 'POST', `/me/quotations/${state.q1}/approve`, { confirm: true, acceptTerms: true, expectedTotal: q.totalDisplay, expectedCurrency: 'INR' });
     expect(res.payment.status).toBe('PENDING');
     expect(res.order.transactionType).toBe('PERSONAL_SHOPPING');
     state.payment1 = res.payment.id;
@@ -87,6 +87,7 @@ describe('critical path', () => {
 
   it('operations receives the package into the locker', async () => {
     const item = await h.ok(ops, 'POST', '/admin/locker-items', {
+      noPhotosReason: 'test fixture',
       lockerId: state.lockerId,
       shoppingRequestId: state.srId,
       productName: 'Handloom silk saree',

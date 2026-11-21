@@ -7,6 +7,7 @@ import { Alert, Button, Input, Select, Spinner, Textarea } from '@/components/ui
 import { messages, t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
+import { useCaptcha } from '@/lib/captcha';
 import { CategoryPanel, ICON, LineIcon, NoticeBanner, ResultPanel, WhatsAppButton, exampleProducts, type PublicNotice } from './ShipCheckResult';
 
 interface Options {
@@ -29,11 +30,12 @@ type View =
   | { kind: 'unavailable'; notices: PublicNotice[] }
   | { kind: 'error'; message: string };
 
-const FALLBACK_WHATSAPP = '917306813737';
+const FALLBACK_WHATSAPP = '917994972262';
 
 /** "Can I ship this?" — public, mobile-first. All rules and AI calls run on the server. */
 export function ShipChecker() {
   const params = useSearchParams();
+  const captcha = useCaptcha();
   const [options, setOptions] = useState<Options>();
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [destination, setDestination] = useState((params.get('country') ?? '').toUpperCase());
@@ -59,7 +61,7 @@ export function ShipChecker() {
     if (next.query || next.destination) return;
     setView({ kind: 'loading' });
     try {
-      const out = await api<Outcome>('/public/ship-check/classify', { realm: 'public', body: { query: q, destination, quantity: qty } });
+      const out = await api<Outcome>('/public/ship-check/classify', { realm: 'public', body: { query: q, destination, quantity: qty, captchaToken: captcha.token() } });
       if (out.status === 'OK') {
         const current: Selection = { key: `hs:${out.classification.hsCode}`, result: out.result, categoryNames: out.categoryNames, hsCode: out.classification.hsCode };
         setView({ kind: 'done', productLabel: out.productLabel, classification: out.classification, notices: out.notices, current, cache: { [current.key]: current } });
@@ -70,7 +72,9 @@ export function ShipChecker() {
         inputRef.current?.focus();
       } else setView({ kind: 'unavailable', notices: out.notices });
     } catch (err) {
-      setView({ kind: 'error', message: err instanceof ApiError && (err.status === 429 || err.status === 400) ? err.message : t('site.shipCheck.error') });
+      setView({ kind: 'error', message: err instanceof ApiError && (err.status === 429 || err.status === 400 || err.status === 503) ? err.message : t('site.shipCheck.error') });
+    } finally {
+      captcha.reset();
     }
   }
 
@@ -117,6 +121,7 @@ export function ShipChecker() {
           <Input label={t('site.shipCheck.quantity')} type="number" min={1} max={10000} inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} optional />
         </div>
         <p className="mt-1 text-xs text-muted">{t('site.shipCheck.quantityHint')}</p>
+        {captcha.element}
         <Button type="submit" loading={loading} className="mt-4 w-full px-7 py-3 text-base sm:w-auto">
           {loading ? t('site.shipCheck.checking') : t('site.shipCheck.submit')}
         </Button>

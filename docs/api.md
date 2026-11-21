@@ -16,7 +16,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/public/health` | Liveness |
-| GET | `/public/config` | Public fees, supported countries/currencies, exchange rates, enabled carriers, country metadata |
+| GET | `/public/config` | Public fees, supported currencies, exchange rates, enabled carriers, country metadata |
 | GET | `/public/content/{slug}?locale=` | Published CMS page (legal pages, FAQ, banners) |
 | GET | `/public/products?category=&collection=&country=&kind=HAMPER&occasion=` | Published products with availability and restriction check for `country` |
 | GET | `/public/products/{slug}?country=` | Product detail |
@@ -30,7 +30,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | POST | `/public/ship-check/classify` | `{query, destination, quantity?}` → `OK` (category, HS code, alternatives, result) · `NEED_PRODUCT_NAME` · `UNAVAILABLE`. 20 per 10 min per IP + WAF; see [ship-check](ship-check.md) |
 | POST | `/public/ship-check/check` | `{hsCode?, category?, destination, quantity?, productLabel?}` → result for a picked code or category (rules only, no AI) |
 
-## Customer (customer-pool JWT authorizer)
+## Customer (Lambda authorizer, customer pool; send the Cognito **access** token as Bearer)
 
 Every call is scoped to the caller's `sub`. Mutations additionally require an `ACTIVE` profile.
 
@@ -43,8 +43,10 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH / DELETE | `/me/addresses/{id}` | Update / delete |
 | GET | `/me/locker` | Locker ID, India locker address, summary (items, weight, storage days, fees) |
 | GET | `/me/locker/items?status=` | Items (internal notes and shelf location stripped) + next action + restriction check |
-| GET | `/me/locker/items/{id}` · `/photos` | Item detail · short-lived pre-signed photo URLs |
-| POST | `/me/packages` | Register expected package `{seller,orderNumber?,trackingNumber?,expectedDeliveryDate?,productDescription,estimatedValue?,packageCount}` |
+| GET | `/me/locker/items/{id}` · `/photos` · `/invoice` | Item detail · short-lived pre-signed photo URLs · short-lived link to the invoice the customer attached |
+| POST | `/me/packages` | Register one expected package `{seller,orderNumber?,trackingNumber?,courier?,invoiceKey?,expectedDeliveryDate?,productDescription,estimatedValue?,packageCount}` |
+| POST | `/me/packages/bulk` | Register 1–10 expected packages at once `{packages:[…as above], acknowledgeShipCheck?}`; all or none are created |
+| POST | `/me/uploads/invoice` | `{contentType,contentLength}` → pre-signed PUT for a purchase invoice (PDF, JPG or PNG, up to 10 MB); pass the returned `key` as `invoiceKey` |
 | POST | `/me/packages/{id}/cancel` | Cancel an expected package |
 | POST | `/me/uploads/reference-image` | `{contentType,contentLength}` → pre-signed PUT for a reference image |
 | GET / POST | `/me/shopping-requests` | List / submit (1–20 items) |
@@ -54,6 +56,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/quotations/{id}/approve` | `{confirm:true, acceptTerms:true, expectedTotal, expectedCurrency}` → order + payment |
 | POST | `/me/quotations/{id}/request-changes` | `{message}` |
 | GET / POST | `/me/payments` | List / restart payment for an unpaid order `{orderId}` |
+| GET | `/me/payments/{id}/invoice` | GST tax invoice PDF for a paid payment: `{filename, contentType, invoiceNumber, contentBase64}`. Issued on first request if it was not issued at payment time; 409 `GST_NOT_CONFIGURED` until the company's GST details are set |
+| GET | `/me/payments/{id}/receipt` | PDF receipt for a paid or refunded payment: `{filename, contentType, contentBase64}` (404 for pending or failed payments) |
 | POST | `/me/payments/{id}/razorpay/confirm` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` from Razorpay Checkout → verified server-side, marks the payment paid |
 | GET | `/me/orders` | Orders |
 | POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true}` |
@@ -66,6 +70,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/consolidations` | `{itemIds, addressId, repack, notes?, acknowledgeWarnings}` → shipment (or `requiresAcknowledgement`) |
 | GET | `/me/shipments` · `/{id}` | Shipments · detail with items, events, milestone timeline, carrier tracking URL |
 | GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?}` — LOCAL returns order + payment; INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
+| POST | `/me/uploads/verify` | `{key}` — after the browser's PUT to an upload URL: checks the file's real first bytes (JPEG, PNG, WebP, PDF) and size. A file that is not what it claims is **deleted** and answered `400 UPLOAD_REJECTED`; unknown key → 404. Shopping requests only accept reference images that pass this check |
+| POST | `/me/gift-orders/custom-request` | Signed-in custom hamper request `{occasion,budget?:{amount,currency},hamperName?,recipient,preferredDeliveryDate,details?,giftMessage?,senderName,consent:true}` → gift order in status `REQUESTED` (shown in My gifts; no payment). The team is e-mailed like a contact message and the customer gets an acknowledgement |
 | GET | `/me/gift-orders/{id}` | Detail with quotations and next action |
 | POST | `/me/gift-orders/{id}/cancel` | Cancel before payment |
 | GET | `/me/notifications` | In-app notifications |
@@ -74,7 +80,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/me/support/tickets/{id}` | Thread (internal notes excluded) |
 | POST | `/me/support/tickets/{id}/messages` | Reply |
 
-## Admin (admin-pool JWT authorizer + per-route permission)
+## Admin (Lambda authorizer, admin pool, + per-route permission)
 
 | Method | Path | Permission |
 | --- | --- | --- |
@@ -96,6 +102,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/gift-orders?status=` · `/{id}` (packing list, recipient, card text, shipping estimate) | `shipments:read` |
 | PATCH | `/admin/gift-orders/{id}` (status, carrier, tracking) | `shipments:write` |
 | GET | `/admin/payments?status=` · `/admin/orders` | `payments:read` |
+| GET | `/admin/invoices` · `/admin/invoices/{id}/pdf` | `payments:read` (GST invoices, newest first · one invoice as a PDF) |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
 | POST | `/admin/refunds` | `refunds:write` |
 | GET | `/admin/support/tickets?status=` · `/{id}` | `support:read` |
@@ -104,7 +111,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET / PUT | `/admin/categories` | `catalog:write` |
 | GET / PUT | `/admin/content` · `/admin/content/{slug}` | `content:write` |
 | GET | `/admin/config` | `config:read` |
-| PUT | `/admin/config` (`expectedVersion` required) | `config:write` |
+| PUT | `/admin/config` (`expectedVersion` required) | `config:write` (includes `couriers`, the courier master list, and `gst`, the invoice settings) |
 | GET | `/admin/ship-check/data` · `/to-verify` · `/to-reverify` | Everything (rules with internal notes) · unverified rules · verified > 6 months ago — `shipcheck:manage` |
 | POST · PUT · DELETE | `/admin/ship-check/rules` · `/rules/{id}` · POST `/rules/{id}/verify` `{expectedVersion}` | `shipcheck:manage` |
 | PUT · DELETE | `/admin/ship-check/categories` · `/destinations` · `/notices` · `/sources` (`…/{id}`) · PUT `/eu-members` | `shipcheck:manage` |

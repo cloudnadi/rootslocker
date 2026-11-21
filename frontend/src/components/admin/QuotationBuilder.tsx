@@ -1,6 +1,6 @@
 'use client';
 
-import { CURRENCIES, type QuotationLine } from '@rootslocker/shared';
+import { type QuotationLine } from '@rootslocker/shared';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Input, Select, Textarea } from '@/components/ui';
 import { inr } from '@/lib/format';
@@ -12,12 +12,14 @@ interface Carrier { code: string; name: string; enabled: boolean; serviceLevels:
  * Builds a quotation using the server-side pricing engine (preview → create DRAFT → send).
  * Amounts are entered in rupees and sent as paise. Nothing is charged here.
  */
-export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, suggestedProductInr, suggestedShippingInr, onDone }: {
+export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, suggestedShippingInr, repackPreset, onDone }: {
   subjectType: 'SHOPPING_REQUEST' | 'SHIPMENT' | 'GIFT_ORDER';
   subjectId: string;
-  defaultCurrency: string;
+  defaultCurrency?: string;
   suggestedProductInr?: number;
   suggestedShippingInr?: number;
+  /** What the customer asked for when requesting repacking (shipments): pre-fills the repacking charges below. */
+  repackPreset?: { removeSellerBoxes?: boolean; fragileItems: number; giftPreparation: boolean };
   onDone: () => void;
 }) {
   const isShipment = subjectType === 'SHIPMENT';
@@ -34,8 +36,8 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
     discount: '',
     serviceOverride: '',
   });
-  const [flags, setFlags] = useState({ service: subjectType === 'SHOPPING_REQUEST', handling: !isGift, packaging: isShipment, repack: false, shippingHandling: isShipment || isGift, estimatedIntl: subjectType === 'SHOPPING_REQUEST' });
-  const [currency, setCurrency] = useState(defaultCurrency);
+  const [flags, setFlags] = useState({ service: subjectType === 'SHOPPING_REQUEST', handling: !isGift, packaging: isShipment, repack: !!repackPreset?.removeSellerBoxes, giftPreparation: !!repackPreset?.giftPreparation, shippingHandling: isShipment || isGift, estimatedIntl: subjectType === 'SHOPPING_REQUEST' });
+  const [fragileItems, setFragileItems] = useState(String(repackPreset?.fragileItems ?? 0));
   const [carrier, setCarrier] = useState({ code: '', service: '', min: '', max: '' });
   const [notes, setNotes] = useState('');
   const [preview, setPreview] = useState<{ lines: QuotationLine[]; totalInr: number }>();
@@ -51,6 +53,8 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
     applyHandlingFee: flags.handling,
     applyPackagingFee: flags.packaging,
     repack: flags.repack,
+    fragileProtectionItems: Number(fragileItems) > 0 ? Number(fragileItems) : undefined,
+    giftPreparation: flags.giftPreparation || undefined,
     applyShippingHandlingFee: flags.shippingHandling,
     storageFeeInr: paise(v.storage),
     internationalShippingInr: paise(v.intl),
@@ -79,7 +83,6 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
           subjectType,
           subjectId,
           pricing,
-          displayCurrency: currency,
           notesToCustomer: notes || undefined,
           ...(isShipment && carrier.code
             ? { carrierCode: carrier.code, serviceLevel: carrier.service || undefined, estimatedDeliveryDays: carrier.min && carrier.max ? { min: Number(carrier.min), max: Number(carrier.max) } : undefined }
@@ -118,10 +121,16 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
         {subjectType === 'SHOPPING_REQUEST' && <Checkbox label="Personal shopping fee" checked={flags.service} onChange={(e) => setFlags((f) => ({ ...f, service: e.target.checked }))} />}
         <Checkbox label="Receiving fee per item (if configured)" checked={flags.handling} onChange={(e) => setFlags((f) => ({ ...f, handling: e.target.checked }))} />
         <Checkbox label="Forwarding & consolidation fee" checked={flags.packaging} onChange={(e) => setFlags((f) => ({ ...f, packaging: e.target.checked }))} />
-        <Checkbox label="Special repacking" checked={flags.repack} onChange={(e) => setFlags((f) => ({ ...f, repack: e.target.checked }))} />
+        <Checkbox label="Repacking: remove seller boxes" checked={flags.repack} onChange={(e) => setFlags((f) => ({ ...f, repack: e.target.checked }))} />
+        {isShipment && <Checkbox label="Repacking: gift preparation (from the configured price)" checked={flags.giftPreparation} onChange={(e) => setFlags((f) => ({ ...f, giftPreparation: e.target.checked }))} />}
         <Checkbox label="Shipping handling fee (max of % of shipping and minimum)" checked={flags.shippingHandling} onChange={(e) => setFlags((f) => ({ ...f, shippingHandling: e.target.checked }))} />
         <Checkbox label="International shipping is an estimate" checked={flags.estimatedIntl} onChange={(e) => setFlags((f) => ({ ...f, estimatedIntl: e.target.checked }))} />
       </div>
+      {isShipment && (
+        <div className="mt-4 max-w-xs">
+          <Input label="Items with extra protection for fragile items (fee per item)" type="number" min="0" max="50" step="1" value={fragileItems} onChange={(e) => setFragileItems(e.target.value)} />
+        </div>
+      )}
       {isShipment && (
         <div className="mt-4 grid gap-4 md:grid-cols-4">
           <Select label="Carrier" value={carrier.code} onChange={(e) => setCarrier((c) => ({ ...c, code: e.target.value, service: '' }))}>
@@ -137,9 +146,7 @@ export function QuotationBuilder({ subjectType, subjectId, defaultCurrency, sugg
         </div>
       )}
       <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <Select label="Customer currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-          {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
-        </Select>
+        <p className="self-end pb-2 text-sm text-charcoal-700">Billed in INR. The customer also sees an approximate amount in their own currency.</p>
         <div className="md:col-span-2"><Textarea label="Notes to customer" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} optional /></div>
       </div>
       {preview && (

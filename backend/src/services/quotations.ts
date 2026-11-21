@@ -5,10 +5,11 @@ import {
   SHOPPING_REQUEST_TRANSITIONS,
   assertTransition,
   calculateQuotation,
-  convertTotal,
+  BASE_CURRENCY,
   formatMoney,
   type CurrencyCode,
   type Quotation,
+  type Shipment,
 } from '@rootslocker/shared';
 import { addDays } from '../lib/clock';
 import { AppError, badRequest } from '../lib/errors';
@@ -18,6 +19,7 @@ import { audit, buildAudit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { createOrderWithPayment } from './payments';
+import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
 import { transitionGift } from './gifts';
 
@@ -31,6 +33,8 @@ export const pricingInputSchema = z.object({
   applyHandlingFee: z.boolean().optional(),
   applyPackagingFee: z.boolean().optional(),
   repack: z.boolean().optional(),
+  fragileProtectionItems: z.number().int().min(0).max(50).optional(),
+  giftPreparation: z.boolean().optional(),
   storageFeeInr: amount.optional(),
   internationalShippingInr: amount.optional(),
   internationalShippingEstimated: z.boolean().optional(),
@@ -44,6 +48,7 @@ export const createQuotationInput = z.object({
   subjectType: z.enum(['SHOPPING_REQUEST', 'SHIPMENT', 'GIFT_ORDER']),
   subjectId: z.string().min(1),
   pricing: pricingInputSchema,
+  /** Ignored: quotations are always in INR. Accepted so older clients keep working. */
   displayCurrency: z.enum(CURRENCIES).optional(),
   notesToCustomer: text(2000).optional(),
   validDays: z.number().int().min(1).max(60).optional(),
@@ -51,6 +56,7 @@ export const createQuotationInput = z.object({
   carrierCode: text(40).optional(),
   serviceLevel: text(40).optional(),
   estimatedDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }).optional(),
+  packageDimensions: z.object({ lengthCm: z.number().positive().max(300), widthCm: z.number().positive().max(300), heightCm: z.number().positive().max(300) }).optional(),
 });
 
 async function loadSubject(deps: Deps, type: 'SHOPPING_REQUEST' | 'SHIPMENT' | 'GIFT_ORDER', id: string) {
@@ -74,16 +80,17 @@ export async function previewQuotation(deps: Deps, input: unknown) {
 export async function createQuotation(deps: Deps, input: unknown, actor: AdminActor) {
   const data = parse(createQuotationInput, input);
   const subject = await loadSubject(deps, data.subjectType, data.subjectId);
-  const customer = await deps.repos.users.getOrThrow(subject.userId, 'Customer');
+  await deps.repos.users.getOrThrow(subject.userId, 'Customer');
   const config = await deps.repos.config.get();
   const { lines, totalInr } = calculateQuotation(data.pricing, { config });
   if (!lines.length) throw badRequest('Quotation has no charges');
-  const displayCurrency: CurrencyCode = data.displayCurrency ?? customer.preferredCurrency;
-  let converted;
-  try {
-    converted = convertTotal(totalInr, displayCurrency, config.exchangeRates);
-  } catch {
-    throw badRequest(`Configure an exchange rate for ${displayCurrency} before quoting in it`);
+  // Customers are always billed in INR; their own currency is only shown beside it as an approximation.
+  const displayCurrency: CurrencyCode = BASE_CURRENCY;
+  const converted = { amount: totalInr, rate: 1 };
+  let shipmentTerms: Quotation['shipmentTerms'];
+  if (data.subjectType === 'SHIPMENT') {
+    if (data.carrierCode && !config.carriers.some((c) => c.code === data.carrierCode && c.enabled)) throw badRequest('Unknown or disabled carrier');
+    shipmentTerms = await resolveShipmentTerms(deps, subject as Shipment, { carrierCode: data.carrierCode, serviceLevel: data.serviceLevel, estimatedDeliveryDays: data.estimatedDeliveryDays, packageDimensions: data.packageDimensions }, config);
   }
   const now = deps.clock.now();
   const q: Quotation = {
@@ -99,6 +106,7 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
     displayCurrency,
     exchangeRate: converted.rate,
     totalDisplay: converted.amount,
+    ...(shipmentTerms ? { shipmentTerms } : {}),
     validUntil: addDays(now, data.validDays ?? config.quotationValidityDays).toISOString(),
     notesToCustomer: data.notesToCustomer,
     createdBy: actor.id,
@@ -221,7 +229,9 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
     await transitionGift(deps, g, 'PENDING_PAYMENT', { orderId: order.id });
   } else {
     const s = await deps.repos.shipments.getOrThrow(q.subjectId);
-    await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id }, 'Quotation approved — awaiting payment');
+    // What the customer accepted (carrier, service, transit time, package size) goes onto the shipment now.
+    const terms = await resolveShipmentTerms(deps, s, q.shipmentTerms);
+    await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id, ...termsToShipmentChanges(s, terms) }, 'Quotation approved — awaiting payment');
   }
   await deps.repos.audit.add(buildAudit(deps, actor, 'quotation.approved', { type: 'QUOTATION', id, userId }, q, saved));
   return { quotation: saved, order, payment };

@@ -7,7 +7,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
  * public tests (also run on mobile) never check.
  */
 const DISCLAIMER = 'This is an indicative result, not a guarantee. Customs and carrier rules change. We’ll confirm before you buy.';
-const REVIEW = 'We’ll check this for you';
+const REVIEW = 'We need to check this';
 
 async function check(page: Page, product: string, country?: string, quantity?: number) {
   await page.getByLabel('Product name, description or link').fill(product);
@@ -41,6 +41,15 @@ async function setStatus(admin: Page, ruleId: string, label: string) {
   await expect(admin.getByText('Saved.')).toBeVisible();
 }
 
+test('power banks are not shippable to any country, in the same words as the calculator', async ({ page }) => {
+  await page.goto('/can-i-ship-this/');
+  await check(page, 'power bank 20000mAh', 'United Kingdom');
+  await expect(page.getByTestId('ship-check-category')).toContainText('Lithium-ion power bank or loose battery');
+  await expect(status(page)).toHaveText('We can’t ship this to United Kingdom');
+  // The power bank's carrier rule is listed under "Carrier".
+  await expect(result(page).getByTestId('group-carrier')).toContainText(/lithium|batter/i);
+});
+
 test('suggests a category and shows ❓ for every country while rules are unverified', async ({ page }) => {
   await page.goto('/can-i-ship-this/');
   await expect(page.getByRole('heading', { level: 1, name: 'Check if a product can be shipped before you buy it.' })).toBeVisible();
@@ -51,7 +60,6 @@ test('suggests a category and shows ❓ for every country while rules are unveri
     ['MDH garam masala', 'Australia', 'Mixed spices (masala)', '091091'],
     ['basmati rice 5kg', 'Japan', 'Rice (milled, e.g. basmati)', '100630'],
     ['khus khus 100g', 'United Arab Emirates', 'Poppy seeds', '120791'],
-    ['power bank 20000mAh', 'United Kingdom', 'Lithium-ion power bank (battery)', '850760'],
   ]) {
     await check(page, product!, country);
     await expect(page.getByTestId('ship-check-category')).toContainText(category!);
@@ -60,15 +68,13 @@ test('suggests a category and shows ❓ for every country while rules are unveri
     await expect(result(page)).toContainText('We’re still confirming some of the rules for this product.');
     await expect(page.getByTestId('ship-check-disclaimer')).toHaveText(DISCLAIMER);
     const href = await result(page).getByTestId('whatsapp-button').getAttribute('href');
-    expect(href).toMatch(/^https:\/\/wa\.me\/917306813737\?text=/);
+    expect(href).toMatch(/^https:\/\/wa\.me\/917994972262\?text=/);
     const text = decodeURIComponent(href!.split('text=')[1]!);
     expect(text).toContain(`Product: ${product}`);
     expect(text).toContain(`HS ${hs}`);
     expect(text).toContain(`Destination: ${country}`);
     expect(text).toContain('❓');
   }
-  // The power bank's carrier rule is listed under "Carrier".
-  await expect(result(page).getByTestId('group-carrier')).toContainText(/lithium|batter/i);
 });
 
 test('Germany and France use the EU rules; customers never choose "EU"', async ({ page }) => {
@@ -136,14 +142,14 @@ test('verifying and editing rules changes results immediately, including the qua
 
   await setStatus(admin, 'import.JP.books', 'Not allowed');
   await check(shopper, 'Malayalam novel book', 'Japan');
-  await expect(status(shopper)).toHaveText('Not allowed');
+  await expect(status(shopper)).toHaveText('We can’t ship this to Japan');
   await expect(result(shopper)).toContainText('Books are generally allowed.'); // the rule's explanation
   await setStatus(admin, 'import.JP.books', 'Allowed'); // leave the shared data as it was
 
   // Lakme lipstick × 30 → ⚠️ with Japan's 24-per-item limit; the item is not blocked.
   await verify(admin, 'import.JP.cosmetics');
   await check(shopper, 'Lakme lipstick', 'Japan', 30);
-  await expect(status(shopper)).toHaveText('Allowed with limits');
+  await expect(status(shopper)).toHaveText('Allowed, with limits');
   await expect(shopper.getByTestId('quantity-warning')).toHaveText('Japan allows up to 24 pieces per item; you have 30.');
 });
 
@@ -169,9 +175,11 @@ test('the shopping list checks items, updates badges on destination and rule cha
     await customer.getByLabel('Product name or link').fill(name);
     await customer.getByRole('button', { name: 'Add to list' }).click();
   };
-  await add('Malayalam novel book');
-  await add('Patanjali cow ghee 1L');
   const item = (name: string) => customer.getByTestId('list-item').filter({ hasText: name });
+  await add('Malayalam novel book');
+  await expect(item('Malayalam novel book')).toBeVisible(); // the form clears when the first add finishes: wait before typing the next
+  await add('Patanjali cow ghee 1L');
+  await expect(item('Patanjali cow ghee 1L')).toBeVisible();
   await expect(item('Malayalam novel book').getByTestId('item-badge')).toContainText('Allowed'); // verified in the previous test
   await expect(item('Patanjali cow ghee 1L').getByTestId('item-badge')).toContainText(REVIEW);
   await expect(customer.getByTestId('list-summary')).toContainText('allowed');
@@ -250,13 +258,14 @@ test('customers check shopping-request items and the team confirms the result', 
   const panel = admin.getByTestId('admin-ship-check').first();
   await expect(panel).toContainText('Ghee, butter, milk');
   await panel.getByRole('button', { name: 'Override…' }).click();
-  await panel.getByLabel('Correct result').selectOption({ label: 'Allowed with limits' });
+  await panel.getByLabel('Correct result').selectOption({ label: 'Allowed, with limits' });
   await panel.getByLabel('Note').fill('Fine in a sealed tin');
+  await panel.getByLabel(/Visible to the customer/).check(); // staff notes stay internal unless switched on
   await panel.getByRole('button', { name: 'Save' }).click();
   await expect(panel).toContainText('Reviewed by our team');
   await expect(panel).toContainText('Note from our team: Fine in a sealed tin');
 
   await customer.reload();
-  await expect(customer.getByText('Allowed with limits').first()).toBeVisible();
+  await expect(customer.getByText('Allowed, with limits').first()).toBeVisible();
   await expect(customer.getByText('Note from our team: Fine in a sealed tin')).toBeVisible();
 });

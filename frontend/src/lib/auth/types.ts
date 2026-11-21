@@ -7,6 +7,8 @@ export interface Session {
   name?: string;
   groups: string[];
   idToken: string;
+  /** Sent as the API Bearer token: unlike the ID token it is revoked by sign-out. */
+  accessToken: string;
   expiresAt: number;
 }
 
@@ -14,7 +16,7 @@ export type SignInResult =
   | { status: 'SIGNED_IN'; session: Session }
   | { status: 'MFA_REQUIRED'; kind: 'TOTP' | 'SMS' }
   | { status: 'NEW_PASSWORD_REQUIRED' }
-  /** First sign-in where MFA is required: the person must add ROOTSLOCKER to an authenticator app. */
+  /** First sign-in where MFA is required: the person must add RootsLocker to an authenticator app. */
   | { status: 'MFA_SETUP'; secret: string; otpauthUri: string }
   | { status: 'NOT_CONFIRMED' };
 

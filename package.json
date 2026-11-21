@@ -1,7 +1,7 @@
 {
   "name": "rootslocker",
   "private": true,
-  "description": "ROOTSLOCKER — India-based personal shopping, locker, consolidation and international shipping platform",
+  "description": "RootsLocker \u2014 India-based personal shopping, locker, consolidation and international shipping platform",
   "workspaces": [
     "shared",
     "backend",
@@ -20,14 +20,25 @@
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration --workspace tests",
     "test:e2e": "npm run test:e2e --workspace tests",
+    "test:launch": "npm run test:launch --workspace tests",
     "ship-check:seed": "tsx backend/src/scripts/ship-check-seed.ts",
+    "currency:normalize": "tsx backend/src/scripts/normalize-currency.ts",
+    "test-data:clear": "tsx backend/src/scripts/clear-test-data.ts",
+    "invoices:backfill": "tsx backend/src/scripts/invoices-backfill.ts",
+    "ship-check:batteries": "tsx backend/src/scripts/ship-check-batteries.ts",
+    "seed:test-items": "tsx backend/src/scripts/seed-test-items.ts",
+    "shipments:backfill-terms": "tsx backend/src/scripts/backfill-shipment-terms.ts",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "rates:validate": "tsx scripts/validate-rate-card.ts",
+    "rates:validate:launch": "tsx scripts/validate-rate-card.ts --launch",
+    "rates:import": "tsx scripts/import-rate-card.ts"
   },
   "devDependencies": {
     "prettier": "^3.3.3",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vite": "^7.3.8"
   },
   "overrides": {
     "postcss": "^8.5.23"

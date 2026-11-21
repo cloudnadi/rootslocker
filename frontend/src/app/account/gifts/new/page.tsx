@@ -4,12 +4,14 @@ import { OCCASIONS, getCountry, type QuotationLine } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
+import { HamperRequestForm } from '@/components/marketing/HamperRequestForm';
 import { GiftCardPreview } from '@/components/account/GiftCardPreview';
 import type { PublicProduct } from '@/components/marketing/ProductGrid';
-import { Alert, Button, Card, Checkbox, EmptyState, Input, LinkButton, Loading, PageHeader, Select, Textarea, cx } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, Input, LinkButton, Loading, PageHeader, Select, Textarea, cx } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { RestrictionNotice, type RestrictionInfo } from '@/components/ui/workflow';
 import { t } from '@/i18n';
+import { PHONE_INPUT } from '@/lib/phone';
 import { api, ApiError, useApi } from '@/lib/api';
 import { inr } from '@/lib/format';
 
@@ -56,7 +58,17 @@ function GiftForm() {
   }, [productId, quantity, mode, country]);
 
   if (hampers.loading) return <Loading />;
-  if (!available.length) return <EmptyState title={t('gifts.empty')} action={<LinkButton href="/gift-hampers/">{t('nav.giftHampers')}</LinkButton>} />;
+  // No ready-made hampers yet: the same custom-hamper request as the public page, with the account's details filled in.
+  if (!available.length || params.get('custom') === '1') {
+    return (
+      <>
+        <PageHeader title={t('gifts.custom.title')} />
+        {!available.length && <div className="mb-4"><Alert tone="info">{t('gifts.comingSoon')}</Alert></div>}
+        <HamperRequestForm defaults={{ name: profile.fullName, email: profile.email }} />
+        {available.length > 0 && <p className="mt-4 text-sm"><LinkButton href="/account/gifts/new/" variant="secondary">{t('gifts.account.backToHampers')}</LinkButton></p>}
+      </>
+    );
+  }
 
   const info = getCountry(destination || 'IN');
   const warnings = preview?.mode === 'INTERNATIONAL' && country ? preview.restrictions : undefined;
@@ -119,7 +131,7 @@ function GiftForm() {
 
   return (
     <>
-      <PageHeader title={t('gifts.account.formTitle')} />
+      <PageHeader title={t('gifts.account.formTitle')} actions={<LinkButton href="/account/gifts/new/?custom=1" variant="secondary">{t('gifts.account.customLink')}</LinkButton>} />
       <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <Card>
@@ -148,7 +160,7 @@ function GiftForm() {
             <fieldset className="grid gap-4 sm:grid-cols-2">
               <legend className="mb-4 text-lg font-bold">{t('gifts.account.recipientTitle')}</legend>
               <Input label={t('gifts.account.recipientName')} value={recipientName} onChange={(e) => setRecipientName(e.target.value)} required maxLength={120} autoComplete="off" />
-              <Input name="phone" type="tel" label={t('gifts.account.recipientPhone')} required placeholder={info?.phonePrefix} autoComplete="off" />
+              <Input name="phone" {...PHONE_INPUT} label={t('gifts.account.recipientPhone')} required placeholder={info?.phonePrefix ? `${info.phonePrefix} …` : PHONE_INPUT.placeholder} autoComplete="off" />
               {mode === 'INTERNATIONAL' ? (
                 <CountrySelect label={t('profile.addressFields.country')} value={country} onChange={(e) => setCountry(e.target.value)} required />
               ) : (

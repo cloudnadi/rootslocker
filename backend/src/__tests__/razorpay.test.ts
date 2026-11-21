@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Order } from '@rootslocker/shared';
 import { ManualPaymentProvider, PaymentProviderRegistry } from '../integrations/payments';
 import { isConfigured, RazorpayPaymentProvider, razorpayCredentialLoader, type RazorpayCredentials } from '../integrations/razorpay';
-import { confirmRazorpayPayment, createRefund, handlePaymentWebhook, startPayment } from '../services/payments';
+import { confirmRazorpayPayment, createRefund, handlePaymentWebhook, listCustomerPayments, recordPayment, startPayment, switchToOnlinePayment } from '../services/payments';
 import { ADMIN, customer, testDeps } from './helpers';
 
 const CREDS: RazorpayCredentials = { keyId: 'rzp_test_abc123', keySecret: 'key_secret_test', webhookSecret: 'whsec_test' };
@@ -157,5 +157,55 @@ describe('Razorpay refunds', () => {
     const { payment } = await createRefund(deps, { paymentId: p.id, amount: 50000, reason: 'Item unavailable' }, ADMIN);
     expect(payment).toMatchObject({ status: 'PARTIALLY_REFUNDED', refundedAmount: 50000 });
     expect(api.calls.at(-1)).toMatchObject({ url: 'https://api.razorpay.com/v1/payments/pay_TEST123abc/refund', body: { amount: 50000 } });
+  });
+});
+
+describe('"Pay online instead": moving a manual payment to Razorpay', () => {
+  /** A payment created while Razorpay had no keys (so it is MANUAL), then the keys arrive. */
+  async function manualThenReady() {
+    let creds: RazorpayCredentials | null = null;
+    const api = fakeApi();
+    const razorpay = new RazorpayPaymentProvider(async () => creds, ['INR'], api.http);
+    const t = testDeps();
+    const deps = { ...t.deps, payments: new PaymentProviderRegistry([razorpay, new ManualPaymentProvider()], 'RAZORPAY') };
+    const order = await inrOrder(deps);
+    const manual = await startPayment(deps, order, 'u1@example.com');
+    expect(manual.provider).toBe('MANUAL');
+    return { deps, api, order, manual, keysArrive: () => { creds = CREDS; } };
+  }
+
+  it('is only offered when Razorpay is ready and supports the payment currency', async () => {
+    const { deps, manual, keysArrive } = await manualThenReady();
+    expect((await listCustomerPayments(deps, 'u1'))[0]!.canPayOnline).toBe(false); // still placeholders
+    await expect(switchToOnlinePayment(deps, 'u1', manual.id)).rejects.toMatchObject({ statusCode: 400 });
+    keysArrive();
+    expect((await listCustomerPayments(deps, 'u1'))[0]!.canPayOnline).toBe(true);
+  });
+
+  it('creates a Razorpay order for the same amount, keeps the payment, and lets the customer pay it', async () => {
+    const { deps, api, manual, keysArrive } = await manualThenReady();
+    keysArrive();
+    const switched = await switchToOnlinePayment(deps, 'u1', manual.id);
+    expect(switched).toMatchObject({ id: manual.id, paymentId: manual.paymentId, provider: 'RAZORPAY', status: 'PENDING', amount: manual.amount });
+    expect(switched.nextAction).toMatchObject({ type: 'CHECKOUT', checkout: { provider: 'RAZORPAY', keyId: CREDS.keyId, amount: 250000, currency: 'INR' } });
+    expect(JSON.parse(JSON.stringify(api.calls[0]!.body))).toMatchObject({ amount: 250000, currency: 'INR', notes: { paymentId: manual.id } });
+    expect(api.calls).toHaveLength(1);
+    expect((await listCustomerPayments(deps, 'u1'))[0]!.canPayOnline).toBe(false); // already online
+    // Asking again does not create a second Razorpay order.
+    expect((await switchToOnlinePayment(deps, 'u1', manual.id)).providerReference).toBe(switched.providerReference);
+    expect(api.calls).toHaveLength(1);
+    // The normal confirmation then marks it paid.
+    const done = await confirmRazorpayPayment(deps, 'u1', manual.id, checkoutResult(switched.providerReference!));
+    expect(done.status).toBe('PAID');
+    expect((await deps.repos.audit.forEntity('PAYMENT', manual.id)).some((a) => a.action === 'payment.switched_to_online')).toBe(true);
+  });
+
+  it('refuses a paid payment, another customer\'s payment, and an order that no longer needs payment', async () => {
+    const { deps, manual, keysArrive } = await manualThenReady();
+    keysArrive();
+    await customer(deps, 'u2', 'IN', 'INR');
+    await expect(switchToOnlinePayment(deps, 'u2', manual.id)).rejects.toMatchObject({ statusCode: 404 });
+    await recordPayment(deps, manual.id, { status: 'PAID' }, ADMIN);
+    await expect(switchToOnlinePayment(deps, 'u1', manual.id)).rejects.toThrow(/already paid/);
   });
 });

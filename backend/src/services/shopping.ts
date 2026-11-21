@@ -6,12 +6,14 @@ import {
   assertTransition,
   type LockerItem,
   type ShoppingRequest,
+  customerShipCheck,
 } from '@rootslocker/shared';
 import { AppError, badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
 import { httpUrl, money, parse, requiredText, text } from '../lib/validation';
 import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
 import { audit } from './audit';
+import { assertReferenceImagesVerified, safeDownload } from './uploads';
 import type { Actor, AdminActor, Deps } from './context';
 import { getActiveProfile } from './profile';
 import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
@@ -60,6 +62,8 @@ export async function createShoppingRequest(deps: Deps, userId: string, input: u
     if (item.referenceImageKeys.some((k) => !k.startsWith(`customers/${userId}/references/`))) {
       throw badRequest('Invalid reference image');
     }
+    // ...and only files that really are images/PDFs: an executable renamed .jpg is rejected and deleted.
+    await assertReferenceImagesVerified(deps, item.referenceImageKeys);
   }
   // "Can I ship this?" for every item: the customer's chosen category, else an automatic check
   // (within a time budget — items not checked in time are left for the team to check).
@@ -102,13 +106,14 @@ export async function getCustomerRequest(deps: Deps, userId: string, id: string)
     (q) => q.subjectType === 'SHOPPING_REQUEST' && q.subjectId === id && q.status !== 'DRAFT',
   );
   const referenceImages = await Promise.all(
-    r.items.flatMap((i) => i.referenceImageKeys.map(async (k) => ({ itemId: i.id, url: await deps.storage.presignDownload(k) }))),
+    r.items.flatMap((i) => i.referenceImageKeys.map(async (k) => ({ itemId: i.id, url: await deps.storage.presignDownload(k, 300, safeDownload(k)) }))),
   );
   // Where each purchased item is now: on its way to the warehouse, or stored in the locker.
   const lockerItems = (await deps.repos.items.listAllByOwner(userId))
     .filter((i) => i.shoppingRequestId === id && i.shoppingRequestItemId)
     .map((i) => ({ itemId: i.shoppingRequestItemId!, lockerItemId: i.id, status: i.status }));
-  return { ...withNextAction(r), quotations, referenceImages, lockerItems };
+  const safe = { ...r, items: r.items.map((i) => (i.shipCheck ? { ...i, shipCheck: customerShipCheck(i.shipCheck) } : i)) };
+  return { ...withNextAction(safe), quotations, referenceImages, lockerItems };
 }
 
 export async function cancelCustomerRequest(deps: Deps, userId: string, id: string, actor: Actor) {
@@ -223,7 +228,7 @@ export async function adminGetRequest(deps: Deps, id: string) {
     deps.repos.audit.forEntity('SHOPPING_REQUEST', id),
   ]);
   const referenceImages = await Promise.all(
-    r.items.flatMap((i) => i.referenceImageKeys.map(async (k) => ({ itemId: i.id, url: await deps.storage.presignDownload(k) }))),
+    r.items.flatMap((i) => i.referenceImageKeys.map(async (k) => ({ itemId: i.id, url: await deps.storage.presignDownload(k, 300, safeDownload(k)) }))),
   );
   return {
     ...withNextAction(r),

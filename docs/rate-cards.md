@@ -15,3 +15,53 @@ carrier contracts or published tariffs; never guess them.
 3. In **Admin → Configuration → Carriers**, paste each carrier's array from `rate-cards.json` into that carrier's `rateCard` field and save. Check the numbers on `/shipping-calculator/`.
 
 Also confirm per carrier: volumetric divisor (usually 5000), weight step, whether duties are included (`dutiesIncluded`), expiry (`validUntil`) for promotional rates, and any surcharges to list in `extraCharges`.
+
+
+## Rate data for the public calculator (`shared/src/data/rate-card.json`)
+
+The website calculator and the Plans & Pricing table read **one structured file**: `shared/src/data/rate-card.json`.
+It lists each carrier service once (`services`: carrier, service, type, source, volumetric rule, `fuel_surcharge`)
+and one row per destination and 0.5 kg step (`rates`: `carrier`, `service`, `destination`, `weight_kg`,
+`amount_inr_paise`, `source`, `checked_on`). Admin rate cards (above) still work and are checked first.
+
+1. Put the carrier's tariff in a CSV with the columns `destination, weight_kg, amount_inr` (rupees), one row per 0.5 kg step.
+2. If the carrier is new, add it under `services` in the JSON first (an Economy carrier needs `"service_type": "ECONOMY"`).
+3. Import: `npm run rates:import -- --csv dhl.csv --carrier DHL --service "Express Worldwide" --source "DHL Express Service & Rate Guide India 2026" --checked-on 2026-11-02 --replace`
+4. Check: `npm run rates:validate` (no gaps between a destination's lightest and heaviest weight, rows on the 0.5 kg grid, prices rise with weight, every row has a source and date) and `npm run rates:validate:launch` (every step from 0.5 to 30 kg for JP, US, GB, CA, AU, AE, with Economy and Express both present).
+5. Keep the carrier's published fuel surcharge current in `services[].fuel_surcharge` (`{ "pct": …, "as_of": "YYYY-MM-DD", "source": "…" }`). It is **0% as of 9 Nov 2026** for DHL Express (set by RootsLocker until the carrier's figure is entered); carriers change it monthly, and `rates:validate` warns when the figure is over 35 days old. With no surcharge on file the calculator says it is not included. The calculator shows it as its own line with the percentage and date.
+
+Currencies shown beside INR (JPY, USD, GBP, CAD, AUD, AED) are kept up to date by the daily exchange-rate job even when they are not in Admin → Configuration → supported currencies.
+6. Set `validation.status` to `VALIDATED` (with name and date) once someone has checked the figures against the carrier's document; unvalidated data is never shown in production.
+
+**What customers see when a weight has no exact row:** if rows exist either side, an *Estimated range* between those two published prices; otherwise (no rows, or heavier than the last row) a message that there is no published rate yet, with a button to the pre-filled quote form.
+
+## Launch rate card template (`docs/templates/rate-card-launch.csv`)
+
+A ready-to-fill sheet: INDIA_POST, DHL, FEDEX and UPS × Japan, United States, United Kingdom, Canada, Australia, United Arab Emirates and Europe (27 EU countries) × 0.5 kg steps from 0.5 to 30 kg (1,680 rows). **Prices are placeholders** taken from a Shoppre pricing API snapshot (2026-11-02): Shoppre's Express tier on DHL, FEDEX and UPS, its Economy tier on INDIA_POST, Germany's price for the whole Europe zone, INDIA_POST/Japan blank. They are a competitor's customer prices, not carrier rates, so replace them with your tariffs before launch.
+
+1. Open the CSV in a spreadsheet and fill `amount_inr` in **rupees** for each row. The price applies up to `up_to_kg` (a 1.2 kg parcel is charged at the 1.5 kg row).
+2. Leave a whole zone blank if a carrier does not serve it; it is left out. Do not leave gaps inside a zone.
+3. Replace `min_days`/`max_days` (website planning defaults) with the carrier's published transit times.
+4. Convert and check: `node scripts/rate-card-to-json.mjs filled.csv --strict > rate-cards.json` (`--strict` fails on any missing 0.5 kg step).
+5. Paste each carrier's array into Admin → Configuration → Carriers (`rateCard`). Set `volumetricDivisor` (5000) there.
+
+FedEx International Priority and Economy share one table. If their prices differ, use a separate carrier code for Economy with `serviceType` `ECONOMY`.
+
+## Contracted rate cards (FedEx and India Post)
+
+Imported from the owner's spreadsheets; the CSVs they came from are in `docs/rate-data/`. FedEx and the India Post parcel card were confirmed by the owner on 11 Nov 2026 (`VALIDATED`), so production uses them. India Post EMS (one quote) stays `UNVALIDATED` and is hidden in production.
+
+**The FedEx card is valid 11 Nov to 31 Dec 2026** (fuel surcharge included in the rates; GST not stated). After 31 Dec the calculator stops using it and falls back to the DHL benchmark: load the 2027 card before then.
+
+| Service | Type | Data | Notes |
+|---|---|---|---|
+| FedEx International Priority | Express, `VERIFIED_RATE` ("Based on our current rates") | All 28 destinations, every 0.5 kg from 0.5 to 30 kg (the card runs to 70.5 kg) | Zone rates (A–Q) from the account "Pandhal" card; each destination's zone is in `zones`. Wins over the DHL benchmark. |
+| India Post International Parcel (FGN_AIR_PARCEL) | Economy, `PUBLIC_BENCHMARK` ("Public benchmark") | All 28 destinations, whole kilos 5 to 20 kg, GST included | 5, 10 and 20 kg are screenshot-verified; the other kilos are derived on the straight line through them (marked `DERIVED` on each row). Billed in whole kilos. Below 5 kg and above 20 kg: quote required. |
+| India Post EMS | Economy, `VERIFIED_RATE` | One real account quote: 2 kg to Japan, ₹3,361.82 | |
+
+To check before going live:
+- **FedEx:** whether fuel surcharge and GST are included (the card does not say), the card's valid-from/valid-until dates, the US Western Region zone (no zone in the source; all of the US uses "rest of country", zone G), and the 5.5 kg price jump in most zones.
+- **India Post:** spot-check some derived kilos in the India Post calculator; the volumetric divisor (5000 assumed); delivery times (the sheet says 3–5 days, the site says 1–3 weeks).
+- Not imported: the India Post ePacket prices (a separate service with only five 5 kg prices and a 5 kg limit), FedEx rates above 30 kg.
+
+To refresh a card: edit the CSV, then `npm run rates:import -- --csv docs/rate-data/<file>.csv --carrier <FEDEX|INDIA_POST> --service "<service>" --source "<source>" --checked-on <date> --replace`, and `npm run rates:validate`.

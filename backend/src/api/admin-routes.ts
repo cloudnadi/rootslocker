@@ -11,6 +11,7 @@ import { LEGAL_DEFAULTS } from '../services/legal-defaults';
 import { adminActor, type Deps } from '../services/context';
 import { adminDashboard } from '../services/dashboard';
 import * as locker from '../services/locker';
+import * as invoices from '../services/invoices';
 import * as payments from '../services/payments';
 import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
@@ -68,6 +69,7 @@ export function adminRouter(deps: () => Deps) {
   r.patch('/admin/locker-items/{id}', can('lockers:write', (req) => locker.adminUpdateItem(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/locker-items/{id}/ship-check', can('lockers:write', (req) => locker.adminRecheckLockerItem(deps(), req.params.id!, actor(req))));
   r.post('/admin/locker-items/{id}/ship-check/review', can('lockers:write', (req) => locker.adminReviewLockerItemCheck(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/lockers/{lockerId}/photos/upload-url', can('lockers:write', (req) => locker.presignReceivePhoto(deps(), req.params.lockerId!, req.body)));
   r.post('/admin/locker-items/{id}/photos/upload-url', can('lockers:write', (req) => locker.presignItemPhoto(deps(), req.params.id!, req.body)));
   r.post('/admin/locker-items/{id}/photos', can('lockers:write', (req) => locker.confirmItemPhoto(deps(), req.params.id!, req.body, actor(req))), 201);
 
@@ -117,6 +119,8 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/payments', can('payments:read', (req) =>
     req.query.status ? deps().repos.payments.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.payments.listAll(pageParams(req.query)),
   ));
+  r.get('/admin/invoices', can('payments:read', (req) => invoices.listInvoices(deps(), pageParams(req.query))));
+  r.get('/admin/invoices/{id}/pdf', can('payments:read', (req) => invoices.adminInvoiceFile(deps(), req.params.id!)));
   r.get('/admin/orders', can('payments:read', (req) => deps().repos.orders.listAll(pageParams(req.query))));
   r.post('/admin/payments/{id}/record', can('payments:write', (req) => payments.recordPayment(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/refunds', can('refunds:write', (req) => payments.createRefund(deps(), req.body, actor(req))), 201);

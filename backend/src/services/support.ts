@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TICKET_CATEGORIES, TICKET_STATUSES, TICKET_TRANSITIONS, assertTransition, type SupportMessage, type SupportTicket } from '@rootslocker/shared';
+import { CONTACT_TOPICS, CONTACT_TOPIC_IDS, TICKET_CATEGORIES, TICKET_STATUSES, TICKET_TRANSITIONS, assertTransition, type SupportMessage, type SupportTicket } from '@rootslocker/shared';
 import { newId, humanRef } from '../lib/ids';
 import { parse, requiredText, text } from '../lib/validation';
 import { sendEnquiryEmails } from './enquiry-emails';
@@ -46,6 +46,7 @@ export const contactInput = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
   subject: requiredText(160),
   message: requiredText(5000),
+  topic: z.enum(CONTACT_TOPIC_IDS).optional(),
   /** Honeypot: real users never fill this hidden field. */
   website: z.string().max(0).optional(),
 });
@@ -58,7 +59,7 @@ export async function createContactTicket(deps: Deps, input: unknown) {
     ticketNumber: humanRef('T'),
     guestEmail: data.email,
     guestName: data.name,
-    category: 'GENERAL',
+    category: data.topic === 'shipping-quote' ? 'SHIPPING_QUOTE' : data.topic === 'personal-shopping' ? 'SHOPPING_REQUEST' : 'GENERAL',
     subject: data.subject,
     status: 'OPEN',
     lastMessageAt: now,
@@ -67,14 +68,16 @@ export async function createContactTicket(deps: Deps, input: unknown) {
     version: 1,
   };
   await deps.repos.tickets.create(ticket);
-  await deps.repos.tickets.messages.add(ticket.id, newMessage(ticket.id, 'CUSTOMER', data.message, false, now, undefined, data.name));
+  const topicLabel = CONTACT_TOPICS.find((t) => t.id === data.topic)?.label;
+  const body = topicLabel ? `Topic: ${topicLabel}\n\n${data.message}` : data.message;
+  await deps.repos.tickets.messages.add(ticket.id, newMessage(ticket.id, 'CUSTOMER', body, false, now, undefined, data.name));
   const { acknowledgementSent } = await sendEnquiryEmails(deps, {
     kind: 'CONTACT',
     reference: ticket.ticketNumber,
     ticketId: ticket.id,
     name: data.name,
     email: data.email,
-    details: `Subject: ${data.subject}\n\n${data.message}`,
+    details: `${topicLabel ? `Topic: ${topicLabel}\n` : ''}Subject: ${data.subject}\n\n${data.message}`,
   });
   return { ticketNumber: ticket.ticketNumber, acknowledgementSent };
 }
@@ -115,13 +118,13 @@ export async function adminReply(deps: Deps, id: string, input: unknown, actor: 
   const data = parse(adminReplyInput, input);
   const ticket = await deps.repos.tickets.getOrThrow(id, 'Ticket');
   const now = deps.clock.now().toISOString();
-  const msg = await deps.repos.tickets.messages.add(id, newMessage(id, 'ADMIN', data.message, data.internal, now, actor.id, 'ROOTSLOCKER Support'));
+  const msg = await deps.repos.tickets.messages.add(id, newMessage(id, 'ADMIN', data.message, data.internal, now, actor.id, 'RootsLocker Support'));
   if (!data.internal) {
     const status = ticket.status === 'OPEN' || ticket.status === 'ASSIGNED' ? 'WAITING_FOR_CUSTOMER' : ticket.status;
     await deps.repos.tickets.save({ ...ticket, status, lastMessageAt: now });
     if (ticket.userId) await notify(deps, ticket.userId, 'SUPPORT_REPLY', { ticketNumber: ticket.ticketNumber, subject: ticket.subject }, `/account/support/view/?id=${id}`);
     else if (ticket.guestEmail) {
-      await deps.email.send({ to: ticket.guestEmail, subject: `Re: ${ticket.subject} [${ticket.ticketNumber}]`, text: `${data.message}\n\n— ROOTSLOCKER Support` });
+      await deps.email.send({ to: ticket.guestEmail, subject: `Re: ${ticket.subject} [${ticket.ticketNumber}]`, text: `${data.message}\n\n— RootsLocker Support` });
     }
   }
   await audit(deps, actor, data.internal ? 'ticket.internal_note' : 'ticket.replied', { type: 'TICKET', id, userId: ticket.userId });

@@ -1,15 +1,19 @@
 'use client';
 
+import { useDocumentTitle } from '@/lib/page-title';
+import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import type { LockerItemStatus, NextAction, Quotation, ShoppingRequest } from '@rootslocker/shared';
+import { RelatedPayment } from '@/components/account/RelatedPayment';
 import { Alert, Button, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
-import { date, inCurrency, money } from '@/lib/format';
+import { date, money } from '@/lib/format';
+import { RawImage } from '@/components/ui/RawImage';
 
 type Detail = ShoppingRequest & { nextAction: NextAction; quotations: Quotation[]; referenceImages: { itemId: string; url: string }[]; lockerItems: { itemId: string; lockerItemId: string; status: LockerItemStatus }[] };
 
@@ -17,6 +21,7 @@ function RequestDetail() {
   const params = useSearchParams();
   const id = params.get('id');
   const { data: r, error, loading, reload } = useApi<Detail>(id ? `/me/shopping-requests/${id}` : null);
+  useDocumentTitle(r ? `Request ${r.requestNumber}` : undefined);
   if (loading) return <Loading />;
   if (error || !r) return <ErrorState error={error} onRetry={reload} />;
   const openQuote = r.quotations.find((q) => q.status === 'SENT');
@@ -24,6 +29,7 @@ function RequestDetail() {
   return (
     <>
       <PageHeader title={`${t('shopping.requestNumber')} ${r.requestNumber}`} intro={date(r.createdAt, true)} />
+      <RelatedPayment subjectType="SHOPPING_REQUEST" subjectId={r.id} />
       {params.get('created') && <div className="mb-6"><Alert tone="success">{t('shopping.submitted', { ref: r.requestNumber })}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
@@ -47,8 +53,7 @@ function RequestDetail() {
               {r.referenceImages.filter((x) => x.itemId === i.id).length > 0 && (
                 <div className="mt-4 flex gap-2">
                   {r.referenceImages.filter((x) => x.itemId === i.id).map((img) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><img src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
+                    <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><RawImage src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
                   ))}
                 </div>
               )}
@@ -68,7 +73,7 @@ function RequestDetail() {
                 {r.quotations.map((q) => (
                   <li key={q.id} className="flex items-center justify-between gap-3">
                     <Link className="font-semibold underline" href={`/account/quotations/view/?id=${q.id}`}>{q.quotationNumber}</Link>
-                    <span className="flex items-center gap-3"><StatusBadge entity="quotation" status={q.status} /><span className="font-bold">{inCurrency(q.totalDisplay, q.displayCurrency)}</span></span>
+                    <span className="flex items-center gap-3"><StatusBadge entity="quotation" status={q.status} /><span className="font-bold"><BilledMoney amount={{ amount: q.totalBase, currency: 'INR' }} /></span></span>
                   </li>
                 ))}
               </ul>

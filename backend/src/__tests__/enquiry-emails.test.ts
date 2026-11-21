@@ -16,10 +16,10 @@ describe('website enquiry e-mails', () => {
     await updateConfig(deps, { expectedVersion: 0, enquiryAlertEmails: ['ops@rootslocker.com', 'Founder@RootsLocker.com'] }, ADMIN);
     const res = await createQuoteRequest(deps, quote);
     expect(res.acknowledgementSent).toBe(true);
-    const alerts = email.outbox.filter((m) => m.subject.startsWith('[ROOTSLOCKER] New shipping quote request'));
+    const alerts = email.outbox.filter((m) => m.subject.startsWith('[RootsLocker] New shipping quote request'));
     expect(alerts.map((m) => m.to)).toEqual(['ops@rootslocker.com', 'founder@rootslocker.com']);
     expect(alerts[0]).toMatchObject({ replyTo: 'anita@example.com' });
-    expect(alerts[0]!.text).toContain('Origin: India, PIN 682001');
+    expect(alerts[0]!.text).toContain('Origin: India, Kerala, PIN 682001');
     expect(alerts[0]!.text).toContain('/admin/support/view/?id=');
     const ack = email.outbox.find((m) => m.to === 'anita@example.com')!;
     expect(ack.subject).toBe(`We received your shipping quote request — ${res.reference}`);
@@ -34,6 +34,17 @@ describe('website enquiry e-mails', () => {
     await updateConfig(deps, { expectedVersion: 0, enquiryAcknowledgements: false }, ADMIN);
     expect((await createContactTicket(deps, { name: 'Ravi', email: 'ravi@example.com', subject: 'Again', message: 'Hi' })).acknowledgementSent).toBe(false);
     expect(email.outbox).toHaveLength(1);
+  });
+
+  it('records the contact topic on the ticket and in the team alert', async () => {
+    const { deps, email } = testDeps();
+    await updateConfig(deps, { expectedVersion: 0, enquiryAlertEmails: ['ops@rootslocker.com'] }, ADMIN);
+    await createContactTicket(deps, { name: 'Ravi', email: 'ravi@example.com', subject: 'Sourcing', message: 'Need a handloom loom part', topic: 'sourcing' });
+    const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
+    const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
+    expect(msg!.body).toContain('Topic: Sourcing');
+    expect(email.outbox.find((m) => m.to === 'ops@rootslocker.com')!.text).toContain('Topic: Sourcing');
+    await expect(createContactTicket(deps, { name: 'Ravi', email: 'ravi@example.com', subject: 'x', message: 'y', topic: 'bogus' })).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it('never fails the request when e-mail cannot be sent (e.g. SES sandbox)', async () => {

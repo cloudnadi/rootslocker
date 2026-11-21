@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { effectiveStatus, type HsClassification, type HsConfidence, type ItemShipCheck, type ShipCheckResult, type ShipStatus } from '@rootslocker/shared';
+import { effectiveStatus, isUnclassified, type HsClassification, type HsConfidence, type ItemShipCheck, type ShipCheckResult, type ShipStatus } from '@rootslocker/shared';
 import { Checkbox, Spinner } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, useApi } from '@/lib/api';
@@ -125,7 +125,7 @@ export function SavedShipCheck({ check }: { check?: ItemShipCheck }) {
     <div className="text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={effectiveStatus(check)!} />
-        <span className="text-charcoal-800">{check.categoryName}{check.hsCode ? ` (${check.hsCode})` : ''} · {countryName(check.destination)}</span>
+        <span className="text-charcoal-800">{isUnclassified(check) ? t('site.shipCheck.item.categoryTbc') : `${check.categoryName}${check.hsCode ? ` (${check.hsCode})` : ''}`} · {countryName(check.destination)}</span>
       </div>
       <p className="mt-1 text-xs text-muted">{check.review ? t('site.shipCheck.item.reviewed') : t(`site.shipCheck.item.checkedBy.${check.source}`)}</p>
       {check.review?.note && <p className="mt-1 text-xs text-charcoal-800">{t('site.shipCheck.item.teamNote', { note: check.review.note })}</p>}

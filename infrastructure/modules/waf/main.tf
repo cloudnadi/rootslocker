@@ -1,10 +1,28 @@
 # WAF for CloudFront (must be created in us-east-1). Shared by the web and API distributions.
+locals {
+  public_limits = {
+    contact = { name = "RateLimitContactForm", priority = 50, path = "/public/contact", limit = var.rate_limit_forms_5min, metric = "rate-limit-contact" }
+    # "Can I ship this?" — each classification can call a paid AI API. The app also limits each visitor
+    # and caps AI calls per day; this stops floods before they reach the Lambda.
+    classify = { name = "RateLimitShipCheck", priority = 51, path = "/public/ship-check/classify", limit = var.rate_limit_classify_5min, metric = "rate-limit-ship-check" }
+    quote    = { name = "RateLimitQuoteRequests", priority = 52, path = "/public/quote-requests", limit = var.rate_limit_forms_5min, metric = "rate-limit-quote" }
+    public   = { name = "RateLimitPublicApi", priority = 60, path = "/public/", limit = var.rate_limit_public_5min, metric = "rate-limit-public" }
+  }
+}
+
 resource "aws_wafv2_web_acl" "this" {
   name  = var.name
   scope = "CLOUDFRONT"
 
   default_action {
     allow {}
+  }
+
+  # What a throttled caller sees (HTTP 429). The front end shows `message` as-is.
+  custom_response_body {
+    key          = "rate-limited"
+    content_type = "APPLICATION_JSON"
+    content      = jsonencode({ error = { code = "RATE_LIMITED", message = "Too many requests. Please wait a few minutes and try again." } })
   }
 
   rule {
@@ -72,12 +90,21 @@ resource "aws_wafv2_web_acl" "this" {
     }
   }
 
-  # General per-IP rate limit (requests per 5 minutes).
+  # General per-IP rate limit (requests per 5 minutes), for the whole site and API.
   rule {
     name     = "RateLimitPerIp"
     priority = 40
     action {
-      block {}
+      block {
+        custom_response {
+          response_code            = 429
+          custom_response_body_key = "rate-limited"
+          response_header {
+            name  = "access-control-allow-origin"
+            value = var.cors_allow_origin
+          }
+        }
+      }
     }
     statement {
       rate_based_statement {
@@ -92,70 +119,52 @@ resource "aws_wafv2_web_acl" "this" {
     }
   }
 
-  # Much tighter limit for the anonymous contact form.
-  rule {
-    name     = "RateLimitContactForm"
-    priority = 50
-    action {
-      block {}
-    }
-    statement {
-      rate_based_statement {
-        limit              = 100
-        aggregate_key_type = "IP"
-        scope_down_statement {
-          byte_match_statement {
-            search_string         = "/public/contact"
-            positional_constraint = "STARTS_WITH"
-            field_to_match {
-              uri_path {}
-            }
-            text_transformation {
-              priority = 0
-              type     = "LOWERCASE"
+  # Tighter per-IP limits on the anonymous endpoints that send e-mail, create tickets or call the paid AI
+  # classifier, then a looser one for the rest of /public/*. Each rule counts the requests of one IP per
+  # 5 minutes and answers 429 (with CORS headers, so the browser can read it) once the limit is passed.
+  # Specific rules have lower priority numbers so they are evaluated before the catch-all.
+  dynamic "rule" {
+    for_each = local.public_limits
+    content {
+      name     = rule.value.name
+      priority = rule.value.priority
+      action {
+        block {
+          custom_response {
+            response_code            = 429
+            custom_response_body_key = "rate-limited"
+            response_header {
+              name  = "access-control-allow-origin"
+              value = var.cors_allow_origin
             }
           }
         }
       }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "rate-limit-contact"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  # "Can I ship this?" — each search can call a paid AI API. The app also limits each visitor
-  # and caps AI calls per day; this stops floods before they reach the Lambda.
-  rule {
-    name     = "RateLimitShipCheck"
-    priority = 51
-    action {
-      block {}
-    }
-    statement {
-      rate_based_statement {
-        limit              = 60
-        aggregate_key_type = "IP"
-        scope_down_statement {
-          byte_match_statement {
-            search_string         = "/public/ship-check"
-            positional_constraint = "STARTS_WITH"
-            field_to_match {
-              uri_path {}
-            }
-            text_transformation {
-              priority = 0
-              type     = "LOWERCASE"
+      statement {
+        rate_based_statement {
+          limit                 = rule.value.limit
+          aggregate_key_type    = "IP"
+          evaluation_window_sec = 300
+          scope_down_statement {
+            byte_match_statement {
+              search_string         = rule.value.path
+              positional_constraint = "STARTS_WITH"
+              field_to_match {
+                uri_path {}
+              }
+              text_transformation {
+                priority = 0
+                type     = "LOWERCASE"
+              }
             }
           }
         }
       }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "rate-limit-ship-check"
-      sampled_requests_enabled   = true
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = rule.value.metric
+        sampled_requests_enabled   = true
+      }
     }
   }
 
@@ -211,6 +220,31 @@ resource "aws_wafv2_web_acl" "this" {
   tags = var.tags
 }
 
+# Request log for the web ACL (SOC 2: evidence of what the WAF allowed, blocked and rate-limited). The log group name must start
+# with "aws-waf-logs-" and live in the ACL's region (us-east-1, via this module's provider). The credentials in the
+# Authorization header and cookies are redacted so the log never holds a usable token or session.
+resource "aws_cloudwatch_log_group" "waf" {
+  name              = "aws-waf-logs-${var.name}"
+  retention_in_days = var.log_retention_days
+  tags              = var.tags
+}
+
+resource "aws_wafv2_web_acl_logging_configuration" "this" {
+  resource_arn            = aws_wafv2_web_acl.this.arn
+  log_destination_configs = [aws_cloudwatch_log_group.waf.arn]
+
+  redacted_fields {
+    single_header {
+      name = "authorization"
+    }
+  }
+  redacted_fields {
+    single_header {
+      name = "cookie"
+    }
+  }
+}
+
 resource "aws_wafv2_ip_set" "admin" {
   count              = length(var.admin_allowed_cidrs) > 0 ? 1 : 0
   name               = "${var.name}-admin"
@@ -220,9 +254,45 @@ resource "aws_wafv2_ip_set" "admin" {
 }
 
 variable "name" { type = string }
+variable "log_retention_days" {
+  description = "Retention of the WAF request log in CloudWatch Logs."
+  type        = number
+  default     = 365
+}
 variable "rate_limit_per_5min" {
   type    = number
   default = 2000
+}
+variable "rate_limit_classify_5min" {
+  description = "Per-IP requests to /public/ship-check/classify per 5 minutes."
+  type        = number
+  default     = 20
+  validation {
+    condition     = var.rate_limit_classify_5min >= 10
+    error_message = "AWS WAF rate-based rules need a limit of at least 10."
+  }
+}
+variable "rate_limit_forms_5min" {
+  description = "Per-IP requests to /public/contact and (separately) /public/quote-requests per 5 minutes. AWS WAF's minimum is 10; the API itself enforces 5 per 5 minutes."
+  type        = number
+  default     = 10
+  validation {
+    condition     = var.rate_limit_forms_5min >= 10
+    error_message = "AWS WAF rate-based rules need a limit of at least 10."
+  }
+}
+variable "rate_limit_public_5min" {
+  description = "Per-IP requests to the rest of /public/* per 5 minutes."
+  type        = number
+  default     = 600
+  validation {
+    condition     = var.rate_limit_public_5min >= 10
+    error_message = "AWS WAF rate-based rules need a limit of at least 10."
+  }
+}
+variable "cors_allow_origin" {
+  description = "Web origin allowed to read the 429 response (a WAF block carries no API Gateway CORS headers)."
+  type        = string
 }
 variable "admin_allowed_cidrs" {
   type    = list(string)

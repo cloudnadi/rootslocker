@@ -63,11 +63,11 @@ With all three on, the plan adds 38 resources and nothing else. Keep passing the
 
 Verify:
 ```bash
-aws cloudtrail get-trail-status --name rootslocker-account-trail --query IsLogging
-aws guardduty list-detectors
-aws configservice describe-configuration-recorder-status
-aws configservice describe-compliance-by-config-rule --query 'ComplianceByConfigRules[].[ConfigRuleName,Compliance.ComplianceType]' --output text
-aws guardduty create-sample-findings --detector-id <id> --finding-types Recon:EC2/PortProbeUnprotectedPort   # should e-mail you; sample findings are marked as such
+aws cloudtrail get-trail-status --name rootslocker-account-trail --query IsLogging --region ap-south-1
+aws guardduty list-detectors --region ap-south-1
+aws configservice describe-configuration-recorder-status --region ap-south-1
+aws configservice describe-compliance-by-config-rule --query 'ComplianceByConfigRules[].[ConfigRuleName,Compliance.ComplianceType]' --output text --region ap-south-1
+aws guardduty create-sample-findings --region ap-south-1 --detector-id <id> --finding-types Recon:EC2/PortProbeUnprotectedPort   # should e-mail you; sample findings are marked as such
 ```
 Trail log files start arriving in the bucket within about 15 minutes. A rule that shows `NON_COMPLIANT` is a finding about the account, not a failure of the apply.
 

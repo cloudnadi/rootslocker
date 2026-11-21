@@ -23,6 +23,8 @@ updates:
         update-types: ['version-update:semver-major'] # v4 needs a config and PostCSS migration
       - dependency-name: typescript
         update-types: ['version-update:semver-major'] # typescript-eslint does not support TypeScript 7 yet
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major'] # keep the types on the runtime's major (Node 22, see .nvmrc and the Lambda runtime)
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop

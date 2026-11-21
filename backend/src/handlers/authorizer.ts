@@ -49,7 +49,7 @@ export async function handler(event: AuthorizerEvent) {
   try {
     identity = await verifyToken(bearerToken(headers.authorization), realmFor(event));
   } catch (err) {
-    if ((err as Error).name === 'UnauthorizedError') throw new Error('Unauthorized');
+    if ((err as Error).name === 'UnauthorizedError') throw new Error('Unauthorized', { cause: err }); // API Gateway reads the message only
     throw err;
   }
   return {

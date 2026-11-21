@@ -148,7 +148,7 @@ export function createHttpHandler<A extends AuthContext>(opts: {
     const path = event.rawPath;
     const requestId = event.requestContext.requestId ?? 'local';
     const log = logger.child({ handler: opts.name, requestId });
-    let status = 500;
+    let status: number | undefined; // reported as 500 if error mapping itself throws before one is set
     try {
       if (method === 'OPTIONS') return (status = 204), json(204, undefined);
       const headers = Object.fromEntries(
@@ -182,7 +182,7 @@ export function createHttpHandler<A extends AuthContext>(opts: {
       else log.warn('request rejected', { code: appErr.code, method, path });
       return json(status, { error: { code: appErr.code, message: appErr.message, details: appErr.details } });
     } finally {
-      log.info('request', { method, path, status, durationMs: Date.now() - started });
+      log.info('request', { method, path, status: status ?? 500, durationMs: Date.now() - started });
     }
   };
 }

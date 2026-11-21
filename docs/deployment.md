@@ -131,7 +131,7 @@ pushes to `main` run CI only and the Deploy workflow reports "Deployment skipped
 
 ```
 Pull request → Lint → Type check → Unit tests → Security scan → Build → Integration (DynamoDB Local) → E2E
-             → Terraform fmt/validate (+ plan for dev/staging when infrastructure changes)
+             → Terraform fmt/validate (+ plan for staging when infrastructure changes)
 main         → deploy staging → smoke tests → MANUAL APPROVAL → deploy production → smoke tests   (dev is not deployed by the pipeline)
 ```
 

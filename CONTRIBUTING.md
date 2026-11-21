@@ -43,7 +43,7 @@ Notes:
 - **TypeScript everywhere.** Domain rules (statuses, pricing, RBAC, restrictions) live in `shared/` and are used by both sides; do not duplicate them in the frontend or backend.
 - **Add tests with the change.** Backend logic gets a unit test in `backend/src/__tests__`; a bug fix gets a regression test.
 - **Bug fixes** are written up in `docs/bugfixes/BUG-NNN.md` (cause, fix, rollout steps if any).
-- **Infrastructure** changes go through `infrastructure/modules` and `infrastructure/stack`, never into a single environment only, so dev, staging and production stay alike. Run `terraform fmt` and `terraform validate`; CI also plans dev and staging when infrastructure changes.
+- **Infrastructure** changes go through `infrastructure/modules` and `infrastructure/stack`, never into a single environment only, so dev, staging and production stay alike. Run `terraform fmt` and `terraform validate`; CI also plans staging when infrastructure changes (dev is no longer planned by the pipeline).
 - **Documentation:** keep [docs/README.md](docs/README.md) in step when you add or remove a document. Historical notes belong in `docs/archive/`.
 
 ## Working with environments

@@ -37,7 +37,7 @@ terraform apply
 
 Verify, in this order:
 1. Re-run `scripts/bootstrap-precheck.sh`: each role should say `APPLIED`.
-2. Run the **Terraform plan** workflow for dev and staging (or a deploy to dev). `AccessDenied` names the missing action: add its service to `deploy_services` in `bootstrap/main.tf` and apply again.
+2. Run the **Terraform plan** workflow for staging (or run a plan by hand for dev). `AccessDenied` names the missing action: add its service to `deploy_services` in `bootstrap/main.tf` and apply again.
 3. Only then repeat in the production account.
 
 **Rollback** (one command, takes effect at once): `aws iam attach-role-policy --role-name rootslocker-github-deploy-<env> --policy-arn arn:aws:iam::aws:policy/PowerUserAccess`, then fix `bootstrap/main.tf` and re-apply.

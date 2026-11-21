@@ -15,7 +15,7 @@
     "@playwright/test": "1.65.1",
     "@rootslocker/backend": "0.1.0",
     "@rootslocker/shared": "0.1.0",
-    "@types/node": "^22.19.0",
+    "@types/node": "^26.6.6",
     "vitest": "^5.1.1",
     "zod": "^4.6.7"
   }

@@ -41,10 +41,10 @@ locals {
     "POST /public/ship-check/classify" = { target = "public", auth = null }
     "POST /public/contact"             = { target = "public", auth = null }
     "POST /public/quote-requests"      = { target = "public", auth = null }
-    "ANY /me"              = { target = "customer", auth = "customer" }
-    "ANY /me/{proxy+}"     = { target = "customer", auth = "customer" }
-    "ANY /auth/{proxy+}"   = { target = "customer", auth = "customer" }
-    "ANY /admin/{proxy+}"  = { target = "admin", auth = "admin" }
+    "ANY /me"                          = { target = "customer", auth = "customer" }
+    "ANY /me/{proxy+}"                 = { target = "customer", auth = "customer" }
+    "ANY /auth/{proxy+}"               = { target = "customer", auth = "customer" }
+    "ANY /admin/{proxy+}"              = { target = "admin", auth = "admin" }
     # CORS preflights carry no token, so they must not hit the JWT authorizers of the ANY
     # routes above (that returns 401 and the browser blocks the real request). A method-
     # specific route wins over ANY on the same path; API Gateway answers it from

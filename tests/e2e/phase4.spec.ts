@@ -237,6 +237,9 @@ test.describe('trust', () => {
 
 /** Accessibility: axe-core (WCAG 2.x A/AA) on the pages that changed most. Serious and critical findings fail the test. */
 test.describe('accessibility (axe)', () => {
+  // axe-core is injected with addScriptTag, i.e. as an inline script, which each page's script-hash policy blocks on purpose
+  // (see e2e/csp.spec.ts). Bypass the policy for these tests only; they check accessibility, not CSP.
+  test.use({ bypassCSP: true });
   for (const path of ['/', '/plans-pricing/', '/contact/', '/personal-shopper/', '/india-locker/', '/about/']) {
     test(`no serious or critical issues on ${path}`, async ({ page }) => {
       await page.goto(path);

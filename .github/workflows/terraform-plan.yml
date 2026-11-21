@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-      # dev is not planned by the pipeline any more (see deploy.yml); its role trust is not maintained here.
+        # dev is not planned by the pipeline any more (see deploy.yml); its role trust is not maintained here.
         environment: [staging]
     environment: ${{ matrix.environment }}-plan
     env:

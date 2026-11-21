@@ -1,6 +1,8 @@
 name: Deploy
 
-# main → dev → smoke tests → staging → smoke tests → MANUAL APPROVAL → production → smoke tests.
+# main → staging → smoke tests → MANUAL APPROVAL → production → smoke tests.
+# The dev environment is not deployed by this workflow any more (its infrastructure and GitHub environment still exist; deploy it by
+# hand with scripts/deploy-frontend.sh dev if needed).
 # Disabled until AWS is configured: set the repository variable DEPLOY_ENABLED=true
 # (Settings → Secrets and variables → Actions → Variables) after completing docs/deployment.md.
 on:
@@ -34,16 +36,9 @@ jobs:
             echo "::notice::Deployment skipped — set repository variable DEPLOY_ENABLED=true once AWS is configured (docs/deployment.md)."
           fi
 
-  deploy-dev:
+  deploy-staging:
     needs: gate
     if: needs.gate.outputs.enabled == 'true'
-    uses: ./.github/workflows/deploy-environment.yml
-    with:
-      environment: dev
-    secrets: inherit
-
-  deploy-staging:
-    needs: deploy-dev
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: staging

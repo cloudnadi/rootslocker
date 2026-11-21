@@ -168,7 +168,17 @@ export async function productTextFor(deps: Deps, query: string) {
   };
 }
 
-const quantity = z.number().int().min(1).max(10_000).optional();
+export const QUANTITY_MESSAGE = 'Enter a whole number, 1 or more';
+/** Absent, or a whole number from 1 to 10,000. Anything else (0, negative, 1.5, "2", null) is a 400 with path "quantity". */
+const quantity = z.number({ error: QUANTITY_MESSAGE }).int(QUANTITY_MESSAGE).min(1, QUANTITY_MESSAGE).max(10_000, 'The quantity can be at most 10,000').optional();
+
+/**
+ * Checks only the quantity, so a route can reject bad input before it spends anything (the captcha check, the per-customer
+ * destination lookup, the AI call). The full input is validated again by the service.
+ */
+export function validateQuantity(input: unknown) {
+  parse(z.object({ quantity }), { quantity: (input as { quantity?: unknown } | null | undefined)?.quantity });
+}
 export const classifyInput = z.object({ query: requiredText(600), destination: countryCode, quantity });
 export const checkInput = z.object({
   hsCode: z.string().trim().max(12).optional(),

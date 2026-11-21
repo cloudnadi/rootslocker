@@ -6,7 +6,7 @@ Each environment (`dev`, `staging`, `production`) is a complete, isolated stack 
 | --- | --- | --- |
 | Create | Bootstrap the AWS account once, then apply the environment | [deployment.md](deployment.md) sections 1 to 5 |
 | Update | Push to `main` (CI/CD), or apply and deploy by hand | [deployment.md](deployment.md#6-cicd-github-actions) |
-| Release to production | Ordered checklist with manual approval | [production-checklist.md](production-checklist.md) |
+| Release to production | Ordered checklist; production is deployed by a manual workflow run | [production-checklist.md](production-checklist.md) |
 | Inspect | `terraform output`, state tools | below and [terraform-state.md](terraform-state.md) |
 | Decommission | `scripts/decommission-environment.sh` | below |
 

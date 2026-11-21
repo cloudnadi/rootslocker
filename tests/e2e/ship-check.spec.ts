@@ -269,3 +269,43 @@ test('customers check shopping-request items and the team confirms the result', 
   await expect(customer.getByText('Allowed, with limits').first()).toBeVisible();
   await expect(customer.getByText('Note from our team: Fine in a sealed tin')).toBeVisible();
 });
+
+/** BUG-013: a quantity of 0, -1 or 1.5 is stopped in the form, with a message and the focus on the field; no request is sent. */
+test.describe('quantity field', () => {
+  for (const bad of ['0', '-1', '1.5']) {
+    test(`quantity ${bad}: inline message, focus on the field, no request`, async ({ page }) => {
+      const sent: string[] = [];
+      page.on('request', (r) => { if (r.url().includes('/public/ship-check/classify')) sent.push(r.postData() ?? ''); });
+      await page.goto('/can-i-ship-this/');
+      await page.getByLabel('Product name, description or link').fill('Patanjali cow ghee 1L');
+      await page.getByLabel('Shipping to').selectOption({ label: 'Japan' });
+      const qty = page.getByLabel('Quantity');
+      await expect(qty).toHaveAttribute('step', '1');
+      await qty.fill(bad);
+      await page.getByRole('button', { name: 'Check this product' }).click();
+
+      const message = page.getByTestId('quantity-error');
+      await expect(message).toHaveText('Enter a whole number, 1 or more');
+      await expect(qty).toBeFocused();
+      await expect(qty).toHaveAttribute('aria-invalid', 'true');
+      expect(await qty.getAttribute('aria-describedby')).toContain('quantity-error');
+      await page.waitForTimeout(500);
+      expect(sent).toEqual([]);
+
+      // Fixing the number clears the message and the check goes through.
+      await qty.fill('3');
+      await expect(message).toHaveCount(0);
+      await page.getByRole('button', { name: 'Check this product' }).click();
+      await expect(result(page)).toBeVisible();
+      expect(sent).toHaveLength(1);
+      expect(JSON.parse(sent[0]!)).toMatchObject({ quantity: 3 });
+    });
+  }
+
+  test('a blank quantity and a whole number still work as before', async ({ page }) => {
+    await page.goto('/can-i-ship-this/');
+    await check(page, 'Patanjali cow ghee 1L', 'Japan');
+    await expect(result(page)).toBeVisible();
+    await expect(page.getByTestId('quantity-error')).toHaveCount(0);
+  });
+});

@@ -131,7 +131,7 @@ pushes to `main` run CI only and the Deploy workflow reports "Deployment skipped
 
 ```
 Pull request → Lint → Type check → Unit tests → Security scan → Build → Integration (DynamoDB Local) → E2E
-             → Terraform fmt/validate (+ plan for dev/staging when infrastructure changes)
+             → Terraform fmt/validate (+ plan for staging when infrastructure changes)
 main         → deploy staging → smoke tests                                                     (dev is not deployed by the pipeline)
 Run workflow → deploy production → smoke tests   (Actions → Deploy → Run workflow on main: target production, type "production")
 ```
@@ -139,7 +139,7 @@ Run workflow → deploy production → smoke tests   (Actions → Deploy → Run
 **Production is deployed by hand.** A push to `main` deploys staging only. When staging is green, open Actions → Deploy → Run workflow, choose branch `main`, target `production` and type `production` in the confirmation box. The job refuses any other branch or a wrong confirmation. This is the approval gate because this repository is on a GitHub plan without required reviewers on environments (see [soc2-readiness.md](soc2-readiness.md#github-settings)); if you move to a plan that has them, add reviewers to `production` as well.
 
 Create GitHub **Environments** `dev`, `staging`, `production` (required reviewers on
-`production` only where the plan supports them) and `dev-plan`, `staging-plan`. Per environment set variables:
+`production` only where the plan supports them) and `staging-plan` (`dev` and `dev-plan` are needed only if you deploy or plan dev by hand). Per environment set variables:
 
 | Variable | Value |
 | --- | --- |
@@ -147,7 +147,7 @@ Create GitHub **Environments** `dev`, `staging`, `production` (required reviewer
 | `TF_BACKEND_HCL` | contents of `backend.hcl` |
 | `TF_VARS` | contents of `terraform.tfvars` |
 
-The `*-plan` environments need the same three variables (they reuse the environment's deploy role).
+The `staging-plan` environment needs the same three variables (they reuse the environment's deploy role).
 
 `scripts/setup-github.sh` creates these environments and sets these variables for you with the GitHub CLI, taking the values from the repository (`backend.hcl`, `terraform.tfvars`, and the account id in the state bucket name for the role ARN). It is a dry run until you pass `--apply`, checks `backend.hcl` with the same check the workflows run, and can also turn deployments on (`--deploy-enabled true`), add required reviewers and branch limits to environments, and enable the repository security features. There are no GitHub secrets to set: the workflows use OIDC and read only variables. See `scripts/setup-github.sh --help`.
 If a variable is missing, the deploy job stops at its **Preflight** step and names it.

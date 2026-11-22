@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { calculateQuotation } from '@rootslocker/shared';
+import { calculateQuotation, SUPPORT_CONTACT } from '@rootslocker/shared';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { inrShort } from '@/lib/format';
@@ -82,7 +82,7 @@ export function PersonalShopperContent() {
 
       <SiteSection id="turnaround" title={t('site.shopper.turnaroundTitle')}>
         <p className="max-w-3xl text-charcoal-800" data-testid="shopper-turnaround">
-          {TURNAROUND_DAYS ? `${TURNAROUND_DAYS.min}–${TURNAROUND_DAYS.max} business days.` : t('site.shopper.turnaroundPending')}
+          {TURNAROUND_DAYS ? `${TURNAROUND_DAYS.min}–${TURNAROUND_DAYS.max} business days.` : t('site.shopper.turnaroundPending', { reply: SUPPORT_CONTACT.replyTime })}
         </p>
       </SiteSection>
 

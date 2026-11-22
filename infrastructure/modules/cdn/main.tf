@@ -56,14 +56,26 @@ resource "aws_cloudfront_origin_access_control" "web" {
 }
 
 # /path and /path/ → /path/index.html (Next.js static export with trailingSlash).
+# Moved pages answer with a permanent redirect (301) here, so visitors and search engines never see the
+# "This page has moved" placeholder that the static export keeps as a fallback (frontend RedirectTo).
 resource "aws_cloudfront_function" "rewrite" {
   name    = "${var.name_prefix}-rewrite"
   runtime = "cloudfront-js-2.0"
   publish = true
   code    = <<-JS
+    var MOVED = {
+      '/pricing': '/plans-pricing/',
+      '/shop': '/personal-shopper/',
+      '/international-shipping': '/shipping-calculator/'
+    };
     function handler(event) {
       var req = event.request;
       var uri = req.uri;
+      var key = uri.length > 1 && uri.endsWith('/') ? uri.slice(0, -1) : uri;
+      if (MOVED[key]) {
+        var qs = Object.keys(req.querystring).map(function (k) { return k + '=' + req.querystring[k].value; }).join('&');
+        return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: MOVED[key] + (qs ? '?' + qs : '') } } };
+      }
       if (uri.endsWith('/')) req.uri = uri + 'index.html';
       else if (uri.split('/').pop().indexOf('.') === -1) req.uri = uri + '/index.html';
       return req;

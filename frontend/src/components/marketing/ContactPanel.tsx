@@ -27,7 +27,7 @@ export function ContactPanel() {
         </div>
         <div className={row}>
           <dt className={dt}>{t('contact.panel.email')}</dt>
-          <dd>{SUPPORT_CONTACT.email}</dd>
+          <dd><a className="font-semibold text-navy-800 underline underline-offset-2" href={`mailto:${SUPPORT_CONTACT.email}`}>{SUPPORT_CONTACT.email}</a></dd>
         </div>
         <div className={row}>
           <dt className={dt}>{t('contact.panel.hours')}</dt>

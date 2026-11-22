@@ -45,7 +45,9 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
     { href: '/contact/', label: t('site.nav.helpContact') },
     { href: '/about/', label: t('site.nav.helpAbout') },
   ];
-  const groupActive = (items: NavItem[]) => items.some((i) => isActive(i.href.split('?')[0]!));
+  // A link with a query (Services → Hard-to-find items → /contact/?topic=sourcing) does not mark its group active,
+  // otherwise /contact/ would underline both Services and Help.
+  const groupActive = (items: NavItem[]) => items.some((i) => !i.href.includes('?') && isActive(i.href));
   const accountLabel = session.lockerId ? t('site.nav.accountWithId', { lockerId: session.lockerId }) : t('site.nav.myAccount');
 
   useEffect(() => setOpen(false), [pathname]);

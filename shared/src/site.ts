@@ -83,6 +83,17 @@ export const SUPPORT_CONTACT = {
   replyTime: 'within 1 business day',
 } as const;
 
+/**
+ * Company registration details shown on the About page and in the footer. Add GSTIN and IEC here
+ * once they are issued; an empty value is not shown.
+ */
+export const COMPANY_REGISTRATION = {
+  founded: 2026,
+  cin: 'U46109KL2026PTC107682',
+  gstin: '',
+  iec: '',
+} as const;
+
 /** Topics on the Contact Us form. `?topic=<id>` on /contact/ preselects one. */
 export const CONTACT_TOPICS = [
   { id: 'general', label: 'General' },

@@ -51,24 +51,6 @@ export function ServiceCards() {
   );
 }
 
-export function HowItWorksSteps() {
-  const steps = messages<{ title: string; text: string }[]>('howItWorks.steps');
-  return (
-    <ol className="grid gap-6 md:grid-cols-5">
-      {steps.map((s, i) => (
-        <li key={s.title} className="relative rounded-3xl border border-charcoal-900/10 bg-white p-6">
-          <span className="font-display text-4xl font-semibold text-accent-500" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-          <h3 className="mt-3 font-bold text-charcoal-950">
-            <span className="sr-only">Step {i + 1}: </span>
-            {s.title}
-          </h3>
-          <p className="mt-2 text-sm text-charcoal-600">{s.text}</p>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export function TrustGrid() {
   const items = messages<{ title: string; text: string }[]>('home.trust');
   return (

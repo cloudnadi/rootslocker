@@ -321,7 +321,7 @@ export function GuestRequestForm() {
           <Input name="password" type="password" label={t('auth.password')} autoComplete="new-password" value={account.password} error={fieldError('password')} hint={<PasswordChecklist id="guest-password-checklist" password={account.password} />} onChange={(e) => setField('password', e.target.value)} />
           <Input name="confirm" type="password" label={t('auth.confirmPassword')} autoComplete="new-password" value={account.confirm} error={fieldError('confirm')} onChange={(e) => setField('confirm', e.target.value)} />
           <div className="sm:col-span-2">
-            <Checkbox name="terms" checked={account.terms} error={fieldError('terms')} onChange={(e) => setField('terms', e.target.checked)} label={<>{t('auth.acceptTerms')} (<Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link>, <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link>)</>} />
+            <Checkbox name="terms" checked={account.terms} error={fieldError('terms')} onChange={(e) => setField('terms', e.target.checked)} label={<>{t('auth.acceptTermsStart')} <Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link> {t('auth.acceptTermsAnd')} <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link></>} />
           </div>
           {emailTaken && (
             <div className="sm:col-span-2" role="alert">

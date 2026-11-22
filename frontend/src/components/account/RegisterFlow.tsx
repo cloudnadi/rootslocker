@@ -114,7 +114,7 @@ export function RegisterFlow() {
         <Input label={t('auth.password')} type="password" value={form.password} onChange={set('password')} autoComplete="new-password" minLength={12} hint={<PasswordChecklist id="register-password-checklist" password={form.password} />} required />
         <Input name="confirm" label={t('auth.confirmPassword')} type="password" autoComplete="new-password" minLength={12} required />
         <div className="sm:col-span-2">
-          <Checkbox required label={<>{t('auth.acceptTerms')} (<Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link>, <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link>)</>} />
+          <Checkbox required label={<>{t('auth.acceptTermsStart')} <Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link> {t('auth.acceptTermsAnd')} <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link></>} />
         </div>
         {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
         <div className="sm:col-span-2">

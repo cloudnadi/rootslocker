@@ -222,7 +222,7 @@ test.describe('someone who is already signed in', () => {
 test.describe('entry points', () => {
   test('the Personal Shopper page sends visitors here, and says no account is needed', async ({ page }) => {
     await page.goto('/personal-shopper/');
-    await expect(page.getByText('No account needed to start.')).toBeVisible();
+    await expect(page.getByText('Start without an account. You create a free one when you send the request.')).toBeVisible();
     await page.getByRole('link', { name: 'Request a purchase' }).first().click();
     await expect(page).toHaveURL(/\/personal-shopper\/request\/$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Tell us what to buy in India' })).toBeVisible();

@@ -72,14 +72,14 @@ test('D. the three items are consolidated, quoted, approved and paid with a test
   await page.goto('/account/locker/?ship=1');
   await page.getByRole('checkbox', { name: /Select all \(3\)/ }).check();
   const bar = page.getByTestId('ship-bar');
-  await expect(bar).toContainText('Ship 3 items · 2.70 kg · consolidation fee ₹299');
+  await expect(bar).toContainText('Ship 3 items · 2.70 kg · consolidation fee ₹499');
   await bar.getByRole('button', { name: 'Request shipping quote' }).click();
 
   // The shipping request: fee preview, then submit
   await expect(page).toHaveURL(/\/account\/shipments\/new\/\?items=/);
   await expect(page.getByText('Step 2 of 2')).toBeVisible();
   await expect(page.getByText('Forwarding & consolidation').first()).toBeVisible();
-  await expect(page.getByText('₹299.00').first()).toBeVisible();
+  await expect(page.getByText('₹499.00').first()).toBeVisible();
   await expect(page.getByText('2.70 kg').first()).toBeVisible();
   const acknowledge = page.getByLabel('I understand the shipping warnings above');
   if (await acknowledge.isVisible()) await acknowledge.check();

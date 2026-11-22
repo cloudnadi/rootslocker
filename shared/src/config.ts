@@ -179,7 +179,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   personalShoppingFeePct: 7,
   minimumServiceFeeInr: 29900,
   handlingFeeInr: 0,
-  packagingFeeInr: 29900,
+  packagingFeeInr: 49900,
   repackFeeInr: 25000,
   // Proposed launch values, to be confirmed: the price per fragile item and the weight estimates below.
   fragileProtectionPerItemInr: 14900,
@@ -237,7 +237,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED',
     registeredAddress: 'ADDRESS TO BE CONFIGURED',
     supportEmail: 'support@rootslocker.com',
-    grievanceOfficerName: 'Grievance Officer',
+    grievanceOfficerName: 'Anushree KS',
     grievanceOfficerEmail: 'grievance@rootslocker.com',
     jurisdiction: 'JURISDICTION TO BE CONFIGURED',
   },

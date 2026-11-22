@@ -117,6 +117,7 @@ export function ShippingResultCard({
                 ) : (
                   <p className="py-2 text-xs text-muted" data-testid="all-in-needs-value">{t('site.calc.serviceFeeNeedsValue')}</p>
                 )}
+                {allIn.forwardingFeeInr !== undefined && <Row label={t('site.calc.serviceFee.OWN_PURCHASES')} value={inrWhole(allIn.forwardingFeeInr)} />}
                 {allIn.totalInr !== undefined && (
                   <Row
                     label={t('site.calc.allInTotal')}
@@ -171,10 +172,12 @@ export function ShippingResultCard({
         </div>
       )}
 
-      {(s.rateSource || s.validUntil) && (
+      {((s.rateSource && s.lastUpdated) || s.validUntil) && (
         <p className="mt-4 text-xs text-muted">
-          {s.rateSource && (s.lastUpdated ? t('site.calc.source', { source: s.rateSource.title, date: date(s.lastUpdated) }) : s.rateSource.title)}
-          {s.validUntil && <> · {t('site.calc.validUntil', { date: date(s.validUntil) })}</>}
+          {/* Customer-facing label only (carrier and service), never the internal source title of the rate card. */}
+          {s.rateSource && s.lastUpdated && t('site.calc.source', { source: [s.carrierName, s.serviceName].filter(Boolean).join(' ') || t('site.calc.sourceFallback'), date: date(s.lastUpdated) })}
+          {s.rateSource && s.lastUpdated && s.validUntil && ' · '}
+          {s.validUntil && t('site.calc.validUntil', { date: date(s.validUntil) })}
         </p>
       )}
 

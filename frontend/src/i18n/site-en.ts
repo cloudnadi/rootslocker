@@ -545,10 +545,15 @@ const siteEn = {
     },
   },
 
+  notFound: {
+    title: 'We couldn’t find that page',
+    text: 'The link may be old or mistyped. These pages usually help:',
+    home: 'Go to the home page',
+  },
   currency: {
     label: 'Currency',
-    approx: 'approx., rate as of {{date}}',
-    approxNoDate: 'approx.',
+    approx: 'approximate, rate as of {{date}}',
+    approxNoDate: 'approximate',
     note: 'Amounts in {{currency}} are {{approx}}. You are billed in INR (₹).',
   },
   trust: {
@@ -565,8 +570,11 @@ const siteEn = {
     title: 'About RootsLocker',
     intro: 'RootsLocker is a personal shopper and shipping partner in India for people who live overseas. We receive your purchases at our India hub, check and store them, combine them and send them on.',
     companyTitle: 'Who we are',
-    companyText: 'RootsLocker is operated by {{legalName}}.',
+    companyText: 'RootsLocker is operated by {{legalName}}, founded in {{founded}}.',
     addressLabel: 'Registered address',
+    cinLabel: 'Corporate Identification Number (CIN)',
+    gstinLabel: 'GSTIN',
+    iecLabel: 'Import Export Code (IEC)',
     doTitle: 'What our team does',
     doItems: [
       'Gives you an Indian delivery address with your own locker ID, free.',
@@ -576,7 +584,7 @@ const siteEn = {
       'Checks items against destination rules before shipping, and answers your questions by email or WhatsApp.',
     ],
     hubTitle: 'Our India hub',
-    hubIntro: 'Where your parcels arrive, are checked and are packed.',
+    hubIntro: 'Our hub is in Kerala, India. This is where your parcels arrive, are photographed, checked, stored and packed for shipping. Your full hub address and your locker ID appear in your account as soon as you sign up.',
     contactCta: 'Contact us',
   },
   request: {
@@ -627,15 +635,15 @@ const siteEn = {
     title: 'We buy it in India. You get it wherever you live.',
     intro: 'Some Indian stores do not ship abroad or do not accept international cards. Send us what you want, approve a clear quotation, and we buy it, receive it at our India hub and ship it to you.',
     cta: 'Request a purchase',
-    ctaNoAccount: 'No account needed to start.',
+    ctaNoAccount: 'Start without an account. You create a free one when you send the request.',
     ctaSecondary: 'See all plans & pricing',
     feeTitle: 'The fee',
     feeText: '{{pct}}% of the product value, minimum {{min}}. Shown on your quotation before you pay; nothing is bought until you approve it.',
     feeLabel: 'Service fee',
     sendTitle: 'What to send us',
     sendItems: ['A link to the product, or a clear description and photos', 'Size, colour and quantity', 'Your budget, and the date you need it by', 'Anything we should know, such as a gift message'],
-    turnaroundTitle: 'Typical turnaround',
-    turnaroundPending: 'We confirm timing on your quotation, once we have checked availability with the seller.',
+    turnaroundTitle: 'Timing',
+    turnaroundPending: 'We reply with your quotation {{reply}}. How long the seller takes to deliver to our hub depends on the seller, so we confirm it on your quotation.',
     storesTitle: 'Indian stores that usually work well',
     storesIntro: 'Large online stores with clear prices, invoices and returns tend to work best.',
     stores: ['Amazon.in', 'Flipkart', 'Myntra', 'Nykaa', 'Ajio', 'Tata CLiQ', 'Brand websites with prepaid checkout'],
@@ -695,6 +703,7 @@ const siteEn = {
     rights: '© {{year}} {{legalName}}. All rights reserved.',
     company: 'Company',
     about: 'About us',
+    indiaAddress: 'India address & forwarding',
   },
 };
 

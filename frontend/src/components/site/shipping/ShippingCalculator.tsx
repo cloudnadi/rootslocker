@@ -61,7 +61,7 @@ interface FormState {
 
 const EMPTY: Omit<FormState, 'country'> = {
   postcode: '',
-  weight: '2',
+  weight: `${WEIGHT_PRESETS_KG[0]}` as Weight,
   customKg: '',
   lengthCm: '',
   widthCm: '',
@@ -190,6 +190,7 @@ export function ShippingCalculator() {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement;
     setSubmitted(true);
     if (valid && result) {
       track('calculator_estimate', { destination: state.country, service: state.service, types: result.services.map((s) => s.estimateType).join(',') });
@@ -197,6 +198,13 @@ export function ShippingCalculator() {
       requestAnimationFrame(() => {
         resultsHeading.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
         resultsHeading.current?.focus({ preventScroll: true });
+      });
+    } else {
+      // The error summary sits under the form; take the customer to the first field that needs fixing instead.
+      requestAnimationFrame(() => {
+        const first = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+        first?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+        first?.focus({ preventScroll: true });
       });
     }
   }
@@ -341,7 +349,7 @@ export function ShippingCalculator() {
             <p className="text-xs text-muted">
               {state.mode === 'OWN_PURCHASES'
                 ? t('site.calc.serviceModeHint.OWN_PURCHASES', { fee: inrWhole(serviceFeeInr('OWN_PURCHASES', feeRules)) })
-                : t('site.calc.serviceModeHint.PERSONAL_SHOPPER', { pct: config.personalShoppingFeePct, min: inrWhole(config.minimumServiceFeeInr) })}
+                : t('site.calc.serviceModeHint.PERSONAL_SHOPPER', { pct: config.personalShoppingFeePct, min: inrWhole(config.minimumServiceFeeInr), fee: inrWhole(serviceFeeInr('OWN_PURCHASES', feeRules)) })}
             </p>
             {state.mode === 'PERSONAL_SHOPPER' && (
               <Input label={t('site.calc.productValue')} type="number" inputMode="decimal" min="0" step="1" value={state.productValue} onChange={(e) => set('productValue', e.target.value)} hint={t('site.calc.productValueHint')} optional />

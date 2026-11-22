@@ -366,11 +366,13 @@ describe('all-in total', () => {
     expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 1000000)).toBe(70000); // ₹10,000 → ₹700
     expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 200000)).toBe(29900); // ₹2,000 → 7% = ₹140 → minimum ₹299
     expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 427100)).toBe(29900); // 7% = ₹298.97 → ₹299
-    expect(allInTotal(ship, 'PERSONAL_SHOPPER', rules, 1000000).totalInr).toBe(ship.totalBeforeTaxesInr! + 70000);
+    // Personal Shopper items are shipped from the locker, so the forwarding fee is added on top of the shopper fee.
+    expect(allInTotal(ship, 'PERSONAL_SHOPPER', rules, 1000000)).toMatchObject({ serviceFeeInr: 70000, forwardingFeeInr: 29900, totalInr: ship.totalBeforeTaxesInr! + 70000 + 29900 });
   });
   it('personal shopper without a product value has no fee and no all-in total (never guessed)', () => {
     const r = allInTotal(ship, 'PERSONAL_SHOPPER', rules);
     expect(r.serviceFeeInr).toBeUndefined();
+    expect(r.forwardingFeeInr).toBe(29900);
     expect(r.totalInr).toBeUndefined();
   });
   it('adds the fee to both ends of a range, and gives no total when the shipping has no price', () => {

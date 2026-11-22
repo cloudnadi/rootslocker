@@ -62,7 +62,7 @@ export type ParcelContents = (typeof PARCEL_CONTENTS)[number];
 export const CONTENTS_REQUIRING_REVIEW = new Set<ParcelContents>(['FOOD_SPECIAL', 'OTHER']);
 
 /** Calculator weight presets (kg). Custom weights are accepted but only priced where data exists. */
-export const WEIGHT_PRESETS_KG = [2, 5, 10] as const;
+export const WEIGHT_PRESETS_KG = [5, 10, 20] as const;
 
 /** Typical box sizes offered as one-click defaults in the calculator (cm). Customers can still type their own. */
 export const BOX_PRESETS = [

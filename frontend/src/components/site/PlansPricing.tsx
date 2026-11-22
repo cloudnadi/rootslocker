@@ -178,7 +178,6 @@ function RateCell({ s, country, kg, from }: { s: ServiceEstimate; country: strin
       <span className="text-[11px] leading-tight text-accent-700">
         {t(`site.calc.badge.${s.estimateType}`)}
       </span>
-      {from && from.weightKg !== kg && from.carrierAmountInr < s.carrierAmountInr && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(from.carrierAmountInr), kg: from.weightKg })}</span>}
     </span>
   );
 }
@@ -193,7 +192,8 @@ function RateTable({ c }: { c: PublicConfig }) {
     from: { ECONOMY: fromPrice('ECONOMY', code, ctx) } as Record<string, { carrierAmountInr: number; weightKg: number } | undefined>,
   }));
   const sources = new Map<string, string>();
-  rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && sources.set(s.rateSource.title, s.lastUpdated)));
+  // Customer-facing label only (carrier and service), never the internal source title of the rate card.
+  rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && s.carrierName && sources.set([s.carrierName, s.serviceName].filter(Boolean).join(' '), s.lastUpdated)));
   return (
     <div>
       <fieldset>

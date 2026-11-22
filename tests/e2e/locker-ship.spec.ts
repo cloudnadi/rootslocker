@@ -29,7 +29,7 @@ test('the locker splits ready items from the rest and lets you select them', asy
 
   await ready.getByRole('checkbox', { name: 'Kanjivaram silk saree' }).check();
   await ready.getByRole('checkbox', { name: 'Brass pooja lamp' }).check();
-  await expect(bar(page)).toContainText('Ship 2 items · 2.10 kg · consolidation fee ₹299'); // the plan fee from the pricing config (the local seed charges ₹299)
+  await expect(bar(page)).toContainText('Ship 2 items · 2.10 kg · consolidation fee ₹499'); // the plan fee from the pricing config (the local seed charges ₹499)
   await expect(bar(page).getByRole('button', { name: 'Request shipping quote' })).toBeVisible();
 
   await page.getByRole('checkbox', { name: /Select all \(3\)/ }).check();
@@ -105,7 +105,7 @@ test('select two items, choose address, speed, repack and insurance, then reques
   const ready = page.getByTestId('ready-section');
   await ready.getByRole('checkbox', { name: 'Brass pooja lamp' }).check();
   await ready.getByRole('checkbox', { name: 'Handloom cotton towels (set of 4)' }).check();
-  await expect(bar(page)).toContainText('Ship 2 items · 1.90 kg · consolidation fee ₹299');
+  await expect(bar(page)).toContainText('Ship 2 items · 1.90 kg · consolidation fee ₹499');
   await bar(page).getByRole('button', { name: 'Request shipping quote' }).click();
 
   await expect(page).toHaveURL(/\/account\/shipments\/new\/\?items=/);

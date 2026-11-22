@@ -434,7 +434,12 @@ export interface AllInTotal {
   mode: CalculatorServiceMode;
   /** The service fee line (INR paise). Undefined when Personal Shopper is chosen but no product value was given. */
   serviceFeeInr?: number;
-  /** Shipping total before taxes + service fee. Undefined when the shipping part has no price or the fee is unknown. */
+  /**
+   * Personal Shopper only: the forwarding & consolidation fee, charged per outbound shipment on top of the
+   * shopper fee because bought items are received into the customer's locker (Personal Shopping Terms).
+   */
+  forwardingFeeInr?: number;
+  /** Shipping total before taxes + service fee (+ forwarding fee for Personal Shopper). Undefined when the shipping part has no price or the fee is unknown. */
   totalInr?: number;
   /** Ranges only: the upper bound. */
   totalMaxInr?: number;
@@ -447,14 +452,20 @@ export function serviceFeeInr(mode: CalculatorServiceMode, rules: ServiceFeeRule
   return wholeRupees(Math.max(Math.round((productValueInr * rules.personalShoppingFeePct) / 100), rules.minimumServiceFeeInr));
 }
 
-/** "Estimated all-in total" = shipping total before taxes (incl. handling and fuel) + service fee. */
+/**
+ * "Estimated all-in total" = shipping total before taxes (incl. handling and fuel) + service fee. Personal Shopper
+ * orders also pay the forwarding & consolidation fee when they are shipped, so it is added for that mode too.
+ */
 export function allInTotal(estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr'>, mode: CalculatorServiceMode, rules: ServiceFeeRules, productValueInr?: number): AllInTotal {
   const fee = serviceFeeInr(mode, rules, productValueInr);
-  if (estimate.estimateType === 'quote_required' || estimate.totalBeforeTaxesInr === undefined || fee === undefined) return { mode, serviceFeeInr: fee };
+  const forwardingFeeInr = mode === 'PERSONAL_SHOPPER' ? wholeRupees(rules.forwardingFeeInr) : undefined;
+  const extra = fee === undefined ? undefined : fee + (forwardingFeeInr ?? 0);
+  if (estimate.estimateType === 'quote_required' || estimate.totalBeforeTaxesInr === undefined || extra === undefined) return { mode, serviceFeeInr: fee, forwardingFeeInr };
   return {
     mode,
     serviceFeeInr: fee,
-    totalInr: estimate.totalBeforeTaxesInr + fee,
-    totalMaxInr: estimate.totalBeforeTaxesMaxInr !== undefined ? estimate.totalBeforeTaxesMaxInr + fee : undefined,
+    forwardingFeeInr,
+    totalInr: estimate.totalBeforeTaxesInr + extra,
+    totalMaxInr: estimate.totalBeforeTaxesMaxInr !== undefined ? estimate.totalBeforeTaxesMaxInr + extra : undefined,
   };
 }

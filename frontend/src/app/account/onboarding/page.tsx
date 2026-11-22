@@ -43,7 +43,7 @@ export default function OnboardingPage() {
           }}
         >
           <div className="sm:col-span-2"><Input name="fullName" label={t('auth.fullName')} defaultValue={session?.name} required /></div>
-          <CountrySelect label={t('auth.country')} value={country} onChange={(e) => setCountry(e.target.value)} hint={<>{t('auth.shipsToNote')} <DestinationsText /></>} required />
+          <CountrySelect residence label={t('auth.country')} value={country} onChange={(e) => setCountry(e.target.value)} hint={<>{t('auth.shipsToNote')} <DestinationsText /> {t('auth.indiaResidentNote')}</>} required />
           <Select name="currency" label={t('auth.currency')} key={country} defaultValue={country ? getCountry(country)?.defaultCurrency : 'USD'}>
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </Select>

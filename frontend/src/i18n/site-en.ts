@@ -412,6 +412,7 @@ const siteEn = {
   shipCheck: {
     metaTitle: 'Can I Ship This? Check a Product Before You Buy | RootsLocker',
     metaDescription: 'Check whether a product from an Indian store can be shipped to Japan, the USA, Canada, the UK, Australia, the UAE or the EU: India’s export rules, your country’s customs rules and carrier rules.',
+    checkUnavailable: 'The checker is not available right now. Ask us on WhatsApp and we will check the item for you.',
     eyebrow: 'Can I ship this?',
     title: 'Check if a product can be shipped before you buy it.',
     intro: 'Type a product name or paste a link from Amazon.in, Flipkart, Nykaa or another Indian store. We suggest its category, then check India’s export rules, your country’s customs rules and our carriers’ rules.',

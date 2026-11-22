@@ -6,6 +6,8 @@ import { openMenuIfMobile, shot } from './helpers';
  * "Request a Confirmed Quote" form is prefilled. (STAGE=test shows the labelled public DHL tariff benchmark.)
  */
 test('E. a visitor estimates 5 kg to Japan in a medium box and carries it into a quote request', async ({ page }, info) => {
+  // The visitor has picked yen in the header; the estimate shows the same currency.
+  await page.addInitScript(() => window.localStorage.setItem('rl.currency', 'JPY'));
   await page.goto('/');
   await openMenuIfMobile(page);
   await page.getByRole('link', { name: 'Shipping calculator' }).first().click();

@@ -11,10 +11,16 @@ async function open(page: Page, country = '') {
   await expect(page).toHaveTitle('International Shipping Fee Calculator | RootsLocker');
 }
 
+/** The calculator shows the second currency picked in the header; pick yen before the page loads. */
+async function useYen(page: Page) {
+  await page.addInitScript(() => window.localStorage.setItem('rl.currency', 'JPY'));
+}
+
 const express = (page: Page) => page.getByTestId('result-EXPRESS');
 const economy = (page: Page) => page.getByTestId('result-ECONOMY');
 
 test('labels a public tariff benchmark, separates the handling fee and updates live', async ({ page }) => {
+  await useYen(page);
   await open(page, 'JP');
   await expect(page.getByText('Calculator results are estimates unless explicitly marked as a verified carrier quote.')).toBeVisible();
   await expect(page.getByLabel('Destination country')).toHaveValue('JP');
@@ -26,6 +32,7 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(economy(page)).toContainText('Carrier shipping charge₹3,198');
   await expect(economy(page)).toContainText('₹350'); // 10% of ₹3,198 is below the ₹350 minimum
   await expect(economy(page)).toContainText('₹3,548');
+  await expect(economy(page)).toContainText('7–10 business days');
   // Express: the contracted FedEx rate (Japan is zone H) comes first.
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
   await expect(express(page)).toContainText('FedEx · International Priority');
@@ -34,6 +41,7 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(express(page)).toContainText('₹865'); // ₹865.30, rounded to whole rupees like every amount
   await expect(express(page)).toContainText('₹9,518');
   await expect(express(page)).not.toContainText('this is not a confirmed price'); // a contracted rate is not marked illustrative
+  await expect(express(page)).toContainText('3–7 business days');
   await expect(express(page)).toContainText('Customs duties, destination taxes and GST');
   // Customers see the carrier and service, never the internal source of the rate card.
   await expect(express(page)).toContainText('Based on FedEx International Priority rates, checked');
@@ -41,12 +49,20 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   // Fuel surcharge: no current percentage is on file (0%), so the line is hidden rather than shown as "0%".
   await expect(express(page)).not.toContainText('Fuel surcharge (');
   await expect(express(page).getByTestId('fuel-note')).toBeVisible();
-  // The same total in the destination's currency (Japan → yen), labelled approximate.
+  // The same total in the currency picked in the header (yen here), labelled approximate.
   await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
 
   // Results follow the inputs without resubmitting.
   await page.getByText('10 kg', { exact: true }).click();
   await expect(express(page)).toContainText('Carrier shipping charge₹15,260');
+});
+
+test('the second currency follows the header, not the destination', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('rl.currency', 'GBP'));
+  await open(page, 'JP');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+  await expect(express(page)).toContainText(/≈ £[\d,.]+ \(approximate\)/);
+  await expect(express(page)).not.toContainText('¥');
 });
 
 test('a destination with no Economy rate keeps "Quote required" with one clear message', async ({ page }) => {
@@ -177,6 +193,7 @@ test('quote request failures are reported honestly', async ({ page }) => {
 });
 
 test('Japan, 5 kg, Medium box: explains the rounding, shows one exact price and a clear no-rate message', async ({ page, isMobile }) => {
+  await useYen(page);
   await open(page, 'JP');
   // Origin is plain text, not a form field.
   await expect(page.getByTestId('origin')).toContainText('India, Kerala');

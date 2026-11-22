@@ -68,7 +68,7 @@ test('a quote link from the pricing table opens the quote form with destination,
 });
 
 test('a bulky box is priced at its chargeable weight, never at the lighter row', async ({ page }) => {
-  await open(page, 'JP');
+  await page.goto('/shipping-calculator/?country=JP&weight=2'); // a light 2 kg parcel (typed under "Other") in a bigger box
   await page.getByLabel('Length').fill('40');
   await page.getByLabel('Width').fill('30');
   await page.getByLabel('Height').fill('20');

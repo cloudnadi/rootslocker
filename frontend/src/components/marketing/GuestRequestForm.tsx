@@ -317,7 +317,7 @@ export function GuestRequestForm() {
         <form onSubmit={onCreateAccount} noValidate className="mt-6 grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><Input name="fullName" label={t('auth.fullName')} autoComplete="name" maxLength={120} value={account.fullName} error={fieldError('fullName')} onChange={(e) => setField('fullName', e.target.value)} /></div>
           <Input name="email" type="email" label={t('auth.email')} autoComplete="email" value={account.email} error={fieldError('email')} onChange={(e) => { setEmailTaken(false); setField('email', e.target.value); }} />
-          <CountrySelect name="country" label={t('auth.country')} value={account.country} error={fieldError('country')} onChange={(e) => setField('country', e.target.value)} />
+          <CountrySelect residence name="country" label={t('auth.country')} value={account.country} error={fieldError('country')} onChange={(e) => setField('country', e.target.value)} />
           <Input name="password" type="password" label={t('auth.password')} autoComplete="new-password" value={account.password} error={fieldError('password')} hint={<PasswordChecklist id="guest-password-checklist" password={account.password} />} onChange={(e) => setField('password', e.target.value)} />
           <Input name="confirm" type="password" label={t('auth.confirmPassword')} autoComplete="new-password" value={account.confirm} error={fieldError('confirm')} onChange={(e) => setField('confirm', e.target.value)} />
           <div className="sm:col-span-2">

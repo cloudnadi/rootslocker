@@ -49,7 +49,7 @@ export default function ProfilePage() {
             <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required />
             <Input label={t('auth.email')} value={profile.email} readOnly disabled />
             <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone} optional />
-            <CountrySelect name="country" label={t('auth.country')} defaultValue={profile.country} />
+            <CountrySelect residence name="country" label={t('auth.country')} defaultValue={profile.country} />
             <Select name="currency" label={t('auth.currency')} defaultValue={profile.preferredCurrency}>
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
             </Select>

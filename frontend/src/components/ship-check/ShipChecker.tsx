@@ -7,6 +7,7 @@ import { Alert, Button, Input, Select, Spinner, Textarea } from '@/components/ui
 import { messages, t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { api, ApiError } from '@/lib/api';
+import { env } from '@/lib/env';
 import { useCaptcha } from '@/lib/captcha';
 import { checkQuantity } from '@/lib/ship-check-quantity';
 import { CategoryPanel, ICON, LineIcon, NoticeBanner, ResultPanel, WhatsAppButton, exampleProducts, type PublicNotice } from './ShipCheckResult';
@@ -85,7 +86,10 @@ export function ShipChecker() {
         inputRef.current?.focus();
       } else setView({ kind: 'unavailable', notices: out.notices });
     } catch (err) {
-      setView({ kind: 'error', message: err instanceof ApiError && (err.status === 429 || err.status === 400 || err.status === 503) ? err.message : t('site.shipCheck.error') });
+      // The API asks for a bot check but this build has no Turnstile site key, so there is nothing the visitor could
+      // complete: say the checker is unavailable instead of asking them to tick a box that is not on the page.
+      const noWidget = err instanceof ApiError && err.code === 'CAPTCHA_FAILED' && !env.turnstileSiteKey;
+      setView({ kind: 'error', message: noWidget ? t('site.shipCheck.checkUnavailable') : err instanceof ApiError && (err.status === 429 || err.status === 400 || err.status === 503) ? err.message : t('site.shipCheck.error') });
     } finally {
       captcha.reset();
     }

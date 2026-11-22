@@ -74,6 +74,11 @@ jobs:
           terraform init -input=false -backend-config=backend.hcl
           terraform apply -input=false -auto-approve
       - name: Deploy frontend
+        # The public Turnstile site key must be baked into the build whenever the API has the Turnstile secret,
+        # otherwise every form that needs the bot check (Can I Ship This?, quotes, contact, sign-up) fails with
+        # "Please complete the verification" and no widget on the page. Set it per environment in GitHub.
+        env:
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: scripts/deploy-frontend.sh "$ENV_NAME"
       - name: Smoke tests
         run: |

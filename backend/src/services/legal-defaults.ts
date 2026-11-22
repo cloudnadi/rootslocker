@@ -230,15 +230,15 @@ We prepare a commercial invoice using the item descriptions and values from purc
 - Claims are settled under the carrier's conditions of carriage, up to the declared value, and any shipment protection you bought.
 
 ## Gift hamper delivery
-Hampers delivered within India are sent by domestic courier, typically within {{giftLocalDeliveryDays}} business days after dispatch. International hamper deliveries are quoted per destination after an eligibility check. Please order at least {{giftMinLeadDays}} days before the date you want the hamper delivered.`,
+Hampers delivered within India are sent by domestic courier. Delivery takes at least {{giftMinLeadDays}} days, and up to {{giftLocalDeliveryDays}} business days after dispatch for some locations, so choose a delivery date at least {{giftMinLeadDays}} days ahead; we confirm the date on your quotation. International hamper deliveries are quoted per destination after an eligibility check.`,
   },
 
   'refund-policy': {
     title: 'Refund Policy',
     body: `## Personal shopping
-- **Before we purchase:** if you cancel a paid shopping request before we buy the item, we refund the full amount you paid.
-- **Item unavailable:** if a seller cancels or cannot supply an item, or it never reaches our hub, we refund its product cost and the service fee for that item.
-- **After we purchase:** the service fee is earned once we have bought the item. We can arrange a return to the seller if the seller's return policy allows it (see below).
+- **Before we purchase:** if you cancel a paid shopping request before we place the order, we refund the full amount you paid, including the Personal Shopper fee.
+- **We cannot buy an item:** if an item is out of stock or the seller will not accept our order, so we never place it, we refund its product cost and the service fee for that item.
+- **After we purchase:** the Personal Shopper fee ({{personalShoppingFeePct}}% of the product value, minimum {{minimumServiceFee}} per order) is earned once we have placed the order and is **not refunded**, even if the seller later cancels, cannot supply the item or it never reaches our hub. In those cases we refund the product cost once the seller refunds us. We can arrange a return to the seller if the seller's return policy allows it (see below).
 
 ## Returns to Indian sellers
 We can return an item to its seller while it is still at our hub. Return postage within India is charged at cost, and any restocking or return fee charged by the seller is payable by you. Please check a seller's return policy before buying — some sellers do not accept returns, and time limits apply. Once an item has been shipped to you abroad, we can help with a return only if you send it back to our hub at your own cost and the seller still accepts it.
@@ -278,7 +278,7 @@ Email {{supportEmail}} with your order or shipment number.`,
     body: `## Shopping requests
 - You may cancel a request free of charge at any time before you pay the quotation.
 - After payment, you may cancel until we have placed the order with the seller, and receive a full refund.
-- After we have placed the order, we will ask the seller to cancel it. If the seller agrees, you receive a full refund once the seller refunds us. If not, the item will be delivered to your locker and you can ask us to return it under the [Refund Policy](/legal/refund-policy/).
+- After we have placed the order, we will ask the seller to cancel it. If the seller agrees, we refund the product cost once the seller refunds us; the Personal Shopper fee ({{personalShoppingFeePct}}% of the product value, minimum {{minimumServiceFee}} per order) is not refunded once the order is placed. If not, the item will be delivered to your locker and you can ask us to return it under the [Refund Policy](/legal/refund-policy/).
 
 ## Quotations
 Quotations expire after {{quotationValidityDays}} days. An expired quotation is cancelled automatically; you can request a new one.

@@ -1,9 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { CONTACT_TOPICS, isContactTopic } from '@rootslocker/shared';
-import { Alert, Button, Card, Input, Select, Textarea } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, Input, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import { usePrefillContact } from '@/lib/auth/usePrefillContact';
@@ -56,6 +57,13 @@ export function ContactForm() {
         <div className="sm:col-span-2"><Textarea name="message" label={t('contact.message')} required maxLength={5000} rows={6} /></div>
         {/* Honeypot for bots — hidden from people and assistive technology. */}
         <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+        <div className="sm:col-span-2">
+          <Checkbox
+            name="consent"
+            required
+            label={<>{t('contact.consentStart')} <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link> {t('contact.consentEnd')}</>}
+          />
+        </div>
         {captcha.element}
         {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
         <div className="sm:col-span-2"><Button type="submit" loading={busy}>{t('contact.send')}</Button></div>

@@ -108,10 +108,11 @@ export function ProblemSection() {
 }
 
 /** C. How it works */
-export function HowItWorksSection() {
+/** `asPage`: used as the /how-it-works/ page, so the section title is the page's h1. */
+export function HowItWorksSection({ asPage = false }: { asPage?: boolean } = {}) {
   const steps = messages<{ title: string; text: string }[]>('site.home.steps');
   return (
-    <SiteSection id="how-it-works" title={t('site.home.howTitle')} intro={t('site.home.howIntro')}>
+    <SiteSection id="how-it-works" title={asPage ? t('howItWorks.title') : t('site.home.howTitle')} intro={t('site.home.howIntro')} headingLevel={asPage ? 1 : 2}>
       <ol className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
         {steps.map((s, i) => (
           <li key={s.title} className="relative rounded-3xl border border-line bg-white p-6">

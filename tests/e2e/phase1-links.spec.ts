@@ -116,6 +116,7 @@ test.describe('Contact page', () => {
     await page.getByLabel('Email').fill('test@example.com');
     await page.getByLabel('Subject').fill('Insurance question');
     await page.getByLabel('Message').fill('How does insurance work?');
+    await page.getByLabel(/I agree to the Privacy Policy/).check();
     const [req] = await Promise.all([
       page.waitForRequest((r) => r.url().includes('/public/contact')),
       page.getByRole('button', { name: 'Send message' }).click(),

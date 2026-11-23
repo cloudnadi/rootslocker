@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { decidingRuleType, getCountry, isNotShippable, shipCheckWhatsAppUrl, verdictOf, type HsClassification, type HsSuggestion, type ShipCheckResult, type ShipRuleView, type ShipStatus } from '@rootslocker/shared';
+import { SUPPORT_CONTACT, decidingRuleType, getCountry, isNotShippable, shipCheckEmailUrl, shipCheckWhatsAppUrl, verdictOf, type HsClassification, type HsSuggestion, type ShipCheckResult, type ShipRuleView, type ShipStatus } from '@rootslocker/shared';
 import { Badge, cx } from '@/components/ui';
 import { messages, t } from '@/i18n';
 
@@ -79,6 +79,22 @@ export function WhatsAppButton({ number, product, quantity, category, hsCode, de
     >
       <LineIcon d={ICON.whatsapp} />
       {t('site.shipCheck.whatsapp')}
+    </a>
+  );
+}
+
+/** The same enquiry by email, for visitors who do not use WhatsApp. */
+export function EmailUsButton({ product, quantity, category, hsCode, destination, status, className }: {
+  product?: string; quantity?: number; category?: string; hsCode?: string; destination?: string; status?: ShipStatus; className?: string;
+}) {
+  const href = shipCheckEmailUrl(SUPPORT_CONTACT.email, { product, quantity, hsCode, category, destination: destination && countryName(destination), status });
+  return (
+    <a
+      href={href}
+      data-testid="email-button"
+      className={cx('inline-flex items-center justify-center gap-2 rounded-full border border-navy-800/25 bg-white px-5 py-3 text-sm font-semibold text-navy-900 transition hover:border-navy-800/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600', className)}
+    >
+      {t('site.shipCheck.email')}
     </a>
   );
 }
@@ -205,7 +221,10 @@ export function ResultPanel({ result, product, category, whatsappNumber, compact
           <Link href={`/shipping-calculator/?country=${result.destination}`} className="font-semibold text-navy-800 underline underline-offset-2" data-testid="ship-check-next">{t('site.shipCheck.nextEstimate')} →</Link>
         </p>
       )}
-      <WhatsAppButton number={whatsappNumber} product={product} quantity={result.quantity} category={category} hsCode={result.hsCode} destination={result.destination} status={s} className="mt-5 w-full sm:w-auto" />
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+        <WhatsAppButton number={whatsappNumber} product={product} quantity={result.quantity} category={category} hsCode={result.hsCode} destination={result.destination} status={s} className="w-full sm:w-auto" />
+        <EmailUsButton product={product} quantity={result.quantity} category={category} hsCode={result.hsCode} destination={result.destination} status={s} className="w-full sm:w-auto" />
+      </div>
     </section>
   );
 }

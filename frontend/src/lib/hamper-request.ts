@@ -1,4 +1,4 @@
-import { OCCASIONS, getCountry, isInternationalPhone } from '@rootslocker/shared';
+import { OCCASIONS, TRANSIT_ESTIMATES, getCountry, isInternationalPhone } from '@rootslocker/shared';
 
 /** What the "Request a hamper" form collects (a chosen ready-made hamper, or a custom one). */
 export interface HamperRequest {
@@ -44,7 +44,20 @@ export function earliestDeliveryDate(leadDays: number, today = new Date()): stri
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/**
+ * Days from today to the earliest delivery date for a hamper. Within India it is the configured lead time. Abroad it
+ * is that lead time plus the fastest international transit (Express), because an international hamper follows the
+ * carrier's delivery time like any other shipment. Business days (Monday to Saturday) are counted as calendar days
+ * with one day added per six.
+ */
+export function hamperLeadDays(recipientCountry: string, giftMinLeadDays: number): number {
+  if (!recipientCountry || recipientCountry === 'IN') return giftMinLeadDays;
+  const transit = TRANSIT_ESTIMATES.EXPRESS.min;
+  return giftMinLeadDays + transit + Math.ceil(transit / 6);
+}
+
 export function validateHamperRequest(r: HamperRequest, leadDays: number, today = new Date()): HamperRequestErrors {
+  leadDays = hamperLeadDays(r.recipientCountry, leadDays);
   const e: HamperRequestErrors = {};
   if (!r.name.trim()) e.name = 'required';
   if (!r.email.trim()) e.email = 'required';

@@ -27,7 +27,7 @@ export function ContactPanel() {
         </div>
         <div className={row}>
           <dt className={dt}>{t('contact.panel.email')}</dt>
-          <dd>{SUPPORT_CONTACT.email}</dd>
+          <dd><a href={`mailto:${SUPPORT_CONTACT.email}`} className="font-semibold text-navy-800 underline underline-offset-2">{SUPPORT_CONTACT.email}</a></dd>
         </div>
         <div className={row}>
           <dt className={dt}>{t('contact.panel.hours')}</dt>
@@ -37,6 +37,16 @@ export function ContactPanel() {
           <dt className={dt}>{t('contact.panel.reply')}</dt>
           <dd>{SUPPORT_CONTACT.replyTime.charAt(0).toUpperCase() + SUPPORT_CONTACT.replyTime.slice(1)}</dd>
         </div>
+        {config.business.grievanceOfficerName && config.business.grievanceOfficerEmail && (
+          <div className={row} data-testid="grievance-officer">
+            <dt className={dt}>{t('contact.panel.grievance')}</dt>
+            <dd>
+              {config.business.grievanceOfficerName},{' '}
+              <a href={`mailto:${config.business.grievanceOfficerEmail}`} className="font-semibold text-navy-800 underline underline-offset-2">{config.business.grievanceOfficerEmail}</a>
+              <span className="mt-0.5 block text-xs text-muted">{t('contact.panel.grievanceNote')}</span>
+            </dd>
+          </div>
+        )}
         {showAddress && (
           <div className={row}>
             <dt className={dt}>{t('contact.panel.address')}</dt>

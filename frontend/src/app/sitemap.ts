@@ -5,7 +5,8 @@ import { LEGAL_SLUGS } from '@/lib/legal';
 
 export const dynamic = 'force-static';
 
-const PAGES = ['', 'plans-pricing', 'shipping-calculator', 'can-i-ship-this', 'prohibited-items', 'how-it-works', 'personal-shopper', 'personal-shopper/request', 'india-locker', 'gift-hampers', 'festival-boxes', 'diwali', 'onam', ...(catalogProducts().length ? ['shop'] : []), 'faq', 'about', 'contact', 'register', 'login'];
+// Seasonal pages (festival-boxes, diwali, onam) are left out: they are only filled around each festival.
+const PAGES = ['', 'plans-pricing', 'shipping-calculator', 'can-i-ship-this', 'prohibited-items', 'how-it-works', 'personal-shopper', 'personal-shopper/request', 'india-locker', 'gift-hampers', 'track', ...(catalogProducts().length ? ['shop'] : []), 'faq', 'about', 'contact', 'register', 'login'];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();

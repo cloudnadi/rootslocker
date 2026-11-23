@@ -6,7 +6,7 @@ import { customer, testDeps } from './helpers';
 
 const NOW = '2026-10-28T02:15:00.000Z';
 const base = (userId: string, o: Partial<Shipment> = {}): Shipment => ({
-  id: 'sh-1', shipmentNumber: 'SH-TEST01', userId, lockerId: 'ROOTS-1', status: 'DELIVERED', itemIds: [],
+  id: o.id ?? 'sh-1', shipmentNumber: `SH-${(o.id ?? 'sh-1').replace(/\W/g, '').toUpperCase()}`, userId, lockerId: 'ROOTS-1', status: 'DELIVERED', itemIds: [],
   destinationAddress: { name: 'A', line1: 'x', city: 'Tokyo', region: 'Tokyo', postalCode: '1', country: 'JP', phone: '1' },
   repackRequested: false, totalWeightGrams: 1000, restrictionWarnings: [], createdAt: NOW, updatedAt: NOW, version: 1, ...o,
 });

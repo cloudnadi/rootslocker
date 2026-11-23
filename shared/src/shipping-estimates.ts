@@ -428,6 +428,11 @@ export interface ServiceFeeRules {
   /** Personal Shopper fee: % of product value, with a minimum (INR paise). */
   personalShoppingFeePct: number;
   minimumServiceFeeInr: number;
+  /**
+   * GST (%) charged on RootsLocker's own fees: the shipping handling fee, the service fee and the forwarding
+   * fee. Never on the carrier's charge. Shown as CGST + SGST, half each. 0 or absent = no GST line.
+   */
+  feeGstPct?: number;
 }
 
 export interface AllInTotal {
@@ -439,10 +444,22 @@ export interface AllInTotal {
    * shopper fee because bought items are received into the customer's locker (Personal Shopping Terms).
    */
   forwardingFeeInr?: number;
-  /** Shipping total before taxes + service fee (+ forwarding fee for Personal Shopper). Undefined when the shipping part has no price or the fee is unknown. */
+  /** GST on RootsLocker's fees (handling + service + forwarding), INR paise. Absent when no GST rate is set. */
+  gstInr?: number;
+  /** Ranges only: GST at the upper bound. */
+  gstMaxInr?: number;
+  /** The GST rate used (%), split equally into CGST and SGST. */
+  gstPct?: number;
+  /** Shipping total before taxes + service fee (+ forwarding fee for Personal Shopper) + GST on our fees. Undefined when the shipping part has no price or the fee is unknown. */
   totalInr?: number;
   /** Ranges only: the upper bound. */
   totalMaxInr?: number;
+}
+
+/** GST on RootsLocker's fees, rounded to whole rupees. CGST and SGST are each half of it. */
+export function feeGstInr(feesInr: number, pct: number | undefined): number {
+  if (!pct || !(pct > 0) || !(feesInr > 0)) return 0;
+  return wholeRupees((feesInr * pct) / 100);
 }
 
 /** Service fee for the chosen mode. Personal Shopper = max(value × pct, minimum); needs a product value. */
@@ -453,19 +470,30 @@ export function serviceFeeInr(mode: CalculatorServiceMode, rules: ServiceFeeRule
 }
 
 /**
- * "Estimated all-in total" = shipping total before taxes (incl. handling and fuel) + service fee. Personal Shopper
- * orders also pay the forwarding & consolidation fee when they are shipped, so it is added for that mode too.
+ * "Estimated all-in total" = shipping total before taxes (incl. handling and fuel) + service fee + GST on our fees.
+ * Personal Shopper orders also pay the forwarding & consolidation fee when they are shipped, so it is added for
+ * that mode too. GST is charged only on RootsLocker's fees (handling, service and forwarding), never on the
+ * carrier's charge.
  */
-export function allInTotal(estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr'>, mode: CalculatorServiceMode, rules: ServiceFeeRules, productValueInr?: number): AllInTotal {
+export function allInTotal(
+  estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr' | 'handlingFeeInr' | 'handlingFeeMaxInr'>,
+  mode: CalculatorServiceMode,
+  rules: ServiceFeeRules,
+  productValueInr?: number,
+): AllInTotal {
   const fee = serviceFeeInr(mode, rules, productValueInr);
   const forwardingFeeInr = mode === 'PERSONAL_SHOPPER' ? wholeRupees(rules.forwardingFeeInr) : undefined;
   const extra = fee === undefined ? undefined : fee + (forwardingFeeInr ?? 0);
   if (estimate.estimateType === 'quote_required' || estimate.totalBeforeTaxesInr === undefined || extra === undefined) return { mode, serviceFeeInr: fee, forwardingFeeInr };
+  const gstPct = rules.feeGstPct && rules.feeGstPct > 0 ? rules.feeGstPct : undefined;
+  const gstInr = feeGstInr((estimate.handlingFeeInr ?? 0) + extra, gstPct);
+  const gstMaxInr = estimate.totalBeforeTaxesMaxInr !== undefined ? feeGstInr((estimate.handlingFeeMaxInr ?? estimate.handlingFeeInr ?? 0) + extra, gstPct) : undefined;
   return {
     mode,
     serviceFeeInr: fee,
     forwardingFeeInr,
-    totalInr: estimate.totalBeforeTaxesInr + extra,
-    totalMaxInr: estimate.totalBeforeTaxesMaxInr !== undefined ? estimate.totalBeforeTaxesMaxInr + extra : undefined,
+    ...(gstPct ? { gstPct, gstInr, ...(gstMaxInr !== undefined ? { gstMaxInr } : {}) } : {}),
+    totalInr: estimate.totalBeforeTaxesInr + extra + gstInr,
+    totalMaxInr: estimate.totalBeforeTaxesMaxInr !== undefined ? estimate.totalBeforeTaxesMaxInr + extra + (gstMaxInr ?? 0) : undefined,
   };
 }

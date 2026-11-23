@@ -192,7 +192,7 @@ test.describe('India Locker page', () => {
     await expect(page.getByText('Put it in your name or in address line 1', { exact: false }).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Amazon.in', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Flipkart', exact: true })).toBeVisible();
-    await expect(page.locator('#storage')).toContainText('Free for 30 days per item, then ₹75 per item per day. We remind you before the free period ends.');
+    await expect(page.locator('#storage')).toContainText('Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.');
     await expect(page.locator('#consolidation')).toContainText('once for each outbound shipment');
   });
 });

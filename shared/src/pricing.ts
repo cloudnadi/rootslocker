@@ -240,3 +240,12 @@ export function storageFeeInr(receivedAt: string, now: Date, freeDays: number, p
   const days = Math.floor((now.getTime() - new Date(receivedAt).getTime()) / 86_400_000);
   return Math.max(0, days - freeDays) * perDayInr;
 }
+
+/**
+ * Storage for a whole locker. The fee is charged per locker per day, not per item: each item is free for
+ * `freeDays`, and once the longest-stored item passes its free period the locker pays `perDayInr` a day,
+ * however many items it holds. So the charge is that of the oldest item still waiting in the locker.
+ */
+export function lockerStorageFeeInr(receivedAts: string[], now: Date, freeDays: number, perDayInr: number): number {
+  return receivedAts.reduce((max, r) => Math.max(max, storageFeeInr(r, now, freeDays, perDayInr)), 0);
+}

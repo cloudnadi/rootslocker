@@ -102,9 +102,12 @@ function toInput(s: FormState): { input: Partial<ShipmentEstimateInput>; dimsPar
 /** "Volumetric 5.25 kg → billed as 5.5 kg (carriers bill in 0.5 kg steps)." — the billing arithmetic in words. */
 function roundingNote(b: BillingWeights, services: ServiceEstimate[]): string {
   // Services can bill in different steps (FedEx 0.5 kg, India Post whole kilos): then the note compares the weights, and each result shows its own billed weight.
-  const billed = new Set(services.filter((s) => s.chargeableWeightKg !== undefined && s.estimateType !== 'quote_required').map((s) => `${s.chargeableWeightKg}/${s.weightStepKg}`));
+  const priced = services.filter((s) => s.chargeableWeightKg !== undefined && s.estimateType !== 'quote_required');
+  const billed = new Set(priced.map((s) => `${s.chargeableWeightKg}/${s.weightStepKg}`));
   if (billed.size > 1) return t(b.volumetricKg !== undefined && b.volumetricKg > b.actualKg ? 'site.calc.roundingMixedVol' : 'site.calc.roundingMixedActual', { actual: b.actualKg, vol: b.volumetricKg ?? '' });
-  const vars = { actual: b.actualKg, vol: b.volumetricKg ?? '', billed: b.chargeableKg, step: b.stepKg };
+  // When only one service has a price, describe its billing (not that of a service that needs a quote).
+  const basis = priced[0];
+  const vars = { actual: b.actualKg, vol: b.volumetricKg ?? '', billed: basis?.chargeableWeightKg ?? b.chargeableKg, step: basis?.weightStepKg ?? b.stepKg };
   if (b.volumetricKg !== undefined && b.volumetricKg > b.actualKg) return t('site.calc.rounding', vars);
   return t(b.volumetricKg !== undefined ? 'site.calc.roundingActualVol' : 'site.calc.roundingActual', vars);
 }
@@ -135,6 +138,8 @@ export function ShippingCalculator() {
       : { weight: EMPTY.weight, customKg: EMPTY.customKg };
   const [state, setState] = useState<FormState>({ ...EMPTY, ...initialWeight, service: initialService, country: initialCountry });
   const [submitted, setSubmitted] = useState(false);
+  // An empty "Other" weight shows no error until the visitor submits again or types something (not the moment they choose "Other").
+  const [customAttempted, setCustomAttempted] = useState(false);
   const { config } = usePublicConfig();
   // Destinations are the shared destination list (shared/src/destinations.ts), the same everywhere.
   const destinations = useMemo(() => {
@@ -164,7 +169,7 @@ export function ShippingCalculator() {
   const show = (field: string) => (submitted ? err[field] : undefined);
 
   const handling = { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr };
-  const feeRules: ServiceFeeRules = { forwardingFeeInr: config.packagingFeeInr, personalShoppingFeePct: config.personalShoppingFeePct, minimumServiceFeeInr: config.minimumServiceFeeInr };
+  const feeRules: ServiceFeeRules = { forwardingFeeInr: config.packagingFeeInr, personalShoppingFeePct: config.personalShoppingFeePct, minimumServiceFeeInr: config.minimumServiceFeeInr, feeGstPct: config.feeGstPct };
   const productValueRupees = num(state.productValue);
   const productValueInr = productValueRupees !== undefined && Number.isFinite(productValueRupees) && productValueRupees >= 0 ? Math.round(productValueRupees * 100) : undefined;
   // The second currency is the one picked in the header, like every other page (INR there = rupees only).
@@ -194,6 +199,7 @@ export function ShippingCalculator() {
     e.preventDefault();
     const form = e.currentTarget as HTMLFormElement;
     setSubmitted(true);
+    setCustomAttempted(true);
     if (valid && result) {
       track('calculator_estimate', { destination: state.country, service: state.service, types: result.services.map((s) => s.estimateType).join(',') });
       // Bring the result into view and move focus to its heading (also tells screen-reader users it is there).
@@ -288,13 +294,16 @@ export function ShippingCalculator() {
               legend={t('site.calc.weight')}
               name="weight"
               value={state.weight}
-              onChange={(v) => set('weight', v)}
+              onChange={(v) => {
+                if (v === 'other') setCustomAttempted(false);
+                set('weight', v);
+              }}
               options={[...WEIGHT_PRESETS_KG.map((w) => ({ value: `${w}` as Weight, label: `${w} kg` })), { value: 'other', label: t('site.calc.weightOther') }]}
               error={state.weight !== 'other' ? show('actualWeightKg') : undefined}
             />
             {state.weight === 'other' && (
               <div className="max-w-xs">
-                <Input label={t('site.calc.weightCustom')} type="number" inputMode="decimal" min="0.1" max="70" step="0.1" value={state.customKg} onChange={(e) => set('customKg', e.target.value)} error={show('actualWeightKg')} required />
+                <Input label={t('site.calc.weightCustom')} type="number" inputMode="decimal" min="0.1" max="70" step="0.1" value={state.customKg} onChange={(e) => set('customKg', e.target.value)} error={customAttempted || state.customKg.trim() !== '' ? show('actualWeightKg') : undefined} required />
               </div>
             )}
           </div>
@@ -376,7 +385,7 @@ export function ShippingCalculator() {
             <p className="text-xs text-muted">{t('site.calc.valueHint')}</p>
           </fieldset>
 
-          {submitted && !valid && <Alert tone="error">{t('site.calc.fixErrors')}</Alert>}
+          {submitted && !valid && !(state.weight === 'other' && !customAttempted && state.customKg.trim() === '') && <Alert tone="error">{t('site.calc.fixErrors')}</Alert>}
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button type="submit" className="px-7 py-3 text-base">{t('site.calc.estimate')}</Button>
             <Button type="button" variant="secondary" onClick={reset} className="px-7 py-3">{t('site.calc.reset')}</Button>

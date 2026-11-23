@@ -42,7 +42,7 @@ test('labels a public tariff benchmark, separates the handling fee and updates l
   await expect(express(page)).toContainText('₹9,518');
   await expect(express(page)).not.toContainText('this is not a confirmed price'); // a contracted rate is not marked illustrative
   await expect(express(page)).toContainText('3–7 business days');
-  await expect(express(page)).toContainText('Customs duties, destination taxes and GST');
+  await expect(express(page)).toContainText('Customs duties and destination taxes (GST on our fees is added in the all-in total)');
   // Customers see the carrier and service, never the internal source of the rate card.
   await expect(express(page)).toContainText('Based on FedEx International Priority rates, checked');
   for (const internal of ['special account rates', 'supplied by the owner', 'FGN_AIR_PARCEL']) await expect(page.locator('main')).not.toContainText(internal);
@@ -72,7 +72,7 @@ test('a destination with no Economy rate keeps "Quote required" with one clear m
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
   await expect(economy(page)).not.toContainText('₹');
-  await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price within 1 business day.');
+  await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet: online Economy prices currently cover 5–20 kg. Send the form below and we’ll reply with a confirmed price within 1 business day.');
 });
 
 test('a quote link from the pricing table opens the quote form with destination, weight and service filled in', async ({ page }) => {
@@ -90,7 +90,7 @@ test('a bulky box is priced at its chargeable weight, never at the lighter row',
   await page.getByLabel('Height').fill('20');
   await page.getByText('Express', { exact: true }).click();
   await page.getByRole('button', { name: 'Show estimate' }).click();
-  await expect(page.getByTestId('rounding-note')).toHaveText('Volumetric 4.8 kg → billed as 5 kg (carriers bill in 0.5 kg steps).');
+  await expect(page.getByTestId('rounding-note')).toHaveText('Volumetric 4.8 kg → billed as 5 kg (this carrier bills in 0.5 kg steps).');
   await expect(express(page)).toContainText('Chargeable weight used: 5 kg');
   await expect(express(page)).toContainText('Carrier shipping charge₹8,653'); // FedEx Japan 5 kg, not the 4.8 kg or lighter row
   await expect(economy(page)).toHaveCount(0);
@@ -275,7 +275,10 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   const allIn = express(page).getByTestId('all-in');
   await expect(allIn).toContainText('Shipping-only total₹9,518');
   await expect(allIn).toContainText('Forwarding & consolidation fee₹499');
-  await expect(allIn).toContainText('₹10,017');
+  // GST (CGST 9% + SGST 9%) on our fees only: 18% of (₹865 handling + ₹499 forwarding) = ₹246; never on the carrier charge.
+  await expect(allIn).toContainText('GST on our fees (18%)');
+  await expect(allIn).toContainText('₹246');
+  await expect(allIn).toContainText('₹10,263');
 
   // Personal Shopper: 7% of the product value (minimum ₹299), so a product value is needed; the forwarding fee is added too.
   await page.getByTestId('service-mode').getByText('Personal Shopper', { exact: true }).click();
@@ -286,9 +289,11 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   await page.getByLabel(/^Product value/).fill('10000');
   await expect(express(page).getByTestId('all-in')).toContainText('Personal Shopper fee₹700');
   await expect(express(page).getByTestId('all-in')).toContainText('Forwarding & consolidation fee₹499');
-  await expect(express(page).getByTestId('all-in')).toContainText('₹10,717');
-  // Economy (India Post parcel to Japan) gets the same fees on top: ₹3,548 + ₹700 + ₹499.
-  await expect(economy(page).getByTestId('all-in')).toContainText('₹4,747');
+  // ₹9,518 + ₹700 + ₹499 + 18% GST on our fees (₹865 handling + ₹700 + ₹499 = ₹2,064 → ₹372).
+  await expect(express(page).getByTestId('all-in')).toContainText('₹372');
+  await expect(express(page).getByTestId('all-in')).toContainText('₹11,089');
+  // Economy (India Post parcel to Japan) gets the same fees on top: ₹3,548 + ₹700 + ₹499 + GST on ₹350 + ₹700 + ₹499 (₹279).
+  await expect(economy(page).getByTestId('all-in')).toContainText('₹5,026');
 });
 
 test('a service with no price never shows an all-in total', async ({ page }) => {

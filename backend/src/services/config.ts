@@ -243,9 +243,11 @@ export async function getPublicConfig(deps: Deps) {
     exchangeRatesUpdatedAt: c.exchangeRatesUpdatedAt,
     couriers: c.couriers.filter((x) => x.enabled),
     invoicesEnabled: gstReady(c.gst),
+    // GST (%) on RootsLocker's own fees, shown on the website as CGST + SGST (half each).
+    feeGstPct: c.gst.defaultRatePct,
     shipCheck: { whatsappNumber: c.shipCheck.whatsappNumber },
     // Public company details (also printed on the Terms page).
-    business: { legalName: c.business.legalName, registeredAddress: c.business.registeredAddress },
+    business: { legalName: c.business.legalName, registeredAddress: c.business.registeredAddress, grievanceOfficerName: c.business.grievanceOfficerName, grievanceOfficerEmail: c.business.grievanceOfficerEmail },
     // The supplier (vendor) is internal and never sent to the website.
     carriers: c.carriers
       .filter((x) => x.enabled)

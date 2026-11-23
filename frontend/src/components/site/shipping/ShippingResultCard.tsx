@@ -118,6 +118,13 @@ export function ShippingResultCard({
                   <p className="py-2 text-xs text-muted" data-testid="all-in-needs-value">{t('site.calc.serviceFeeNeedsValue')}</p>
                 )}
                 {allIn.forwardingFeeInr !== undefined && <Row label={t('site.calc.serviceFee.OWN_PURCHASES')} value={inrWhole(allIn.forwardingFeeInr)} />}
+                {allIn.gstInr !== undefined && allIn.gstPct !== undefined && (
+                  <Row
+                    label={t('site.calc.gstOnFees', { pct: allIn.gstPct })}
+                    sub={t('site.calc.gstSplit', { half: allIn.gstPct / 2 })}
+                    value={isRange ? range(allIn.gstInr, allIn.gstMaxInr) : inrWhole(allIn.gstInr)}
+                  />
+                )}
                 {allIn.totalInr !== undefined && (
                   <Row
                     label={t('site.calc.allInTotal')}
@@ -146,7 +153,7 @@ export function ShippingResultCard({
         </>
       ) : (
         <div className="mt-5 space-y-2" data-testid="no-rate">
-          <p className="font-semibold text-charcoal-900">{t(`site.calc.quoteReason.${s.quoteRequiredReason ?? 'NO_RATE_DATA'}`, { reply: SUPPORT_CONTACT.replyTime })}</p>
+          <p className="font-semibold text-charcoal-900">{t(`site.calc.quoteReason.${s.quoteRequiredReason === 'WEIGHT_NOT_COVERED' && s.serviceType === 'ECONOMY' ? 'WEIGHT_NOT_COVERED_ECONOMY' : (s.quoteRequiredReason ?? 'NO_RATE_DATA')}`, { reply: SUPPORT_CONTACT.replyTime })}</p>
           {s.chargeableWeightKg !== undefined && <p className="text-sm text-muted">{t('site.calc.quoteWeightKnown', { weight: s.chargeableWeightKg })}</p>}
         </div>
       )}

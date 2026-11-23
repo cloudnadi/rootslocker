@@ -280,6 +280,24 @@ export const verdictOf = (s: ShipStatus): ShipVerdict => (s === 'allowed' ? 'ALL
 export const isNotShippable = (s?: ShipStatus) => s === 'prohibited' || s === 'restricted';
 
 /** wa.me link with the product, HS code, destination and result prefilled. */
+/** The enquiry text for a checker result, shared by the WhatsApp and email buttons. */
+export function shipCheckEnquiryText(p: { product?: string; hsCode?: string; category?: string; destination?: string; status?: ShipStatus; quantity?: number }): string {
+  return [
+    'Hi RootsLocker, can you confirm whether I can ship this?',
+    p.product ? `Product: ${p.product}${p.quantity ? ` × ${p.quantity}` : ''}` : undefined,
+    p.category || p.hsCode ? `Category: ${[p.category, p.hsCode && `HS ${p.hsCode}`].filter(Boolean).join(' — ')}` : undefined,
+    p.destination ? `Destination: ${p.destination}` : undefined,
+    p.status ? `Checker result: ${SHIP_STATUS_EMOJI[p.status]} ${SHIP_STATUS_LABEL[p.status]}` : undefined,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** A mailto: link to the support address with the checker result filled in (for visitors who do not use WhatsApp). */
+export function shipCheckEmailUrl(email: string, p: Parameters<typeof shipCheckEnquiryText>[0]): string {
+  return `mailto:${email}?subject=${encodeURIComponent('Can I ship this?')}&body=${encodeURIComponent(shipCheckEnquiryText(p))}`;
+}
+
 export function shipCheckWhatsAppUrl(number: string, p: { product?: string; hsCode?: string; category?: string; destination?: string; status?: ShipStatus; quantity?: number }): string {
   const lines = [
     'Hi RootsLocker, can you confirm whether I can ship this?',

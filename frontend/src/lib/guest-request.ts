@@ -37,6 +37,10 @@ export interface RequestDraft {
   version: 1;
   items: DraftItem[];
   customerNotes: string;
+  /** Optional: the date the customer needs the items by (YYYY-MM-DD). Sent to the team with the notes. */
+  neededBy?: string;
+  /** Optional: the country the items will be shipped to (ISO code). Sent to the team with the notes. */
+  destinationCountry?: string;
   updatedAt: string;
 }
 
@@ -88,7 +92,9 @@ export function parseDraft(raw: string | null): RequestDraft | undefined {
           .map((x) => ({ id: x.id.slice(0, 80), name: x.name.slice(0, 200), type: x.type, size: x.size })),
       };
     });
-    return { version: 1, items, customerNotes: str(d.customerNotes, 2000), updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : new Date(0).toISOString() };
+    const neededBy = /^\d{4}-\d{2}-\d{2}$/.test(str(d.neededBy, 10)) ? str(d.neededBy, 10) : '';
+    const destinationCountry = /^[A-Z]{2}$/.test(str(d.destinationCountry, 2)) ? str(d.destinationCountry, 2) : '';
+    return { version: 1, items, customerNotes: str(d.customerNotes, 2000), neededBy, destinationCountry, updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : new Date(0).toISOString() };
   } catch {
     return undefined;
   }
@@ -96,7 +102,7 @@ export function parseDraft(raw: string | null): RequestDraft | undefined {
 
 /** True when the visitor has typed or attached anything: an untouched blank form is not worth keeping. */
 export function hasContent(d: RequestDraft): boolean {
-  return !!d.customerNotes.trim() || d.items.some((i) => i.images.length || [i.productName, i.productUrl, i.preferredStore, i.brand, i.budget, i.size, i.color, i.origin, i.notes].some((v) => v.trim()) || i.quantity !== '1') || d.items.length > 1;
+  return !!d.customerNotes.trim() || !!d.neededBy || !!d.destinationCountry || d.items.some((i) => i.images.length || [i.productName, i.productUrl, i.preferredStore, i.brand, i.budget, i.size, i.color, i.origin, i.notes].some((v) => v.trim()) || i.quantity !== '1') || d.items.length > 1;
 }
 
 export function loadDraft(store: KeyValueStore): RequestDraft | undefined {
@@ -192,10 +198,20 @@ export function imageError(file: { type: string; size: number }, alreadyAttached
 }
 
 /** The request body for POST /me/shopping-requests. `imageKeys` maps each draft image id to the key it was uploaded under. */
-export function buildRequestBody(d: RequestDraft, imageKeys: Record<string, string>, acknowledgeShipCheck?: boolean) {
+/** The notes sent to the team: the "needed by" date and destination first (when given), then the customer's own notes. */
+export function requestNotes(d: Pick<RequestDraft, 'customerNotes' | 'neededBy' | 'destinationCountry'>, countryName: (code: string) => string = (c) => c): string {
+  const lines = [
+    d.neededBy ? `Needed by: ${d.neededBy}` : '',
+    d.destinationCountry ? `Will be shipped to: ${countryName(d.destinationCountry)}` : '',
+    d.customerNotes.trim(),
+  ].filter(Boolean);
+  return lines.join('\n').slice(0, 2000);
+}
+
+export function buildRequestBody(d: RequestDraft, imageKeys: Record<string, string>, acknowledgeShipCheck?: boolean, countryName?: (code: string) => string) {
   const opt = (v: string) => v.trim() || undefined;
   return {
-    customerNotes: opt(d.customerNotes),
+    customerNotes: opt(requestNotes(d, countryName)),
     acknowledgeShipCheck: acknowledgeShipCheck || undefined,
     items: d.items.map((i) => {
       const budget = Number(i.budget);

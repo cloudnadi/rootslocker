@@ -129,6 +129,27 @@ export class ShipmentRepository extends EntityRepository<Shipment> {
     super(store, { type: 'SHIPMENT', prefix: 'SHIPMENT', owner: (s) => s.userId, status: (s) => s.status });
     this.events = new ChildCollection<TrackingEvent>(store, 'SHIPMENT', 'EVENT', (e) => e.occurredAt);
   }
+
+  /** The lookup record that finds a shipment by its customer-facing number (public tracking page). */
+  numberLookupItem(s: Pick<Shipment, 'id' | 'shipmentNumber'>) {
+    return { PK: `SHIPMENTNO#${s.shipmentNumber.toUpperCase()}`, SK: 'LOOKUP', shipmentId: s.id, _type: 'SHIPMENT_NUMBER_LOOKUP' };
+  }
+
+  /** Creates the shipment and its number lookup together. */
+  override async create(s: Shipment): Promise<Shipment> {
+    await this.store.transactWrite([this.createOp(s), { type: 'put', item: this.numberLookupItem(s), mustNotExist: true }]);
+    return s;
+  }
+
+  /** Writes the number lookup for a shipment created before lookups existed (idempotent). */
+  async putNumberLookup(s: Pick<Shipment, 'id' | 'shipmentNumber'>) {
+    await this.store.put(this.numberLookupItem(s));
+  }
+
+  async findByNumber(shipmentNumber: string): Promise<Shipment | undefined> {
+    const lookup = await this.store.get(`SHIPMENTNO#${shipmentNumber.toUpperCase()}`, 'LOOKUP');
+    return lookup ? this.get(String(lookup.shipmentId)) : undefined;
+  }
 }
 
 export class GiftOrderRepository extends EntityRepository<GiftOrder> {

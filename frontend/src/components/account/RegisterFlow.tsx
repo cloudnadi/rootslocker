@@ -11,7 +11,6 @@ import { detectCountry } from '@/lib/country';
 import { passwordMeetsPolicy } from '@/lib/password';
 import { t } from '@/i18n';
 import { PHONE_INPUT } from '@/lib/phone';
-import { DestinationsText } from '@/components/site/DestinationsText';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth/client';
 import { isLocalDevAuth } from '@/lib/env';
@@ -107,7 +106,7 @@ export function RegisterFlow() {
         <div className="sm:col-span-2"><Input label={t('auth.fullName')} value={form.fullName} onChange={set('fullName')} autoComplete="name" required maxLength={120} /></div>
         <Input label={t('auth.email')} type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
         <Input label={t('auth.phone')} {...PHONE_INPUT} value={form.phone} onChange={set('phone')} optional />
-        <CountrySelect residence label={t('auth.country')} value={form.country} onChange={set('country')} hint={<>{t('auth.shipsToNote')} <DestinationsText /> {t('auth.indiaResidentNote')}</>} required />
+        <CountrySelect residence label={t('auth.country')} value={form.country} onChange={set('country')} hint={t('auth.indiaResidentNote')} required />
         <Select label={t('auth.currency')} value={form.currency} onChange={set('currency')} required>
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>

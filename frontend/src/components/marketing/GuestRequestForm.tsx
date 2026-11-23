@@ -393,7 +393,13 @@ export function GuestRequestForm() {
         );
       })}
       <Button type="button" variant="secondary" disabled={draft.items.length >= MAX_ITEMS} onClick={() => setDraft((d) => ({ ...d, items: [...d.items, newItem()] }))}>+ {t('shopping.addItem')}</Button>
-      <Card><Textarea name="customerNotes" label={t('shopping.generalNotes')} optional maxLength={2000} value={draft.customerNotes} onChange={(ev) => setDraft((d) => ({ ...d, customerNotes: ev.target.value }))} /></Card>
+      <Card>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input name="neededBy" type="date" label={t('site.request.neededBy')} hint={t('site.request.neededByHint')} optional value={draft.neededBy ?? ''} onChange={(ev) => setDraft((d) => ({ ...d, neededBy: ev.target.value }))} />
+          <CountrySelect name="destinationCountry" optional label={t('site.request.destination')} hint={t('site.request.destinationHint')} value={draft.destinationCountry ?? ''} onChange={(ev) => setDraft((d) => ({ ...d, destinationCountry: ev.target.value }))} />
+          <div className="sm:col-span-2"><Textarea name="customerNotes" label={t('shopping.generalNotes')} optional maxLength={2000} value={draft.customerNotes} onChange={(ev) => setDraft((d) => ({ ...d, customerNotes: ev.target.value }))} /></div>
+        </div>
+      </Card>
       <NotShippableConfirm items={prohibited} destination={null} checked={acknowledged} onChange={setAcknowledged} />
       {error && <Alert tone="error">{error}</Alert>}
       <Button type="submit" className="px-8 py-3" disabled={prohibited.length > 0 && !acknowledged}>{session.state === 'in' ? t('site.request.send') : t('site.request.continueSignedOut')}</Button>

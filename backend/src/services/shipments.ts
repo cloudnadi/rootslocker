@@ -173,7 +173,16 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
     updatedAt: now,
     version: 1,
   };
-  await deps.repos.shipments.create(shipment);
+  // The shipment number must be unique (it is the public tracking key). A clash is very unlikely; on one, draw a new number.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await deps.repos.shipments.create(shipment);
+      break;
+    } catch (err) {
+      if ((err as Error).name !== 'VersionConflictError' || attempt >= 2) throw err;
+      shipment.shipmentNumber = humanRef('SH');
+    }
+  }
   for (const i of items) {
     await deps.repos.items.save({ ...i, status: 'CONSOLIDATION_REQUESTED', shipmentId: shipment.id });
   }

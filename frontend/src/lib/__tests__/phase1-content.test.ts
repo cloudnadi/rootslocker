@@ -74,7 +74,7 @@ describe('launch statements are consistent', () => {
     expect(dest).toContain('Europe (11 countries: Belgium,');
   });
   it('FAQ and locker storage promise', () => {
-    const storage = 'Free for 30 days per item, then ₹75 per item per day. We remind you before the free period ends.';
+    const storage = 'Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.';
     expect(faq.find((f) => f.q === 'How long can you store my items?')?.a).toBe(storage);
     expect(t('lockerPage.storageText')).toBe(storage);
   });

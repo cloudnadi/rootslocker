@@ -21,6 +21,7 @@ const MORE = [
   ['/personal-shopper/', 'nav.personalShopper'],
   ['/india-locker/', 'site.footer.indiaAddress'],
   ['/gift-hampers/', 'nav.giftHampers'],
+  ['/track/', 'site.footer.track'],
   ['/faq/', 'nav.faq'],
   ['/about/', 'site.footer.about'],
 ] as const;
@@ -40,7 +41,7 @@ export function SiteFooter() {
             <span className="font-semibold text-mist-50">{t('site.footer.contact')}: </span>
             <Link className={linkCls} href={contactHref()}>{t('site.quote.contactFallback')}</Link>
           </p>
-          <p className="mt-1 text-sm text-mist-200">{SUPPORT_CONTACT.email}</p>
+          <p className="mt-1 text-sm"><a className={linkCls} href={`mailto:${SUPPORT_CONTACT.email}`}>{SUPPORT_CONTACT.email}</a></p>
           <FooterCompany />
           <p className="mt-4 text-sm">
             <span className="font-semibold text-mist-50">{t('site.trust.destinations')}: </span>

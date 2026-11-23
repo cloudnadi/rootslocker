@@ -3,7 +3,7 @@ import { publicRouter } from '../api/public-routes';
 import { resolveAnonymous } from '../auth/context';
 import { createDeps } from '../container';
 import { MemoryStore } from '../data/memory-store';
-import { TurnstileCaptcha, turnstileSecretLoader, type CaptchaVerifier } from '../integrations/captcha';
+import { TurnstileCaptcha, turnstileAllowedHostnames, turnstileSecretLoader, type CaptchaVerifier } from '../integrations/captcha';
 import { OutboxEmailSender } from '../integrations/email';
 import { KeywordHsClassifier } from '../integrations/hs-classifier';
 import { OfflineProductPageReader } from '../integrations/product-page';
@@ -124,6 +124,25 @@ describe('Turnstile verifier', () => {
 
   it('throws (so the route answers 503) when siteverify is down', async () => {
     await expect(new TurnstileCaptcha(secret, reply({}, 500) as unknown as typeof fetch).verify('tok')).rejects.toThrow();
+  });
+
+  it('accepts a token only for the expected action and from an allowed hostname (fail closed)', async () => {
+    const hosts = ['stg.rootslocker.com'];
+    const ok = new TurnstileCaptcha(secret, reply({ success: true, action: 'contact', hostname: 'stg.rootslocker.com' }) as unknown as typeof fetch, hosts);
+    await expect(ok.verify('tok', undefined, 'contact')).resolves.toBe(true);
+    await expect(ok.verify('tok', undefined, 'ship_check')).resolves.toBe(false); // a contact-form token spent on the checker
+    const otherSite = new TurnstileCaptcha(secret, reply({ success: true, action: 'contact', hostname: 'evil.example' }) as unknown as typeof fetch, hosts);
+    await expect(otherSite.verify('tok', undefined, 'contact')).resolves.toBe(false);
+    const noHost = new TurnstileCaptcha(secret, reply({ success: true, action: 'contact' }) as unknown as typeof fetch, hosts);
+    await expect(noHost.verify('tok', undefined, 'contact')).resolves.toBe(false);
+    await expect(ok.verify('x'.repeat(2049), undefined, 'contact')).resolves.toBe(false); // oversized: never sent
+  });
+
+  it('allows the site\'s own hostname, from APP_URL or an explicit list; production never allows localhost', () => {
+    expect(turnstileAllowedHostnames({ APP_URL: 'https://stg.rootslocker.com', STAGE: 'staging' } as NodeJS.ProcessEnv)).toEqual(['stg.rootslocker.com']);
+    expect(turnstileAllowedHostnames({ TURNSTILE_ALLOWED_HOSTNAMES: 'rootslocker.com, www.rootslocker.com', APP_URL: 'https://x.test' } as NodeJS.ProcessEnv)).toEqual(['rootslocker.com', 'www.rootslocker.com']);
+    expect(turnstileAllowedHostnames({ TURNSTILE_ALLOWED_HOSTNAMES: 'rootslocker.com,localhost,127.0.0.1', STAGE: 'production' } as NodeJS.ProcessEnv)).toEqual(['rootslocker.com']);
+    expect(turnstileAllowedHostnames({ APP_URL: 'http://localhost:3000', STAGE: 'local' } as NodeJS.ProcessEnv)).toEqual(['localhost']);
   });
 
   it('treats the PLACEHOLDER secret as not configured', async () => {

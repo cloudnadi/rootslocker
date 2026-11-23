@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import type { CaptchaAction } from '../integrations/captcha';
 import { AppError } from '../lib/errors';
 import type { Deps } from './context';
 
@@ -26,13 +27,13 @@ export async function limitByIp(deps: Deps, limit: IpLimit, ip: string | undefin
   }
 }
 
-/** Rejects a missing or invalid bot-check token. A no-op while the bot check is not configured. */
-export async function requireCaptcha(deps: Deps, body: unknown, ip: string | undefined) {
+/** Rejects a missing or invalid bot-check token for `action` (the form). A no-op while the bot check is not configured. */
+export async function requireCaptcha(deps: Deps, body: unknown, ip: string | undefined, action: CaptchaAction) {
   if (!deps.captcha.enabled) return;
   const token = (body as { captchaToken?: unknown } | undefined)?.captchaToken;
   let ok: boolean;
   try {
-    ok = await deps.captcha.verify(typeof token === 'string' ? token : undefined, ip);
+    ok = await deps.captcha.verify(typeof token === 'string' ? token : undefined, ip, action);
   } catch {
     throw new AppError(503, 'CAPTCHA_UNAVAILABLE', 'We could not verify you are human right now. Please try again in a moment.');
   }

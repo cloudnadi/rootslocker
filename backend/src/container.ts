@@ -11,7 +11,7 @@ import { HttpProductPageReader, OfflineProductPageReader } from './integrations/
 import { InlineJobQueue, SqsJobQueue } from './integrations/job-queue';
 import { processShipCheckJob } from './services/shopping-list';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
-import { DisabledCaptcha, TurnstileCaptcha, turnstileSecretLoader } from './integrations/captcha';
+import { DisabledCaptcha, TurnstileCaptcha, turnstileSecretLoader, turnstileAllowedHostnames } from './integrations/captcha';
 import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
 import { LocalFileStorage, S3FileStorage, type FileStorage } from './integrations/storage';
@@ -94,7 +94,7 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     staff: overrides.staff ?? staff,
     fx: overrides.fx ?? new FrankfurterFxProvider(),
     hsClassifier: overrides.hsClassifier ?? hsClassifier,
-    captcha: overrides.captcha ?? (turnstileSecretLoader() ? new TurnstileCaptcha(turnstileSecretLoader()!) : new DisabledCaptcha()),
+    captcha: overrides.captcha ?? (turnstileSecretLoader() ? new TurnstileCaptcha(turnstileSecretLoader()!, fetch, turnstileAllowedHostnames()) : new DisabledCaptcha()),
     productPages: overrides.productPages ?? (isLocal && process.env.PRODUCT_PAGES !== 'live' ? new OfflineProductPageReader() : new HttpProductPageReader()),
     clock: overrides.clock ?? systemClock,
     settings: overrides.settings ?? { stage, appUrl: process.env.APP_URL ?? 'http://localhost:3000' },

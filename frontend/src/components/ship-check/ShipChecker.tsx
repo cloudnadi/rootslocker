@@ -37,7 +37,7 @@ const FALLBACK_WHATSAPP = '917994972262';
 /** "Can I ship this?" — public, mobile-first. All rules and AI calls run on the server. */
 export function ShipChecker() {
   const params = useSearchParams();
-  const captcha = useCaptcha();
+  const captcha = useCaptcha('ship_check');
   const [options, setOptions] = useState<Options>();
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [destination, setDestination] = useState((params.get('country') ?? '').toUpperCase());

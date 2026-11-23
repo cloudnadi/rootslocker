@@ -140,6 +140,10 @@ test.describe('public website', () => {
     await page.getByLabel('Email').fill('visitor@example.com');
     await page.getByLabel('Subject').fill('Question');
     await page.getByLabel('Message').fill('Can you ship to Osaka?');
+    // Consent is required before the message is sent.
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(page.getByText(/Your reference is T-/)).toHaveCount(0);
+    await page.getByLabel(/I agree to the Privacy Policy/).check();
     await page.getByRole('button', { name: 'Send message' }).click();
     await expect(page.getByText(/Your reference is T-/)).toBeVisible();
   });

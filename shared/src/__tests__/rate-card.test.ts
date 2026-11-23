@@ -123,8 +123,9 @@ describe('the FedEx and India Post cards imported from the owner\'s spreadsheets
     expect(rows('INDIA_POST', 'International Parcel').every((x) => x.weight_kg >= 5 && x.weight_kg <= 20 && Number.isInteger(x.weight_kg))).toBe(true);
   });
 
-  it('keeps the real India Post EMS quote for 2 kg to Japan, and no longer carries the old approximate Air Parcel rows', () => {
-    expect(rows('INDIA_POST', 'EMS').map((x) => [x.destination, x.weight_kg, x.amount_inr_paise])).toEqual([['JP', 2, 336182]]);
+  it('uses India Post International Parcel for Economy only: no EMS quote and no old approximate Air Parcel rows', () => {
+    // The business confirmed on 22 Nov 2026 that International Parcel is the correct Economy rate for Japan; the 2 kg EMS quote was removed.
+    expect(rows('INDIA_POST', 'EMS')).toEqual([]);
     expect(card.services.some((x) => x.service === 'International Air Parcel')).toBe(false);
   });
 

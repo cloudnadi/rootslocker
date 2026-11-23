@@ -396,7 +396,7 @@ const en = {
       { g: 'shipping-delivery', q: 'Is my shipment insured?', a: 'Carriers provide limited standard liability. Where offered, you can add shipment protection to your quotation to cover the declared value of the contents against loss or damage in transit. It does not cover duties or delays.' },
       { g: 'account-support', q: 'Can I return an item to an Indian seller?', a: 'Yes, while it is still at our hub and if the seller accepts returns. Return postage within India is charged at cost. We pass on the seller\'s refund when we receive it.' },
       { g: 'customs-duties', q: 'Who pays customs duties?', a: 'Import duties and taxes are set by your country and are usually paid by the recipient to the carrier on delivery. We always declare the real value of your items.' },
-      { g: 'shipping-delivery', q: 'How long does delivery take?', a: 'It depends on the service and the destination. Express couriers are usually faster than economy postal services. The calculator shows a planning estimate for each option, and your quotation confirms it for your carrier and route. Customs clearance can add time.' },
+      { g: 'shipping-delivery', q: 'How long does delivery take?', a: 'As a planning guide, Economy takes 7–10 business days and Express 3–7 business days after dispatch. Your quotation confirms the time for your carrier and route, and customs clearance can add a few days.' },
       { g: 'shipping-delivery', q: 'Can I track my shipment?', a: 'Yes. Every shipment has a tracking number and a timeline in your account, and we email you when it is dispatched.' },
       { g: 'gifts', q: 'Can I send a gift hamper to family in India?', a: 'Yes. On the Gift Hampers page, tell us the occasion, your budget, the recipient\'s address, a personal message and the delivery date. We propose a hamper with a quotation, and you pay only after you approve it. We deliver across India, and to our shipping destinations abroad.' },
       { g: 'account-support', q: 'What if an item arrives damaged?', a: 'We photograph every parcel on arrival. If something arrives damaged at our hub we contact you and, for personal-shopping orders, the seller. If a parcel arrives damaged at your address, report visible damage within 48 hours and missing items within 7 days, with photos — ideally a video of opening it.' },
@@ -404,6 +404,8 @@ const en = {
     ],
   },
   contact: {
+    consentStart: 'I agree to the',
+    consentEnd: 'and to RootsLocker using these details to reply to you.',
     title: 'Contact us',
     intro: 'Questions about an item, a shipment or a partnership? Send us a message and our team will reply by email, usually within 1 business day.',
     name: 'Your name',

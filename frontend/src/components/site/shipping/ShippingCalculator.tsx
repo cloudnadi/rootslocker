@@ -32,7 +32,7 @@ import { track } from '@/lib/analytics';
 import { env } from '@/lib/env';
 import { usePublicConfig } from '@/lib/public-config';
 import { inrWhole } from '@/lib/format';
-import { useVisitorCurrency } from '@/lib/visitor-currency';
+import { useDisplayCurrency } from '@/lib/display-currency';
 import { ChoiceGroup } from '../ChoiceGroup';
 import { QuoteRequestForm } from './QuoteRequestForm';
 import { ShippingResultCard, type MoneyView } from './ShippingResultCard';
@@ -167,7 +167,9 @@ export function ShippingCalculator() {
   const feeRules: ServiceFeeRules = { forwardingFeeInr: config.packagingFeeInr, personalShoppingFeePct: config.personalShoppingFeePct, minimumServiceFeeInr: config.minimumServiceFeeInr };
   const productValueRupees = num(state.productValue);
   const productValueInr = productValueRupees !== undefined && Number.isFinite(productValueRupees) && productValueRupees >= 0 ? Math.round(productValueRupees * 100) : undefined;
-  const money: MoneyView = { currency: useVisitorCurrency(state.country), rates: config.exchangeRates };
+  // The second currency is the one picked in the header, like every other page (INR there = rupees only).
+  const { currency: headerCurrency } = useDisplayCurrency();
+  const money: MoneyView = { currency: headerCurrency === 'INR' ? undefined : headerCurrency, rates: config.exchangeRates };
   const result = useMemo(
     () => (valid ? estimateShipment(input as ShipmentEstimateInput, { stage: env.stage, handlingFee: handling, carriers: config.carriers }) : null),
     // Recalculate whenever any input or the configuration changes.

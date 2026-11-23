@@ -10,7 +10,7 @@ export default function HowItWorksPage() {
   return (
     <>
       {/* The same four steps as the home page, so customers see one version of how the service works. */}
-      <HowItWorksSection />
+      <HowItWorksSection asPage />
       <Section title={t('howItWorks.modelsTitle')}>
         <ul className="grid gap-5 md:grid-cols-2">
           {models.map((m) => (

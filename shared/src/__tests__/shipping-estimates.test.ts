@@ -96,10 +96,9 @@ describe('estimate classification', () => {
   });
 
   it('prices Economy only where a supplied rate exists, and never fabricates one elsewhere', () => {
-    // 2 kg to Japan: the real India Post EMS account quote (₹3,361.82 → whole rupees).
+    // 2 kg to Japan: India Post parcels start at 5 kg and the EMS quote was removed, so Economy asks for a quote.
     const jp = estimateShipment(parcel({ service: 'COMPARE' }), dev);
-    expect(jp.services.map((s) => [s.serviceType, s.estimateType])).toEqual([['ECONOMY', 'verified_quote'], ['EXPRESS', 'published_tariff_benchmark']]);
-    expect(jp.services[0]).toMatchObject({ carrierName: 'India Post', serviceName: 'EMS', carrierAmountInr: 336200, handlingFeeInr: 35000, totalBeforeTaxesInr: 371200 });
+    expect(jp.services.map((s) => [s.serviceType, s.estimateType])).toEqual([['ECONOMY', 'quote_required'], ['EXPRESS', 'published_tariff_benchmark']]);
     // A destination with no Economy data at all stays "quote required".
     expect(estimateShipment(parcel({ destinationCountry: 'GB', service: 'ECONOMY' }), dev).services[0]).toMatchObject({ estimateType: 'quote_required' });
   });
@@ -107,7 +106,7 @@ describe('estimate classification', () => {
     expect(estimateShipment(parcel({ service: 'ECONOMY' }), prod).services[0]!.estimateType).toBe('quote_required');
   });
   it('gives a "from" price only for destinations with at least one priced weight band', () => {
-    expect(fromPrice('ECONOMY', 'JP', dev)).toEqual({ carrierAmountInr: 336200, weightKg: 2 });
+    expect(fromPrice('ECONOMY', 'JP', dev)).toBeUndefined();
     expect(fromPrice('ECONOMY', 'US', dev)).toBeUndefined(); // the older fixture has no parcel card; the shipped data is tested below
     expect(fromPrice('ECONOMY', 'GB', dev)).toBeUndefined();
     expect(fromPrice('ECONOMY', 'JP', prod)).toBeUndefined();
@@ -284,7 +283,7 @@ describe('Japan, 5 kg, Medium box (35 × 30 × 25 cm)', () => {
 
   it('asks for a quote for Economy, which has no data at all, and still explains the billing', () => {
     const economy = run().services.find((s) => s.serviceType === 'ECONOMY')!;
-    expect(economy).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED', chargeableWeightKg: 5.5, volumetricWeightKg: 5.25 });
+    expect(economy).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'NO_RATE_DATA', chargeableWeightKg: 5.5, volumetricWeightKg: 5.25 });
   });
 });
 
@@ -351,7 +350,7 @@ describe('contracted rates first, public benchmark as the fallback', () => {
     const benchmark = estimateShipment(two, dev).services[0]!;
     expect(contracted.transit).toEqual(TRANSIT_ESTIMATES.EXPRESS);
     expect(benchmark.transit).toEqual(TRANSIT_ESTIMATES.EXPRESS);
-    expect(TRANSIT_ESTIMATES).toMatchObject({ EXPRESS: { min: 3, max: 7, unit: 'businessDays' }, ECONOMY: { min: 3, max: 7, unit: 'businessDays' } });
+    expect(TRANSIT_ESTIMATES).toMatchObject({ EXPRESS: { min: 3, max: 7, unit: 'businessDays' }, ECONOMY: { min: 7, max: 10, unit: 'businessDays' } });
   });
 });
 
@@ -366,11 +365,13 @@ describe('all-in total', () => {
     expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 1000000)).toBe(70000); // ₹10,000 → ₹700
     expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 200000)).toBe(29900); // ₹2,000 → 7% = ₹140 → minimum ₹299
     expect(serviceFeeInr('PERSONAL_SHOPPER', rules, 427100)).toBe(29900); // 7% = ₹298.97 → ₹299
-    expect(allInTotal(ship, 'PERSONAL_SHOPPER', rules, 1000000).totalInr).toBe(ship.totalBeforeTaxesInr! + 70000);
+    // Personal Shopper items are shipped from the locker, so the forwarding fee is added on top of the shopper fee.
+    expect(allInTotal(ship, 'PERSONAL_SHOPPER', rules, 1000000)).toMatchObject({ serviceFeeInr: 70000, forwardingFeeInr: 29900, totalInr: ship.totalBeforeTaxesInr! + 70000 + 29900 });
   });
   it('personal shopper without a product value has no fee and no all-in total (never guessed)', () => {
     const r = allInTotal(ship, 'PERSONAL_SHOPPER', rules);
     expect(r.serviceFeeInr).toBeUndefined();
+    expect(r.forwardingFeeInr).toBe(29900);
     expect(r.totalInr).toBeUndefined();
   });
   it('adds the fee to both ends of a range, and gives no total when the shipping has no price', () => {
@@ -417,12 +418,12 @@ describe('the shipped FedEx and India Post data', () => {
     expect(one({ destinationCountry: 'JP', actualWeightKg: 5, service: 'ECONOMY' }).carrierAmountInr).toBe(319800);
     expect(one({ destinationCountry: 'NZ', actualWeightKg: 20, service: 'ECONOMY' }).carrierAmountInr).toBe(1951100);
   });
-  it('below 5 kg and above 20 kg India Post has no rate: quote required (2 kg to Japan keeps the EMS quote)', () => {
+  it('below 5 kg and above 20 kg India Post has no rate: quote required (Japan too)', () => {
     expect(one({ destinationCountry: 'US', actualWeightKg: 3, service: 'ECONOMY' }).estimateType).toBe('quote_required');
     expect(one({ destinationCountry: 'US', actualWeightKg: 21, service: 'ECONOMY' }).estimateType).toBe('quote_required');
-    expect(one({ destinationCountry: 'JP', actualWeightKg: 2, service: 'ECONOMY' })).toMatchObject({ serviceName: 'EMS', carrierAmountInr: 336200 });
+    expect(one({ destinationCountry: 'JP', actualWeightKg: 2, service: 'ECONOMY' }).estimateType).toBe('quote_required');
   });
-  it('"from" Economy prices exist for every destination, starting at 5 kg (Japan: the 5 kg parcel is cheaper than the 2 kg EMS quote)', () => {
+  it('"from" Economy prices exist for every destination, starting at 5 kg (Japan included)', () => {
     for (const c of LAUNCH) expect(fromPrice('ECONOMY', c, real), c).toMatchObject({ weightKg: 5 });
     expect(fromPrice('ECONOMY', 'JP', real)).toEqual({ carrierAmountInr: 319800, weightKg: 5 });
     expect(fromPrice('ECONOMY', 'AE', real)).toEqual({ carrierAmountInr: 190000, weightKg: 5 });

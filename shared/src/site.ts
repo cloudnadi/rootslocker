@@ -51,7 +51,8 @@ export type ShippingServiceType = (typeof SHIPPING_SERVICE_TYPES)[number];
  * at quotation time; customs clearance and local delivery can add delays.
  */
 export const TRANSIT_ESTIMATES: Record<ShippingServiceType, { min: number; max: number; unit: 'weeks' | 'businessDays'; mayBeLonger: boolean }> = {
-  ECONOMY: { min: 3, max: 7, unit: 'businessDays', mayBeLonger: true },
+  // Confirmed by the business on 22 Nov 2026: economy 7–10 business days, express 3–7 business days.
+  ECONOMY: { min: 7, max: 10, unit: 'businessDays', mayBeLonger: true },
   EXPRESS: { min: 3, max: 7, unit: 'businessDays', mayBeLonger: false },
 };
 
@@ -62,7 +63,7 @@ export type ParcelContents = (typeof PARCEL_CONTENTS)[number];
 export const CONTENTS_REQUIRING_REVIEW = new Set<ParcelContents>(['FOOD_SPECIAL', 'OTHER']);
 
 /** Calculator weight presets (kg). Custom weights are accepted but only priced where data exists. */
-export const WEIGHT_PRESETS_KG = [2, 5, 10] as const;
+export const WEIGHT_PRESETS_KG = [5, 10, 20] as const;
 
 /** Typical box sizes offered as one-click defaults in the calculator (cm). Customers can still type their own. */
 export const BOX_PRESETS = [
@@ -81,6 +82,17 @@ export const SUPPORT_CONTACT = {
   phoneHref: 'tel:+917994972262',
   hours: 'Mon–Sat 9:00–18:00 IST',
   replyTime: 'within 1 business day',
+} as const;
+
+/**
+ * Company registration details shown on the About page and in the footer. Add GSTIN and IEC here
+ * once they are issued; an empty value is not shown.
+ */
+export const COMPANY_REGISTRATION = {
+  founded: 2026,
+  cin: 'U46109KL2026PTC107682',
+  gstin: '',
+  iec: '',
 } as const;
 
 /** Topics on the Contact Us form. `?topic=<id>` on /contact/ preselects one. */

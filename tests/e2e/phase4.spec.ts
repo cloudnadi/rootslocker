@@ -145,7 +145,7 @@ test.describe('currency on Plans & Pricing', () => {
 
     await page.getByTestId('currency-switcher').first().selectOption('JPY');
     await expect(page.getByTestId('shopper-example').getByTestId('approx').first()).toContainText(/≈\s*[¥￥]/);
-    await expect(page.getByTestId('currency-note').first()).toContainText(/approx\., rate as of \d{1,2} \w{3} \d{4}/);
+    await expect(page.getByTestId('currency-note').first()).toContainText(/approximate, rate as of \d{1,2} \w{3} \d{4}/);
     await expect(page.getByTestId('currency-note').first()).toContainText('You are billed in INR');
     expect(await page.getByTestId('approx').count()).toBeGreaterThan(5); // fees, example and rate table
     // INR is still the billed figure shown first.
@@ -170,7 +170,7 @@ test.describe('Personal Shopper page', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('We buy it in India');
     await expect(page.getByTestId('shopper-fee')).toContainText('7% of the product value, minimum ₹299');
     await expect(page.getByRole('heading', { name: 'What to send us' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Typical turnaround' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Timing' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Indian stores that usually work well' })).toBeVisible();
     await expect(page.getByText('Amazon.in', { exact: true })).toBeVisible();
     const quote = page.getByTestId('shopper-quote');

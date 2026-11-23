@@ -28,7 +28,7 @@ test.describe('public website', () => {
     await page.goto('/plans-pricing/');
     await expect(page).toHaveTitle('Plans & Pricing | RootsLocker');
     await expect(page.getByRole('heading', { level: 1, name: 'Simple services. Transparent pricing.' })).toBeVisible();
-    await expect(page.locator('#forwarding')).toContainText('₹299');
+    await expect(page.locator('#forwarding')).toContainText('₹499');
     await expect(page.locator('#forwarding')).toContainText('Storage allowance: to be confirmed');
     await expect(page.locator('#personal-shopper')).toContainText('7%');
     await expect(page.locator('#personal-shopper')).toContainText('minimum ₹299 per order');
@@ -36,17 +36,15 @@ test.describe('public website', () => {
     await expect(page.getByTestId('shopper-example')).toContainText('₹350');
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,350');
     await expect(page.locator('#concierge')).toContainText('₹999');
+    // The rate table opens at 5 kg (the 2 kg preset was removed): every featured destination has both services priced.
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
-    await expect(japan).toContainText('₹4,745'); // Express: the contracted FedEx rate
-    // Economy to Japan at 2 kg has a rate on file (India Post EMS); destinations without data link to the quote form.
-    await expect(japan).toContainText('₹3,362');
-    await expect(japan).toContainText('From ₹3,198 (5 kg)');
-    await expect(japan).toContainText('Based on our current rates');
+    await expect(japan).toContainText('₹3,198'); // Economy: India Post International Parcel
+    await expect(japan).toContainText('₹8,653'); // Express: the contracted FedEx rate
+    await expect(japan).not.toContainText('From ₹');
     const uk = page.locator('#rates tr').filter({ hasText: 'United Kingdom' });
-    await expect(uk.getByRole('link', { name: 'Request a quote' })).toHaveAttribute('href', '/shipping-calculator/?country=GB&weight=2&service=ECONOMY#quote');
-    await expect(uk.getByTestId('from-price')).toContainText('From ₹4,537 (5 kg)'); // India Post parcels start at 5 kg
-    const us = page.locator('#rates tr').filter({ hasText: 'United States' });
-    await expect(us.getByTestId('from-price')).toContainText('From ₹5,050 (5 kg)');
+    await expect(uk).toContainText('₹4,537');
+    await expect(page.locator('#rates')).not.toContainText('supplied by the owner');
+    await expect(page.locator('#rates')).not.toContainText('special account rates');
     await page.locator('#rates').getByText('10 kg', { exact: true }).click();
     await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹12,430');
     await expect(page.getByText(/Planning estimates only/)).toBeVisible();
@@ -142,6 +140,10 @@ test.describe('public website', () => {
     await page.getByLabel('Email').fill('visitor@example.com');
     await page.getByLabel('Subject').fill('Question');
     await page.getByLabel('Message').fill('Can you ship to Osaka?');
+    // Consent is required before the message is sent.
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(page.getByText(/Your reference is T-/)).toHaveCount(0);
+    await page.getByLabel(/I agree to the Privacy Policy/).check();
     await page.getByRole('button', { name: 'Send message' }).click();
     await expect(page.getByText(/Your reference is T-/)).toBeVisible();
   });

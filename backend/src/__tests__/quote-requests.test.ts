@@ -44,8 +44,8 @@ describe('shipping quote requests', () => {
     expect(ticket).toMatchObject({ category: 'SHIPPING_QUOTE', guestEmail: 'anita@example.com', ticketNumber: reference });
     const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
     expect(msg!.body).toContain('Origin: India, Kerala, PIN 682001');
-    // 2 kg to Japan has an India Post EMS rate on file; a destination without Economy data says "quote required".
-    expect(msg!.body).toContain('ECONOMY: verified_quote');
+    // India Post parcels start at 5 kg, so 2 kg to Japan has no Economy rate and the ticket says "quote required".
+    expect(msg!.body).toContain('ECONOMY: quote required');
     // The test stage may show the (labelled) public benchmark.
     expect(msg!.body).toContain('EXPRESS: verified_quote'); // the contracted FedEx rate comes first
   });

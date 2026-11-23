@@ -1,16 +1,16 @@
-import { CtaBand, HowItWorksSteps, Section } from '@/components/marketing/Sections';
+import { CtaBand, Section } from '@/components/marketing/Sections';
+import { HowItWorksSection } from '@/components/site/Landing';
 import { messages, t } from '@/i18n';
 import { pageMetadata } from '@/lib/seo';
 
-export const metadata = pageMetadata({ title: t('howItWorks.title'), description: t('howItWorks.intro'), path: '/how-it-works/' });
+export const metadata = pageMetadata({ title: t('howItWorks.title'), description: t('site.home.howIntro'), path: '/how-it-works/' });
 
 export default function HowItWorksPage() {
   const models = messages<{ title: string; text: string }[]>('howItWorks.models');
   return (
     <>
-      <Section title={t('howItWorks.title')} intro={t('howItWorks.intro')} tone="tint">
-        <HowItWorksSteps />
-      </Section>
+      {/* The same four steps as the home page, so customers see one version of how the service works. */}
+      <HowItWorksSection asPage />
       <Section title={t('howItWorks.modelsTitle')}>
         <ul className="grid gap-5 md:grid-cols-2">
           {models.map((m) => (

@@ -7,9 +7,20 @@ import { logger } from '../lib/logger';
 export interface CaptchaVerifier {
   /** False when no secret is configured: the check is skipped (local dev, or before keys exist). */
   readonly enabled: boolean;
-  /** Resolves true for a valid, unused token. Rejects only when the provider could not be reached. */
-  verify(token: string | undefined, ip?: string): Promise<boolean>;
+  /**
+   * Resolves true for a valid, unused token issued for `action` (the form it was rendered in) on one of our own
+   * hostnames. Rejects only when the provider could not be reached.
+   */
+  verify(token: string | undefined, ip?: string, action?: CaptchaAction): Promise<boolean>;
 }
+
+/**
+ * The forms that carry a Turnstile widget, as the widget's `action`. The frontend renders each widget with the same
+ * name (frontend/src/lib/captcha.tsx), and siteverify must return it, so a token from one form cannot be spent on
+ * another. 1–32 characters: letters, digits, "_" and "-".
+ */
+export const CAPTCHA_ACTIONS = ['contact', 'quote_request', 'ship_check'] as const;
+export type CaptchaAction = (typeof CAPTCHA_ACTIONS)[number];
 
 export class DisabledCaptcha implements CaptchaVerifier {
   readonly enabled = false;
@@ -25,9 +36,11 @@ export class TurnstileCaptcha implements CaptchaVerifier {
   constructor(
     private readonly secret: () => Promise<string | null>,
     private readonly fetchImpl: typeof fetch = fetch,
+    /** Hostnames a token may come from (turnstileAllowedHostnames). Empty = not checked (local tests only). */
+    private readonly hostnames: readonly string[] = [],
   ) {}
 
-  async verify(token: string | undefined, ip?: string) {
+  async verify(token: string | undefined, ip?: string, action?: CaptchaAction) {
     // A missing/oversized token is a plain failure: no call to the provider.
     if (!token || token.length > 2048) return false;
     const secret = await this.secret();
@@ -36,8 +49,38 @@ export class TurnstileCaptcha implements CaptchaVerifier {
     if (ip) body.set('remoteip', ip);
     const res = await this.fetchImpl(SITEVERIFY_URL, { method: 'POST', body, signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`Turnstile siteverify failed: ${res.status}`);
-    return ((await res.json()) as { success?: boolean }).success === true;
+    const out = (await res.json()) as { success?: boolean; action?: string; hostname?: string; 'error-codes'?: string[] };
+    if (out.success !== true) return false;
+    // Fail closed: the token must be for this form and from one of our own sites.
+    if (action && out.action !== action) {
+      logger.warn('Turnstile token for another action', { expected: action, got: out.action });
+      return false;
+    }
+    if (this.hostnames.length && !(out.hostname && this.hostnames.includes(out.hostname.toLowerCase()))) {
+      logger.warn('Turnstile token from an unexpected hostname', { hostname: out.hostname });
+      return false;
+    }
+    return true;
   }
+}
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+/**
+ * Hostnames a Turnstile token may come from: TURNSTILE_ALLOWED_HOSTNAMES (comma-separated) if set, otherwise the
+ * host of APP_URL (the site's own domain, set on every Lambda by Terraform). Production never accepts localhost.
+ */
+export function turnstileAllowedHostnames(env: NodeJS.ProcessEnv = process.env): string[] {
+  const fromList = (env.TURNSTILE_ALLOWED_HOSTNAMES ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  let hosts = fromList;
+  if (!hosts.length && env.APP_URL) {
+    try {
+      hosts = [new URL(env.APP_URL).hostname.toLowerCase()];
+    } catch {
+      hosts = [];
+    }
+  }
+  return env.STAGE === 'production' ? hosts.filter((h) => !LOCAL_HOSTS.has(h)) : hosts;
 }
 
 /** Secret from TURNSTILE_SECRET_KEY (local/tests) or the Secrets Manager secret `{ "secretKey": "…" }` (AWS). */

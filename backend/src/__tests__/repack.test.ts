@@ -111,7 +111,7 @@ describe('the quotation for a repacked shipment', () => {
     const { shipment } = (await requestConsolidation(deps, 'u1', { itemIds: ids, addressId: addr.id, acknowledgeWarnings: true, repackOptions: { removeSellerBoxes: true, fragileItemIds: [vase.id, lamp.id], giftPreparation: true } }, actor('u1'))) as { shipment: { id: string } };
     const q = await createQuotation(deps, { subjectType: 'SHIPMENT', subjectId: shipment.id, pricing: { applyPackagingFee: true, repack: true, fragileProtectionItems: 2, giftPreparation: true, internationalShippingInr: 300_000 }, carrierCode: 'DHL' }, ADMIN);
     expect(q.lines.map((l) => [l.code, l.label, l.amount])).toEqual([
-      ['PACKAGING', 'Forwarding & consolidation', 29_900],
+      ['PACKAGING', 'Forwarding & consolidation', 49_900],
       ['PACKAGING', 'Repacking', 25_000],
       ['PACKAGING', expect.stringMatching(/^Extra protection for fragile items \(2 ×/), 29_800],
       ['PACKAGING', 'Gift preparation', 19_900],

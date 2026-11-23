@@ -26,7 +26,7 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
   const { hampers, selected, choose } = useHampers();
   const session = useCustomerSession();
   const router = useRouter();
-  const captcha = useCaptcha();
+  const captcha = useCaptcha('contact');
   const [values, setValues] = useState<HamperRequest>({ ...EMPTY_HAMPER_REQUEST, name: defaults?.name ?? '', email: defaults?.email ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);

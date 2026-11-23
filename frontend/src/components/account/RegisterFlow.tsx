@@ -107,14 +107,14 @@ export function RegisterFlow() {
         <div className="sm:col-span-2"><Input label={t('auth.fullName')} value={form.fullName} onChange={set('fullName')} autoComplete="name" required maxLength={120} /></div>
         <Input label={t('auth.email')} type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
         <Input label={t('auth.phone')} {...PHONE_INPUT} value={form.phone} onChange={set('phone')} optional />
-        <CountrySelect label={t('auth.country')} value={form.country} onChange={set('country')} hint={<>{t('auth.shipsToNote')} <DestinationsText /></>} required />
+        <CountrySelect residence label={t('auth.country')} value={form.country} onChange={set('country')} hint={<>{t('auth.shipsToNote')} <DestinationsText /> {t('auth.indiaResidentNote')}</>} required />
         <Select label={t('auth.currency')} value={form.currency} onChange={set('currency')} required>
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
         <Input label={t('auth.password')} type="password" value={form.password} onChange={set('password')} autoComplete="new-password" minLength={12} hint={<PasswordChecklist id="register-password-checklist" password={form.password} />} required />
         <Input name="confirm" label={t('auth.confirmPassword')} type="password" autoComplete="new-password" minLength={12} required />
         <div className="sm:col-span-2">
-          <Checkbox required label={<>{t('auth.acceptTerms')} (<Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link>, <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link>)</>} />
+          <Checkbox required label={<>{t('auth.acceptTermsStart')} <Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link> {t('auth.acceptTermsAnd')} <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link></>} />
         </div>
         {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
         <div className="sm:col-span-2">

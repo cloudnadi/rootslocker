@@ -7,12 +7,12 @@ import { env } from './env';
  * Cloudflare Turnstile bot check for the public forms. With no NEXT_PUBLIC_TURNSTILE_SITE_KEY nothing is rendered
  * and no token is sent (the API only enforces the check once its secret is configured).
  *
- *   const captcha = useCaptcha();
+ *   const captcha = useCaptcha('contact');        // the widget's action: must match the API route's check
  *   body: { …, captchaToken: captcha.token() }   // render {captcha.element} inside the form
  *   finally { captcha.reset(); }                // a token works once
  */
 interface TurnstileApi {
-  render(el: HTMLElement, opts: { sitekey: string; callback: (token: string) => void; 'expired-callback': () => void; 'error-callback': () => void }): string;
+  render(el: HTMLElement, opts: { sitekey: string; action?: string; callback: (token: string) => void; 'expired-callback': () => void; 'error-callback': () => void }): string;
   reset(id?: string): void;
   remove(id?: string): void;
 }
@@ -41,7 +41,10 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return loading;
 }
 
-export function useCaptcha() {
+/** Widget actions; keep in step with CAPTCHA_ACTIONS in backend/src/integrations/captcha.ts (siteverify returns it). */
+export type CaptchaAction = 'contact' | 'quote_request' | 'ship_check';
+
+export function useCaptcha(action: CaptchaAction) {
   const box = useRef<HTMLDivElement>(null);
   const token = useRef<string | undefined>(undefined);
   const widget = useRef<string | undefined>(undefined);
@@ -55,6 +58,7 @@ export function useCaptcha() {
         if (cancelled || !box.current) return;
         widget.current = ts.render(box.current, {
           sitekey: siteKey,
+          action,
           callback: (v) => { token.current = v; },
           'expired-callback': () => { token.current = undefined; },
           'error-callback': () => { token.current = undefined; },
@@ -66,7 +70,7 @@ export function useCaptcha() {
       if (widget.current) window.turnstile?.remove(widget.current);
       widget.current = undefined;
     };
-  }, [siteKey]);
+  }, [siteKey, action]);
 
   const reset = useCallback(() => {
     token.current = undefined;

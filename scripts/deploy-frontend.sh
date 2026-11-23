@@ -16,8 +16,16 @@ export NEXT_PUBLIC_CUSTOMER_POOL_ID="$(get customer_pool_id)"
 export NEXT_PUBLIC_CUSTOMER_CLIENT_ID="$(get customer_client_id)"
 export NEXT_PUBLIC_ADMIN_POOL_ID="$(get admin_pool_id)"
 export NEXT_PUBLIC_ADMIN_CLIENT_ID="$(get admin_client_id)"
-# Cloudflare Turnstile site key (public). Optional: with none, the forms show no bot check (see docs/bugfixes/BUG-002.md).
-export NEXT_PUBLIC_TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-}"
+# Cloudflare Turnstile site key (public, safe to commit). TURNSTILE_SITE_KEY overrides it; the per-environment default
+# keeps hand-run deploys and CI in step, because the API enforces the bot check as soon as its secret is set and a
+# build without the key would leave every public form failing (docs/bugfixes/BUG-009.md, docs/turnstile.md).
+case "$ENV" in
+  staging) DEFAULT_TURNSTILE_SITE_KEY="0x4AAAAAAGE3NMQPxbIe1_ln" ;;
+  production) DEFAULT_TURNSTILE_SITE_KEY="0x4AAAAAAGE3RslvyXpnBY-b" ;;
+  *) DEFAULT_TURNSTILE_SITE_KEY="" ;;
+esac
+export NEXT_PUBLIC_TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-$DEFAULT_TURNSTILE_SITE_KEY}"
+if [ -n "$NEXT_PUBLIC_TURNSTILE_SITE_KEY" ]; then echo "Turnstile site key: $NEXT_PUBLIC_TURNSTILE_SITE_KEY"; else echo "WARNING: no Turnstile site key; public forms show no bot check" >&2; fi
 
 npm run build --workspace frontend
 # The local-dev persona picker is inert outside local builds; do not publish it at all.

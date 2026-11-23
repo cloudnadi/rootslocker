@@ -11,45 +11,64 @@ async function open(page: Page, country = '') {
   await expect(page).toHaveTitle('International Shipping Fee Calculator | RootsLocker');
 }
 
+/** The calculator shows the second currency picked in the header; pick yen before the page loads. */
+async function useYen(page: Page) {
+  await page.addInitScript(() => window.localStorage.setItem('rl.currency', 'JPY'));
+}
+
 const express = (page: Page) => page.getByTestId('result-EXPRESS');
 const economy = (page: Page) => page.getByTestId('result-ECONOMY');
 
 test('labels a public tariff benchmark, separates the handling fee and updates live', async ({ page }) => {
+  await useYen(page);
   await open(page, 'JP');
   await expect(page.getByText('Calculator results are estimates unless explicitly marked as a verified carrier quote.')).toBeVisible();
   await expect(page.getByLabel('Destination country')).toHaveValue('JP');
   await page.getByRole('button', { name: 'Show estimate' }).click();
 
-  // Economy: 2 kg to Japan has a real India Post EMS rate on file, with the same breakdown as Express.
-  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
-  await expect(economy(page)).toContainText('India Post · EMS');
-  await expect(economy(page)).toContainText('Carrier shipping charge₹3,362');
-  await expect(economy(page)).toContainText('₹350'); // 10% of ₹3,362 is below the ₹350 minimum
-  await expect(economy(page)).toContainText('₹3,712');
-  await expect(economy(page)).toContainText('3–7 business days');
+  // The calculator opens at 5 kg (the 2 kg preset was removed). Economy: the India Post parcel tariff, labelled as published.
+  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Carrier’s published rate');
+  await expect(economy(page)).toContainText('India Post · International Parcel');
+  await expect(economy(page)).toContainText('Carrier shipping charge₹3,198');
+  await expect(economy(page)).toContainText('₹350'); // 10% of ₹3,198 is below the ₹350 minimum
+  await expect(economy(page)).toContainText('₹3,548');
+  await expect(economy(page)).toContainText('7–10 business days');
   // Express: the contracted FedEx rate (Japan is zone H) comes first.
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
   await expect(express(page)).toContainText('FedEx · International Priority');
-  await expect(express(page)).toContainText('Carrier shipping charge₹4,745');
+  await expect(express(page)).toContainText('Carrier shipping charge₹8,653');
   await expect(express(page)).toContainText('RootsLocker handling fee');
-  await expect(express(page)).toContainText('₹475'); // ₹474.50, rounded to whole rupees like every amount
-  await expect(express(page)).toContainText('₹5,220');
+  await expect(express(page)).toContainText('₹865'); // ₹865.30, rounded to whole rupees like every amount
+  await expect(express(page)).toContainText('₹9,518');
   await expect(express(page)).not.toContainText('this is not a confirmed price'); // a contracted rate is not marked illustrative
   await expect(express(page)).toContainText('3–7 business days');
   await expect(express(page)).toContainText('Customs duties, destination taxes and GST');
+  // Customers see the carrier and service, never the internal source of the rate card.
+  await expect(express(page)).toContainText('Based on FedEx International Priority rates, checked');
+  for (const internal of ['special account rates', 'supplied by the owner', 'FGN_AIR_PARCEL']) await expect(page.locator('main')).not.toContainText(internal);
   // Fuel surcharge: no current percentage is on file (0%), so the line is hidden rather than shown as "0%".
   await expect(express(page)).not.toContainText('Fuel surcharge (');
   await expect(express(page).getByTestId('fuel-note')).toBeVisible();
-  // The same total in the destination's currency (Japan → yen), labelled approximate.
+  // The same total in the currency picked in the header (yen here), labelled approximate.
   await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
 
   // Results follow the inputs without resubmitting.
-  await page.getByText('5 kg', { exact: true }).click();
-  await expect(express(page)).toContainText('Carrier shipping charge₹8,653');
+  await page.getByText('10 kg', { exact: true }).click();
+  await expect(express(page)).toContainText('Carrier shipping charge₹15,260');
+});
+
+test('the second currency follows the header, not the destination', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('rl.currency', 'GBP'));
+  await open(page, 'JP');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+  await expect(express(page)).toContainText(/≈ £[\d,.]+ \(approximate\)/);
+  await expect(express(page)).not.toContainText('¥');
 });
 
 test('a destination with no Economy rate keeps "Quote required" with one clear message', async ({ page }) => {
-  await open(page, 'GB');
+  // India Post parcels to the UK start at 5 kg, so a 2 kg parcel (typed under "Other") has no Economy rate.
+  await page.goto('/shipping-calculator/?country=GB&weight=2');
+  await expect(page.getByLabel('Weight (kg)')).toHaveValue('2');
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
   await expect(economy(page)).not.toContainText('₹');
@@ -65,7 +84,7 @@ test('a quote link from the pricing table opens the quote form with destination,
 });
 
 test('a bulky box is priced at its chargeable weight, never at the lighter row', async ({ page }) => {
-  await open(page, 'JP');
+  await page.goto('/shipping-calculator/?country=JP&weight=2'); // a light 2 kg parcel (typed under "Other") in a bigger box
   await page.getByLabel('Length').fill('40');
   await page.getByLabel('Width').fill('30');
   await page.getByLabel('Height').fill('20');
@@ -142,7 +161,7 @@ test('quote request: requires full shipment details and consent, then stores the
   await expect(page.getByLabel('Length')).toHaveValue('35');
   await expect(page.getByTestId('quote-missing')).toHaveCount(0);
   // Everything from the calculator is carried over; only name, email and contents are left to add.
-  await expect(page.getByTestId('quote-shipment-summary')).toContainText('2 kg to United Kingdom (SW1A 1AA) · 35×30×25 cm · General merchandise');
+  await expect(page.getByTestId('quote-shipment-summary')).toContainText('5 kg to United Kingdom (SW1A 1AA) · 35×30×25 cm · General merchandise');
 
   await page.getByLabel('Your name').fill('E2E Quote');
   await page.getByLabel('Email address').fill('quote@example.com');
@@ -174,6 +193,7 @@ test('quote request failures are reported honestly', async ({ page }) => {
 });
 
 test('Japan, 5 kg, Medium box: explains the rounding, shows one exact price and a clear no-rate message', async ({ page, isMobile }) => {
+  await useYen(page);
   await open(page, 'JP');
   // Origin is plain text, not a form field.
   await expect(page.getByTestId('origin')).toContainText('India, Kerala');
@@ -198,7 +218,7 @@ test('Japan, 5 kg, Medium box: explains the rounding, shows one exact price and 
   await expect(express(page)).not.toContainText('Fuel surcharge (');
   await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
   // Economy: the India Post parcel card, 6 kg (5.25 kg rounded up to a whole kilo), labelled as a public benchmark.
-  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Public benchmark');
+  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Carrier’s published rate');
   await expect(economy(page)).toContainText('India Post · International Parcel');
   await expect(economy(page)).toContainText('Carrier shipping charge₹3,646');
   await expect(economy(page)).toContainText(/this is not a confirmed price/); // a public benchmark is
@@ -251,13 +271,13 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(page.getByTestId('volumetric-formula')).toHaveText('Volumetric weight = L × W × H (cm) ÷ 5,000');
 
-  // Default: ship my own purchases → forwarding fee per shipment on top of the shipping-only total.
+  // Default: ship my own purchases → forwarding fee per shipment on top of the shipping-only total (Japan, 5 kg).
   const allIn = express(page).getByTestId('all-in');
-  await expect(allIn).toContainText('Shipping-only total₹5,220');
-  await expect(allIn).toContainText('Forwarding & consolidation fee₹299');
-  await expect(allIn).toContainText('₹5,519');
+  await expect(allIn).toContainText('Shipping-only total₹9,518');
+  await expect(allIn).toContainText('Forwarding & consolidation fee₹499');
+  await expect(allIn).toContainText('₹10,017');
 
-  // Personal Shopper: 7% of the product value (minimum ₹299), so a product value is needed.
+  // Personal Shopper: 7% of the product value (minimum ₹299), so a product value is needed; the forwarding fee is added too.
   await page.getByTestId('service-mode').getByText('Personal Shopper', { exact: true }).click();
   await expect(express(page).getByTestId('all-in-needs-value')).toBeVisible();
   await expect(express(page).getByText('Estimated all-in total')).toHaveCount(0);
@@ -265,17 +285,18 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   await expect(express(page).getByTestId('all-in')).toContainText('Personal Shopper fee₹299'); // 7% of ₹2,000 = ₹140, below the minimum
   await page.getByLabel(/^Product value/).fill('10000');
   await expect(express(page).getByTestId('all-in')).toContainText('Personal Shopper fee₹700');
-  await expect(express(page).getByTestId('all-in')).toContainText('₹5,920');
-  // Economy (India Post EMS to Japan) gets the same fee on top: ₹3,712 + ₹700.
-  await expect(economy(page).getByTestId('all-in')).toContainText('₹4,412');
+  await expect(express(page).getByTestId('all-in')).toContainText('Forwarding & consolidation fee₹499');
+  await expect(express(page).getByTestId('all-in')).toContainText('₹10,717');
+  // Economy (India Post parcel to Japan) gets the same fees on top: ₹3,548 + ₹700 + ₹499.
+  await expect(economy(page).getByTestId('all-in')).toContainText('₹4,747');
 });
 
 test('a service with no price never shows an all-in total', async ({ page }) => {
-  await open(page, 'GB');
+  await page.goto('/shipping-calculator/?country=GB&weight=2'); // no India Post parcel rate below 5 kg
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
   await expect(economy(page).getByTestId('all-in')).toHaveCount(0);
-  await expect(express(page).getByTestId('all-in')).toContainText('Forwarding & consolidation fee₹299');
+  await expect(express(page).getByTestId('all-in')).toContainText('Forwarding & consolidation fee₹499');
 });
 
 test('a signed-in customer finds their name and e-mail already filled in on the quote form; a visitor does not', async ({ page, browser }) => {

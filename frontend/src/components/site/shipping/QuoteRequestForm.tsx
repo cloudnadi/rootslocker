@@ -25,7 +25,7 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [consent, setConsent] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const captcha = useCaptcha();
+  const captcha = useCaptcha('quote_request');
   usePrefillContact(formRef);
 
   // A confirmed quote needs the origin PIN, destination postal code and full dimensions.

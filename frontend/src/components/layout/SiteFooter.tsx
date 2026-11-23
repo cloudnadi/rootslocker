@@ -12,14 +12,14 @@ const PAGES = [
   ['/shipping-calculator/', 'site.nav.calculator'],
   ['/can-i-ship-this/', 'site.nav.shipCheck'],
   ['/prohibited-items/', 'site.nav.prohibited'],
-  ['/#how-it-works', 'site.nav.howItWorks'],
+  ['/how-it-works/', 'site.nav.howItWorks'],
 ] as const;
 
-const POLICIES = ['shipping-policy', 'privacy', 'terms', 'restricted-products', 'customs-duties', 'refund-policy'] as const;
+const POLICIES = ['terms', 'privacy', 'shipping-policy', 'restricted-products', 'customs-duties', 'refund-policy', 'cancellation-policy', 'locker-terms', 'personal-shopping-terms', 'data-processing'] as const;
 
 const MORE = [
   ['/personal-shopper/', 'nav.personalShopper'],
-  ['/india-locker/', 'nav.myLocker'],
+  ['/india-locker/', 'site.footer.indiaAddress'],
   ['/gift-hampers/', 'nav.giftHampers'],
   ['/faq/', 'nav.faq'],
   ['/about/', 'site.footer.about'],

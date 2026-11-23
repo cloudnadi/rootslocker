@@ -1,5 +1,6 @@
 'use client';
 
+import { COMPANY_REGISTRATION } from '@rootslocker/shared';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { usePublicConfig } from '@/lib/public-config';
@@ -20,7 +21,15 @@ export function AboutContent() {
 
       <SiteSection id="who" title={t('site.about.companyTitle')} tone="tint">
         <div className="max-w-3xl space-y-3 text-charcoal-800">
-          <p>{t('site.about.companyText', { legalName })}</p>
+          <p>{t('site.about.companyText', { legalName, founded: COMPANY_REGISTRATION.founded })}</p>
+          {(['cin', 'gstin', 'iec'] as const).map((k) =>
+            COMPANY_REGISTRATION[k] ? (
+              <p key={k}>
+                <span className="font-semibold">{t(`site.about.${k}Label`)}: </span>
+                <span data-testid={`company-${k}`}>{COMPANY_REGISTRATION[k]}</span>
+              </p>
+            ) : null,
+          )}
           {isConfigured(registeredAddress) && (
             <p>
               <span className="font-semibold">{t('site.about.addressLabel')}: </span>

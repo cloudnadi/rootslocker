@@ -9,7 +9,7 @@ import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, type Pl
  * These are drafts written for RootsLocker's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
-export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-02T00:00:00.000Z';
+export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-22T00:00:00.000Z';
 
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
@@ -17,14 +17,14 @@ export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
     body: `These terms form an agreement between you and RootsLocker and govern your use of the RootsLocker website, your customer account and our services. By creating an account, placing a request or using the site you confirm that you are at least 18 years old and agree to these terms. If you do not agree, please do not use the service.
 
 ## 1. Who we are
-RootsLocker is operated by **{{legalName}}**, {{registeredAddress}} ("RootsLocker", "we", "us"). We help people outside India buy from Indian sellers, receive and store those purchases at our India hub, combine them and ship them internationally. We also sell Indian products and gift hampers and deliver them within India and abroad.
+RootsLocker is operated by **{{legalName}}**, {{registeredAddress}} ("RootsLocker", "we", "us"). We help people buy from Indian sellers, receive and store those purchases at our India hub, combine them and ship them internationally. We also put together gift hampers on request and deliver them within India and abroad.
 
 ## 2. Our services
 - **India locker:** a personal locker ID and our India hub address, which you use when buying from Indian sellers.
 - **Personal shopping:** we purchase items on your behalf after you approve and pay a quotation.
-- **Consolidation and repacking:** we combine items in your locker into fewer parcels to reduce shipping cost.
+- **Consolidation and repacking:** we combine items in your locker into fewer parcels. This can reduce the shipping cost, but not always.
 - **International shipping:** we arrange delivery of your parcel to your address abroad through an independent carrier.
-- **RootsLocker Shop and gift hampers:** products and hampers sold by us, delivered to your locker or directly to a recipient.
+- **Gift hampers:** hampers we put together on request, delivered directly to a recipient in India or abroad.
 
 These terms incorporate our [Privacy Policy](/legal/privacy/) and the service policies: [Personal Shopping Terms](/legal/personal-shopping-terms/), [Locker Terms](/legal/locker-terms/), [Shipping Policy](/legal/shipping-policy/), [Customs & Duties](/legal/customs-duties/), [Restricted Products](/legal/restricted-products/), [Refund Policy](/legal/refund-policy/) and [Cancellation Policy](/legal/cancellation-policy/).
 
@@ -50,7 +50,7 @@ You must not use the site or our services to:
 
 ## 6. Quotations and prices
 - Shopping requests, shipments and international gift orders are priced by **quotation**. A quotation lists every charge and is valid for {{quotationValidityDays}} days.
-- Our standard fees are published on the [Pricing](/pricing/) page. You are billed in INR (₹); quotations, payments and shipments also show an approximate amount in your own currency, for information only.
+- Our standard fees are published on the [Plans & Pricing](/plans-pricing/) page. You are billed in INR (₹); quotations, payments and shipments also show an approximate amount in your own currency, for information only.
 - We act only after you approve and pay the quotation. If something changes before we act — for example a seller raises a price — we send a revised quotation and will not proceed without your approval.
 
 ## 7. Payment and billing
@@ -230,15 +230,15 @@ We prepare a commercial invoice using the item descriptions and values from purc
 - Claims are settled under the carrier's conditions of carriage, up to the declared value, and any shipment protection you bought.
 
 ## Gift hamper delivery
-Hampers delivered within India are sent by domestic courier, typically within {{giftLocalDeliveryDays}} business days after dispatch. International hamper deliveries are quoted per destination after an eligibility check. Please order at least {{giftMinLeadDays}} days before the date you want the hamper delivered.`,
+Hampers delivered within India are sent by domestic courier. Delivery takes at least {{giftMinLeadDays}} days, and up to {{giftLocalDeliveryDays}} business days after dispatch for some locations, so choose a delivery date at least {{giftMinLeadDays}} days ahead; we confirm the date on your quotation. International hamper deliveries are quoted per destination after an eligibility check.`,
   },
 
   'refund-policy': {
     title: 'Refund Policy',
     body: `## Personal shopping
-- **Before we purchase:** if you cancel a paid shopping request before we buy the item, we refund the full amount you paid.
-- **Item unavailable:** if a seller cancels or cannot supply an item, or it never reaches our hub, we refund its product cost and the service fee for that item.
-- **After we purchase:** the service fee is earned once we have bought the item. We can arrange a return to the seller if the seller's return policy allows it (see below).
+- **Before we purchase:** if you cancel a paid shopping request before we place the order, we refund the full amount you paid, including the Personal Shopper fee.
+- **We cannot buy an item:** if an item is out of stock or the seller will not accept our order, so we never place it, we refund its product cost and the service fee for that item.
+- **After we purchase:** the Personal Shopper fee ({{personalShoppingFeePct}}% of the product value, minimum {{minimumServiceFee}} per order) is earned once we have placed the order and is **not refunded**, even if the seller later cancels, cannot supply the item or it never reaches our hub. In those cases we refund the product cost once the seller refunds us. We can arrange a return to the seller if the seller's return policy allows it (see below).
 
 ## Returns to Indian sellers
 We can return an item to its seller while it is still at our hub. Return postage within India is charged at cost, and any restocking or return fee charged by the seller is payable by you. Please check a seller's return policy before buying — some sellers do not accept returns, and time limits apply. Once an item has been shipped to you abroad, we can help with a return only if you send it back to our hub at your own cost and the seller still accepts it.
@@ -255,9 +255,9 @@ We photograph every parcel on arrival. If an item arrives damaged or is not what
 ## Shipping charges
 Shipping charges are refunded in full if we cancel a paid shipment before it is handed to the carrier. Once a parcel is with the carrier, shipping charges are not refundable. For loss or damage in transit, see the claims section of the [Shipping Policy](/legal/shipping-policy/).
 
-## RootsLocker Shop and gift hampers
+## Gift hampers
 - Food, sweets and perishable products cannot be returned for hygiene reasons unless they arrive damaged, defective or expired.
-- If a Shop product or hamper arrives damaged or incorrect, tell us within **48 hours** of delivery with photos. We will replace it or refund it.
+- If a hamper arrives damaged or incorrect, tell us within **48 hours** of delivery with photos. We will replace it or refund it.
 - Cancellations of gift orders are covered by the [Cancellation Policy](/legal/cancellation-policy/).
 
 ## Fees that are not refundable
@@ -278,16 +278,13 @@ Email {{supportEmail}} with your order or shipment number.`,
     body: `## Shopping requests
 - You may cancel a request free of charge at any time before you pay the quotation.
 - After payment, you may cancel until we have placed the order with the seller, and receive a full refund.
-- After we have placed the order, we will ask the seller to cancel it. If the seller agrees, you receive a full refund once the seller refunds us. If not, the item will be delivered to your locker and you can ask us to return it under the [Refund Policy](/legal/refund-policy/).
+- After we have placed the order, we will ask the seller to cancel it. If the seller agrees, we refund the product cost once the seller refunds us; the Personal Shopper fee ({{personalShoppingFeePct}}% of the product value, minimum {{minimumServiceFee}} per order) is not refunded once the order is placed. If not, the item will be delivered to your locker and you can ask us to return it under the [Refund Policy](/legal/refund-policy/).
 
 ## Quotations
 Quotations expire after {{quotationValidityDays}} days. An expired quotation is cancelled automatically; you can request a new one.
 
 ## Shipments
 You may cancel a shipment request until the parcel has been packed. After packing, cancellation may incur the packaging charge. After the parcel is handed to the carrier, it cannot be cancelled.
-
-## RootsLocker Shop orders
-You may cancel a Shop order before it is dispatched to your locker for a full refund.
 
 ## Gift hampers
 - You may cancel a gift order before it is prepared for dispatch for a full refund.
@@ -306,7 +303,7 @@ We may cancel an order if an item is unavailable, cannot lawfully be shipped to 
 **Prohibited** items cannot be shipped by us to any destination. **Restricted** items can be shipped only under conditions — to certain countries, in limited quantities, with documents, or by particular carrier services.
 
 ## How we decide
-We check every item before shipping against three sets of rules: India's export rules, the customs rules of the destination country, and our carriers' rules. An item that fails any one of them cannot be shipped. An item marked as restricted in your locker or in the Shop cannot be shipped until it has been verified.
+We check every item before shipping against three sets of rules: India's export rules, the customs rules of the destination country, and our carriers' rules. An item that fails any one of them cannot be shipped. An item marked as restricted in your locker cannot be shipped until it has been verified.
 
 ## Your responsibilities
 - Do not ask us to buy, receive, store or ship a prohibited item.
@@ -333,33 +330,49 @@ We act as your agent to prepare export documents and hand your parcel to the car
 Duties are generally based on the value of the goods, the shipping cost, the type of item (its tariff classification) and the destination's rules. Many countries do not charge duty or tax below a **duty-free threshold** (often called the de minimis value), but thresholds vary widely and some countries charge tax on every import. Carriers may add a fee for paying duties on your behalf. Check your country's customs website for current rules.
 
 ## Duty-free thresholds by destination
-The table below shows the "de minimis" value — the value of goods below which a country has reported that no duty or tax is collected — for the destinations we ship to. Values are in each country's own currency. Where a country has separate thresholds for customs duty and for VAT, both are shown.
+Many countries have removed or are removing their duty-free limits for low-value parcels. **Expect duty or tax on every parcel unless your country's customs authority says otherwise.** The figures below are a rough guide only, not a promise that your parcel will clear without charges.
 
-**Source and limits:** the figures come from the Global Express Association (GEA) "Overview of de minimis value regimes open to express shipments world wide", last updated **9 March 2018**. GEA compiled them from publicly available sources; it is not an official source, and the list may not be accurate or up to date. **These thresholds change often and may no longer apply.** Treat them as a rough guide only, not as a promise that your parcel will clear without charges, and check the destination's customs website for the current rules. Where a destination is not listed, we do not have a figure for it.
+### Recent changes (checked 22 November 2026)
+- **United States:** no duty-free allowance. The US$800 exemption has been suspended for all countries since 29 August 2025, and duty applies to every parcel. [U.S. Customs and Border Protection](https://www.cbp.gov/trade/basic-import-export/e-commerce)
+- **European Union** (Belgium, France, Germany, Ireland, Italy, Luxembourg, Malta, Netherlands, Poland, Spain, Sweden): the €150 customs duty exemption ended on 1 July 2026. A flat €3 customs duty per item type now applies to parcels up to €150, and VAT has applied from the first euro since 2021. [European Commission](https://taxation-customs.ec.europa.eu/)
+- **United Kingdom:** VAT is charged on all imports. The £135 customs duty relief still applies for now, but the government has announced that it will be removed. [GOV.UK](https://www.gov.uk/goods-sent-from-abroad)
+- **Japan:** goods worth ¥10,000 or less are currently exempt. Japan's 2026 tax reform removes the consumption tax exemption for these goods from April 2028. [Japan Customs](https://www.customs.go.jp/english/)
+- **Australia:** the AUD 1,000 border threshold remains, but 10% GST on goods of AUD 1,000 or less is collected at the point of sale. [Australian Taxation Office](https://www.ato.gov.au/)
 
-- **Australia:** 1,000 AUD. GEA notes a decision to eliminate the de minimis for VAT/GST.
+### Older reference figures (not re-checked)
+These come from the Global Express Association (GEA) overview last updated **9 March 2018**. They are not an official source and may no longer apply. Check the official website before you buy.
+
 - **Bahrain:** 100 BHD.
-- **Belgium:** 150 EUR (customs duties); 22 EUR (VAT).
 - **Canada:** 20 CAD.
-- **France:** 150 EUR (customs duties); 22 EUR (VAT). Internet shipments are subject to VAT under the "mail order" exemption.
-- **Germany:** 150 EUR (customs duties); 22 EUR (VAT).
-- **Ireland:** 150 EUR (customs duties); 22 EUR (VAT).
-- **Italy:** 150 EUR (customs duties); 22 EUR (VAT).
-- **Japan:** 10,000 JPY.
 - **Malaysia:** 500 MYR.
-- **Netherlands:** 150 EUR (customs duties); 22 EUR (VAT).
 - **New Zealand:** 400 NZD.
-- **Qatar:** no de minimis.
+- **Qatar:** no duty-free threshold.
 - **Saudi Arabia:** 367 SAR.
 - **Singapore:** 400 SGD.
-- **South Korea:** 118,000 KRW, for personal shipments and samples only (not for medicine, herbal products, food, alcohol, tobacco, most cosmetics and similar goods). 200 USD applies only to trade with the USA and Puerto Rico under the Korea–US FTA.
-- **Spain:** 150 EUR (customs duties); 22 EUR (VAT).
-- **Sweden:** 150 EUR (customs duties); 22 EUR (VAT).
+- **South Korea:** 118,000 KRW, for personal shipments and samples only (not for medicine, herbal products, food, alcohol, tobacco, most cosmetics and similar goods).
 - **Switzerland:** duties and taxes under 5 CHF in total are waived.
-- **United Kingdom:** 150 EUR (customs duties); 15 GBP (VAT).
-- **United States:** 800 USD.
 
-GEA lists no figure for the United Arab Emirates, Kuwait, Oman or Hong Kong. GEA's note on the EU says the VAT threshold was to be eliminated from 2021.
+GEA lists no figure for the United Arab Emirates, Kuwait, Oman or Hong Kong.
+
+### Official customs websites
+- Australia: [Australian Border Force](https://www.abf.gov.au/)
+- Bahrain: [Bahrain Customs](https://www.bahraincustoms.gov.bh/)
+- Canada: [Canada Border Services Agency](https://www.cbsa-asfc.gc.ca/)
+- European Union: [European Commission — Taxation and Customs Union](https://taxation-customs.ec.europa.eu/)
+- Hong Kong: [Hong Kong Customs and Excise Department](https://www.customs.gov.hk/)
+- Japan: [Japan Customs](https://www.customs.go.jp/english/)
+- Kuwait: [Kuwait General Administration of Customs](https://www.customs.gov.kw/)
+- Malaysia: [Royal Malaysian Customs Department](https://www.customs.gov.my/)
+- New Zealand: [New Zealand Customs Service](https://www.customs.govt.nz/)
+- Oman: [Royal Oman Police — Customs](https://www.customs.gov.om/)
+- Qatar: [Qatar General Authority of Customs](https://www.customs.gov.qa/)
+- Saudi Arabia: [Zakat, Tax and Customs Authority](https://zatca.gov.sa/en/)
+- Singapore: [Singapore Customs](https://www.customs.gov.sg/)
+- South Korea: [Korea Customs Service](https://www.customs.go.kr/english/)
+- Switzerland: [Federal Office for Customs and Border Security](https://www.bazg.admin.ch/)
+- United Arab Emirates: [UAE Government portal — import rules](https://u.ae/en/information-and-services/business/import-and-export)
+- United Kingdom: [GOV.UK — tax and duty on goods sent from abroad](https://www.gov.uk/goods-sent-from-abroad)
+- United States: [U.S. Customs and Border Protection](https://www.cbp.gov/)
 
 ## Declared values
 We declare the actual price paid, taken from the purchase invoice, with a clear description and quantity of each item. For used items, a fair current value is declared. We need the value of every item to do this correctly. We cannot declare a lower value or mis-describe items: incorrect declarations can lead to fines, seizure or delay, and are an offence in many countries.

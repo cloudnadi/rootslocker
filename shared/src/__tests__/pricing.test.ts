@@ -42,7 +42,7 @@ describe('quotation engine', () => {
   it('adds the shipping handling fee as max(10% of shipping, ₹350) and charges consolidation per shipment', () => {
     const r = calculateQuotation({ internationalShippingInr: 886700, applyShippingHandlingFee: true, applyPackagingFee: true, applyHandlingFee: true }, ctx);
     expect(r.lines.map((l) => [l.label, l.amount])).toEqual([
-      ['Forwarding & consolidation', 29900],
+      ['Forwarding & consolidation', 49900],
       ['International shipping', 886700],
       ['Shipping handling fee', 88670],
     ]);

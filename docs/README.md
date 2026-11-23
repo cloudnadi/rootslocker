@@ -24,6 +24,7 @@ Start with the [project README](../README.md) for what the platform is and how t
 - [Applying bootstrap changes](bootstrap-apply.md): the scoped deploy role and the security baseline, with a pre-check, plan, verification and rollback
 - [DNS](dns.md): hosted zones and ad-hoc records
 - [Payments](payments.md): Razorpay, webhook, keys, manual fallback
+- [Turnstile](turnstile.md): bot check on the public forms, site keys, storing the secret
 - [Troubleshooting](troubleshooting.md): symptoms, causes, fixes
 - [SOC 2 readiness](soc2-readiness.md): controls in place, the security baseline, GitHub settings, open items
 - [Backup and disaster recovery](disaster-recovery.md): what is protected, proposed RTO/RPO, restore runbooks

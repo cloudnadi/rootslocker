@@ -24,7 +24,8 @@ Locally these come from `backend/.env.example`; in AWS Terraform sets them (`inf
 | `RAZORPAY_API_URL` | local only | Overrides the Razorpay endpoint for local testing. |
 | `ANTHROPIC_SECRET_ARN`, `ANTHROPIC_MODEL` | Terraform | HS-code suggestions for the "Can I ship this?" checker. A `PLACEHOLDER` key means every search shows "needs review". |
 | `ANTHROPIC_API_KEY`, `HS_CLASSIFIER` | local only | Use a real key locally; `HS_CLASSIFIER=keyword` forces the offline matcher. |
-| `TURNSTILE_SECRET_ARN` | Terraform | Cloudflare Turnstile secret for the public forms ([bugfixes/BUG-002.md](bugfixes/BUG-002.md)). |
+| `TURNSTILE_SECRET_ARN` | Terraform | Cloudflare Turnstile secret for the public forms ([turnstile.md](turnstile.md)). |
+| `TURNSTILE_ALLOWED_HOSTNAMES` | optional | Comma-separated hostnames a Turnstile token may come from. Default: the host of `APP_URL`. Production always drops `localhost`/`127.0.0.1`. |
 | `SHIP_CHECK_QUEUE_URL` | Terraform | Queue for the ship-check worker. |
 | `SHIP_CHECK_IP_LIMIT` | optional | Ship-check requests allowed per IP per 10 minutes (default 20). |
 | `FX_API_URL` | optional | Exchange-rate source (default `https://api.frankfurter.dev/v1`). |
@@ -40,7 +41,7 @@ The site is a static export, so these are baked in at build time. `scripts/deplo
 | `NEXT_PUBLIC_AUTH_MODE` | `local-dev` or `cognito`. The build throws if `local-dev` is used outside `local` or `test`. |
 | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL` | API and site origins. |
 | `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_CUSTOMER_POOL_ID`, `NEXT_PUBLIC_CUSTOMER_CLIENT_ID`, `NEXT_PUBLIC_ADMIN_POOL_ID`, `NEXT_PUBLIC_ADMIN_CLIENT_ID` | Cognito settings (cognito mode only). |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public Turnstile key. Empty means no bot check on forms. `deploy-frontend.sh` reads it from `TURNSTILE_SITE_KEY`. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public Turnstile key. Empty means no bot check on forms. `deploy-frontend.sh` reads it from `TURNSTILE_SITE_KEY`, else uses the staging/production key from [turnstile.md](turnstile.md). |
 | `NEXT_PUBLIC_HERO_IMAGE` | Optional licensed hero photo path; empty uses the built-in illustration. |
 | `NEXT_PUBLIC_ANALYTICS_ENABLED` | `true` turns on the analytics hook (a provider must also be wired up). |
 | `NEXT_PUBLIC_PAYMENT_PROVIDER` | Label shown on the site (default `Razorpay`). |

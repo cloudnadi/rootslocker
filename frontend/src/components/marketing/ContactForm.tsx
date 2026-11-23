@@ -20,7 +20,7 @@ export function ContactForm() {
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   usePrefillContact(formRef);
-  const captcha = useCaptcha();
+  const captcha = useCaptcha('contact');
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

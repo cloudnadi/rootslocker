@@ -12,6 +12,13 @@ terraform {
 #  - api: API Gateway HTTP API; adds the secret x-origin-verify header so the Lambdas can
 #         reject any request that bypassed CloudFront/WAF. Nothing is cached on the API.
 
+# Optional www.<web_domain> that answers with a permanent redirect (301) to the main domain. It shares the web
+# distribution and certificate, so it adds no new distribution; the viewer-request function below does the redirect.
+locals {
+  www_domain  = var.www_redirect ? "www.${var.web_domain}" : ""
+  web_aliases = compact([var.web_domain, local.www_domain])
+}
+
 data "aws_route53_zone" "zone" {
   name = var.hosted_zone_name
 }
@@ -19,7 +26,7 @@ data "aws_route53_zone" "zone" {
 resource "aws_acm_certificate" "cert" {
   provider                  = aws.us_east_1
   domain_name               = var.web_domain
-  subject_alternative_names = [var.api_domain]
+  subject_alternative_names = compact([var.api_domain, local.www_domain])
   validation_method         = "DNS"
   lifecycle {
     create_before_destroy = true
@@ -33,7 +40,7 @@ locals {
 }
 
 resource "aws_route53_record" "validation" {
-  for_each        = toset([var.web_domain, var.api_domain])
+  for_each        = toset(compact([var.web_domain, var.api_domain, local.www_domain]))
   zone_id         = data.aws_route53_zone.zone.zone_id
   name            = local.validation_options[each.key].resource_record_name
   type            = local.validation_options[each.key].resource_record_type
@@ -68,12 +75,22 @@ resource "aws_cloudfront_function" "rewrite" {
       '/shop': '/personal-shopper/',
       '/international-shipping': '/shipping-calculator/'
     };
+    var WWW_HOST = '${local.www_domain}';
+    var MAIN_HOST = '${var.web_domain}';
+    function query(req) {
+      return Object.keys(req.querystring).map(function (k) { return k + '=' + req.querystring[k].value; }).join('&');
+    }
     function handler(event) {
       var req = event.request;
       var uri = req.uri;
+      var host = req.headers.host ? req.headers.host.value.toLowerCase() : '';
+      if (WWW_HOST && host === WWW_HOST) {
+        var q = query(req);
+        return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: 'https://' + MAIN_HOST + uri + (q ? '?' + q : '') } } };
+      }
       var key = uri.length > 1 && uri.endsWith('/') ? uri.slice(0, -1) : uri;
       if (MOVED[key]) {
-        var qs = Object.keys(req.querystring).map(function (k) { return k + '=' + req.querystring[k].value; }).join('&');
+        var qs = query(req);
         return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: MOVED[key] + (qs ? '?' + qs : '') } } };
       }
       if (uri.endsWith('/')) req.uri = uri + 'index.html';
@@ -171,7 +188,7 @@ resource "aws_cloudfront_origin_request_policy" "api" {
 resource "aws_cloudfront_distribution" "web" {
   enabled             = true
   is_ipv6_enabled     = true
-  aliases             = [var.web_domain]
+  aliases             = local.web_aliases
   default_root_object = "index.html"
   price_class         = var.price_class
   web_acl_id          = var.web_acl_arn
@@ -298,10 +315,11 @@ resource "aws_s3_bucket_policy" "web" {
 }
 
 resource "aws_route53_record" "alias" {
-  for_each = {
+  for_each = { for k, v in {
     web = { name = var.web_domain, dist = aws_cloudfront_distribution.web }
     api = { name = var.api_domain, dist = aws_cloudfront_distribution.api }
-  }
+    www = { name = local.www_domain, dist = aws_cloudfront_distribution.web } # only when www_redirect
+  } : k => v if v.name != "" }
   zone_id = data.aws_route53_zone.zone.zone_id
   name    = each.value.name
   type    = "A"
@@ -316,6 +334,11 @@ variable "name_prefix" { type = string }
 variable "region" { type = string }
 variable "hosted_zone_name" { type = string }
 variable "web_domain" { type = string }
+variable "www_redirect" {
+  description = "Also serve www.<web_domain> and redirect it (301) to web_domain. Use when web_domain is the apex."
+  type        = bool
+  default     = false
+}
 variable "api_domain" { type = string }
 variable "web_bucket" { type = string }
 variable "web_bucket_arn" { type = string }

@@ -22,6 +22,12 @@ variable "web_domain" {
   type        = string
 }
 
+variable "www_redirect" {
+  description = "Also serve www.<web_domain> and redirect it (301) to web_domain (production, where web_domain is the apex)."
+  type        = bool
+  default     = false
+}
+
 variable "api_domain" {
   description = "e.g. api.rootslocker.com"
   type        = string

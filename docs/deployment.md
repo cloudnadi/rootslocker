@@ -84,7 +84,7 @@ cd infrastructure/envs/production
 terraform init -backend-config=backend.hcl --migrate-state
 terraform apply
 cd ../../.. && TURNSTILE_SITE_KEY=0x4AAAAAAGE3RslvyXpnBY-b scripts/deploy-frontend.sh production 
-WEB_URL=https://beta.rootslocker.com API_URL=https://api.rootslocker.com node tests/smoke/smoke.mjs
+WEB_URL=https://rootslocker.com API_URL=https://api.rootslocker.com node tests/smoke/smoke.mjs
 ```
 
 ## 5. Create administrators

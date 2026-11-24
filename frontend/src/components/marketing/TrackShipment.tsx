@@ -4,7 +4,7 @@ import type { ShipmentStatus, TrackingEvent } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ShipmentTimeline } from '@/components/account/ShipmentTimeline';
-import { Alert, Button, Card, DefinitionList, Input, shipmentStatusLabel } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, DefinitionList, Input, shipmentStatusLabel } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 
@@ -29,15 +29,27 @@ export function TrackShipment() {
   const [result, setResult] = useState<TrackResult>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // The postcode is required: only a destination without postcodes (e.g. Hong Kong) may leave it empty, by saying so.
+  const [noPostcode, setNoPostcode] = useState(false);
+  const [postcodeError, setPostcodeError] = useState<string>();
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const postalCode = noPostcode ? '' : String(f.get('postalCode') ?? '').trim();
+    if (!noPostcode && !postalCode) {
+      setPostcodeError(t('site.track.postcodeRequired'));
+      setResult(undefined);
+      setError(undefined);
+      e.currentTarget.querySelector<HTMLInputElement>('input[name="postalCode"]')?.focus();
+      return;
+    }
+    setPostcodeError(undefined);
     setBusy(true);
     setError(undefined);
     setResult(undefined);
     try {
-      setResult(await api<TrackResult>('/public/track', { realm: 'public', body: { shipmentNumber: f.get('shipmentNumber'), postalCode: f.get('postalCode') ?? '' } }));
+      setResult(await api<TrackResult>('/public/track', { realm: 'public', body: { shipmentNumber: f.get('shipmentNumber'), postalCode } }));
     } catch (err) {
       setError(err instanceof ApiError && err.status === 404 ? t('site.track.notFound') : err instanceof ApiError ? err.message : t('common.errorGeneric'));
     } finally {
@@ -50,7 +62,10 @@ export function TrackShipment() {
       <Card>
         <form onSubmit={submit} className="grid gap-4" data-testid="track-form">
           <Input name="shipmentNumber" label={t('site.track.number')} hint={t('site.track.numberHint')} required maxLength={20} defaultValue={prefill} autoComplete="off" />
-          <Input name="postalCode" label={t('site.track.postcode')} hint={t('site.track.postcodeHint')} maxLength={20} autoComplete="postal-code" optional />
+          {!noPostcode && (
+            <Input name="postalCode" label={t('site.track.postcode')} hint={t('site.track.postcodeHint')} error={postcodeError} maxLength={20} autoComplete="postal-code" aria-required="true" onChange={() => postcodeError && setPostcodeError(undefined)} />
+          )}
+          <Checkbox name="noPostcode" label={t('site.track.noPostcode')} checked={noPostcode} onChange={(ev) => { setNoPostcode(ev.target.checked); setPostcodeError(undefined); }} />
           {error && <Alert tone="error">{error}</Alert>}
           <Button type="submit" loading={busy}>{t('site.track.submit')}</Button>
         </form>

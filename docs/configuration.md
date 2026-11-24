@@ -56,6 +56,7 @@ Defined in `infrastructure/stack/variables.tf` and passed through each environme
 | `hosted_zone_name`, `web_domain`, `api_domain`, `mail_domain`, `email_from` | Domains and sender address. The hosted zone must already exist ([dns.md](dns.md)). |
 | `alarm_emails` | Recipients of CloudWatch alarm e-mails. |
 | `admin_allowed_cidrs` | Optional IP allow-list for `/admin/` API routes; empty means no restriction. |
+| `admin_entry_path` | Optional secret path (8–64 letters, digits, `-`, `_`; not starting with `admin`) that unlocks the admin portal in a browser. With it set, `/admin/` answers 404 to anyone who has not opened `https://<web_domain>/<admin_entry_path>/` first. Set it in the `TF_VARS` GitHub variable, never in a committed file. Empty = no gate. See [Admin guide → Opening the admin portal](admin-guide.md#opening-the-admin-portal). |
 | `cognito_email_via_ses` | `false` on the first apply; set `true` once the SES identity is verified. |
 | `cognito_threat_protection` | Cognito PLUS-plan threat protection (extra cost per active user). |
 | `access_token_minutes`, `id_token_minutes` | Cognito token lifetimes (5 to 1440). |

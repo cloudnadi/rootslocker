@@ -42,6 +42,12 @@ variable "alarm_emails" {
   default = []
 }
 
+variable "admin_entry_path" {
+  description = "Secret path that unlocks the admin portal (/admin/) in a browser; without it /admin/ answers 404. Empty = no gate. Keep it out of the repository (set it in the TF_VARS GitHub variable)."
+  type        = string
+  default     = ""
+}
+
 variable "admin_allowed_cidrs" {
   description = "Optional IP allow-list for /admin/ API routes (office/VPN). Empty = no restriction."
   type        = list(string)

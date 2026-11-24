@@ -4,6 +4,7 @@ import {
   chargeableWeightGrams,
   convertTotal,
   estimateInternationalShipping,
+  lockerStorageFeeInr,
   storageFeeInr,
 } from '../pricing';
 import { DEFAULT_CONFIG, type CarrierConfig } from '../config';
@@ -112,5 +113,13 @@ describe('storage fee', () => {
     const now = new Date('2026-03-01T00:00:00Z');
     expect(storageFeeInr('2026-02-01T00:00:00Z', now, 45, 2000)).toBe(0);
     expect(storageFeeInr('2026-01-01T00:00:00Z', now, 45, 2000)).toBe((59 - 45) * 2000);
+  });
+  it('charges storage per locker per day, not per item: the oldest item sets the charge', () => {
+    const now = new Date('2026-03-01T00:00:00Z');
+    // Three items: 59, 40 and 10 days in the locker, 30 free days, ₹75 a day.
+    const items = ['2026-01-01T00:00:00Z', '2026-01-20T00:00:00Z', '2026-02-19T00:00:00Z'];
+    expect(lockerStorageFeeInr(items, now, 30, 7500)).toBe((59 - 30) * 7500);
+    expect(lockerStorageFeeInr(['2026-02-19T00:00:00Z'], now, 30, 7500)).toBe(0);
+    expect(lockerStorageFeeInr([], now, 30, 7500)).toBe(0);
   });
 });

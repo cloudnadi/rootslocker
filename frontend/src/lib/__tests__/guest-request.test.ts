@@ -119,6 +119,10 @@ describe('request body', () => {
     expect(body.items[1]).toMatchObject({ productName: 'Filter coffee powder', preferredStore: 'Local shop', maxBudget: undefined, referenceImageKeys: [] });
     expect(buildRequestBody(filled(), {}).acknowledgeShipCheck).toBeUndefined();
   });
+  it('puts the "needed by" date and destination at the top of the notes', () => {
+    const body = buildRequestBody({ ...filled(), neededBy: '2026-12-10', destinationCountry: 'JP' }, {}, false, (c) => (c === 'JP' ? 'Japan' : c));
+    expect(body.customerNotes).toBe('Needed by: 2026-12-10\nWill be shipped to: Japan\nGift for my mother');
+  });
 });
 
 describe('account and request creation', () => {

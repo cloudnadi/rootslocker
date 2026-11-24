@@ -1,6 +1,5 @@
 'use client';
 
-import { DestinationsText } from '@/components/site/DestinationsText';
 import { CURRENCIES, getCountry, type UserProfile } from '@rootslocker/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -43,7 +42,7 @@ export default function OnboardingPage() {
           }}
         >
           <div className="sm:col-span-2"><Input name="fullName" label={t('auth.fullName')} defaultValue={session?.name} required /></div>
-          <CountrySelect residence label={t('auth.country')} value={country} onChange={(e) => setCountry(e.target.value)} hint={<>{t('auth.shipsToNote')} <DestinationsText /> {t('auth.indiaResidentNote')}</>} required />
+          <CountrySelect residence label={t('auth.country')} value={country} onChange={(e) => setCountry(e.target.value)} hint={t('auth.indiaResidentNote')} required />
           <Select name="currency" label={t('auth.currency')} key={country} defaultValue={country ? getCountry(country)?.defaultCurrency : 'USD'}>
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </Select>

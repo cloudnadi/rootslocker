@@ -18,7 +18,7 @@ const MONEY_FIELDS: [keyof PlatformConfig, string][] = [
   ['shippingHandlingFeeMinInr', 'Shipping handling fee minimum (₹)'],
   ['conciergeFeeFromInr', 'Local Sourcing & Concierge from (₹ per request)'],
   ['giftPackagingFromInr', 'Premium packaging / gift preparation from (₹)'],
-  ['storageFeePerDayInr', 'Storage fee per item per day (₹)'],
+  ['storageFeePerDayInr', 'Storage fee per locker per day (₹)'],
   ['minimumShipmentValueInr', 'Minimum shipment value (₹)'],
   ['giftLocalDeliveryFeeInr', 'Gift hamper delivery within India (₹)'],
 ];

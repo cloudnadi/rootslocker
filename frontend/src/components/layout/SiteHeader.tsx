@@ -41,6 +41,7 @@ export function SiteHeader({ hasHampers = true }: { hasHampers?: boolean }) {
   const help: NavItem[] = [
     { href: '/how-it-works/', label: t('site.nav.helpHow') },
     { href: '/faq/', label: t('site.nav.helpFaq') },
+    { href: '/track/', label: t('site.nav.helpTrack') },
     { href: '/legal/customs-duties/', label: t('site.nav.helpCustoms') },
     { href: '/contact/', label: t('site.nav.helpContact') },
     { href: '/about/', label: t('site.nav.helpAbout') },

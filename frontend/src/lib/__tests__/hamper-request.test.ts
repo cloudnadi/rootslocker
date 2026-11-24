@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OCCASIONS } from '@rootslocker/shared';
 import { t } from '@/i18n';
-import { EMPTY_HAMPER_REQUEST, buildHamperRequestMessage, earliestDeliveryDate, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
+import { EMPTY_HAMPER_REQUEST, buildHamperRequestMessage, earliestDeliveryDate, hamperLeadDays, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
 
 const today = new Date(2026, 10, 2); // 2 Nov 2026
 const valid: HamperRequest = {
@@ -43,8 +43,17 @@ describe('hamper request', () => {
     expect(validateHamperRequest({ ...valid, budget: 'abc' }, 3, today).budget).toBe('invalid');
     expect(validateHamperRequest({ ...valid, occasion: 'MADE_UP' }, 3, today).occasion).toBe('required');
     expect(validateHamperRequest({ ...valid, postalCode: '12' }, 3, today).postalCode).toBe('invalid'); // not a UK postcode
-    expect(validateHamperRequest({ ...valid, deliveryDate: '2026-11-04' }, 3, today).deliveryDate).toBe('tooSoon');
-    expect(validateHamperRequest({ ...valid, deliveryDate: '2026-11-05' }, 3, today).deliveryDate).toBeUndefined();
+    // Within India: the configured lead time.
+    const india = { ...valid, recipientCountry: 'IN', postalCode: '682001', recipientPhone: '+91 98470 12345' };
+    expect(validateHamperRequest({ ...india, deliveryDate: '2026-11-04' }, 3, today).deliveryDate).toBe('tooSoon');
+    expect(validateHamperRequest({ ...india, deliveryDate: '2026-11-05' }, 3, today).deliveryDate).toBeUndefined();
+  });
+
+  it('an international hamper follows the carrier lead time (lead time + fastest transit)', () => {
+    expect(hamperLeadDays('IN', 3)).toBe(3);
+    expect(hamperLeadDays('GB', 3)).toBe(7); // 3 days + Express 3 business days (≈ 4 calendar days)
+    expect(validateHamperRequest({ ...valid, deliveryDate: '2026-11-08' }, 3, today).deliveryDate).toBe('tooSoon');
+    expect(validateHamperRequest({ ...valid, deliveryDate: '2026-11-09' }, 3, today).deliveryDate).toBeUndefined();
   });
 
   it('consent is required', () => {
@@ -65,6 +74,6 @@ describe('hamper request', () => {
     for (const o of OCCASIONS) expect(t(`gifts.occasions.${o}`)).not.toContain('gifts.occasions');
     for (const c of ['required', 'invalid', 'invalidPhone', 'tooSoon']) expect(t(`gifts.custom.errors.${c}`, { date: '2026-11-05' })).not.toContain('gifts.custom');
     for (const k of ['selectedHamper', 'customOption', 'recipientName', 'recipientPhone', 'line1', 'line2', 'city', 'region', 'postalCode', 'cardMessage', 'consent']) expect(t(`gifts.custom.${k}`)).not.toContain('gifts.custom');
-    expect(t('gifts.comingSoon')).toBe('Our new collection is coming soon — request a custom hamper below.');
+    expect(t('gifts.comingSoon')).toBe('Every hamper is made to order. Tell us the occasion, your budget and who it is for, and we will propose one with a quotation within 1 business day.');
   });
 });

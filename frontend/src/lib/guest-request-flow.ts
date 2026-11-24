@@ -1,4 +1,5 @@
 import type { AuthClient } from './auth/types';
+import { getCountry } from '@rootslocker/shared';
 import { buildRequestBody, type DraftImage, type RequestDraft } from './guest-request';
 import type { BlobStore } from './draft-blobs';
 
@@ -44,7 +45,7 @@ export async function uploadDraftImages(deps: Pick<FlowDeps, 'api' | 'upload' | 
 /** Creates the request for the signed-in customer: images first, then the request that points at them. */
 export async function submitRequest(deps: Pick<FlowDeps, 'api' | 'upload' | 'blobs'>, draft: RequestDraft, acknowledgeShipCheck?: boolean) {
   const keys = await uploadDraftImages(deps, draft);
-  return deps.api<{ id: string; requestNumber: string }>('/me/shopping-requests', { body: buildRequestBody(draft, keys, acknowledgeShipCheck) });
+  return deps.api<{ id: string; requestNumber: string }>('/me/shopping-requests', { body: buildRequestBody(draft, keys, acknowledgeShipCheck, (c) => getCountry(c)?.name ?? c) });
 }
 
 export type VerifyOutcome = { status: 'SIGNED_IN' } | { status: 'NEEDS_SIGN_IN' };

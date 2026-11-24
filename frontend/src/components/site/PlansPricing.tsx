@@ -7,6 +7,7 @@ import {
   estimateShipment,
   fromPrice,
   FEATURED_DESTINATIONS,
+  feeGstInr,
   getCountry,
   OPTIONAL_SERVICE_KEYS,
   OPTIONAL_SERVICE_TOPIC,
@@ -60,6 +61,8 @@ function Plans({ c }: { c: PublicConfig }) {
   const exampleProducts = 500000;
   const example = calculateQuotation({ productValueInr: exampleProducts, applyServiceFee: true }, { config: c });
   const exampleFee = example.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
+  const exampleGst = feeGstInr(exampleFee + c.packagingFeeInr, c.feeGstPct);
+  const exampleTotal = exampleProducts + exampleFee + c.packagingFeeInr + exampleGst;
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <PlanCard id="forwarding" name={t('site.plans.forwarding.name')} summary={t('site.plans.forwarding.summary')} price={<>{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></>} unit={t('site.plans.perShipment')} featured cta={signedIn ? { href: '/account/locker/', label: t('site.plans.planCta.forwardingSignedIn') } : { href: '/register/', label: t('site.plans.planCta.forwarding') }}>
@@ -73,7 +76,7 @@ function Plans({ c }: { c: PublicConfig }) {
         </div>
         <p className="rounded-2xl bg-mist-100 p-4 text-sm text-charcoal-800">
           {c.storagePolicyConfirmed
-            ? t('site.plans.forwarding.storageConfirmed', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr) })
+            ? t('site.plans.forwarding.storageConfirmed', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr), month: inrShort(c.storageFeePerDayInr * 30) })
             : t('site.plans.forwarding.storagePending')}
         </p>
       </PlanCard>
@@ -92,7 +95,9 @@ function Plans({ c }: { c: PublicConfig }) {
           <dl className="mt-3 space-y-1.5 text-sm" data-testid="shopper-example">
             <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleProducts')}</dt><dd className="font-semibold">{inrShort(exampleProducts)}<Approx paise={exampleProducts} /></dd></div>
             <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleFee', { pct: c.personalShoppingFeePct })}</dt><dd className="font-semibold">{inrShort(exampleFee)}<Approx paise={exampleFee} /></dd></div>
-            <div className="flex justify-between gap-4 border-t border-line pt-1.5"><dt>{t('site.plans.shopper.exampleTotal')}</dt><dd className="font-bold text-navy-900">{inrShort(example.totalInr)}<Approx paise={example.totalInr} /></dd></div>
+            <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleForwarding')}</dt><dd className="font-semibold">{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></dd></div>
+            {exampleGst > 0 && <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleGst', { pct: c.feeGstPct, half: c.feeGstPct / 2 })}</dt><dd className="font-semibold">{inrShort(exampleGst)}<Approx paise={exampleGst} /></dd></div>}
+            <div className="flex justify-between gap-4 border-t border-line pt-1.5"><dt>{t('site.plans.shopper.exampleTotal')}</dt><dd className="font-bold text-navy-900">{inrShort(exampleTotal)}<Approx paise={exampleTotal} /></dd></div>
           </dl>
           <p className="mt-3 text-xs text-muted">{t('site.plans.shopper.exampleNote')}</p>
         </figure>
@@ -134,6 +139,58 @@ function OptionalServices({ c }: { c: PublicConfig }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Every fee RootsLocker charges, in one place, from the same configuration the quotation engine uses. */
+function FeeTable({ c }: { c: PublicConfig }) {
+  const half = c.feeGstPct / 2;
+  const rows: { key: string; amount: ReactNode; vars?: Record<string, string | number> }[] = [
+    { key: 'forwarding', amount: <>{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></> },
+    { key: 'handling', amount: t('site.plans.fees.handling.amount', { pct: c.shippingHandlingFeePct, min: inrShort(c.shippingHandlingFeeMinInr) }) },
+    { key: 'shopper', amount: t('site.plans.fees.shopper.amount', { pct: c.personalShoppingFeePct, min: inrShort(c.minimumServiceFeeInr) }) },
+    { key: 'concierge', amount: t('site.plans.fees.concierge.amount', { price: inrShort(c.conciergeFeeFromInr) }) },
+    { key: 'repack', amount: t('site.plans.fees.repack.amount', { price: inrShort(c.repackFeeInr) }) },
+    { key: 'fragile', amount: t('site.plans.fees.fragile.amount', { price: inrShort(c.fragileProtectionPerItemInr) }) },
+    { key: 'gift', amount: t('site.plans.fees.gift.amount', { price: inrShort(c.giftPackagingFromInr) }) },
+    c.storagePolicyConfirmed
+      ? { key: 'storage', amount: t('site.plans.fees.storage.amount', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr) }) }
+      : { key: 'storagePending', amount: t('site.plans.fees.storagePending.amount') },
+    ...(c.feeGstPct > 0 ? [{ key: 'gst', amount: t('site.plans.fees.gst.amount', { pct: c.feeGstPct, half }) }] : []),
+    { key: 'carrier', amount: t('site.plans.fees.carrier.amount') },
+    { key: 'duties', amount: t('site.plans.fees.duties.amount') },
+  ];
+  const stored = c.freeStorageDays + 10;
+  return (
+    <div>
+      <ScrollableTable label={t('site.plans.feesTitle')} className="rounded-3xl border border-line bg-white">
+        <table className="w-full min-w-[40rem] text-left text-sm" data-testid="fee-table">
+          <caption className="sr-only">{t('site.plans.feesTitle')}</caption>
+          <thead className="bg-mist-100 text-xs uppercase tracking-wider text-muted">
+            <tr>
+              <th scope="col" className="px-5 py-3">{t('site.plans.feesHead.fee')}</th>
+              <th scope="col" className="px-5 py-3">{t('site.plans.feesHead.amount')}</th>
+              <th scope="col" className="px-5 py-3">{t('site.plans.feesHead.when')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <th scope="row" className="px-5 py-4 align-top font-semibold text-charcoal-900">{t(`site.plans.fees.${r.key}.name`)}</th>
+                <td className="px-5 py-4 align-top text-charcoal-900">{r.amount}</td>
+                <td className="px-5 py-4 align-top text-muted">{t(`site.plans.fees.${r.key}.when`)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollableTable>
+      {c.storagePolicyConfirmed && (
+        <div className="mt-5 rounded-2xl border-l-4 border-accent-500 bg-mist-50 p-4 text-sm text-charcoal-800" role="note" data-testid="storage-example">
+          <p className="font-semibold">{t('site.plans.storageExampleTitle')}</p>
+          <p className="mt-1">{t('site.plans.storageExample', { stored, extra: 10, fee: inrShort(c.storageFeePerDayInr), total: inrShort(c.storageFeePerDayInr * 10) })}</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -191,9 +248,9 @@ function RateTable({ c }: { c: PublicConfig }) {
     // "from ₹…": the lowest priced weight band for the destination, when at least one band has data.
     from: { ECONOMY: fromPrice('ECONOMY', code, ctx) } as Record<string, { carrierAmountInr: number; weightKg: number } | undefined>,
   }));
-  const sources = new Map<string, string>();
+  const sources = new Map<string, { date: string; fuelIncluded: boolean }>();
   // Customer-facing label only (carrier and service), never the internal source title of the rate card.
-  rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && s.carrierName && sources.set([s.carrierName, s.serviceName].filter(Boolean).join(' '), s.lastUpdated)));
+  rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && s.carrierName && sources.set([s.carrierName, s.serviceName].filter(Boolean).join(' '), { date: s.lastUpdated, fuelIncluded: !!s.fuelIncluded })));
   return (
     <div>
       <fieldset>
@@ -232,7 +289,7 @@ function RateTable({ c }: { c: PublicConfig }) {
        </ScrollableTable>
       </div>
       <div className="mt-4 space-y-2 text-xs text-muted">
-        {[...sources].map(([title, d]) => <p key={title}>{t('site.plans.rateSource', { source: title, date: date(d) })}</p>)}
+        {[...sources].map(([title, d]) => <p key={title}>{t(d.fuelIncluded ? 'site.plans.rateSourceFuelIncluded' : 'site.plans.rateSource', { source: title, date: date(d.date) })}</p>)}
         <p>{t('site.plans.rateHandling', { pct: c.shippingHandlingFeePct, min: inrShort(c.shippingHandlingFeeMinInr) })}</p>
         <CurrencyNote />
         <p className="font-medium text-charcoal-800">{t('site.plans.rateNote')}</p>
@@ -291,19 +348,23 @@ export function PlansPricing() {
         <Plans c={c} />
       </SiteSection>
 
-      <SiteSection id="optional" title={t('site.plans.optionalTitle')} intro={t('site.plans.optionalIntro')} tone="tint">
+      <SiteSection id="fees" title={t('site.plans.feesTitle')} intro={t('site.plans.feesIntro')} tone="tint">
+        <FeeTable c={c} />
+      </SiteSection>
+
+      <SiteSection id="optional" title={t('site.plans.optionalTitle')} intro={t('site.plans.optionalIntro')}>
         <OptionalServices c={c} />
       </SiteSection>
 
-      <SiteSection id="economy-express" title={t('site.plans.speedTitle')}>
+      <SiteSection id="economy-express" title={t('site.plans.speedTitle')} tone="tint">
         <SpeedComparison />
       </SiteSection>
 
-      <SiteSection id="rates" title={t('site.plans.rateTitle')} intro={t('site.plans.rateIntro')} tone="tint">
+      <SiteSection id="rates" title={t('site.plans.rateTitle')} intro={t('site.plans.rateIntro')}>
         <RateTable c={c} />
       </SiteSection>
 
-      <SiteSection id="policy" title={t('site.plans.policyTitle')}>
+      <SiteSection id="policy" title={t('site.plans.policyTitle')} tone="tint">
         <div className="max-w-3xl">
           <Bullets items={messages<string[]>('site.plans.policy')} />
           <PolicyLinks />

@@ -6,6 +6,7 @@ import { DHL_EXPRESS_2026_BENCHMARK, RATE_DATASETS, isDatasetUsable, type RateDa
 import {
   chargeableWeightKg,
   allInTotal,
+  feeGstInr,
   estimateShipment,
   fromPrice,
   serviceFeeInr,
@@ -382,6 +383,24 @@ describe('all-in total', () => {
     expect(r.totalMaxInr).toBe(range.totalBeforeTaxesMaxInr! + 29900);
     const none = estimateShipment(parcel({ service: 'ECONOMY' }), prod).services[0]!;
     expect(allInTotal(none, 'OWN_PURCHASES', rules).totalInr).toBeUndefined();
+  });
+  it('adds GST (CGST + SGST) on our fees only, never on the carrier charge', () => {
+    const withGst = { ...rules, feeGstPct: 18 };
+    const r = allInTotal(ship, 'OWN_PURCHASES', withGst);
+    const fees = ship.handlingFeeInr! + 29900;
+    expect(r.gstPct).toBe(18);
+    expect(r.gstInr).toBe(feeGstInr(fees, 18));
+    expect(r.gstInr).toBe(Math.round((fees * 0.18) / 100) * 100);
+    expect(r.totalInr).toBe(ship.totalBeforeTaxesInr! + 29900 + r.gstInr!);
+    // Personal Shopper: GST on handling + shopper fee + forwarding fee.
+    const ps = allInTotal(ship, 'PERSONAL_SHOPPER', withGst, 1000000);
+    expect(ps.gstInr).toBe(feeGstInr(ship.handlingFeeInr! + 70000 + 29900, 18));
+  });
+  it('shows no GST line when no rate is set', () => {
+    const r = allInTotal(ship, 'OWN_PURCHASES', { ...rules, feeGstPct: 0 });
+    expect(r.gstInr).toBeUndefined();
+    expect(r.totalInr).toBe(ship.totalBeforeTaxesInr! + 29900);
+    expect(feeGstInr(100000, undefined)).toBe(0);
   });
 });
 

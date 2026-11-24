@@ -12,6 +12,7 @@ export type PublicConfig = Pick<
   | 'handlingFeeInr'
   | 'packagingFeeInr'
   | 'repackFeeInr'
+  | 'fragileProtectionPerItemInr'
   | 'conciergeFeeFromInr'
   | 'giftPackagingFromInr'
   | 'shippingHandlingFeePct'
@@ -25,10 +26,10 @@ export type PublicConfig = Pick<
   | 'exchangeRatesUpdatedAt'
   | 'giftMinLeadDays'
   | 'couriers'
-> & { invoicesEnabled: boolean; carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'>; business: Pick<PlatformConfig['business'], 'legalName' | 'registeredAddress'> };
+> & { invoicesEnabled: boolean; /** GST (%) on RootsLocker's fees, split equally into CGST and SGST. */ feeGstPct: number; carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'>; business: Pick<PlatformConfig['business'], 'legalName' | 'registeredAddress' | 'grievanceOfficerName' | 'grievanceOfficerEmail'> };
 
 /** Launch defaults, used only until the live configuration has loaded (static export). */
-export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, invoicesEnabled: false, carriers: [], business: { legalName: DEFAULT_CONFIG.business.legalName, registeredAddress: DEFAULT_CONFIG.business.registeredAddress } };
+export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, invoicesEnabled: false, feeGstPct: DEFAULT_CONFIG.gst.defaultRatePct, carriers: [], business: { legalName: DEFAULT_CONFIG.business.legalName, registeredAddress: DEFAULT_CONFIG.business.registeredAddress, grievanceOfficerName: DEFAULT_CONFIG.business.grievanceOfficerName, grievanceOfficerEmail: DEFAULT_CONFIG.business.grievanceOfficerEmail } };
 
 let cache: Promise<PublicConfig> | undefined;
 

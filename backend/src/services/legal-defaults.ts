@@ -9,7 +9,7 @@ import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, type Pl
  * These are drafts written for RootsLocker's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
-export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-22T00:00:00.000Z';
+export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-23T00:00:00.000Z';
 
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
@@ -50,7 +50,7 @@ You must not use the site or our services to:
 
 ## 6. Quotations and prices
 - Shopping requests, shipments and international gift orders are priced by **quotation**. A quotation lists every charge and is valid for {{quotationValidityDays}} days.
-- Our standard fees are published on the [Plans & Pricing](/plans-pricing/) page. You are billed in INR (₹); quotations, payments and shipments also show an approximate amount in your own currency, for information only.
+- Our standard fees are published on the [Plans & Pricing](/plans-pricing/) page. {{feeGstSentence}} You are billed in INR (₹); quotations, payments and shipments also show an approximate amount in your own currency, for information only.
 - We act only after you approve and pay the quotation. If something changes before we act — for example a seller raises a price — we send a revised quotation and will not proceed without your approval.
 
 ## 7. Payment and billing
@@ -201,14 +201,14 @@ Carriers charge by **chargeable weight** — the greater of the actual weight an
 Each carrier sets its own limits. As a guide, a single piece usually cannot exceed 70 kg or about 120 cm on its longest side. Larger consignments may need to be split into several parcels or shipped by a freight service on request.
 
 ## Consolidation and packing
-You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; when you ask for them, removing the seller boxes is {{repackFee}} per shipment, extra protection for fragile items is {{fragileProtectionFee}} per item, and gift preparation starts from {{giftPreparationFee}}. Repacking may change the weight of your parcel (removing boxes usually lowers it, protection and gift materials add to it), so the estimate you see is only a guide. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. Because we photograph every parcel on arrival, you can see what has arrived before you ship.
+You may combine any items in your locker into one shipment. We remove bulky seller boxes where safe to do so, pack fragile items with protective material and seal parcels with tamper-evident tape. Our forwarding & consolidation fee is {{packagingFee}} per outbound shipment; when you ask for them, removing the seller boxes is {{repackFee}} per shipment, extra protection for fragile items is {{fragileProtectionFee}} per item, and gift preparation starts from {{giftPreparationFee}}. Repacking may change the weight of your parcel (removing boxes usually lowers it, protection and gift materials add to it), so the estimate you see is only a guide. Our shipping handling fee is {{shippingHandlingFee}}, shown separately from the carrier's charge on your quotation. {{feeGstSentence}} Because we photograph every parcel on arrival, you can see what has arrived before you ship.
 
 ## How long each step takes
 - **Arrival:** every parcel is photographed on arrival and added to your locker within 1–2 business days of reaching our hub.
 - **Consolidation:** packed within 1–2 business days of your request.
 - **Dispatch:** handed to the carrier within 1–2 business days of payment.
 
-Business days are Monday to Friday, excluding Indian public holidays. Festival periods and customs checks can add time.
+Business days are Monday to Saturday, excluding Indian public holidays. Festival periods and customs checks can add time.
 
 ## Delivery estimates
 Delivery times shown are the carrier's estimates, not guarantees. Customs clearance, public holidays, weather and remote locations can cause delays.
@@ -339,20 +339,8 @@ Many countries have removed or are removing their duty-free limits for low-value
 - **Japan:** goods worth ¥10,000 or less are currently exempt. Japan's 2026 tax reform removes the consumption tax exemption for these goods from April 2028. [Japan Customs](https://www.customs.go.jp/english/)
 - **Australia:** the AUD 1,000 border threshold remains, but 10% GST on goods of AUD 1,000 or less is collected at the point of sale. [Australian Taxation Office](https://www.ato.gov.au/)
 
-### Older reference figures (not re-checked)
-These come from the Global Express Association (GEA) overview last updated **9 March 2018**. They are not an official source and may no longer apply. Check the official website before you buy.
-
-- **Bahrain:** 100 BHD.
-- **Canada:** 20 CAD.
-- **Malaysia:** 500 MYR.
-- **New Zealand:** 400 NZD.
-- **Qatar:** no duty-free threshold.
-- **Saudi Arabia:** 367 SAR.
-- **Singapore:** 400 SGD.
-- **South Korea:** 118,000 KRW, for personal shipments and samples only (not for medicine, herbal products, food, alcohol, tobacco, most cosmetics and similar goods).
-- **Switzerland:** duties and taxes under 5 CHF in total are waived.
-
-GEA lists no figure for the United Arab Emirates, Kuwait, Oman or Hong Kong.
+### Other destinations
+For Bahrain, Canada, Hong Kong, Kuwait, Malaysia, New Zealand, Oman, Qatar, Saudi Arabia, Singapore, South Korea, Switzerland and the United Arab Emirates, check the current duty-free threshold on the official customs website below before you buy. We do not publish figures for these countries because they change often and we have not confirmed current values.
 
 ### Official customs websites
 - Australia: [Australian Border Force](https://www.abf.gov.au/)
@@ -381,7 +369,7 @@ We declare the actual price paid, taken from the purchase invoice, with a clear 
 A parcel can be declared as a gift only when it genuinely is one — for example a gift hamper you send to someone. Goods you bought for yourself are purchases, not gifts, and are declared as such. Nothing is declared as a sample unless it is one.
 
 ## Documents
-We prepare a commercial invoice for every international shipment. Some countries require the recipient's identity or tax number for clearance (for example, a personal customs code in Korea or a tax number in Brazil). Add it to your address in your account when asked.
+We prepare a commercial invoice for every international shipment. Some countries require the recipient's identity or tax number for clearance (for example, a personal customs clearance code in South Korea). Add it to your address in your account when asked.
 
 ## Delays and inspections
 Customs may inspect, hold or request more information about a parcel. We will provide any documents we can. Delays caused by customs are outside our control.
@@ -401,7 +389,7 @@ For international gift orders we tell you before payment whether duties are expe
 - You approve and pay the quotation. We then buy the items as your agent and have them delivered to your locker.
 
 ## Fees
-Our service fee is **{{personalShoppingFeePct}}%** of the product value, with a minimum of {{minimumServiceFee}} per request. Receiving items into your locker is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). All charges are shown on the quotation.
+Our service fee is **{{personalShoppingFeePct}}%** of the product value, with a minimum of {{minimumServiceFee}} per request. Receiving items into your locker is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). {{feeGstSentence}} All charges are shown on the quotation.
 
 ## Price changes
 Seller prices, stock and delivery charges can change. If the price we would pay is higher than the quoted price, we send a revised quotation and will not buy without your approval. If it is lower, we refund the difference.
@@ -493,8 +481,12 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
     shippingHandlingFee: `${config.shippingHandlingFeePct}% of the international shipping cost (minimum ${inr(config.shippingHandlingFeeMinInr)})`,
     // No free-storage promise until the storage policy is confirmed in configuration.
     storageTerms: config.storagePolicyConfirmed
-      ? `- Each item is stored free for **${config.freeStorageDays} days** from the day it is received.\n- After that, storage is charged at ${inr(config.storageFeePerDayInr)} per item per day.\n- We email you before the storage allowance ends.`
+      ? `- Each item is stored free for **${config.freeStorageDays} days** from the day it is received.\n- After that, storage is charged at ${inr(config.storageFeePerDayInr)} per day for the whole locker, however many items it holds. The charge runs from the day the longest-stored item's free period ends.\n- We email you before the storage allowance ends.`
       : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
+    // GST on RootsLocker's own fees (never on the carrier charge), shown as CGST + SGST.
+    feeGstSentence: config.gst.defaultRatePct > 0
+      ? `GST at ${config.gst.defaultRatePct}% (CGST ${config.gst.defaultRatePct / 2}% + SGST ${config.gst.defaultRatePct / 2}%) is added to our fees and shown on your quotation; it is not charged on the carrier's charge.`
+      : '',
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),
     destinations: describeDestinations(SUPPORTED_DESTINATION_CODES),

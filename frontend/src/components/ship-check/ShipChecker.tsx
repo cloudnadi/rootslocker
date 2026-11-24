@@ -10,7 +10,7 @@ import { api, ApiError } from '@/lib/api';
 import { env } from '@/lib/env';
 import { useCaptcha } from '@/lib/captcha';
 import { checkQuantity } from '@/lib/ship-check-quantity';
-import { CategoryPanel, ICON, LineIcon, NoticeBanner, ResultPanel, WhatsAppButton, exampleProducts, type PublicNotice } from './ShipCheckResult';
+import { CategoryPanel, EmailUsButton, ICON, LineIcon, NoticeBanner, ResultPanel, WhatsAppButton, exampleProducts, type PublicNotice } from './ShipCheckResult';
 
 interface Options {
   countries: { code: string; name: string }[];
@@ -201,7 +201,10 @@ export function ShipChecker() {
               {view.kind === 'unavailable' ? t('site.shipCheck.unavailable') : view.message}
             </p>
             <p className="mt-4 text-sm text-muted">{t('site.shipCheck.disclaimer')}</p>
-            <WhatsAppButton number={whatsapp} product={query} quantity={qty} destination={destination || undefined} status="needs_review" className="mt-4 w-full sm:w-auto" />
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <WhatsAppButton number={whatsapp} product={query} quantity={qty} destination={destination || undefined} status="needs_review" className="w-full sm:w-auto" />
+              <EmailUsButton product={query} quantity={qty} destination={destination || undefined} status="needs_review" className="w-full sm:w-auto" />
+            </div>
           </div>
         )}
       </div>

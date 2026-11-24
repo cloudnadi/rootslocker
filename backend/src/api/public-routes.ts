@@ -14,6 +14,10 @@ import { previewGift } from '../services/gifts';
 import { handlePaymentWebhook } from '../services/payments';
 import { createQuoteRequest } from '../services/quote-requests';
 import * as shipCheck from '../services/ship-check';
+import { trackShipmentPublic } from '../services/public-tracking';
+
+/** Public tracking lookups per IP: enough for a person checking a few parcels, too few to guess shipment numbers. */
+const TRACK_LIMIT = { max: 20, windowSeconds: 600 } as const;
 
 async function guardForm(deps: Deps, scope: string, action: CaptchaAction, req: { body: unknown; ip?: string }) {
   rejectHoneypot(req.body);
@@ -50,6 +54,11 @@ export function publicRouter(deps: () => Deps) {
     shipCheck.validateQuantity(req.body); // bad input costs nothing: no captcha check, no AI call
     await requireCaptcha(deps(), req.body, req.ip, 'ship_check'); // before any AI call
     return shipCheck.classifyProduct(deps(), req.body, [{ kind: 'ip', ip: req.ip }]);
+  });
+  // Public tracking: shipment number + destination postcode (POST, so the postcode never sits in a URL or log line).
+  r.post('/public/track', async (req) => {
+    await limitByIp(deps(), { scope: 'track', ...TRACK_LIMIT }, req.ip);
+    return trackShipmentPublic(deps(), req.body);
   });
   r.post('/public/ship-check/check', (req) => shipCheck.checkSelection(deps(), req.body));
   r.post('/public/shipping-estimate', async (req) => {

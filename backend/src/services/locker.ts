@@ -9,7 +9,7 @@ import {
   assertTransition,
   checkRestrictions,
   itemDisplay,
-  storageFeeInr,
+  lockerStorageFeeInr,
   type LockerItem,
   type PlatformConfig,
   type Shipment,
@@ -69,9 +69,12 @@ export async function getCustomerLocker(deps: Deps, userId: string) {
       oldestReceivedAt: oldest,
       storageDays: oldest ? Math.floor((now.getTime() - new Date(oldest).getTime()) / 86_400_000) : 0,
       freeStorageDays: config.freeStorageDays,
-      accruedStorageFeeInr: ready.reduce(
-        (s, i) => s + (i.receivedAt ? storageFeeInr(i.receivedAt, now, config.freeStorageDays, config.storageFeePerDayInr) : 0),
-        0,
+      // Storage is charged per locker per day (not per item), from when the longest-stored item's free period ends.
+      accruedStorageFeeInr: lockerStorageFeeInr(
+        ready.filter((i) => i.receivedAt).map((i) => i.receivedAt!),
+        now,
+        config.freeStorageDays,
+        config.storageFeePerDayInr,
       ),
     },
   };

@@ -16,7 +16,7 @@ const helpEn = {
         { q: 'Where is my India address?', a: 'Your locker address and locker ID are on your My Locker page. Use them as the delivery address when you shop on Indian websites.', link: { label: 'Open My Locker', href: '/account/locker/' } },
         { q: 'How do I tell you a package is coming?', a: 'Register it as an expected package with the seller, order number and tracking number. We match it when it arrives, and you can check the item against the shipping rules at the same time.', link: { label: 'Register an expected package', href: '/account/packages/new/' } },
         { q: 'What happens when my parcel arrives?', a: 'We photograph every parcel on arrival and add it to your locker. You get an email and can see the photos on the item page.', link: { label: 'See my items', href: '/account/locker/' } },
-        { q: 'How long can you store my items?', a: 'Free for 30 days per item, then ₹75 per item per day. We remind you before the free period ends.', link: { label: 'See storage dates', href: '/account/locker/' } },
+        { q: 'How long can you store my items?', a: 'Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.', link: { label: 'See storage dates', href: '/account/locker/' } },
       ],
     },
     {

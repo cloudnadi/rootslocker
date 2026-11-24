@@ -12,7 +12,7 @@ import { api, ApiError } from '@/lib/api';
 import { submitHamperRequest } from '@/lib/hamper-submit';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 import { useCaptcha } from '@/lib/captcha';
-import { EMPTY_HAMPER_REQUEST, earliestDeliveryDate, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
+import { EMPTY_HAMPER_REQUEST, earliestDeliveryDate, hamperLeadDays, validateHamperRequest, type HamperRequest } from '@/lib/hamper-request';
 import { inr } from '@/lib/format';
 import { usePublicConfig } from '@/lib/public-config';
 
@@ -49,7 +49,8 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
   useEffect(() => setValues((v) => (v.hamper === selected ? v : { ...v, hamper: selected })), [selected]);
 
   const set = <K extends keyof HamperRequest>(k: K, v: HamperRequest[K]) => setValues((s) => ({ ...s, [k]: v }));
-  const minDate = earliestDeliveryDate(config.giftMinLeadDays);
+  const abroad = !!values.recipientCountry && values.recipientCountry !== 'IN';
+  const minDate = earliestDeliveryDate(hamperLeadDays(values.recipientCountry, config.giftMinLeadDays));
   const destinations = groupDestinations(SUPPORTED_DESTINATION_CODES);
   const field = (k: keyof HamperRequest) => ({ name: k, value: values[k] as string, error: errors[k] });
   const chosen = hampers.find((h) => h.slug === values.hamper);
@@ -154,7 +155,7 @@ export function HamperRequestForm({ defaults }: { defaults?: { name?: string; em
         </Select>
 
         <h3 className="mt-2 text-sm font-bold uppercase tracking-widest text-accent-700 sm:col-span-2">{t('gifts.custom.deliveryHeading')}</h3>
-        <Input {...field('deliveryDate')} type="date" min={minDate} label={t('gifts.custom.deliveryDate')} hint={t('gifts.custom.deliveryHint', { days: config.giftMinLeadDays })} required onChange={(e) => set('deliveryDate', e.target.value)} />
+        <Input {...field('deliveryDate')} type="date" min={minDate} label={t('gifts.custom.deliveryDate')} hint={abroad ? t('gifts.custom.deliveryHintAbroad', { date: minDate }) : t('gifts.custom.deliveryHint', { days: config.giftMinLeadDays })} required onChange={(e) => set('deliveryDate', e.target.value)} />
         <div className="sm:col-span-2">
           <Textarea name="cardMessage" label={t('gifts.custom.cardMessage')} hint={t('gifts.custom.cardMessageHint')} optional maxLength={500} rows={3} value={values.cardMessage} onChange={(e) => set('cardMessage', e.target.value)} />
         </div>

@@ -1,5 +1,5 @@
 import { JsonLd } from '@/components/JsonLd';
-import { DestinationsSection, FaqSection, FinalCtaSection, HeroSection, HowItWorksSection, ProblemSection, WhySection } from '@/components/site/Landing';
+import { DestinationsSection, FaqSection, FinalCtaSection, FromIndiaSection, HeroSection, HowItWorksSection, ProblemSection, WhySection } from '@/components/site/Landing';
 import { ServiceGrid } from '@/components/site/ServiceGrid';
 import { t } from '@/i18n';
 import { organizationJsonLd, pageMetadata } from '@/lib/seo';
@@ -14,6 +14,7 @@ export default function HomePage() {
       <ProblemSection />
       <HowItWorksSection />
       <ServiceGrid />
+      <FromIndiaSection />
       <WhySection />
       <DestinationsSection />
       <FaqSection />

@@ -127,13 +127,13 @@ test.describe('Contact page', () => {
 });
 
 test.describe('footer and shop', () => {
-  test('footer has no Shop link, links to Contact us and shows the email as text', async ({ page }) => {
+  test('footer has no Shop link, links to Contact us and links the email', async ({ page }) => {
     await page.goto('/');
     const footer = page.getByRole('contentinfo');
     await expect(footer.getByRole('link', { name: 'Shop', exact: true })).toHaveCount(0);
     await expect(footer.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', '/contact/');
     await expect(footer).toContainText('support@rootslocker.com');
-    await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
+    await expect(footer.locator('a[href="mailto:support@rootslocker.com"]')).toHaveCount(1);
   });
 });
 
@@ -197,7 +197,7 @@ test.describe('hamper request', () => {
     await emptyCatalogue(page);
     await page.goto('/gift-hampers/');
     await expect(page.getByRole('heading', { name: 'Our hampers' })).toBeVisible();
-    await expect(page.getByTestId('hampers-coming-soon')).toContainText('Our new collection is coming soon — request a custom hamper below.');
+    await expect(page.getByTestId('hampers-coming-soon')).toContainText('Every hamper is made to order. Tell us the occasion, your budget and who it is for, and we will propose one with a quotation within 1 business day.');
     await expect(page.getByRole('heading', { name: 'Request a hamper' })).toBeVisible();
     await expect(page.getByTestId('custom-hamper-form')).not.toContainText('preparing new hampers');
     // Nothing refers to products that do not exist: the steps are the request flow and there is no checkout.

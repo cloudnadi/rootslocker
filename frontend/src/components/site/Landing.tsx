@@ -107,6 +107,28 @@ export function ProblemSection() {
   );
 }
 
+/** For people in India sending to family and friends abroad (the service works in that direction too). */
+export function FromIndiaSection() {
+  const points = messages<string[]>('site.home.fromIndiaPoints');
+  return (
+    <SiteSection id="from-india" title={t('site.home.fromIndiaTitle')} intro={t('site.home.fromIndiaText')} tone="tint">
+      <ul className="grid gap-4 md:grid-cols-3">
+        {points.map((p) => (
+          <li key={p} className="flex gap-3 rounded-2xl border border-line bg-mist-50 p-5 text-sm text-charcoal-800">
+            <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent-500" />
+            {p}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <LockerCta className="px-7 py-3" label={t('site.home.fromIndiaCta')} signedInLabel={t('site.home.fromIndiaCtaSignedIn')} />
+        <LinkButton href="/gift-hampers/" variant="secondary" className="px-7 py-3">{t('site.home.fromIndiaHampers')}</LinkButton>
+        <Link href="/can-i-ship-this/" className="text-sm font-semibold text-navy-800 underline underline-offset-2">{t('site.home.fromIndiaCheck')}</Link>
+      </div>
+    </SiteSection>
+  );
+}
+
 /** C. How it works */
 /** `asPage`: used as the /how-it-works/ page, so the section title is the page's h1. */
 export function HowItWorksSection({ asPage = false }: { asPage?: boolean } = {}) {

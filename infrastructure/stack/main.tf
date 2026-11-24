@@ -25,6 +25,12 @@ resource "random_password" "origin_verify" {
   special = false
 }
 
+# Cookie value for the hidden admin entry (see modules/cdn): random, never in the repository.
+resource "random_password" "admin_gate" {
+  length  = 40
+  special = false
+}
+
 resource "aws_secretsmanager_secret" "origin_verify" {
   name                    = "${local.prefix}/origin-verify"
   kms_key_id              = module.kms.key_arn
@@ -229,6 +235,8 @@ module "cdn" {
   api_endpoint_host              = module.api.api_endpoint_host
   web_acl_arn                    = module.waf.web_acl_arn
   origin_verify_secret           = random_password.origin_verify.result
+  admin_entry_path               = var.admin_entry_path
+  admin_gate_token               = random_password.admin_gate.result
   tags                           = local.tags
 }
 

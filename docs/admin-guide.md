@@ -32,6 +32,18 @@ Passwords are managed by Cognito — administrators can never see customer passw
 
 Never give every employee Super Admin.
 
+## Opening the admin portal
+
+When the environment has a hidden admin entry path (`admin_entry_path`, set by whoever deploys), `/admin/` shows "not found" until you have opened the entry link once in that browser:
+
+1. Open `https://<site>/<entry-path>/` (ask a Super Admin for the link; it is not written anywhere public).
+2. You are taken to `/admin/` and can sign in as usual (with MFA).
+3. The browser remembers it for 180 days. Bookmark the entry link, not `/admin/`. In a new browser, a private window, or after clearing cookies, open the entry link again.
+
+Links in our alert emails (`/admin/...`) work in any browser where you have opened the entry link. Elsewhere they show "not found": open the entry link, then the email link again.
+
+To change the link (for example after someone leaves), change `admin_entry_path` in `TF_VARS` and deploy; the old link stops working at once. Changing it does not sign anyone out of the admin API, and every admin action still needs a signed-in staff account.
+
 ## Daily operations
 
 ### Brand assets

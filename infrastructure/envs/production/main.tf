@@ -54,6 +54,7 @@ module "stack" {
   email_from          = var.email_from
   alarm_emails        = var.alarm_emails
   admin_allowed_cidrs = var.admin_allowed_cidrs
+  admin_entry_path    = var.admin_entry_path
   lambda_dist_dir     = "${path.root}/../../../backend/dist"
   log_retention_days  = var.log_retention_days
 
@@ -81,6 +82,13 @@ variable "alarm_emails" {
   type    = list(string)
   default = []
 }
+variable "admin_entry_path" {
+  description = "Secret path that unlocks /admin/ in a browser (see modules/cdn). Set in TF_VARS, not in this repository."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "admin_allowed_cidrs" {
   type    = list(string)
   default = []

@@ -65,6 +65,15 @@ resource "aws_cloudfront_origin_access_control" "web" {
 # /path and /path/ → /path/index.html (Next.js static export with trailingSlash).
 # Moved pages answer with a permanent redirect (301) here, so visitors and search engines never see the
 # "This page has moved" placeholder that the static export keeps as a fallback (frontend RedirectTo).
+# Hidden admin entry (instead of a WAF IP allow-list, which costs extra). With `admin_entry_path` set:
+#   - /<admin_entry_path>/ sets an HttpOnly cookie on /admin and redirects to /admin/;
+#   - /admin and /admin/* without that cookie get a plain 404, so crawlers and scanners never see the portal.
+# The admin API stays protected by Cognito sign-in (and MFA) whatever happens here. Empty path = no gate.
+locals {
+  admin_gate_enabled = trimspace(var.admin_entry_path) != ""
+  admin_entry_key    = "/${trim(trimspace(var.admin_entry_path), "/")}"
+}
+
 resource "aws_cloudfront_function" "rewrite" {
   name    = "${var.name_prefix}-rewrite"
   runtime = "cloudfront-js-2.0"
@@ -80,6 +89,10 @@ resource "aws_cloudfront_function" "rewrite" {
     function query(req) {
       return Object.keys(req.querystring).map(function (k) { return k + '=' + req.querystring[k].value; }).join('&');
     }
+    var ADMIN_GATE = ${local.admin_gate_enabled ? "true" : "false"};
+    var ADMIN_ENTRY = '${local.admin_gate_enabled ? local.admin_entry_key : ""}';
+    var ADMIN_TOKEN = '${var.admin_gate_token}';
+    var NOT_FOUND = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Not found</title></head><body><h1>We couldn\u2019t find that page</h1><p><a href="/">Go to the home page</a></p></body></html>';
     function handler(event) {
       var req = event.request;
       var uri = req.uri;
@@ -89,6 +102,27 @@ resource "aws_cloudfront_function" "rewrite" {
         return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: 'https://' + MAIN_HOST + uri + (q ? '?' + q : '') } } };
       }
       var key = uri.length > 1 && uri.endsWith('/') ? uri.slice(0, -1) : uri;
+      if (ADMIN_GATE) {
+        if (key === ADMIN_ENTRY) {
+          return {
+            statusCode: 302,
+            statusDescription: 'Found',
+            headers: { location: { value: '/admin/' }, 'cache-control': { value: 'no-store' }, 'x-robots-tag': { value: 'noindex, nofollow' } },
+            cookies: { rl_admin_gate: { value: ADMIN_TOKEN, attributes: 'Path=/admin; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax' } }
+          };
+        }
+        if (key === '/admin' || uri.indexOf('/admin/') === 0) {
+          var c = req.cookies && req.cookies.rl_admin_gate;
+          if (!c || c.value !== ADMIN_TOKEN) {
+            return {
+              statusCode: 404,
+              statusDescription: 'Not Found',
+              headers: { 'content-type': { value: 'text/html; charset=utf-8' }, 'cache-control': { value: 'no-store' }, 'x-robots-tag': { value: 'noindex, nofollow' } },
+              body: { encoding: 'text', data: NOT_FOUND }
+            };
+          }
+        }
+      }
       if (MOVED[key]) {
         var qs = query(req);
         return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: MOVED[key] + (qs ? '?' + qs : '') } } };
@@ -347,6 +381,21 @@ variable "uploads_bucket_regional_domain" { type = string }
 variable "logs_bucket_domain" { type = string }
 variable "api_endpoint_host" { type = string }
 variable "web_acl_arn" { type = string }
+variable "admin_entry_path" {
+  description = "Secret path that unlocks the admin portal in this browser, e.g. \"team-4f9k2q\". Empty = /admin/ is open to all (sign-in still required)."
+  type        = string
+  default     = ""
+  validation {
+    condition     = trimspace(var.admin_entry_path) == "" || (can(regex("^/?[A-Za-z0-9_-]{8,64}/?$", trimspace(var.admin_entry_path))) && !startswith(lower(trim(trimspace(var.admin_entry_path), "/")), "admin"))
+    error_message = "admin_entry_path must be 8-64 letters, digits, - or _ (no other slashes) and must not start with \"admin\"."
+  }
+}
+variable "admin_gate_token" {
+  description = "Cookie value set by the admin entry path (generated in the stack)."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
 variable "origin_verify_secret" {
   type      = string
   sensitive = true

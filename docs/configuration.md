@@ -54,6 +54,7 @@ Defined in `infrastructure/stack/variables.tf` and passed through each environme
 | Variable | Purpose |
 | --- | --- |
 | `hosted_zone_name`, `web_domain`, `api_domain`, `mail_domain`, `email_from` | Domains and sender address. The hosted zone must already exist ([dns.md](dns.md)). |
+| `www_redirect` (set in `envs/production/main.tf`, default off) | Also serves `www.<web_domain>` on the web distribution and redirects it (301) to `web_domain`, keeping the path and query. Production turns it on (`www.rootslocker.com` → `rootslocker.com`). Do not also add a `www` record in [dns.md](dns.md)'s records file: the cdn module owns it. |
 | `alarm_emails` | Recipients of CloudWatch alarm e-mails. |
 | `admin_allowed_cidrs` | Optional IP allow-list for `/admin/` API routes; empty means no restriction. |
 | `admin_entry_path` | Optional secret path (8–64 letters, digits, `-`, `_`; not starting with `admin`) that unlocks the admin portal in a browser. With it set, `/admin/` answers 404 to anyone who has not opened `https://<web_domain>/<admin_entry_path>/` first. Set it in the `TF_VARS` GitHub variable, never in a committed file. Empty = no gate. See [Admin guide → Opening the admin portal](admin-guide.md#opening-the-admin-portal). |

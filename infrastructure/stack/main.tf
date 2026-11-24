@@ -226,6 +226,7 @@ module "cdn" {
   region                         = var.region
   hosted_zone_name               = var.hosted_zone_name
   web_domain                     = var.web_domain
+  www_redirect                   = var.www_redirect
   api_domain                     = var.api_domain
   web_bucket                     = module.storage.web_bucket
   web_bucket_arn                 = module.storage.web_bucket_arn

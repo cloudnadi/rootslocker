@@ -48,6 +48,7 @@ module "stack" {
   region              = var.region
   hosted_zone_name    = var.hosted_zone_name
   web_domain          = var.web_domain
+  www_redirect        = true # www.rootslocker.com → rootslocker.com
   api_domain          = var.api_domain
   mail_domain         = var.mail_domain
   email_from          = var.email_from

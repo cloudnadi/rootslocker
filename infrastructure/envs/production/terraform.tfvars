@@ -1,5 +1,5 @@
 hosted_zone_name = "rootslocker.com"
-web_domain       = "beta.rootslocker.com"
+web_domain       = "rootslocker.com"
 api_domain       = "api.rootslocker.com"
 mail_domain      = "rootslocker.com"
 email_from       = "no-reply@rootslocker.com"

@@ -6,7 +6,7 @@ email_from       = "no-reply@stg.rootslocker.com"
 alarm_emails     = ["ops@rootslocker.com"]
 # Admin API and admin portal (/admin/*) are reachable only from these IPv4 ranges (office/VPN); other clients get HTTP 403 from the WAF.
 # IPv6 clients are blocked too. CI deploys use the TF_VARS GitHub variable, not this file: keep the two in step.
-admin_allowed_cidrs = ["218.112.123.0/24"]
+admin_allowed_cidrs = []
 
 # First apply: keep false. After SES shows the domain as verified, set true and apply again.
 cognito_email_via_ses = true

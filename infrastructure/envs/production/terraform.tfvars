@@ -7,7 +7,7 @@ alarm_emails     = ["ops@rootslocker.com"]
 # admin_allowed_cidrs = ["203.0.113.0/24"]
 
 # First apply: keep false. After SES shows the domain as verified, set true and apply again.
-cognito_email_via_ses = false
+cognito_email_via_ses = true
 # Recommended for production: Cognito threat protection (PLUS plan, billed per monthly active user).
 # cognito_threat_protection = true
 

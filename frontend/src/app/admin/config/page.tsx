@@ -10,7 +10,7 @@ import { t } from '@/i18n';
 type Config = PlatformConfig & { warnings: string[] };
 
 const MONEY_FIELDS: [keyof PlatformConfig, string][] = [
-  ['minimumServiceFeeInr', 'Personal Shopper minimum fee per order (₹)'],
+  ['minimumServiceFeeInr', 'Personal Shopper minimum fee per request (₹)'],
   ['packagingFeeInr', 'Forwarding & consolidation fee per outbound shipment (₹)'],
   ['handlingFeeInr', 'Receiving fee per item (₹, 0 = included in consolidation)'],
   ['repackFeeInr', 'Repacking: remove seller boxes, per shipment (₹)'],

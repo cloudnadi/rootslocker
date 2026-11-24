@@ -136,7 +136,7 @@ test.describe('mobile menu', () => {
   });
 });
 
-test.describe('currency on Plans & Pricing', () => {
+test.describe('currency on Pricing', () => {
   test('INR shows no conversion; picking JPY shows approx amounts with the rate date, and the choice sticks', async ({ page }) => {
     await page.goto('/plans-pricing/');
     await page.getByTestId('currency-switcher').first().selectOption('INR');

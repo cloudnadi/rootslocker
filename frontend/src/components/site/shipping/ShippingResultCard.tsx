@@ -54,13 +54,13 @@ export function approxRangeLabel(minPaise: number, maxPaise: number, m: MoneyVie
 
 export function ShippingResultCard({
   s,
-  handling,
   money,
   onRequestQuote,
   allIn,
 }: {
   s: ServiceEstimate;
-  handling: { pct: number; minInr: number };
+  /** Kept for callers; the handling fee is part of the single shipping charge and is no longer shown apart. */
+  handling?: { pct: number; minInr: number };
   money: MoneyView;
   onRequestQuote: (s: ServiceEstimate) => void;
   /** The all-in total for the customer's chosen way of buying (service fee + shipping). */
@@ -92,26 +92,20 @@ export function ShippingResultCard({
               </p>
             </div>
           )}
-          <dl className="mt-5">
-            <Row label={t('site.calc.carrierCharge')} value={isRange ? range(s.carrierAmountInr, s.carrierAmountMaxInr) : inrWhole(s.carrierAmountInr)} />
-            {s.fuelSurcharge && (
-              <Row
-                label={t('site.calc.fuelSurcharge', { pct: s.fuelSurcharge.pct, date: date(s.fuelSurcharge.asOf) })}
-                value={isRange ? range(s.fuelSurcharge.amountInr, s.fuelSurcharge.amountMaxInr) : inrWhole(s.fuelSurcharge.amountInr)}
-              />
-            )}
-            <Row label={t('site.calc.handlingFee')} sub={t('site.calc.handlingRule', { pct: handling.pct, min: inrWhole(handling.minInr) })} value={isRange ? range(s.handlingFeeInr, s.handlingFeeMaxInr) : inrWhole(s.handlingFeeInr)} />
+          {/* One shipping charge: the carrier's rate, any fuel surcharge and our handling, never shown apart.
+              With an all-in box below, the charge is its first line there, so it is not repeated here. */}
+          {!allIn && <dl className="mt-5">
             <Row
-              label={isRange ? t('site.calc.rangeTotalLabel') : t('site.calc.totalBeforeTaxes')}
-              sub={totalApprox}
+              label={isRange ? t('site.calc.rangeTotalLabel') : t('site.calc.shippingCharge')}
+              sub={[t('site.calc.shippingChargeSub'), totalApprox].filter(Boolean).join(' · ')}
               value={isRange ? range(s.totalBeforeTaxesInr, s.totalBeforeTaxesMaxInr) : inrWhole(s.totalBeforeTaxesInr)}
               strong
             />
-          </dl>
+          </dl>}
           {allIn && (
             <div className="mt-4 rounded-2xl bg-mist-100 p-4" data-testid="all-in">
               <dl>
-                <Row label={t('site.calc.shippingOnlyTotal')} value={isRange ? range(s.totalBeforeTaxesInr, s.totalBeforeTaxesMaxInr) : inrWhole(s.totalBeforeTaxesInr)} />
+                <Row label={t('site.calc.shippingCharge')} sub={[t('site.calc.shippingChargeSub'), totalApprox].filter(Boolean).join(' · ')} value={isRange ? range(s.totalBeforeTaxesInr, s.totalBeforeTaxesMaxInr) : inrWhole(s.totalBeforeTaxesInr)} />
                 {allIn.serviceFeeInr !== undefined ? (
                   <Row label={t(`site.calc.serviceFee.${allIn.mode}`)} value={inrWhole(allIn.serviceFeeInr)} />
                 ) : (
@@ -120,7 +114,7 @@ export function ShippingResultCard({
                 {allIn.forwardingFeeInr !== undefined && <Row label={t('site.calc.serviceFee.OWN_PURCHASES')} value={inrWhole(allIn.forwardingFeeInr)} />}
                 {allIn.gstInr !== undefined && allIn.gstPct !== undefined && (
                   <Row
-                    label={t('site.calc.gstOnFees', { pct: allIn.gstPct })}
+                    label={t('site.calc.gstLine', { pct: allIn.gstPct })}
                     sub={t('site.calc.gstSplit', { half: allIn.gstPct / 2 })}
                     value={isRange ? range(allIn.gstInr, allIn.gstMaxInr) : inrWhole(allIn.gstInr)}
                   />

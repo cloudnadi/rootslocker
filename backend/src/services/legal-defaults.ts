@@ -50,7 +50,7 @@ You must not use the site or our services to:
 
 ## 6. Quotations and prices
 - Shopping requests, shipments and international gift orders are priced by **quotation**. A quotation lists every charge and is valid for {{quotationValidityDays}} days.
-- Our standard fees are published on the [Plans & Pricing](/plans-pricing/) page. {{feeGstSentence}} You are billed in INR (₹); quotations, payments and shipments also show an approximate amount in your own currency, for information only.
+- Our standard fees are published on the [Pricing](/plans-pricing/) page. {{feeGstSentence}} You are billed in INR (₹); quotations, payments and shipments also show an approximate amount in your own currency, for information only.
 - We act only after you approve and pay the quotation. If something changes before we act — for example a seller raises a price — we send a revised quotation and will not proceed without your approval.
 
 ## 7. Payment and billing
@@ -172,7 +172,7 @@ If you are the recipient of a gift or parcel arranged by someone else, we use yo
 We use encryption in transit and at rest, access controls with multi-factor authentication for staff, and audit logging of administrative actions. No system is completely secure; we will notify you and the authorities of a personal data breach as the law requires.
 
 ## Cookies
-We use only the cookies and local storage needed to keep you signed in, remember your preferences (such as language and currency) and protect the service. We do not use third-party advertising cookies.
+We use only the cookies and local storage needed to keep you signed in, remember your preferences (such as your display currency) and protect the service. We do not use third-party advertising cookies.
 
 ## Children
 Our services are for adults. We do not knowingly collect personal data from children.
@@ -238,7 +238,7 @@ Hampers delivered within India are sent by domestic courier. Delivery takes at l
     body: `## Personal shopping
 - **Before we purchase:** if you cancel a paid shopping request before we place the order, we refund the full amount you paid, including the Personal Shopper fee.
 - **We cannot buy an item:** if an item is out of stock or the seller will not accept our order, so we never place it, we refund its product cost and the service fee for that item.
-- **After we purchase:** the Personal Shopper fee ({{personalShoppingFeePct}}% of the product value, minimum {{minimumServiceFee}} per order) is earned once we have placed the order and is **not refunded**, even if the seller later cancels, cannot supply the item or it never reaches our hub. In those cases we refund the product cost once the seller refunds us. We can arrange a return to the seller if the seller's return policy allows it (see below).
+- **After we purchase:** the Personal Shopper fee ({{personalShoppingFeePct}}% of the product value, minimum {{minimumServiceFee}} per request) is earned once we have placed the order and is **not refunded**, even if the seller later cancels, cannot supply the item or it never reaches our hub. In those cases we refund the product cost once the seller refunds us. We can arrange a return to the seller if the seller's return policy allows it (see below).
 
 ## Returns to Indian sellers
 We can return an item to its seller while it is still at our hub. Return postage within India is charged at cost, and any restocking or return fee charged by the seller is payable by you. Please check a seller's return policy before buying — some sellers do not accept returns, and time limits apply. Once an item has been shipped to you abroad, we can help with a return only if you send it back to our hub at your own cost and the seller still accepts it.
@@ -278,7 +278,7 @@ Email {{supportEmail}} with your order or shipment number.`,
     body: `## Shopping requests
 - You may cancel a request free of charge at any time before you pay the quotation.
 - After payment, you may cancel until we have placed the order with the seller, and receive a full refund.
-- After we have placed the order, we will ask the seller to cancel it. If the seller agrees, we refund the product cost once the seller refunds us; the Personal Shopper fee ({{personalShoppingFeePct}}% of the product value, minimum {{minimumServiceFee}} per order) is not refunded once the order is placed. If not, the item will be delivered to your locker and you can ask us to return it under the [Refund Policy](/legal/refund-policy/).
+- After we have placed the order, we will ask the seller to cancel it. If the seller agrees, we refund the product cost once the seller refunds us; the Personal Shopper fee ({{personalShoppingFeePct}}% of the product value, minimum {{minimumServiceFee}} per request) is not refunded once the order is placed. If not, the item will be delivered to your locker and you can ask us to return it under the [Refund Policy](/legal/refund-policy/).
 
 ## Quotations
 Quotations expire after {{quotationValidityDays}} days. An expired quotation is cancelled automatically; you can request a new one.
@@ -483,9 +483,9 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
     storageTerms: config.storagePolicyConfirmed
       ? `- Each item is stored free for **${config.freeStorageDays} days** from the day it is received.\n- After that, storage is charged at ${inr(config.storageFeePerDayInr)} per day for the whole locker, however many items it holds. The charge runs from the day the longest-stored item's free period ends.\n- We email you before the storage allowance ends.`
       : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
-    // GST on RootsLocker's own fees (never on the carrier charge), shown as CGST + SGST.
+    // GST on the shipping charge and RootsLocker's fees, shown as CGST + SGST.
     feeGstSentence: config.gst.defaultRatePct > 0
-      ? `GST at ${config.gst.defaultRatePct}% (CGST ${config.gst.defaultRatePct / 2}% + SGST ${config.gst.defaultRatePct / 2}%) is added to our fees and shown on your quotation; it is not charged on the carrier's charge.`
+      ? `GST at ${config.gst.defaultRatePct}% (CGST ${config.gst.defaultRatePct / 2}% + SGST ${config.gst.defaultRatePct / 2}%) is added to the shipping charge and our fees and shown on your quotation.`
       : '',
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),

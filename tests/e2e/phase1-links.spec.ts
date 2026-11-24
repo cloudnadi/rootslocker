@@ -54,7 +54,7 @@ test.describe('home page service cards and destination tiles', () => {
   });
 });
 
-test.describe('Plans & Pricing', () => {
+test.describe('Pricing', () => {
   test('plan cards have a primary CTA', async ({ page }) => {
     await page.goto('/plans-pricing/');
     await expect(page.locator('#forwarding').getByRole('link', { name: 'Get my free India address' })).toHaveAttribute('href', '/register/');
@@ -78,11 +78,11 @@ test.describe('Plans & Pricing', () => {
     await expect(links.first()).toBeFocused();
   });
 
-  test('the closing CTA has no "View Plans & Pricing" link on this page only', async ({ page }) => {
+  test('the closing CTA has no "View Pricing" link on this page only', async ({ page }) => {
     await page.goto('/plans-pricing/');
-    await expect(page.getByRole('link', { name: 'View Plans & Pricing' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'View Pricing' })).toHaveCount(0);
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'View Plans & Pricing' })).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'View Pricing' })).toHaveCount(1);
   });
 });
 

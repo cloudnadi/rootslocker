@@ -37,7 +37,8 @@ export function ServiceGrid() {
                     <path d={ICON[key]} />
                   </svg>
                 </span>
-                <Badge tone={TONE[status]}>{t(`site.status.${status}`)}</Badge>
+                {/* A service you can start online needs no badge; only the others say how they work. */}
+                {status !== 'AVAILABLE' && <Badge tone={TONE[status]}>{t(`site.home.serviceBadge.${status}`)}</Badge>}
               </div>
               <h3 className="mt-5 text-lg font-bold text-navy-900">{t(`site.home.services.${key}.title`)}</h3>
               <ul className="mt-3 flex-1 space-y-2 text-sm leading-relaxed text-muted">

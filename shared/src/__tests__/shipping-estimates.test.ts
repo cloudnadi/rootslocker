@@ -384,17 +384,17 @@ describe('all-in total', () => {
     const none = estimateShipment(parcel({ service: 'ECONOMY' }), prod).services[0]!;
     expect(allInTotal(none, 'OWN_PURCHASES', rules).totalInr).toBeUndefined();
   });
-  it('adds GST (CGST + SGST) on our fees only, never on the carrier charge', () => {
+  it('adds GST (CGST + SGST) on the whole total: shipping charge and our fees', () => {
     const withGst = { ...rules, feeGstPct: 18 };
     const r = allInTotal(ship, 'OWN_PURCHASES', withGst);
-    const fees = ship.handlingFeeInr! + 29900;
+    const base = ship.totalBeforeTaxesInr! + 29900;
     expect(r.gstPct).toBe(18);
-    expect(r.gstInr).toBe(feeGstInr(fees, 18));
-    expect(r.gstInr).toBe(Math.round((fees * 0.18) / 100) * 100);
-    expect(r.totalInr).toBe(ship.totalBeforeTaxesInr! + 29900 + r.gstInr!);
-    // Personal Shopper: GST on handling + shopper fee + forwarding fee.
+    expect(r.gstInr).toBe(feeGstInr(base, 18));
+    expect(r.gstInr).toBe(Math.round((base * 0.18) / 100) * 100);
+    expect(r.totalInr).toBe(base + r.gstInr!);
+    // Personal Shopper: GST on the shipping charge + shopper fee + forwarding fee.
     const ps = allInTotal(ship, 'PERSONAL_SHOPPER', withGst, 1000000);
-    expect(ps.gstInr).toBe(feeGstInr(ship.handlingFeeInr! + 70000 + 29900, 18));
+    expect(ps.gstInr).toBe(feeGstInr(ship.totalBeforeTaxesInr! + 70000 + 29900, 18));
   });
   it('shows no GST line when no rate is set', () => {
     const r = allInTotal(ship, 'OWN_PURCHASES', { ...rules, feeGstPct: 0 });

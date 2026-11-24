@@ -429,8 +429,8 @@ export interface ServiceFeeRules {
   personalShoppingFeePct: number;
   minimumServiceFeeInr: number;
   /**
-   * GST (%) charged on RootsLocker's own fees: the shipping handling fee, the service fee and the forwarding
-   * fee. Never on the carrier's charge. Shown as CGST + SGST, half each. 0 or absent = no GST line.
+   * GST (%) on the whole shipment total: the shipping charge (carrier + handling + fuel) plus the service and
+   * forwarding fees. Shown as CGST + SGST, half each. 0 or absent = no GST line.
    */
   feeGstPct?: number;
 }
@@ -444,19 +444,19 @@ export interface AllInTotal {
    * shopper fee because bought items are received into the customer's locker (Personal Shopping Terms).
    */
   forwardingFeeInr?: number;
-  /** GST on RootsLocker's fees (handling + service + forwarding), INR paise. Absent when no GST rate is set. */
+  /** GST on the whole total (shipping charge + service + forwarding fees), INR paise. Absent when no GST rate is set. */
   gstInr?: number;
   /** Ranges only: GST at the upper bound. */
   gstMaxInr?: number;
   /** The GST rate used (%), split equally into CGST and SGST. */
   gstPct?: number;
-  /** Shipping total before taxes + service fee (+ forwarding fee for Personal Shopper) + GST on our fees. Undefined when the shipping part has no price or the fee is unknown. */
+  /** Shipping charge + service fee (+ forwarding fee for Personal Shopper) + GST. Undefined when the shipping part has no price or the fee is unknown. */
   totalInr?: number;
   /** Ranges only: the upper bound. */
   totalMaxInr?: number;
 }
 
-/** GST on RootsLocker's fees, rounded to whole rupees. CGST and SGST are each half of it. */
+/** GST on an amount, rounded to whole rupees. CGST and SGST are each half of it. */
 export function feeGstInr(feesInr: number, pct: number | undefined): number {
   if (!pct || !(pct > 0) || !(feesInr > 0)) return 0;
   return wholeRupees((feesInr * pct) / 100);
@@ -470,13 +470,12 @@ export function serviceFeeInr(mode: CalculatorServiceMode, rules: ServiceFeeRule
 }
 
 /**
- * "Estimated all-in total" = shipping total before taxes (incl. handling and fuel) + service fee + GST on our fees.
+ * "Estimated all-in total" = shipping charge (carrier + handling + fuel) + service fee + GST on all of it.
  * Personal Shopper orders also pay the forwarding & consolidation fee when they are shipped, so it is added for
- * that mode too. GST is charged only on RootsLocker's fees (handling, service and forwarding), never on the
- * carrier's charge.
+ * that mode too. GST is charged on the whole shipment total, the carrier part included (decided 24 Nov 2026).
  */
 export function allInTotal(
-  estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr' | 'handlingFeeInr' | 'handlingFeeMaxInr'>,
+  estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr'>,
   mode: CalculatorServiceMode,
   rules: ServiceFeeRules,
   productValueInr?: number,
@@ -486,8 +485,8 @@ export function allInTotal(
   const extra = fee === undefined ? undefined : fee + (forwardingFeeInr ?? 0);
   if (estimate.estimateType === 'quote_required' || estimate.totalBeforeTaxesInr === undefined || extra === undefined) return { mode, serviceFeeInr: fee, forwardingFeeInr };
   const gstPct = rules.feeGstPct && rules.feeGstPct > 0 ? rules.feeGstPct : undefined;
-  const gstInr = feeGstInr((estimate.handlingFeeInr ?? 0) + extra, gstPct);
-  const gstMaxInr = estimate.totalBeforeTaxesMaxInr !== undefined ? feeGstInr((estimate.handlingFeeMaxInr ?? estimate.handlingFeeInr ?? 0) + extra, gstPct) : undefined;
+  const gstInr = feeGstInr(estimate.totalBeforeTaxesInr + extra, gstPct);
+  const gstMaxInr = estimate.totalBeforeTaxesMaxInr !== undefined ? feeGstInr(estimate.totalBeforeTaxesMaxInr + extra, gstPct) : undefined;
   return {
     mode,
     serviceFeeInr: fee,

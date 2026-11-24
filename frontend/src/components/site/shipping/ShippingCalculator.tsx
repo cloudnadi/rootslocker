@@ -140,6 +140,8 @@ export function ShippingCalculator() {
   const [submitted, setSubmitted] = useState(false);
   // An empty "Other" weight shows no error until the visitor submits again or types something (not the moment they choose "Other").
   const [customAttempted, setCustomAttempted] = useState(false);
+  // "More options" starts closed unless a link asked for a particular service.
+  const [moreOpen, setMoreOpen] = useState(initialService !== 'COMPARE');
   const { config } = usePublicConfig();
   // Destinations are the shared destination list (shared/src/destinations.ts), the same everywhere.
   const destinations = useMemo(() => {
@@ -209,6 +211,7 @@ export function ShippingCalculator() {
       });
     } else {
       // The error summary sits under the form; take the customer to the first field that needs fixing instead.
+      if (err.destinationPostcode || err.shipmentValue) setMoreOpen(true);
       requestAnimationFrame(() => {
         const first = form.querySelector<HTMLElement>('[aria-invalid="true"]');
         first?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
@@ -225,6 +228,16 @@ export function ShippingCalculator() {
 
   /** Scrolls back to the form; with a field name, focuses that field so the customer can fill it in at once. */
   const editShipment = (field?: string) => {
+    if (field === 'destinationPostcode') {
+      // The postcode sits under "More options": open it, then focus once it is on screen.
+      setMoreOpen(true);
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>('[data-field="destinationPostcode"]');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el?.focus();
+      });
+      return;
+    }
     const target = field ? document.querySelector<HTMLElement>(`[data-field="${field}"]`) : null;
     (target ?? formTop.current)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     (target ?? formTop.current)?.focus();
@@ -252,7 +265,7 @@ export function ShippingCalculator() {
 
           <fieldset className="space-y-4">
             <legend className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.calc.destination')}</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <Select
                 label={t('site.calc.destinationCountry')}
                 value={state.country}
@@ -275,17 +288,6 @@ export function ShippingCalculator() {
                   </optgroup>
                 )}
               </Select>
-              <Input
-                data-field="destinationPostcode"
-                label={postcodeLabel}
-                value={state.postcode}
-                onChange={(e) => set('postcode', e.target.value)}
-                autoComplete="postal-code"
-                maxLength={20}
-                optional
-                hint={postcodeOptional ? t('site.calc.postcodeNone') : t('site.calc.postcodeHint')}
-                error={show('destinationPostcode')}
-              />
             </div>
           </fieldset>
 
@@ -341,49 +343,73 @@ export function ShippingCalculator() {
             </div>
           </fieldset>
 
-          <ChoiceGroup<Service>
-            legend={t('site.calc.service')}
-            name="service"
-            value={state.service}
-            onChange={(v) => set('service', v)}
-            options={(['ECONOMY', 'EXPRESS', 'COMPARE'] as const).map((v) => ({ value: v, label: t(`site.calc.serviceOptions.${v}`) }))}
-          />
 
-          <div className="space-y-3" data-testid="service-mode">
-            <ChoiceGroup<CalculatorServiceMode>
-              legend={t('site.calc.whichService')}
-              name="mode"
-              value={state.mode}
-              onChange={(v) => set('mode', v)}
-              options={CALCULATOR_SERVICES.map((v) => ({ value: v, label: t(`site.calc.serviceMode.${v}`) }))}
-            />
-            <p className="text-xs text-muted">
-              {state.mode === 'OWN_PURCHASES'
-                ? t('site.calc.serviceModeHint.OWN_PURCHASES', { fee: inrWhole(serviceFeeInr('OWN_PURCHASES', feeRules)) })
-                : t('site.calc.serviceModeHint.PERSONAL_SHOPPER', { pct: config.personalShoppingFeePct, min: inrWhole(config.minimumServiceFeeInr), fee: inrWhole(serviceFeeInr('OWN_PURCHASES', feeRules)) })}
-            </p>
-            {state.mode === 'PERSONAL_SHOPPER' && (
-              <Input label={t('site.calc.productValue')} type="number" inputMode="decimal" min="0" step="1" value={state.productValue} onChange={(e) => set('productValue', e.target.value)} hint={t('site.calc.productValueHint')} optional />
-            )}
-          </div>
 
-          <div className="space-y-3">
-            <Select label={t('site.calc.contents')} value={state.contents} onChange={(e) => set('contents', e.target.value as ParcelContents)}>
-              {PARCEL_CONTENTS.map((c) => <option key={c} value={c}>{t(`site.calc.contentsOptions.${c}`)}</option>)}
-            </Select>
-            <p className="rounded-xl border-l-4 border-accent-500 bg-mist-100 p-3 text-xs text-charcoal-800" role="note">{t('site.calc.contentsCaution')}</p>
-          </div>
 
-          <fieldset className="space-y-3">
-            <legend className="text-sm font-semibold text-charcoal-900">{t('site.calc.value')}</legend>
-            <div className="grid grid-cols-[1fr_auto] gap-3">
-              <Input label={t('site.calc.valueAmount')} type="number" inputMode="decimal" min="0" step="1" value={state.valueAmount} onChange={(e) => set('valueAmount', e.target.value)} error={show('shipmentValue')} optional />
-              <Select label={t('site.calc.valueCurrency')} value={state.valueCurrency} onChange={(e) => set('valueCurrency', e.target.value)}>
-                {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
-              </Select>
+
+          {/* Country, weight and box size are all an estimate needs; the rest is here, and in the quote form. */}
+          <details className="group rounded-2xl border border-line bg-mist-50 p-4" open={moreOpen} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="more-options">
+            <summary className="cursor-pointer text-sm font-semibold text-navy-800">{t('site.calc.moreOptions')}</summary>
+            <p className="mt-1 text-xs text-muted">{t('site.calc.moreOptionsHint')}</p>
+            <div className="mt-5 space-y-8">
+              <Input
+                data-field="destinationPostcode"
+                label={postcodeLabel}
+                value={state.postcode}
+                onChange={(e) => set('postcode', e.target.value)}
+                autoComplete="postal-code"
+                maxLength={20}
+                optional
+                hint={postcodeOptional ? t('site.calc.postcodeNone') : t('site.calc.postcodeHint')}
+                error={show('destinationPostcode')}
+              />
+
+              <ChoiceGroup<Service>
+                legend={t('site.calc.service')}
+                name="service"
+                value={state.service}
+                onChange={(v) => set('service', v)}
+                options={(['ECONOMY', 'EXPRESS', 'COMPARE'] as const).map((v) => ({ value: v, label: t(`site.calc.serviceOptions.${v}`) }))}
+              />
+
+              <div className="space-y-3" data-testid="service-mode">
+                <ChoiceGroup<CalculatorServiceMode>
+                  legend={t('site.calc.whichService')}
+                  name="mode"
+                  value={state.mode}
+                  onChange={(v) => set('mode', v)}
+                  options={CALCULATOR_SERVICES.map((v) => ({ value: v, label: t(`site.calc.serviceMode.${v}`) }))}
+                />
+                <p className="text-xs text-muted">
+                  {state.mode === 'OWN_PURCHASES'
+                    ? t('site.calc.serviceModeHint.OWN_PURCHASES', { fee: inrWhole(serviceFeeInr('OWN_PURCHASES', feeRules)) })
+                    : t('site.calc.serviceModeHint.PERSONAL_SHOPPER', { pct: config.personalShoppingFeePct, min: inrWhole(config.minimumServiceFeeInr), fee: inrWhole(serviceFeeInr('OWN_PURCHASES', feeRules)) })}
+                </p>
+                {state.mode === 'PERSONAL_SHOPPER' && (
+                  <Input label={t('site.calc.productValue')} type="number" inputMode="decimal" min="0" step="1" value={state.productValue} onChange={(e) => set('productValue', e.target.value)} hint={t('site.calc.productValueHint')} optional />
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <Select label={t('site.calc.contents')} value={state.contents} onChange={(e) => set('contents', e.target.value as ParcelContents)}>
+                  {PARCEL_CONTENTS.map((c) => <option key={c} value={c}>{t(`site.calc.contentsOptions.${c}`)}</option>)}
+                </Select>
+                <p className="rounded-xl border-l-4 border-accent-500 bg-mist-100 p-3 text-xs text-charcoal-800" role="note">{t('site.calc.contentsCaution')}</p>
+              </div>
+
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-semibold text-charcoal-900">{t('site.calc.value')}</legend>
+                <div className="grid grid-cols-[1fr_auto] gap-3">
+                  <Input label={t('site.calc.valueAmount')} type="number" inputMode="decimal" min="0" step="1" value={state.valueAmount} onChange={(e) => set('valueAmount', e.target.value)} error={show('shipmentValue')} optional />
+                  <Select label={t('site.calc.valueCurrency')} value={state.valueCurrency} onChange={(e) => set('valueCurrency', e.target.value)}>
+                    {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+                  </Select>
+                </div>
+                <p className="text-xs text-muted">{t('site.calc.valueHint')}</p>
+              </fieldset>
+
             </div>
-            <p className="text-xs text-muted">{t('site.calc.valueHint')}</p>
-          </fieldset>
+          </details>
 
           {submitted && !valid && !(state.weight === 'other' && !customAttempted && state.customKg.trim() === '') && <Alert tone="error">{t('site.calc.fixErrors')}</Alert>}
           <div className="flex flex-col gap-3 sm:flex-row">

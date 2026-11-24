@@ -9,6 +9,8 @@ import {
   FEATURED_DESTINATIONS,
   feeGstInr,
   getCountry,
+  shippingHandlingFee,
+  wholeRupees,
   OPTIONAL_SERVICE_KEYS,
   OPTIONAL_SERVICE_TOPIC,
   WEIGHT_PRESETS_KG,
@@ -142,6 +144,25 @@ function OptionalServices({ c }: { c: PublicConfig }) {
   );
 }
 
+/** What the forwarding & consolidation fee covers, so customers see what they get before the list of fees. */
+function Included({ c }: { c: PublicConfig }) {
+  const items = [...messages<string[]>('site.plans.included')];
+  if (c.storagePolicyConfirmed) items.splice(2, 0, t('site.plans.includedStorage', { days: c.freeStorageDays }));
+  return (
+    <div>
+      <ul className="grid gap-3 sm:grid-cols-2" data-testid="included-services">
+        {items.map((i) => (
+          <li key={i} className="flex gap-3 rounded-2xl border border-line bg-white p-4 text-sm text-charcoal-900">
+            <span aria-hidden="true" className="font-bold text-[#34432A]">✓</span>
+            {i}
+          </li>
+        ))}
+      </ul>
+      <LinkButton href="/shipping-calculator/" className="mt-8 px-7 py-3">{t('site.plans.includedCta')}</LinkButton>
+    </div>
+  );
+}
+
 /** Every fee RootsLocker charges, in one place, from the same configuration the quotation engine uses. */
 function FeeTable({ c }: { c: PublicConfig }) {
   const half = c.feeGstPct / 2;
@@ -213,7 +234,10 @@ function SpeedComparison() {
   );
 }
 
-function RateCell({ s, country, kg, from }: { s: ServiceEstimate; country: string; kg: number; from?: { carrierAmountInr: number; weightKg: number } }) {
+/** Shipping charge for a carrier amount: carrier + our handling, whole rupees (the carrier rate is never shown on its own). */
+const shippingChargeOf = (carrierInr: number, h: { pct: number; minInr: number }) => wholeRupees(carrierInr) + wholeRupees(shippingHandlingFee(wholeRupees(carrierInr), h));
+
+function RateCell({ s, country, kg, from, handling }: { s: ServiceEstimate; country: string; kg: number; from?: { carrierAmountInr: number; weightKg: number }; handling: { pct: number; minInr: number } }) {
   if (s.estimateType === 'quote_required' || s.carrierAmountInr === undefined) {
     // The quote form opens with this destination, weight and service already filled in, never at the start of the calculator.
     const href = `/shipping-calculator/?country=${country}&weight=${kg}&service=${s.serviceType}#quote`;
@@ -222,16 +246,16 @@ function RateCell({ s, country, kg, from }: { s: ServiceEstimate; country: strin
         <Link href={href} className="text-sm font-semibold text-navy-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
           {t('site.plans.rateRequest')}
         </Link>
-        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(from.carrierAmountInr), kg: from.weightKg })}</span>}
+        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(shippingChargeOf(from.carrierAmountInr, handling)), kg: from.weightKg })}</span>}
       </span>
     );
   }
   return (
     <span className="flex flex-col gap-1">
       <span className="font-semibold text-charcoal-900">
-        {s.estimateType === 'estimated_range' && s.carrierAmountMaxInr !== undefined ? `${inrShort(s.carrierAmountInr)}–${inrShort(s.carrierAmountMaxInr)}` : inrShort(s.carrierAmountInr)}
+        {s.estimateType === 'estimated_range' && s.totalBeforeTaxesMaxInr !== undefined ? `${inrShort(s.totalBeforeTaxesInr!)}–${inrShort(s.totalBeforeTaxesMaxInr)}` : inrShort(s.totalBeforeTaxesInr!)}
       </span>
-      <span className="text-xs text-muted"><Approx paise={s.carrierAmountInr} maxPaise={s.estimateType === 'estimated_range' ? s.carrierAmountMaxInr : undefined} /></span>
+      <span className="text-xs text-muted"><Approx paise={s.totalBeforeTaxesInr!} maxPaise={s.estimateType === 'estimated_range' ? s.totalBeforeTaxesMaxInr : undefined} /></span>
       <span className="text-[11px] leading-tight text-accent-700">
         {t(`site.calc.badge.${s.estimateType}`)}
       </span>
@@ -280,7 +304,7 @@ function RateTable({ c }: { c: PublicConfig }) {
               <tr key={r.code}>
                 <th scope="row" className="px-5 py-4 font-semibold text-charcoal-900">{getCountry(r.code)?.name}</th>
                 {r.services.map((s) => (
-                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} country={r.code} kg={kg} from={r.from[s.serviceType]} /></td>
+                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} country={r.code} kg={kg} from={r.from[s.serviceType]} handling={ctx.handlingFee} /></td>
                 ))}
               </tr>
             ))}
@@ -330,38 +354,29 @@ export function PlansPricing() {
         </div>
       </section>
 
-      <SiteSection id="cost-components" title={t('site.plans.componentsTitle')} intro={t('site.plans.componentsIntro')} tone="tint">
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {messages<{ title: string; text: string }[]>('site.plans.components').map((x, i) => (
-            <li key={x.title} className="flex gap-4 rounded-2xl border border-line bg-mist-50 p-5">
-              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-800 text-sm font-bold text-mist-50">{i + 1}</span>
-              <span>
-                <span className="block font-semibold text-charcoal-900">{x.title}</span>
-                <span className="mt-1 block text-sm text-muted">{x.text}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
+      <SiteSection id="included" title={t('site.plans.includedTitle')} intro={t('site.plans.includedIntro', { fee: inrShort(c.packagingFeeInr) })} tone="tint">
+        <Included c={c} />
       </SiteSection>
 
       <SiteSection id="plans" title={t('site.plans.plansTitle')}>
         <Plans c={c} />
       </SiteSection>
 
-      <SiteSection id="fees" title={t('site.plans.feesTitle')} intro={t('site.plans.feesIntro')} tone="tint">
-        <FeeTable c={c} />
-      </SiteSection>
 
-      <SiteSection id="optional" title={t('site.plans.optionalTitle')} intro={t('site.plans.optionalIntro')}>
+      <SiteSection id="optional" title={t('site.plans.optionalTitle')} intro={t('site.plans.optionalIntro')} tone="tint">
         <OptionalServices c={c} />
       </SiteSection>
 
-      <SiteSection id="economy-express" title={t('site.plans.speedTitle')} tone="tint">
+      <SiteSection id="economy-express" title={t('site.plans.speedTitle')}>
         <SpeedComparison />
       </SiteSection>
 
-      <SiteSection id="rates" title={t('site.plans.rateTitle')} intro={t('site.plans.rateIntro')}>
+      <SiteSection id="rates" title={t('site.plans.rateTitle')} intro={t('site.plans.rateIntro')} tone="tint">
         <RateTable c={c} />
+      </SiteSection>
+
+      <SiteSection id="fees" title={t('site.plans.feesTitle')} intro={t('site.plans.feesIntro')}>
+        <FeeTable c={c} />
       </SiteSection>
 
       <SiteSection id="policy" title={t('site.plans.policyTitle')} tone="tint">

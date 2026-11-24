@@ -7,14 +7,16 @@ test.describe('public website', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Shop from India, and we’ll ship it to you, wherever you are.' })).toBeVisible();
     const main = page.getByRole('main');
     await expect(main.getByRole('link', { name: 'Get a Shipping Quote' })).toHaveAttribute('href', '/shipping-calculator/');
-    await expect(main.getByRole('link', { name: 'Explore Plans & Pricing' })).toHaveAttribute('href', '/plans-pricing/');
+    await expect(main.getByRole('link', { name: 'Explore Pricing' })).toHaveAttribute('href', '/plans-pricing/');
     await expect(page.getByRole('heading', { name: 'Getting products from India should be easier.' })).toBeVisible();
     for (const s of ['Personal Shopping', 'Parcel Forwarding', 'Parcel Consolidation', 'Local Sourcing & Concierge', 'Festival Hampers & Gifting']) {
       await expect(page.getByRole('heading', { level: 3, name: s, exact: true })).toBeVisible();
     }
     // Planned / enquiry-only services are never presented as available.
     const gifting = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Festival Hampers & Gifting' }) });
-    await expect(gifting.getByText('Request a quote', { exact: true }).first()).toBeVisible();
+    await expect(gifting.getByText('On request', { exact: true })).toBeVisible();
+    // A service you can start online carries no "Available" badge.
+    await expect(page.locator('#services').getByText('Available', { exact: true })).toHaveCount(0);
     for (const c of ['Japan', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates']) {
       await expect(page.locator('#destinations').getByRole('link', { name: `Check shipping to ${c}` })).toBeVisible();
     }
@@ -26,31 +28,34 @@ test.describe('public website', () => {
 
   test('plans & pricing shows configured fees, the illustrative example and labelled rates', async ({ page }) => {
     await page.goto('/plans-pricing/');
-    await expect(page).toHaveTitle('Plans & Pricing | RootsLocker');
+    await expect(page).toHaveTitle('Pricing | RootsLocker');
     await expect(page.getByRole('heading', { level: 1, name: 'Simple services. Transparent pricing.' })).toBeVisible();
     await expect(page.locator('#forwarding')).toContainText('₹499');
     await expect(page.locator('#forwarding')).toContainText('Storage allowance: to be confirmed');
     await expect(page.locator('#personal-shopper')).toContainText('7%');
-    await expect(page.locator('#personal-shopper')).toContainText('minimum ₹299 per order');
+    await expect(page.locator('#personal-shopper')).toContainText('minimum ₹299 per request');
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,000');
     await expect(page.getByTestId('shopper-example')).toContainText('₹350');
     // ₹5,000 + ₹350 shopper fee + ₹499 forwarding fee + 18% GST on the fees (₹153) = ₹6,002.
     await expect(page.getByTestId('shopper-example')).toContainText('₹499');
     await expect(page.getByTestId('shopper-example')).toContainText('₹153');
     await expect(page.getByTestId('shopper-example')).toContainText('₹6,002');
-    await expect(page.getByTestId('fee-table')).toContainText('GST on our fees');
+    await expect(page.getByTestId('fee-table')).toContainText('GST');
+    await expect(page.getByTestId('included-services')).toContainText('Customs paperwork');
     await expect(page.locator('#concierge')).toContainText('₹999');
     // The rate table opens at 5 kg (the 2 kg preset was removed): every featured destination has both services priced.
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
-    await expect(japan).toContainText('₹3,198'); // Economy: India Post International Parcel
-    await expect(japan).toContainText('₹8,653'); // Express: the contracted FedEx rate
+    // Shipping charges (carrier + our handling); the carrier rate alone is never shown.
+    await expect(japan).toContainText('₹3,548'); // Economy: India Post ₹3,198 + ₹350
+    await expect(japan).toContainText('₹9,518'); // Express: FedEx ₹8,653 + ₹865
+    await expect(japan).not.toContainText('₹3,198');
     await expect(japan).not.toContainText('From ₹');
     const uk = page.locator('#rates tr').filter({ hasText: 'United Kingdom' });
-    await expect(uk).toContainText('₹4,537');
+    await expect(uk).toContainText('₹4,991'); // ₹4,537 + ₹454
     await expect(page.locator('#rates')).not.toContainText('supplied by the owner');
     await expect(page.locator('#rates')).not.toContainText('special account rates');
     await page.locator('#rates').getByText('10 kg', { exact: true }).click();
-    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹12,430');
+    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹13,673'); // ₹12,430 + ₹1,243
     await expect(page.getByText(/Planning estimates only/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Refund Policy' }).first()).toBeVisible();
   });

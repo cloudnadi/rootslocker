@@ -27,12 +27,18 @@ import type { AdminActor, Actor, Deps } from './context';
 import { notify } from './notifications';
 import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
 
+/**
+ * The customer's India address: their name with the locker ID, then the company name and the hub address.
+ * The company name on line 1 tells couriers the parcel is for a business address (our hub), and the locker ID next
+ * to the name is how we match the parcel to the customer.
+ */
 export function lockerAddress(config: PlatformConfig, recipient: string, lockerId: string) {
   const w = config.warehouse;
+  const company = config.business.legalName.trim();
   return {
     recipient: `${recipient} (${lockerId})`,
     lockerId,
-    line1: `${lockerId}, ${w.line1}`,
+    line1: company ? `${company}, ${w.line1}` : w.line1,
     line2: w.line2,
     city: w.city,
     state: w.state,

@@ -107,12 +107,12 @@ export function ProductGrid({ collection, category, kind, catalog = [], empty, o
                 </button>
               )}
               {p.kind === 'HAMPER' && p.availability !== 'OUT_OF_STOCK' && onChoose && (
-                <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="text-xs font-semibold text-navy-800 underline underline-offset-2">
+                <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.slug)}`} className="text-xs font-semibold text-navy-800 underline underline-offset-2">
                   {t('gifts.sendAsGift')}
                 </Link>
               )}
               {p.kind === 'HAMPER' && p.availability !== 'OUT_OF_STOCK' && !onChoose && (
-                <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="rounded-full bg-navy-800 px-4 py-2 text-xs font-bold text-mist-50 hover:bg-charcoal-700">
+                <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.slug)}`} className="rounded-full bg-navy-800 px-4 py-2 text-xs font-bold text-mist-50 hover:bg-charcoal-700">
                   {t('gifts.sendAsGift')}
                 </Link>
               )}

@@ -189,7 +189,10 @@ test.describe('India Locker page', () => {
     await expect(card).toContainText('Sample');
     await expect(card).toContainText('ROOTS-123456');
     await expect(page.getByRole('heading', { name: 'How to fill in your address on Amazon.in and Flipkart' })).toBeVisible();
-    await expect(page.getByText('Put it in your name or in address line 1', { exact: false }).first()).toBeVisible();
+    // Since #99 the locker ID goes after the name and address line 1 starts with the company name.
+    await expect(page.getByText('Put it after your name, and copy the rest exactly, company name included.', { exact: false }).first()).toBeVisible();
+    await expect(card).toContainText('Your name (ROOTS-123456)');
+    await expect(card).toContainText('ROOTSLOCKER GLOBAL PRIVATE LIMITED, Sample Street 12');
     await expect(page.getByRole('heading', { name: 'Amazon.in', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Flipkart', exact: true })).toBeVisible();
     await expect(page.locator('#storage')).toContainText('Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.');

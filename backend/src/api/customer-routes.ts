@@ -17,6 +17,7 @@ import { badRequest } from '../lib/errors';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 import * as uploads from '../services/uploads';
+import { checkoutPreview } from '../services/checkout-preview';
 
 type Req = Request<CustomerAuth>;
 
@@ -100,6 +101,8 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/payments/{id}/razorpay/confirm', (req) => payments.confirmRazorpayPayment(deps(), uid(req), req.params.id!, req.body));
   r.get('/me/orders', async (req) => ({ items: await deps().repos.orders.listAllByOwner(uid(req)) }));
   r.post('/me/store-orders', active((req) => payments.createStoreOrder(deps(), uid(req), req.body, actor(req))), 201);
+  // What the customer will pay with the offer that applies (their code or an automatic offer); nothing is reserved.
+  r.post('/me/checkout/preview', active((req) => checkoutPreview(deps(), uid(req), req.body)));
 
   r.post('/me/shipping-estimate', (req) => shipments.estimateSelection(deps(), uid(req), req.body));
   r.post('/me/consolidations', active((req) => shipments.requestConsolidation(deps(), uid(req), req.body, actor(req))), 201);

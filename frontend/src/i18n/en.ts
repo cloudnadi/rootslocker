@@ -774,6 +774,18 @@ const en = {
     notes: 'Notes from our team',
     subject: { SHOPPING_REQUEST: 'Personal shopping', SHIPMENT: 'International shipping', STORE_ORDER: 'Store order', GIFT_ORDER: 'Gift hamper' },
   },
+  offers: {
+    label: 'Discount code',
+    placeholder: 'Enter a code',
+    apply: 'Apply',
+    remove: 'Remove',
+    applied: '{{label}} applied',
+    appliedAutomatically: '{{label}} applied automatically',
+    betterApplied: 'Your code {{code}} is valid, but {{label}} gives you a bigger discount, so we applied that instead.',
+    discount: 'Discount',
+    payable: 'You pay',
+    unavailable: 'We could not check offers right now. Any offer you qualify for is still applied when you confirm.',
+  },
   payments: {
     title: 'Payments',
     empty: 'No payments yet.',
@@ -1094,7 +1106,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes',
     },
     shipCheck: {
       title: 'Can I Ship This? — rules',

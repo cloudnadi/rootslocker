@@ -1,5 +1,6 @@
 import type { CurrencyCode, Money } from './currency';
 import type { ItemShipCheck } from './ship-check';
+import type { OrderOffer } from './benefits';
 import type {
   AddressType,
   GiftDeliveryMode,
@@ -240,6 +241,11 @@ export interface Order extends BaseEntity {
   baseAmountInr: number;
   exchangeRate: number;
   items?: OrderItem[];
+  /**
+   * The offer (discount code or automatic offer) applied at checkout. `amount` and `baseAmountInr` are already net of
+   * it; the amount before the offer is `baseAmountInr + offer.discountInr`.
+   */
+  offer?: OrderOffer;
 }
 
 export interface OrderItem {

@@ -31,7 +31,7 @@ Child collections live in the parent's partition: `PK=<PARENT>#<id>`, `SK=<CHILD
 | LockerItem (Package) | `ITEM#<id>` / `META` | ✓ | ✓ | expected + received packages, photos (S3 keys), restrictions |
 | ShoppingRequest (+ items) | `SR#<id>` / `META` | ✓ | ✓ | items embedded (document-oriented) |
 | Quotation | `QUOTE#<id>` / `META` | ✓ | ✓ | lines, INR total, display currency, **locked** exchange rate |
-| Order (+ items) | `ORDER#<id>` / `META` | ✓ | ✓ | `transactionType`, amount locked at approval |
+| Order (+ items) | `ORDER#<id>` / `META` | ✓ | ✓ | `transactionType`, amount locked at approval; `offer` = the discount applied at checkout (amounts are net of it) |
 | Payment | `PAYMENT#<id>` / `META` | ✓ | ✓ | provider, reference, refundedAmount — never card data |
 | Refund | `REFUND#<id>` / `META` | ✓ | ✓ | |
 | Shipment | `SHIPMENT#<id>` / `META` | ✓ | ✓ | consolidation → delivery |
@@ -43,6 +43,9 @@ Child collections live in the parent's partition: `PK=<PARENT>#<id>`, `SK=<CHILD
 | Product | `PRODUCT#<id>` / `META` | — | ✓ | slug lookup `PRODUCTSLUG#<slug>` |
 | Category / Collection | `CATEGORY#<slug>` / `META` | — | — | `kind` = CATEGORY / COLLECTION |
 | ContentPage | `CONTENT#<slug[.locale]>` / `META` | — | `PUBLISHED|DRAFT` | admin-editable pages |
+| Offer | `OFFER#<id>` / `META` | — | `OFFER#STATUS#ACTIVE|PAUSED` | discount code or automatic offer, with usage counters (benefits module, see [benefits.md](benefits.md)) |
+| Offer claim | `OFFER#<id>` / `CLAIM#<userId>#<slot>` | — | — | one per use by a customer; keeps per-customer limits under races |
+| Offer code lookup | `OFFERCODE#<CODE>` / `LOOKUP` | — | — | unique codes, created in the same transaction as the offer |
 | AuditLog | `AUDIT#<entityType>#<entityId>` / `<ts>#<id>` | subject user | — | GSI3 `TYPE#AUDIT` for global feed |
 | Configuration | `CONFIG` / `CURRENT` and `VERSION#<n>` | — | — | versioned, immutable history |
 | AdminUser | Cognito admin pool (groups = roles) | — | — | identities are not duplicated in DynamoDB |

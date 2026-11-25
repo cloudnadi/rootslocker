@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { authClient } from '@/lib/auth/client';
 import { useCart } from '@/lib/cart';
 import { inr } from '@/lib/format';
+import { OfferCode, type OfferSelection } from '@/components/account/OfferCode';
 
 export function CartView() {
   const cart = useCart();
@@ -16,6 +17,8 @@ export function CartView() {
   const [error, setError] = useState<string>();
   const [done, setDone] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [offer, setOffer] = useState<OfferSelection>({});
+  const [offerKey, setOfferKey] = useState(0);
 
   useEffect(() => {
     authClient('customer').currentSession().then((s) => setSignedIn(!!s));
@@ -29,7 +32,13 @@ export function CartView() {
     setError(undefined);
     try {
       const res = await api<{ requiresAcknowledgement?: boolean; warningKeys?: string[]; order?: { orderNumber: string } }>('/me/store-orders', {
-        body: { items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })), acknowledgeWarnings: ack, confirm: true },
+        body: {
+          items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
+          acknowledgeWarnings: ack,
+          confirm: true,
+          ...(offer.offerCode ? { offerCode: offer.offerCode } : {}),
+          ...(offer.expectedDiscountInr !== undefined ? { expectedDiscountInr: offer.expectedDiscountInr } : {}),
+        },
       });
       if (res.requiresAcknowledgement) setWarnings(res.warningKeys ?? []);
       else if (res.order) {
@@ -38,6 +47,7 @@ export function CartView() {
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('common.errorGeneric'));
+      if (err instanceof ApiError && err.code === 'OFFER_CHANGED') { setOffer({}); setOfferKey((k) => k + 1); }
     } finally {
       setBusy(false);
     }
@@ -58,6 +68,7 @@ export function CartView() {
         ))}
       </ul>
       <p className="text-right text-xl font-bold">{t('common.total')}: {inr(cart.totalInr)}</p>
+      {signedIn && <OfferCode key={offerKey} context={{ type: 'STORE_ORDER', items: cart.lines.filter((l) => l.quantity > 0).map((l) => ({ productId: l.productId, quantity: l.quantity })) }} onChange={setOffer} />}
       <p className="text-sm text-charcoal-600">{t('shop.storeNote')}</p>
       {warnings.length > 0 && (
         <Alert tone="warning" title={t('shop.restrictions')}>

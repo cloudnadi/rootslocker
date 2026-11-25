@@ -34,6 +34,10 @@ SNS SMS) and add it to `extraChannels`; customers opt in via notification prefer
 **New language** — add `frontend/src/i18n/ja.ts` mirroring `en.ts`, add it to `LOCALES`, and
 create localized CMS pages (`locale` field). Notification templates can be overridden per event.
 
-**Other planned capabilities** — loyalty/referral, subscription lockers, corporate accounts &
+**Customer benefits** — Phase 1 (discount codes and automatic offers) is built: see
+[benefits.md](benefits.md). Next: RootsLocker Credit (rewards wallet with a ledger), referrals, then
+membership tiers, all through the same benefits module.
+
+**Other planned capabilities** — subscription lockers, corporate accounts &
 bulk gifting, supplier portal, affiliates, multi-warehouse (`warehouseId` already on lockers),
 mobile app (reuse the REST API and Cognito pools), OpenSearch for catalog/customer search.

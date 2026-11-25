@@ -23,6 +23,7 @@ import * as shipCheck from '../services/ship-check';
 import * as shipAdmin from '../services/ship-check-admin';
 import * as shoppingList from '../services/shopping-list';
 import { updateExchangeRates } from '../services/exchange-rates';
+import * as benefits from '../benefits';
 
 type Req = Request<AdminAuth>;
 
@@ -41,6 +42,12 @@ export function adminRouter(deps: () => Deps) {
 
   r.get('/admin/me', async (req) => ({ userId: req.auth.userId, email: req.auth.email, roles: req.auth.roles, permissions: [...req.auth.permissions] }));
   r.get('/admin/dashboard', can('dashboard:read', (req) => adminDashboard(deps(), range(req))));
+
+  // Offers and discount codes (benefits module)
+  r.get('/admin/offers', can('offers:read', () => benefits.listOffers(deps())));
+  r.get('/admin/offers/{id}', can('offers:read', (req) => benefits.getOffer(deps(), req.params.id!)));
+  r.post('/admin/offers', can('offers:manage', (req) => benefits.createOffer(deps(), req.body, actor(req))), 201);
+  r.put('/admin/offers/{id}', can('offers:manage', (req) => benefits.updateOffer(deps(), req.params.id!, req.body, actor(req))));
 
   // Customers
   r.get('/admin/customers', can('customers:read', (req) => customers.searchCustomers(deps(), { q: req.query.q, ...pageParams(req.query) })));

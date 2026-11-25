@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { Quotation } from '@rootslocker/shared';
 import { RelatedPayment } from '@/components/account/RelatedPayment';
+import { OfferCode, type OfferSelection } from '@/components/account/OfferCode';
 import Link from 'next/link';
 import { Alert, Button, Card, Checkbox, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
@@ -34,6 +35,9 @@ function QuotationDetail() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const [done, setDone] = useState<string>();
+  const [offer, setOffer] = useState<OfferSelection>({});
+  /** Bumped to reload the offer box when the server says the discount changed. */
+  const [offerKey, setOfferKey] = useState(0);
 
   if (loading) return <Loading />;
   if (error || !q) return <ErrorState error={error} onRetry={reload} />;
@@ -43,12 +47,16 @@ function QuotationDetail() {
     setErr(undefined);
     try {
       // The exact total/currency the customer saw is sent back and verified server-side.
-      await api(`/me/quotations/${q!.id}/approve`, { body: { confirm: true, acceptTerms: true, expectedTotal: q!.totalDisplay, expectedCurrency: q!.displayCurrency } });
+      // So is the discount from any offer they saw applied (their code, or an automatic offer).
+      await api(`/me/quotations/${q!.id}/approve`, {
+        body: { confirm: true, acceptTerms: true, expectedTotal: q!.totalDisplay, expectedCurrency: q!.displayCurrency, ...(offer.offerCode ? { offerCode: offer.offerCode } : {}), ...(offer.expectedDiscountInr !== undefined ? { expectedDiscountInr: offer.expectedDiscountInr } : {}) },
+      });
       setDone(t('quotations.approved'));
       router.push('/account/payments/');
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : t('common.errorGeneric'));
       if (e instanceof ApiError && e.code === 'QUOTATION_CHANGED') void reload();
+      if (e instanceof ApiError && e.code === 'OFFER_CHANGED') { setOffer({}); setOfferKey((k) => k + 1); }
     } finally {
       setBusy(false);
     }
@@ -113,7 +121,8 @@ function QuotationDetail() {
           {mode === 'confirm' && (
             <Card className="border-accent-400">
               <h2 className="font-bold">{t('quotations.confirmTitle')}</h2>
-              <p className="mt-2 text-sm">{t('quotations.confirmText', { total: inr(q.totalBase) })}</p>
+              <div className="mt-4"><OfferCode key={offerKey} context={{ type: 'QUOTATION', quotationId: q.id }} onChange={setOffer} /></div>
+              <p className="mt-4 text-sm">{t('quotations.confirmText', { total: inr(offer.preview?.payableInr ?? q.totalBase) })}</p>
               <div className="mt-4"><Checkbox label={t('quotations.acceptTerms')} checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /></div>
               {err && <div className="mt-3"><Alert tone="error">{err}</Alert></div>}
               <div className="mt-4 flex gap-2">

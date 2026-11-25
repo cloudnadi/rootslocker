@@ -29,6 +29,8 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | Configuration (view) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | Configuration (edit) | ✓ | | | | | |
 | Audit log | ✓ | | | ✓ | | |
+| Offers & codes (view) | ✓ | | | ✓ | ✓ | ✓ |
+| Offers & codes (create, edit) | ✓ | | | | ✓ | |
 
 Never give every employee Super Admin.
 
@@ -190,6 +192,17 @@ npm run invoices:backfill -- --apply
 ```
 
 Refunds and credit notes are not generated yet.
+
+## Offers and discount codes
+
+**Admin → Offers & codes** lists every discount code and automatic offer with its uses (paid, and awaiting payment) and the discount given. Use **+ New offer** or **Edit** to set the code, the discount, which charges and order types it covers, dates, limits and budget.
+
+- One offer applies per order; when a customer's code and an automatic offer both qualify, they get the larger discount.
+- By default an offer covers RootsLocker's own fees only. Tick *Product price* or *International shipping* only for a campaign meant to cover them (for a Shop campaign, tick *Product price* and *Shop orders*).
+- Changes apply to new orders only; pause an offer to stop it.
+- The discount is a line on the customer's receipt and GST invoice.
+
+See [benefits.md](benefits.md) for the full rules.
 
 ## Clearing test data (dev and staging only)
 

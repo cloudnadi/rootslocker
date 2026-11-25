@@ -9,7 +9,9 @@ import {
   formatMoney,
   type CurrencyCode,
   type Quotation,
+  type QuotationSubject,
   type Shipment,
+  type TransactionType,
 } from '@rootslocker/shared';
 import { addDays } from '../lib/clock';
 import { AppError, badRequest } from '../lib/errors';
@@ -18,7 +20,8 @@ import { parse, text } from '../lib/validation';
 import { audit, buildAudit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
-import { createOrderWithPayment } from './payments';
+import { orderFromQuotation, startPaymentOrComplete } from './payments';
+import { placeOrderWithOffer, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
 import { transitionGift } from './gifts';
@@ -199,7 +202,14 @@ export const approveInput = z.object({
   acceptTerms: z.literal(true),
   expectedTotal: z.number().int(),
   expectedCurrency: z.enum(CURRENCIES),
+  /** Discount code the customer entered, and the discount they were shown (checked again here). */
+  offerCode: z.string().trim().max(40).optional(),
+  expectedDiscountInr: z.number().int().nonnegative().optional(),
 });
+
+/** The kind of order an approved quotation becomes. */
+export const transactionTypeFor = (subject: QuotationSubject): TransactionType =>
+  subject === 'SHOPPING_REQUEST' ? 'PERSONAL_SHOPPING' : subject === 'GIFT_ORDER' ? 'GIFT_HAMPER' : 'INTERNATIONAL_SHIPPING';
 
 export async function approveQuotation(deps: Deps, userId: string, id: string, input: unknown, actor: Actor) {
   const data = parse(approveInput, input);
@@ -211,14 +221,19 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
   }
   const customer = await deps.repos.users.getOrThrow(userId);
   const approvedAt = deps.clock.now().toISOString();
-  const saved = await deps.repos.quotations.save({ ...q, status: 'APPROVED', approvedAt });
+  const transactionType = transactionTypeFor(q.subjectType);
 
-  const { order, payment } = await createOrderWithPayment(deps, {
-    userId,
-    customerEmail: customer.email,
-    transactionType: q.subjectType === 'SHOPPING_REQUEST' ? 'PERSONAL_SHOPPING' : q.subjectType === 'GIFT_ORDER' ? 'GIFT_HAMPER' : 'INTERNATIONAL_SHIPPING',
-    quotation: saved,
-  });
+  // Approval, the order and any offer use are written together: all or nothing.
+  const { order, quotation: saved } = await placeOrderWithOffer(
+    deps,
+    { userId, orderType: transactionType, lines: q.lines, destination: customer.country },
+    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr },
+    (offer) => {
+      const approved = deps.repos.quotations.saveOp({ ...q, status: 'APPROVED', approvedAt }, approvedAt);
+      const o = withOffer(orderFromQuotation(deps, { userId, transactionType, quotation: approved.entity }), offer);
+      return { result: { order: o, quotation: approved.entity }, ops: [approved.op, deps.repos.orders.createOp(o)] };
+    },
+  );
 
   if (q.subjectType === 'SHOPPING_REQUEST') {
     const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
@@ -233,6 +248,8 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
     const terms = await resolveShipmentTerms(deps, s, q.shipmentTerms);
     await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id, ...termsToShipmentChanges(s, terms) }, 'Quotation approved — awaiting payment');
   }
+  // Started after the subject has moved on, so an order an offer made free can be marked paid straight away.
+  const payment = await startPaymentOrComplete(deps, order, customer.email, actor);
   await deps.repos.audit.add(buildAudit(deps, actor, 'quotation.approved', { type: 'QUOTATION', id, userId }, q, saved));
   return { quotation: saved, order, payment };
 }

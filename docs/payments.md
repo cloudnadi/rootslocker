@@ -26,6 +26,11 @@ provider (finance records bank transfers / payment links) as the automatic fallb
 A failed attempt keeps the payment **Pending** (the Razorpay order stays open) and shows the
 reason, so the customer can simply press **Pay now** again.
 
+If Razorpay cannot **start** the payment at all (an outage, wrong keys, a timeout), the payment is
+still recorded, as **Failed** ("We could not start the payment"). The customer sees it under
+Payments and on the quotation, with **Try again**, which restarts that same payment (see
+[BUG-011](bugfixes/BUG-011.md)).
+
 **Refunds** issued in Admin → Payments are sent to Razorpay (`POST /v1/payments/{pay_id}/refund`).
 
 ## Placeholders and the automatic fallback

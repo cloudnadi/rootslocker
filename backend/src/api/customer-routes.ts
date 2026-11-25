@@ -88,7 +88,7 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/shopping-requests/{id}/cancel', active((req) => shopping.cancelCustomerRequest(deps(), uid(req), req.params.id!, actor(req))));
 
   r.get('/me/quotations', async (req) => ({ items: await quotations.listCustomerQuotations(deps(), uid(req)) }));
-  r.get('/me/quotations/{id}', (req) => quotations.getCustomerQuotation(deps(), uid(req), req.params.id!));
+  r.get('/me/quotations/{id}', (req) => quotations.getCustomerQuotationDetail(deps(), uid(req), req.params.id!));
   r.post('/me/quotations/{id}/approve', active((req) => quotations.approveQuotation(deps(), uid(req), req.params.id!, req.body, actor(req))));
   r.post('/me/quotations/{id}/request-changes', active((req) => quotations.requestQuotationChanges(deps(), uid(req), req.params.id!, req.body, actor(req))));
 

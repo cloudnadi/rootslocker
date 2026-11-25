@@ -185,7 +185,20 @@ export default function PaymentsPage() {
                 {p.status === 'FAILED' && p.order && (
                   <div className="mt-4 flex items-center gap-3">
                     <Alert tone="error">{p.failureReason ?? t('status.payment.FAILED')}</Alert>
-                    <Button variant="secondary" onClick={async () => { await api('/me/payments', { body: { orderId: p.order!.id } }); void reload(); }}>{t('payments.retry')}</Button>
+                    <Button
+                      variant="secondary"
+                      onClick={async () => {
+                        try {
+                          const next = await api<Payment>('/me/payments', { body: { orderId: p.order!.id } });
+                          if (next.status === 'FAILED') setNotice({ tone: 'error', text: next.failureReason ?? t('status.payment.FAILED') });
+                        } catch (e) {
+                          setNotice({ tone: 'error', text: e instanceof ApiError ? e.message : t('common.errorGeneric') });
+                        }
+                        void reload();
+                      }}
+                    >
+                      {t('payments.retry')}
+                    </Button>
                   </div>
                 )}
                 {(p.status === 'PAID' || p.status === 'REFUNDED' || p.status === 'PARTIALLY_REFUNDED') && <Documents p={p} />}

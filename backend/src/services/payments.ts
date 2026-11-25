@@ -12,9 +12,10 @@ import {
 import { badRequest, unauthorized } from '../lib/errors';
 import type { RazorpayPaymentProvider } from '../integrations/razorpay';
 import { humanRef, newId } from '../lib/ids';
+import { logger } from '../lib/logger';
 import { parse, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
-import type { Actor, AdminActor, Deps } from './context';
+import { SYSTEM_ACTOR, type Actor, type AdminActor, type Deps } from './context';
 import { notify } from './notifications';
 import { getActiveProfile } from './profile';
 import { transitionShipment } from './shipments';
@@ -23,36 +24,63 @@ import { invoiceStates, tryIssueInvoice } from './invoices';
 import { RECEIPT_STATUSES } from './receipts';
 import { commitOffer, placeOrderWithOffer, withOffer } from '../benefits';
 
-export async function startPayment(deps: Deps, order: Order, customerEmail: string): Promise<Payment> {
-  const provider = await deps.payments.forCurrency(order.amount.currency);
-  const paymentId = newId();
-  const result = await provider.createPayment({
-    paymentId,
-    orderNumber: order.orderNumber,
-    amount: order.amount,
-    customerEmail,
-    description: `RootsLocker order ${order.orderNumber}`,
-    returnUrl: `${deps.settings.appUrl}/account/payments`,
-  });
+/** Shown on a payment whose gateway call failed: the customer can try again from Payments. */
+export const PAYMENT_START_FAILED = 'We could not start the payment. Please try again in a moment.';
+
+/**
+ * Starts the payment for an order. The payment record is written first, as FAILED, and only becomes PENDING (with its
+ * checkout or instructions) once the provider has answered. So if the provider fails or times out, the customer still
+ * has a payment under Payments with the reason and a "Try again" button, instead of an approved order with no payment.
+ * `retry` reuses a payment that never started rather than adding another one.
+ */
+export async function startPayment(deps: Deps, order: Order, customerEmail: string, retry?: Payment): Promise<Payment> {
   const now = deps.clock.now().toISOString();
-  const payment: Payment = {
-    id: paymentId,
-    paymentId: humanRef('PAY'),
-    userId: order.userId,
-    orderId: order.id,
-    amount: order.amount,
+  const draft: Payment = retry
+    ? await deps.repos.payments.save({ ...retry, status: 'FAILED', failureReason: PAYMENT_START_FAILED, nextAction: { type: 'NONE' } }, now)
+    : await deps.repos.payments.create({
+        id: newId(),
+        paymentId: humanRef('PAY'),
+        userId: order.userId,
+        orderId: order.id,
+        amount: order.amount,
+        status: 'FAILED',
+        provider: 'NONE',
+        failureReason: PAYMENT_START_FAILED,
+        nextAction: { type: 'NONE' },
+        refundedAmount: 0,
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+      });
+  let provider;
+  let result;
+  try {
+    provider = await deps.payments.forCurrency(order.amount.currency);
+    result = await provider.createPayment({
+      paymentId: draft.id,
+      orderNumber: order.orderNumber,
+      amount: order.amount,
+      customerEmail,
+      description: `RootsLocker order ${order.orderNumber}`,
+      returnUrl: `${deps.settings.appUrl}/account/payments`,
+    });
+  } catch (err) {
+    logger.error('payment could not be started', { paymentId: draft.id, orderId: order.id, provider: provider?.code, err });
+    await audit(deps, SYSTEM_ACTOR, 'payment.start_failed', { type: 'PAYMENT', id: draft.id, userId: order.userId }, undefined, { provider: provider?.code, reason: (err as Error).message });
+    return draft;
+  }
+  return deps.repos.payments.save({
+    ...draft,
     status: result.status,
     provider: provider.code,
     providerReference: result.providerReference,
     nextAction: result.nextAction,
-    refundedAmount: 0,
-    createdAt: now,
-    updatedAt: now,
-    version: 1,
-  };
-  await deps.repos.payments.create(payment);
-  return payment;
+    failureReason: undefined,
+  }, deps.clock.now().toISOString());
 }
+
+/** A payment the gateway never started (FAILED before any checkout existed): retried in place, not duplicated. */
+const neverStarted = (p: Payment) => p.status === 'FAILED' && !p.providerReference && !p.providerPaymentId;
 
 /** The order for an approved quotation, at the quotation's full price (an offer is taken off with `withOffer`). Not saved. */
 export function orderFromQuotation(deps: Deps, params: { userId: string; transactionType: TransactionType; quotation: Quotation }): Order {
@@ -110,7 +138,8 @@ export async function retryPayment(deps: Deps, userId: string, input: unknown) {
   const open = payments.find((p) => ['PENDING', 'AUTHORIZED'].includes(p.status));
   if (open) return open;
   const profile = await deps.repos.users.getOrThrow(userId);
-  return startPayment(deps, order, profile.email);
+  const unstarted = payments.filter(neverStarted).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return startPayment(deps, order, profile.email, unstarted);
 }
 
 /** Whether this payment can be moved to online (Razorpay) checkout: still pending on the manual fallback, and Razorpay is ready for its currency. */

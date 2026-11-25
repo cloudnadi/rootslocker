@@ -53,10 +53,10 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET / POST | `/me/shopping-requests` | List / submit (1–20 items) |
 | GET | `/me/shopping-requests/{id}` | Detail with non-draft quotations and reference images |
 | POST | `/me/shopping-requests/{id}/cancel` | Cancel before purchase |
-| GET | `/me/quotations` · `/{id}` | Quotations (drafts never shown; expired computed) |
+| GET | `/me/quotations` · `/{id}` | Quotations (drafts never shown; expired computed). An approved quotation's detail includes `payment`: `{orderId, orderNumber, orderStatus, latest?: {id, paymentId, status, failureReason, amount}}` |
 | POST | `/me/quotations/{id}/approve` | `{confirm:true, acceptTerms:true, expectedTotal, expectedCurrency, offerCode?, expectedDiscountInr?}` → order + payment. The best offer that applies is taken off; 400 `OFFER_NOT_APPLICABLE` for a code that does not apply, 409 `OFFER_CHANGED` if the discount differs from `expectedDiscountInr` |
 | POST | `/me/quotations/{id}/request-changes` | `{message}` |
-| GET / POST | `/me/payments` | List / restart payment for an unpaid order `{orderId}` |
+| GET / POST | `/me/payments` | List / restart payment for an unpaid order `{orderId}`: returns the open payment if there is one, restarts a payment that never started in place, else starts a new one. A payment the provider could not start comes back `FAILED` with `failureReason` |
 | GET | `/me/payments/{id}/invoice` | GST tax invoice PDF for a paid payment: `{filename, contentType, invoiceNumber, contentBase64}`. Issued on first request if it was not issued at payment time; 409 `GST_NOT_CONFIGURED` until the company's GST details are set |
 | GET | `/me/payments/{id}/receipt` | PDF receipt for a paid or refunded payment: `{filename, contentType, contentBase64}` (404 for pending or failed payments) |
 | POST | `/me/payments/{id}/razorpay/confirm` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` from Razorpay Checkout → verified server-side, marks the payment paid |

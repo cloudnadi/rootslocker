@@ -24,10 +24,72 @@ function QuotationRecords({ q }: { q: Quotation }) {
   );
 }
 
+type PaymentState = {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: string;
+  latest?: { id: string; paymentId: string; status: string; failureReason?: string };
+};
+
+/**
+ * Where payment stands once a quotation is approved, so "Approved" is never read as "Paid". A failed payment, or one
+ * that could not be started, gets a "Try again" button that starts a new attempt and opens Payments.
+ */
+function PaymentStatus({ state, onChange }: { state: PaymentState; onChange: () => void }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const latest = state.latest;
+  const paid = state.orderStatus !== 'PENDING_PAYMENT' && state.orderStatus !== 'CANCELLED';
+  const needsRetry = state.orderStatus === 'PENDING_PAYMENT' && (!latest || latest.status === 'FAILED');
+
+  async function retry() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const p = await api<{ id: string; status: string; failureReason?: string }>('/me/payments', { body: { orderId: state.orderId } });
+      // Still failing: nothing changed on the order, so stay here and say so (a reload would only repeat the same message).
+      if (p.status === 'FAILED') setError(t('payments.state.stillFailing'));
+      else {
+        onChange();
+        router.push(`/account/payments/#payment-${p.id}`);
+      }
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.errorGeneric'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className={needsRetry ? 'border-[#7A3522]/40' : undefined}>
+      <div className="flex items-start justify-between gap-3" data-testid="quotation-payment">
+        <h2 className="font-bold">{t('payments.state.title')}</h2>
+        {latest && <StatusBadge entity="payment" status={latest.status} />}
+      </div>
+      {paid ? (
+        <p className="mt-2 text-sm">{t('payments.state.paid')}</p>
+      ) : needsRetry ? (
+        <>
+          <div className="mt-3"><Alert tone="error">{latest ? t('payments.state.failed', { reason: latest.failureReason ?? t('status.payment.FAILED') }) : t('payments.state.notStarted')}</Alert></div>
+          {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
+          <Button className="mt-4 w-full" variant="accent" onClick={() => void retry()} loading={busy}>{t('payments.retryNow')}</Button>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-sm">{t('payments.state.pending')}</p>
+          {latest && <LinkButton href={`/account/payments/#payment-${latest.id}`} variant="accent" className="mt-4 w-full">{t('payments.state.goToPayment')}</LinkButton>}
+        </>
+      )}
+      <p className="mt-3 text-xs text-charcoal-600">{t('payments.order')} {state.orderNumber}{latest ? ` · ${latest.paymentId}` : ''}</p>
+    </Card>
+  );
+}
+
 function QuotationDetail() {
   const id = useSearchParams().get('id');
   const router = useRouter();
-  const { data: q, error, loading, reload } = useApi<Quotation>(id ? `/me/quotations/${id}` : null);
+  const { data: q, error, loading, reload } = useApi<Quotation & { payment?: PaymentState }>(id ? `/me/quotations/${id}` : null);
   useDocumentTitle(q ? `Quotation ${q.quotationNumber}` : undefined);
   const [mode, setMode] = useState<'idle' | 'confirm' | 'changes'>('idle');
   const [accepted, setAccepted] = useState(false);
@@ -143,7 +205,7 @@ function QuotationDetail() {
               </div>
             </Card>
           )}
-          {q.status === 'APPROVED' && <LinkButton href="/account/payments/" variant="accent">{t('account.nav.payments')}</LinkButton>}
+          {q.status === 'APPROVED' && (q.payment ? <PaymentStatus state={q.payment} onChange={() => void reload()} /> : <LinkButton href="/account/payments/" variant="accent">{t('account.nav.payments')}</LinkButton>)}
         </div>
       </div>
     </>

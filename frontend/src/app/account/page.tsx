@@ -13,7 +13,7 @@ interface Dashboard {
   shoppingRequests: Record<'pending' | 'inProgress' | 'purchased' | 'completed', number>;
   shipments: Record<'preparing' | 'quotationPending' | 'paymentPending' | 'beingPacked' | 'shipped' | 'delivered', number>;
   payments: Record<'pending' | 'paid' | 'failed' | 'refunded', number>;
-  actionRequired: { quotationsToReview: { id: string; quotationNumber: string }[]; paymentsDue: { id: string; paymentId: string; amount: Money }[] };
+  actionRequired: { quotationsToReview: { id: string; quotationNumber: string }[]; paymentsDue: { id: string; paymentId: string; amount: Money; status?: string }[] };
   notifications: AppNotification[];
 }
 
@@ -57,7 +57,7 @@ export default function DashboardPage() {
               <li key={q.id}><Link className="font-semibold underline" href={`/account/quotations/view/?id=${q.id}`}>{t('account.actionQuote', { ref: q.quotationNumber })}</Link></li>
             ))}
             {actions.paymentsDue.map((p) => (
-              <li key={p.id}><Link className="font-semibold underline" href="/account/payments/">{t('account.actionPay', { ref: `${p.paymentId} · ${money(p.amount)}` })}</Link></li>
+              <li key={p.id}><Link className="font-semibold underline" href={`/account/payments/#payment-${p.id}`}>{t(p.status === 'FAILED' ? 'account.actionRetry' : 'account.actionPay', { ref: `${p.paymentId} · ${money(p.amount)}` })}</Link></li>
             ))}
           </ul>
         </Card>

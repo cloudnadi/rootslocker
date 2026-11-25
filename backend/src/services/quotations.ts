@@ -8,6 +8,8 @@ import {
   BASE_CURRENCY,
   formatMoney,
   type CurrencyCode,
+  type Order,
+  type Payment,
   type Quotation,
   type Shipment,
 } from '@rootslocker/shared';
@@ -183,6 +185,33 @@ export async function getCustomerQuotation(deps: Deps, userId: string, id: strin
   if (q.status === 'DRAFT') throw new AppError(404, 'NOT_FOUND', 'Quotation not found');
   const expired = q.status === 'SENT' && q.validUntil && q.validUntil < deps.clock.now().toISOString();
   return { ...q, status: expired ? ('EXPIRED' as const) : q.status };
+}
+
+/** Where payment stands for an approved quotation: its order and the latest payment attempt, if any. */
+export interface QuotationPaymentState {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: Order['status'];
+  latest?: Pick<Payment, 'id' | 'paymentId' | 'status' | 'failureReason' | 'amount'>;
+}
+
+/**
+ * A quotation for the customer's page, with where its payment stands once approved, so "Approved" is never mistaken for
+ * "Paid": the order's status and the latest payment (which can be failed, or missing if it never started).
+ */
+export async function getCustomerQuotationDetail(deps: Deps, userId: string, id: string) {
+  const q = await getCustomerQuotation(deps, userId, id);
+  if (q.status !== 'APPROVED') return q;
+  const order = (await deps.repos.orders.listAllByOwner(userId)).filter((o) => o.quotationId === q.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  if (!order) return q;
+  const latest = (await deps.repos.payments.listAllByOwner(userId)).filter((p) => p.orderId === order.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const payment: QuotationPaymentState = {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    orderStatus: order.status,
+    ...(latest ? { latest: { id: latest.id, paymentId: latest.paymentId, status: latest.status, failureReason: latest.failureReason, amount: latest.amount } } : {}),
+  };
+  return { ...q, payment };
 }
 
 export async function listCustomerQuotations(deps: Deps, userId: string) {

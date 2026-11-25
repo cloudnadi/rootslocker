@@ -12,6 +12,9 @@ export async function customerDashboard(deps: Deps, userId: string) {
     deps.repos.notifications.listByOwner(userId, { limit: 5 }),
     deps.repos.quotations.listAllByOwner(userId),
   ]);
+  const unpaid = new Set((await deps.repos.orders.listAllByOwner(userId)).filter((o) => o.status === 'PENDING_PAYMENT').map((o) => o.id));
+  const latestFor = new Map<string, string>();
+  for (const p of [...payments].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) latestFor.set(p.orderId, p.id);
   return {
     locker: { lockerId: locker.locker.lockerId, status: locker.locker.status, ...locker.summary },
     shoppingRequests: {
@@ -38,7 +41,8 @@ export async function customerDashboard(deps: Deps, userId: string) {
     },
     actionRequired: {
       quotationsToReview: quotations.filter((q) => q.status === 'SENT').map((q) => ({ id: q.id, quotationNumber: q.quotationNumber, subjectType: q.subjectType })),
-      paymentsDue: payments.filter((p) => p.status === 'PENDING').map((p) => ({ id: p.id, paymentId: p.paymentId, amount: p.amount })),
+      // Pending payments, and failed ones whose order is still unpaid (the latest attempt for it): both need the customer.
+      paymentsDue: payments.filter((p) => p.status === 'PENDING' || (p.status === 'FAILED' && unpaid.has(p.orderId) && latestFor.get(p.orderId) === p.id)).map((p) => ({ id: p.id, paymentId: p.paymentId, amount: p.amount, status: p.status })),
     },
     notifications: notifications.items,
   };

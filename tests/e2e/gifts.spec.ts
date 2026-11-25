@@ -63,3 +63,20 @@ test('customer sends a Diwali hamper to India; operations delivers it', async ({
   await expect(customer.getByText('Delivered — we hope they loved it!')).toBeVisible();
   await expect(customer.getByText(/BD998877/)).toBeVisible();
 });
+
+test('a "Send as a gift" link opens the right hamper by slug, and an outdated hamper id still opens a working form', async ({ browser }) => {
+  const customer = await (await browser.newContext()).newPage();
+  await customer.goto('/dev-login/?realm=customer');
+  await customer.getByRole('button', { name: /Rahul Nair/ }).click();
+  await expect(customer.getByRole('heading', { name: /Namaste/ })).toBeVisible();
+
+  await customer.goto('/account/gifts/new/?product=onam-sadya-hamper');
+  await expect(customer.getByLabel('Gift hamper').locator('option:checked')).toHaveText(/Onam Celebration Hamper/);
+  await expect(customer.getByTestId('gift-total')).toBeVisible();
+
+  // A pre-rendered page can carry the id of an older copy of the catalogue: the form falls back to a live hamper.
+  await customer.goto('/account/gifts/new/?product=01AAAAAAAAAAAAAAAAAAAAAAAA');
+  await expect(customer.getByRole('heading', { name: 'Send a gift hamper' })).toBeVisible();
+  await expect(customer.getByTestId('gift-total')).toBeVisible();
+  await expect(customer.getByText('This gift hamper is not available')).toHaveCount(0);
+});

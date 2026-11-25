@@ -13,6 +13,9 @@ export type OfferContext =
   | { type: 'STORE_ORDER'; items: { productId: string; quantity: number }[] }
   | { type: 'GIFT'; productId: string; quantity: number };
 
+/** Errors from placing an order after which the offer box is reloaded without the code. */
+export const OFFER_RETRY_CODES = new Set(['OFFER_CHANGED', 'OFFER_NOT_APPLICABLE']);
+
 /** The customer's choice, sent with the order so the server can check it again. */
 export interface OfferSelection {
   /** The code the customer applied (absent when only an automatic offer applies). */

@@ -1,10 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Offers and discount codes: an offer manager creates a code in Admin → Offers; a customer applies it to a Shop order
  * and pays the discounted amount. Local seed data only; nothing is charged.
  */
 test.describe.configure({ mode: 'serial' });
+
+/**
+ * Clicks "Place order". Food in the cart may first ask the customer to acknowledge shipping warnings: wait for the
+ * server's answer (the warnings, or `outcome`), and if it is the warnings, tick them and place the order again.
+ */
+async function placeOrder(page: Page, outcome = page.getByText(/Order ORD-\w+ placed/)) {
+  await page.getByRole('button', { name: 'Place order' }).click();
+  const ack = page.getByLabel('I have read the shipping warnings above');
+  await expect(ack.or(outcome)).toBeVisible();
+  if (await ack.isVisible()) {
+    await ack.check();
+    await page.getByRole('button', { name: 'Place order' }).click();
+  }
+}
 
 test('an admin creates a Shop discount code and a customer pays the discounted amount', async ({ browser }) => {
   // A new code each run, so the test also passes against an API server reused from an earlier run.
@@ -49,12 +63,7 @@ test('an admin creates a Shop discount code and a customer pays the discounted a
   await expect(offer.getByTestId('offer-discount')).toHaveText(/69\.80/); // 20% of ₹349
   await expect(offer.getByTestId('offer-payable')).toHaveText(/279\.20/);
 
-  await customer.getByRole('button', { name: 'Place order' }).click();
-  const ack = customer.getByLabel('I have read the shipping warnings above');
-  if (await ack.isVisible().catch(() => false)) {
-    await ack.check();
-    await customer.getByRole('button', { name: 'Place order' }).click();
-  }
+  await placeOrder(customer);
   await expect(customer.getByText(/Order ORD-\w+ placed/)).toBeVisible();
 
   await customer.goto('/account/payments/');
@@ -62,4 +71,49 @@ test('an admin creates a Shop discount code and a customer pays the discounted a
 
   await admin.goto('/admin/offers/');
   await expect(admin.getByRole('row').filter({ hasText: code })).toContainText('1 awaiting payment');
+});
+
+test('when a code stops applying before the customer confirms, they can still place the order at full price', async ({ browser }) => {
+  const code = `PAUSE${Date.now().toString(36).slice(-5).toUpperCase()}`;
+  const admin = await (await browser.newContext()).newPage();
+  await admin.goto('/dev-login/?realm=admin');
+  await admin.getByRole('button', { name: /Super Admin/ }).click();
+  await expect(admin.getByRole('heading', { name: 'Operations overview' })).toBeVisible();
+  await admin.goto('/admin/offers/');
+  await admin.getByRole('button', { name: '+ New offer' }).click();
+  const editor = admin.getByTestId('offer-editor');
+  await editor.getByLabel('Name (for staff)').fill('Paused before checkout');
+  await editor.getByLabel(/Code customers type/).fill(code);
+  await editor.getByLabel('Percent off').fill('10');
+  await editor.getByLabel(/Product price/).check();
+  await editor.getByLabel('Shop orders').check();
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(admin.getByText('Offer saved.')).toBeVisible();
+
+  const customer = await (await browser.newContext()).newPage();
+  await customer.goto('/dev-login/?realm=customer');
+  await customer.getByRole('button', { name: /Rahul/ }).click();
+  await customer.waitForURL(/\/account\//);
+  await customer.goto('/shop/kerala-banana-chips/');
+  await expect(customer.getByTestId('product-detail')).toHaveAttribute('data-live', 'true');
+  await customer.getByRole('button', { name: 'Add to cart' }).click();
+  await customer.goto('/shop/cart/');
+  const offer = customer.getByTestId('offer-code');
+  await offer.getByLabel('Discount code').fill(code);
+  await offer.getByRole('button', { name: 'Apply' }).click();
+  await expect(offer.getByTestId('offer-applied')).toContainText(`Offer ${code} applied`);
+
+  // The offer is paused while the customer is on the page.
+  await admin.getByRole('row').filter({ hasText: code }).getByRole('button', { name: 'Edit' }).click();
+  await admin.getByTestId('offer-editor').getByLabel('Status').selectOption('PAUSED');
+  await admin.getByTestId('offer-editor').getByRole('button', { name: 'Save' }).click();
+  await expect(admin.getByText('Offer saved.')).toBeVisible();
+
+  const refused = customer.getByText('This code is not available at the moment.');
+  await placeOrder(customer, refused);
+  await expect(refused).toBeVisible();
+  await expect(offer.getByTestId('offer-applied')).toHaveCount(0); // the code is dropped, not retried
+  // The shipping warnings are already acknowledged: one click places the order.
+  await customer.getByRole('button', { name: 'Place order' }).click();
+  await expect(customer.getByText(/Order ORD-\w+ placed/)).toBeVisible();
 });

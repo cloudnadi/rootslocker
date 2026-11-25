@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { Quotation } from '@rootslocker/shared';
 import { RelatedPayment } from '@/components/account/RelatedPayment';
-import { OfferCode, type OfferSelection } from '@/components/account/OfferCode';
+import { OfferCode, OFFER_RETRY_CODES, type OfferSelection } from '@/components/account/OfferCode';
 import Link from 'next/link';
 import { Alert, Button, Card, Checkbox, ErrorState, LinkButton, Loading, PageHeader, StatusBadge, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
@@ -56,7 +56,9 @@ function QuotationDetail() {
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : t('common.errorGeneric'));
       if (e instanceof ApiError && e.code === 'QUOTATION_CHANGED') void reload();
-      if (e instanceof ApiError && e.code === 'OFFER_CHANGED') { setOffer({}); setOfferKey((k) => k + 1); }
+      // The offer changed or no longer applies (used up, ended, already used on another order): reload the offer box
+      // without the code, so the customer sees what applies now and can confirm again instead of retrying the same code.
+      if (e instanceof ApiError && OFFER_RETRY_CODES.has(e.code)) { setOffer({}); setOfferKey((k) => k + 1); }
     } finally {
       setBusy(false);
     }

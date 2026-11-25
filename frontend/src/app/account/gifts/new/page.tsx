@@ -6,7 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
 import { HamperRequestForm } from '@/components/marketing/HamperRequestForm';
 import { GiftCardPreview } from '@/components/account/GiftCardPreview';
-import { OfferCode, type OfferSelection } from '@/components/account/OfferCode';
+import { OfferCode, OFFER_RETRY_CODES, type OfferSelection } from '@/components/account/OfferCode';
 import type { PublicProduct } from '@/components/marketing/ProductGrid';
 import { Alert, Button, Card, Checkbox, Input, LinkButton, Loading, PageHeader, Select, Textarea, cx } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
@@ -120,7 +120,9 @@ function GiftForm() {
       else setError(t('gifts.account.acknowledge'));
     } catch (err) {
       setError(err instanceof ApiError ? [err.message, ...(err.details ?? []).map((d) => `${d.path}: ${d.message}`)].join(' — ') : t('common.errorGeneric'));
-      if (err instanceof ApiError && err.code === 'OFFER_CHANGED') { setOffer({}); setOfferKey((k) => k + 1); }
+      // The offer changed or no longer applies (used up, ended, already used on another order): reload the offer box
+      // without the code, so the customer sees what applies now and can confirm again instead of retrying the same code.
+      if (err instanceof ApiError && OFFER_RETRY_CODES.has(err.code)) { setOffer({}); setOfferKey((k) => k + 1); }
     } finally {
       setBusy(false);
     }

@@ -7,7 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { authClient } from '@/lib/auth/client';
 import { useCart } from '@/lib/cart';
 import { inr } from '@/lib/format';
-import { OfferCode, type OfferSelection } from '@/components/account/OfferCode';
+import { OfferCode, OFFER_RETRY_CODES, type OfferSelection } from '@/components/account/OfferCode';
 
 export function CartView() {
   const cart = useCart();
@@ -47,7 +47,9 @@ export function CartView() {
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('common.errorGeneric'));
-      if (err instanceof ApiError && err.code === 'OFFER_CHANGED') { setOffer({}); setOfferKey((k) => k + 1); }
+      // The offer changed or no longer applies (used up, ended, already used on another order): reload the offer box
+      // without the code, so the customer sees what applies now and can confirm again instead of retrying the same code.
+      if (err instanceof ApiError && OFFER_RETRY_CODES.has(err.code)) { setOffer({}); setOfferKey((k) => k + 1); }
     } finally {
       setBusy(false);
     }

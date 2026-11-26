@@ -20,6 +20,7 @@ import {
   PARCEL_CONTENTS,
   POSTCODE_OPTIONAL,
   validateShipmentInput,
+  WEIGHT_STEP_KG,
   WEIGHT_PRESETS_KG,
   type ParcelContents,
   type BillingWeights,
@@ -102,8 +103,10 @@ function toInput(s: FormState): { input: Partial<ShipmentEstimateInput>; dimsPar
 /** "Volumetric 5.25 kg → billed as 5.5 kg (carriers bill in 0.5 kg steps)." — the billing arithmetic in words. */
 function roundingNote(b: BillingWeights, services: ServiceEstimate[]): string {
   // Services can bill in different steps (FedEx 0.5 kg, India Post whole kilos): then the note compares the weights, and each result shows its own billed weight.
-  const priced = services.filter((s) => s.chargeableWeightKg !== undefined && s.estimateType !== 'quote_required');
-  const billed = new Set(priced.map((s) => `${s.chargeableWeightKg}/${s.weightStepKg}`));
+  // Every card that shows a billed weight counts, a "Quote required" one too: otherwise the note could say "billed as 0.5 kg" above a card saying "Billed weight: 1 kg".
+  const shown = services.filter((s) => s.chargeableWeightKg !== undefined);
+  const priced = shown.filter((s) => s.estimateType !== 'quote_required');
+  const billed = new Set(shown.map((s) => `${s.chargeableWeightKg}/${s.weightStepKg}`));
   if (billed.size > 1) return t(b.volumetricKg !== undefined && b.volumetricKg > b.actualKg ? 'site.calc.roundingMixedVol' : 'site.calc.roundingMixedActual', { actual: b.actualKg, vol: b.volumetricKg ?? '' });
   // When only one service has a price, describe its billing (not that of a service that needs a quote).
   const basis = priced[0];
@@ -305,7 +308,7 @@ export function ShippingCalculator() {
             />
             {state.weight === 'other' && (
               <div className="max-w-xs">
-                <Input label={t('site.calc.weightCustom')} type="number" inputMode="decimal" min="0.1" max="70" step="0.1" value={state.customKg} onChange={(e) => set('customKg', e.target.value)} error={customAttempted || state.customKg.trim() !== '' ? show('actualWeightKg') : undefined} required />
+                <Input label={t('site.calc.weightCustom')} type="number" inputMode="decimal" min={WEIGHT_STEP_KG} max="70" step={WEIGHT_STEP_KG} value={state.customKg} onChange={(e) => set('customKg', e.target.value)} error={customAttempted || state.customKg.trim() !== '' ? show('actualWeightKg') : undefined} required />
               </div>
             )}
           </div>

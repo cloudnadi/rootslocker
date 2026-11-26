@@ -155,6 +155,12 @@ describe('input validation', () => {
     expect(validateShipmentInput(parcel({ originPin: '012345' }))).toEqual([{ field: 'originPin', code: 'invalidPin' }]);
     expect(validateShipmentInput(parcel({ destinationCountry: 'IN' }))[0]!.field).toBe('destinationCountry');
   });
+
+  it('takes typed weights in 0.5 kg steps only (BUG-015)', () => {
+    for (const kg of [0.5, 1, 1.5, 2.5, 7, 69.5, 70]) expect(validateShipmentInput(parcel({ actualWeightKg: kg }))).toEqual([]);
+    for (const kg of [0.05, 0.1, 0.25, 1.2, 7.3, 2.55]) expect(validateShipmentInput(parcel({ actualWeightKg: kg }))).toEqual([{ field: 'actualWeightKg', code: 'halfKgSteps' }]);
+    expect(validateShipmentInput(parcel({ actualWeightKg: 70.5 }))).toEqual([{ field: 'actualWeightKg', code: 'tooHeavy' }]);
+  });
 });
 
 describe('weight-step rate cards', () => {

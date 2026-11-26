@@ -131,6 +131,8 @@ export interface ValidationIssue {
 }
 
 const MAX_KG = 70;
+/** Typed weights go in 0.5 kg steps (0.5, 1, 1.5 …): carriers bill in 0.5 kg or whole-kilo steps, so finer weights only add noise. */
+export const WEIGHT_STEP_KG = 0.5;
 const MAX_SIDE_CM = 300;
 const PIN_CODE = /^[1-9]\d{5}$/;
 
@@ -149,6 +151,7 @@ export function validateShipmentInput(input: Partial<ShipmentEstimateInput>, opt
   const w = input.actualWeightKg;
   if (typeof w !== 'number' || !Number.isFinite(w) || w <= 0) issues.push({ field: 'actualWeightKg', code: 'positive' });
   else if (w > MAX_KG) issues.push({ field: 'actualWeightKg', code: 'tooHeavy' });
+  else if (Math.abs(w / WEIGHT_STEP_KG - Math.round(w / WEIGHT_STEP_KG)) > 1e-9) issues.push({ field: 'actualWeightKg', code: 'halfKgSteps' });
   if (input.dimensionsCm) {
     for (const k of ['lengthCm', 'widthCm', 'heightCm'] as const) {
       const v = input.dimensionsCm[k];

@@ -31,10 +31,8 @@ function AuthenticatorEnrolment({ secret, otpauthUri }: { secret: string; otpaut
   );
 }
 
-/** Safe post-login redirect: only same-site relative paths are honoured. */
-export function safeNext(next: string | null, fallback: string) {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : fallback;
-}
+export { safeNext } from '@/lib/safe-next';
+import { safeNext } from '@/lib/safe-next';
 
 export function SignInForm({ realm }: { realm: Realm }) {
   const router = useRouter();

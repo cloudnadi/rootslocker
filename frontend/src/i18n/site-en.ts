@@ -677,8 +677,6 @@ const siteEn = {
     summaryOne: '1 item in your request',
     edit: 'Back to my request',
     createAndSend: 'Create account and continue',
-    emailTaken: 'There is already an account with this email.',
-    emailTakenLink: 'Sign in to send this request',
     verifyNote: 'Your request is saved on this device. Once you verify your email we create your account and send the request.',
     verifyPassword: 'Enter your password to finish',
     verifySend: 'Verify and send request',

@@ -175,3 +175,40 @@ test.describe('worldwide: no market is assumed', () => {
     await expect(page.getByLabel('Country you live in')).toHaveValue('');
   });
 });
+
+test.describe('BUG-014: registering never reveals an existing account', () => {
+  async function register(page: import('@playwright/test').Page, email: string) {
+    await page.goto('/register/');
+    await page.getByLabel('Full name').fill('Enumeration Check');
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Country you live in').selectOption('JP');
+    await page.getByLabel('Password', { exact: true }).fill('Abcdefghij1!');
+    await page.getByLabel('Confirm password').fill('Abcdefghij1!');
+    await page.getByLabel(/I agree to the Terms/).check();
+    await page.getByRole('button', { name: 'Get my free India address' }).click();
+    await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+    return (await page.locator('main').innerText()).replaceAll(email, '<email>');
+  }
+
+  test('a taken email and a new one get the same screen and the same wrong-code message', async ({ page }) => {
+    const taken = 'already.registered@example.com';
+    await page.goto('/login/');
+    await page.evaluate((e) => localStorage.setItem('rl.localdev.users', JSON.stringify({ [e]: { email: e, password: 'Zyxwvutsrq9!', fullName: 'Owner', country: 'JP', currency: 'JPY', confirmed: true } })), taken);
+    const fresh = `new.person.${Date.now()}@example.com`;
+
+    const takenScreen = await register(page, taken);
+    expect(takenScreen).not.toMatch(/already exists/i);
+    await page.getByLabel('Verification code').fill('000000');
+    await page.getByRole('button', { name: 'Verify email' }).click();
+    await expect(page.getByText('That code is not right or has expired. Check your latest email, or ask for a new code.')).toBeVisible();
+    await page.getByRole('button', { name: 'Resend code' }).click();
+    await expect(page.getByText('If this email is waiting to be verified, a new code is on its way.')).toBeVisible();
+    await expect(page.getByTestId('verify-have-account').getByRole('link', { name: 'Reset your password' })).toBeVisible();
+
+    const freshScreen = await register(page, fresh);
+    expect(freshScreen).toBe(takenScreen);
+    await page.getByLabel('Verification code').fill('000000');
+    await page.getByRole('button', { name: 'Verify email' }).click();
+    await expect(page.getByText('That code is not right or has expired. Check your latest email, or ask for a new code.')).toBeVisible();
+  });
+});

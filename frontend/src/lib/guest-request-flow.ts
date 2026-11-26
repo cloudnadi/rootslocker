@@ -2,10 +2,11 @@ import type { AuthClient } from './auth/types';
 import { getCountry } from '@rootslocker/shared';
 import { buildRequestBody, type DraftImage, type RequestDraft } from './guest-request';
 import type { BlobStore } from './draft-blobs';
+import { signUpNeutral } from './auth/neutral-signup';
 
 /** The pieces the flow talks to, injected so the flow can be tested without a browser or a server. */
 export interface FlowDeps {
-  auth: Pick<AuthClient, 'signUp' | 'confirmSignUp' | 'signIn'>;
+  auth: Pick<AuthClient, 'signUp' | 'confirmSignUp' | 'signIn' | 'resendCode'>;
   /** POST/GET to the customer API (the signed-in session is used). */
   api: <T>(path: string, opts?: { body?: unknown }) => Promise<T>;
   /** PUT a file to a pre-signed upload. */
@@ -21,9 +22,12 @@ export interface AccountDetails {
   password: string;
 }
 
-/** Step 1 of submitting as a visitor: create the account. Cognito (or the local stand-in) then e-mails a verification code. */
-export async function startGuestAccount(deps: Pick<FlowDeps, 'auth'>, a: AccountDetails) {
-  await deps.auth.signUp({ email: a.email.trim(), password: a.password, fullName: a.fullName.trim(), country: a.country, currency: a.currency });
+/**
+ * Step 1 of submitting as a visitor: create the account. Cognito (or the local stand-in) then e-mails a verification code.
+ * A taken email goes on to the same code step, so the page never reveals an existing account (BUG-014).
+ */
+export async function startGuestAccount(deps: { auth: Pick<AuthClient, 'signUp' | 'resendCode'> }, a: AccountDetails) {
+  await signUpNeutral(deps.auth, { email: a.email.trim(), password: a.password, fullName: a.fullName.trim(), country: a.country, currency: a.currency });
 }
 
 /** Uploads every image of the draft (read back from the browser store) and returns draft-image id → uploaded key. */
@@ -54,11 +58,12 @@ export type VerifyOutcome = { status: 'SIGNED_IN' } | { status: 'NEEDS_SIGN_IN' 
  * Step 2: the visitor typed the code from the e-mail. Confirm the account, sign in, and create the customer profile
  * (which also creates their locker). With no password (they left and came back) the sign-in is left to the person.
  */
-export async function verifyGuestAccount(deps: Pick<FlowDeps, 'auth' | 'api'>, p: { email: string; code: string; password?: string; fullName: string; country: string; currency: string }): Promise<VerifyOutcome> {
+export async function verifyGuestAccount(deps: { auth: Pick<AuthClient, 'confirmSignUp' | 'signIn'>; api: FlowDeps['api'] }, p: { email: string; code: string; password?: string; fullName: string; country: string; currency: string }): Promise<VerifyOutcome> {
   await deps.auth.confirmSignUp(p.email.trim(), p.code.trim());
   if (!p.password) return { status: 'NEEDS_SIGN_IN' };
-  const result = await deps.auth.signIn(p.email.trim(), p.password);
-  if (result.status !== 'SIGNED_IN') return { status: 'NEEDS_SIGN_IN' };
+  // An earlier, unverified sign-up keeps its first password: then the person signs in themselves.
+  const result = await deps.auth.signIn(p.email.trim(), p.password).catch(() => undefined);
+  if (result?.status !== 'SIGNED_IN') return { status: 'NEEDS_SIGN_IN' };
   await ensureCustomerProfile(deps.api, p);
   return { status: 'SIGNED_IN' };
 }

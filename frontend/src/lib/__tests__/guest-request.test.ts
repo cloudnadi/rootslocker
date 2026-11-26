@@ -129,7 +129,7 @@ describe('account and request creation', () => {
   const account: AccountDetails = { fullName: 'Aiko Tanaka', email: ' aiko@example.com ', country: 'JP', currency: 'JPY', password: 'Abcdefghij1!' };
 
   /** Records every call, in order, so the sequence can be checked. */
-  function fakes(opts: { signInStatus?: 'SIGNED_IN' | 'MFA_REQUIRED'; signUpError?: Error; withBlob?: boolean } = {}) {
+  function fakes(opts: { signInStatus?: 'SIGNED_IN' | 'MFA_REQUIRED'; signUpError?: Error; signInError?: Error; resendError?: Error; withBlob?: boolean } = {}) {
     const calls: string[] = [];
     const posted: { path: string; body: unknown }[] = [];
     const blobs = memoryBlobStore();
@@ -139,7 +139,8 @@ describe('account and request creation', () => {
       auth: {
         signUp: async (p: unknown) => { calls.push('signUp'); posted.push({ path: 'signUp', body: p }); if (opts.signUpError) throw opts.signUpError; },
         confirmSignUp: async (email: string, code: string) => { calls.push(`confirm:${email}:${code}`); },
-        signIn: async () => { calls.push('signIn'); return opts.signInStatus === 'MFA_REQUIRED' ? ({ status: 'MFA_REQUIRED', kind: 'TOTP' } as const) : ({ status: 'SIGNED_IN', session: {} as never } as const); },
+        resendCode: async (email: string) => { calls.push(`resend:${email}`); if (opts.resendError) throw opts.resendError; },
+        signIn: async () => { calls.push('signIn'); if (opts.signInError) throw opts.signInError; return opts.signInStatus === 'MFA_REQUIRED' ? ({ status: 'MFA_REQUIRED', kind: 'TOTP' } as const) : ({ status: 'SIGNED_IN', session: {} as never } as const); },
       },
       api: async <T,>(path: string, o?: { body?: unknown }) => {
         calls.push(path);
@@ -198,10 +199,27 @@ describe('account and request creation', () => {
     expect(f.calls).toEqual(['confirm:aiko@example.com:123456', 'signIn']);
   });
 
-  it('stops with the sign-up error (for example an e-mail that already has an account) and creates nothing else', async () => {
-    const f = fakes({ signUpError: Object.assign(new Error('An account with this email already exists'), { code: 'UsernameExistsException' }) });
-    await expect(startGuestAccount(f, account)).rejects.toThrow(/already exists/);
+  it('BUG-014: an email that already has an account goes on to the code step like a new one, and a fresh code is requested', async () => {
+    const taken = Object.assign(new Error('An account with this email already exists'), { code: 'UsernameExistsException' });
+    const f = fakes({ signUpError: taken });
+    await expect(startGuestAccount(f, account)).resolves.toBeUndefined();
+    expect(f.calls).toEqual(['signUp', 'resend:aiko@example.com']);
+    // A verified account has nothing to resend: that error is swallowed too.
+    const g = fakes({ signUpError: taken, resendError: Object.assign(new Error('User is already confirmed.'), { code: 'InvalidParameterException' }) });
+    await expect(startGuestAccount(g, account)).resolves.toBeUndefined();
+  });
+
+  it('stops with any other sign-up error and creates nothing else', async () => {
+    const f = fakes({ signUpError: Object.assign(new Error('Password did not conform with policy'), { code: 'InvalidPasswordException' }) });
+    await expect(startGuestAccount(f, account)).rejects.toThrow(/Password did not conform/);
     expect(f.calls).toEqual(['signUp']);
+  });
+
+  it('BUG-014: after verifying an earlier sign-up whose password differs, leaves the sign-in to the person', async () => {
+    const f = fakes({ signInError: Object.assign(new Error('Incorrect username or password.'), { code: 'NotAuthorizedException' }) });
+    const outcome = await verifyGuestAccount(f, { email: 'aiko@example.com', code: '123456', password: 'other', fullName: 'Aiko', country: 'JP', currency: 'JPY' });
+    expect(outcome).toEqual({ status: 'NEEDS_SIGN_IN' });
+    expect(f.calls).toEqual(['confirm:aiko@example.com:123456', 'signIn']);
   });
 
   it('sends the request without an image whose file is no longer in the browser', async () => {

@@ -12,6 +12,7 @@ import { issueInvoiceForPayment } from '../services/invoices';
 import { createStoreOrder, recordPayment } from '../services/payments';
 import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
 import { receiptLines } from '../services/receipts';
+import { adminReopenQuotation } from '../services/payment-recovery';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
 import type { Deps } from '../services/context';
 import { ADMIN, customer, event, testDeps } from './helpers';
@@ -162,6 +163,24 @@ describe('offers on Shop and gift orders', () => {
     expect((await deps.repos.offers.getOrThrow(offer.id)).usage).toMatchObject({ reserved: 0, reservedDiscountInr: 0 });
     expect((await deps.repos.orders.getOrThrow(res.order!.id)).offer?.status).toBe('RELEASED');
     expect(await deps.repos.offers.claimsFor(offer.id, 'u1')).toHaveLength(0); // the customer can use it again
+  });
+});
+
+describe('offers and payment recovery', () => {
+  it('gives the code back when staff reopen a quotation whose payment never went through', async () => {
+    const { deps } = await setup();
+    const offer = await createOffer(deps, { name: 'Once', code: 'ONCE1', benefit: { type: 'FIXED', amountInr: 10_000 } }, ADMIN);
+    const q = await sentQuotation(deps);
+    const first = await approve(deps, 'u1', q, { offerCode: 'ONCE1' });
+    expect((await deps.repos.offers.getOrThrow(offer.id)).usage.reserved).toBe(1);
+
+    await recordPayment(deps, first.payment.id, { status: 'FAILED', failureReason: 'Customer will not pay this one' }, ADMIN);
+    await adminReopenQuotation(deps, first.order.id, { reason: 'Customer wants to start over' }, ADMIN);
+    expect((await deps.repos.offers.getOrThrow(offer.id)).usage.reserved).toBe(0);
+    expect((await deps.repos.orders.getOrThrow(first.order.id)).offer?.status).toBe('RELEASED');
+
+    const again = await approve(deps, 'u1', await deps.repos.quotations.getOrThrow(q.id), { offerCode: 'ONCE1' });
+    expect(again.order.offer).toMatchObject({ code: 'ONCE1', status: 'RESERVED' });
   });
 });
 

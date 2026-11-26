@@ -16,6 +16,7 @@ import type { AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { startPayment } from './payments';
 import { transitionShipment } from './shipments';
+import { releaseOffer } from '../benefits';
 
 /**
  * Payment recovery for staff (Admin → Payments → "Needs attention"): unpaid orders whose payment never started, or
@@ -127,6 +128,8 @@ export async function adminReopenQuotation(deps: Deps, orderId: string, input: u
   }
 
   const cancelled = await deps.repos.orders.save({ ...order, status: 'CANCELLED' });
+  // Any discount code the cancelled order held is given back, so the customer can use it when approving again.
+  await releaseOffer(deps, order.id, actor);
   // An expired validity would make the reopened quotation unusable: give the customer the usual time again.
   const validUntil = q.validUntil && q.validUntil < now.toISOString() ? addDays(now, config.quotationValidityDays).toISOString() : q.validUntil;
   const reopened = await deps.repos.quotations.save({ ...q, status: 'SENT', approvedAt: undefined, validUntil });

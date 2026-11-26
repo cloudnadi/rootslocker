@@ -108,6 +108,9 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/offers` · `/admin/offers/{id}` | `offers:read` (offers and discount codes with usage · one offer with its audit trail) |
 | POST · PUT | `/admin/offers` · `/admin/offers/{id}` | `offers:manage` (create · replace the editable fields, with `expectedVersion`; 409 when the code is already used) |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
+| GET | `/admin/payment-issues` | `payments:read` (unpaid orders with no payment or a failed latest payment: order, customer, quotation, latest attempt, `canReopen`) |
+| POST | `/admin/orders/{id}/start-payment` | `payments:write` (starts a payment for an unpaid order; 400 if one is already waiting; comes back `FAILED` if the provider still fails) |
+| POST | `/admin/orders/{id}/reopen-quotation` | `payments:write` `{reason}` (cancels the unpaid order, quotation back to `SENT`, its subject back to awaiting approval; 400 while a payment is pending or authorised) |
 | POST | `/admin/refunds` | `refunds:write` |
 | GET | `/admin/support/tickets?status=` · `/{id}` | `support:read` |
 | POST / PATCH | `/admin/support/tickets/{id}/messages` · `/{id}` | `support:write` |

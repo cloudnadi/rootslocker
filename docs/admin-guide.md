@@ -100,6 +100,19 @@ typical delivery days and maximum message length are in Configuration.
 Customers receive instructions to pay; Finance verifies funds, then **Record → Paid** with the
 bank/provider reference. Refunds (full or partial) are recorded with a reason.
 
+**Needs attention** (top of Admin → Payments) lists unpaid orders whose payment could not be
+started (for example while the payment provider was down) or whose last attempt failed. For each,
+with `payments:write`:
+
+- **Start payment** gives the customer a payment to complete under Payments, and tells them. If the
+  provider is still failing, the card says so; check the payment provider settings and try later.
+- **Reopen quotation** (orders from a quotation) cancels the unpaid order and puts the quotation
+  back to *Awaiting approval*, with the shipment, shopping request or gift back to where it was
+  when the quotation was sent. The customer is told and approves (and pays) again; an expired
+  quotation gets the usual validity again. A reason is required and kept in the audit log. It is
+  refused while a payment is still pending: if the customer will not complete it, record that
+  payment as **Failed** first.
+
 ### Staff (Super Admin only)
 Invite team members, choose their roles, disable accounts and email new temporary passwords.
 - **Invite:** enter name, work email and at least one role. Cognito emails a temporary password

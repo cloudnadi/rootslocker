@@ -13,6 +13,7 @@ import { adminDashboard } from '../services/dashboard';
 import * as locker from '../services/locker';
 import * as invoices from '../services/invoices';
 import * as payments from '../services/payments';
+import * as recovery from '../services/payment-recovery';
 import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
@@ -130,6 +131,10 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/invoices/{id}/pdf', can('payments:read', (req) => invoices.adminInvoiceFile(deps(), req.params.id!)));
   r.get('/admin/orders', can('payments:read', (req) => deps().repos.orders.listAll(pageParams(req.query))));
   r.post('/admin/payments/{id}/record', can('payments:write', (req) => payments.recordPayment(deps(), req.params.id!, req.body, actor(req))));
+  // Payment recovery: unpaid orders with no payment or a failed one (Admin → Payments → Needs attention).
+  r.get('/admin/payment-issues', can('payments:read', () => recovery.listPaymentIssues(deps())));
+  r.post('/admin/orders/{id}/start-payment', can('payments:write', (req) => recovery.adminStartPayment(deps(), req.params.id!, actor(req))));
+  r.post('/admin/orders/{id}/reopen-quotation', can('payments:write', (req) => recovery.adminReopenQuotation(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/refunds', can('refunds:write', (req) => payments.createRefund(deps(), req.body, actor(req))), 201);
 
   // Support

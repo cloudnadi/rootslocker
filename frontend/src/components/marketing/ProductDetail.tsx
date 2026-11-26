@@ -96,7 +96,7 @@ export function ProductDetail({ slug, initial, path }: { slug: string; initial?:
         <div className="mt-6"><RestrictionNotice restrictions={p.restrictions} /></div>
         <p className="mt-4 text-sm text-charcoal-600">{t('shop.storeNote')}</p>
         {p.kind === 'HAMPER' && p.availability !== 'OUT_OF_STOCK' && (
-          <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.id)}`} className="mr-3 mt-6 inline-flex rounded-full bg-accent-400 px-8 py-3 text-sm font-bold text-charcoal-950 hover:bg-accent-300">
+          <Link href={`/account/gifts/new/?product=${encodeURIComponent(p.slug)}`} className="mr-3 mt-6 inline-flex rounded-full bg-accent-400 px-8 py-3 text-sm font-bold text-charcoal-950 hover:bg-accent-300">
             {t('gifts.sendAsGift')}
           </Link>
         )}

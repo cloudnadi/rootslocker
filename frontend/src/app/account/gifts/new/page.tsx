@@ -26,7 +26,9 @@ function GiftForm() {
   const params = useSearchParams();
   const { profile } = useProfile();
   const hampers = useApi<{ items: PublicProduct[] }>('/public/products?kind=HAMPER', 'public');
-  const [productId, setProductId] = useState(params.get('product') ?? '');
+  /** The hamper asked for in the link (`?product=`), by slug or id. Resolved against the live list before it is used. */
+  const requested = params.get('product') ?? '';
+  const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [mode, setMode] = useState<'LOCAL' | 'INTERNATIONAL'>('LOCAL');
   const [country, setCountry] = useState('');
@@ -43,9 +45,11 @@ function GiftForm() {
 
   const available = useMemo(() => (hampers.data?.items ?? []).filter((h) => h.availability !== 'OUT_OF_STOCK'), [hampers.data]);
   const product = available.find((h) => h.id === productId);
+  // Pick the hamper once the live list is in: the one the link asked for (slug, or id from older links), else the first.
+  // Never the link's value as such: a pre-rendered page can carry an id from an older copy of the catalogue.
   useEffect(() => {
-    if (!productId && available[0]) setProductId(available[0].id);
-  }, [available, productId]);
+    if (!productId && available[0]) setProductId((available.find((h) => h.slug === requested || h.id === requested) ?? available[0]).id);
+  }, [available, productId, requested]);
   useEffect(() => {
     if (product?.localDelivery === false) setMode('INTERNATIONAL');
     if (product?.internationalDelivery === false) setMode('LOCAL');

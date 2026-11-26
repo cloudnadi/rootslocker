@@ -1,15 +1,24 @@
 'use client';
 
-import { ADDRESS_TYPES, COUNTRIES, getCountry, type Address } from '@rootslocker/shared';
+import { ADDRESS_COUNTRY_CODES, ADDRESS_TYPES, getCountry, isAddressCountry, type Address, type CountryInfo } from '@rootslocker/shared';
 import { useState } from 'react';
 import { Alert, Button, Checkbox, Input, Select } from '@/components/ui';
 import { t } from '@/i18n';
 import { PHONE_INPUT } from '@/lib/phone';
 import { api, ApiError } from '@/lib/api';
 
+/** The countries we ship to, A–Z, then India (domestic addresses). Never a country we cannot serve (BUG-016). */
+const ADDRESS_COUNTRIES: CountryInfo[] = (() => {
+  const all = ADDRESS_COUNTRY_CODES.flatMap((c) => getCountry(c) ?? []);
+  return [...all.filter((c) => c.code !== 'IN').sort((a, b) => a.name.localeCompare(b.name, 'en')), ...all.filter((c) => c.code === 'IN')];
+})();
+
 /** Country-aware address form: labels and postal-code hints follow the selected country. */
 export function AddressForm({ defaultCountry, initial, onSaved, onCancel }: { defaultCountry: string; initial?: Address; onSaved: (a: Address) => void; onCancel?: () => void }) {
-  const [country, setCountry] = useState(initial?.country ?? defaultCountry);
+  // A new address starts on the customer's country when we serve it; otherwise they choose.
+  const [country, setCountry] = useState(initial?.country ?? (isAddressCountry(defaultCountry) ? defaultCountry : ''));
+  // An address saved before the list was narrowed keeps showing its country, so editing never silently changes it.
+  const legacy = initial && !isAddressCountry(initial.country) ? getCountry(initial.country) : undefined;
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const info = getCountry(country);
@@ -49,8 +58,9 @@ export function AddressForm({ defaultCountry, initial, onSaved, onCancel }: { de
         {ADDRESS_TYPES.map((a) => <option key={a} value={a}>{t(`profile.addressTypes.${a}`)}</option>)}
       </Select>
       <Input name="label" label={t(`${f}.label`)} defaultValue={initial?.label} optional maxLength={60} />
-      <Select label={t(`${f}.country`)} value={country} onChange={(e) => setCountry(e.target.value)}>
-        {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+      <Select label={t(`${f}.country`)} value={country} onChange={(e) => setCountry(e.target.value)} required>
+        <option value="" disabled>{t('common.selectCountryPlaceholder')}</option>
+        {[...ADDRESS_COUNTRIES, ...(legacy ? [legacy] : [])].map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
       </Select>
       <Input name="name" label={t(`${f}.name`)} defaultValue={initial?.name} required autoComplete="name" />
       {info?.addressOrder === 'postal-first' && (

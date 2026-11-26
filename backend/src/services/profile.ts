@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getCountry, type Address, type Locker, type UserProfile } from '@rootslocker/shared';
+import { getCountry, isAddressCountry, type Address, type Locker, type UserProfile } from '@rootslocker/shared';
 import { badRequest, forbidden } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { countryCode, currency, parse, partialUpdate, phone, requiredText, text } from '../lib/validation';
@@ -140,8 +140,14 @@ export async function listAddresses(deps: Deps, userId: string) {
   return (await deps.repos.addresses.listAllByOwner(userId)).sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
 }
 
+/** Addresses are only for countries we serve (destinations + India). An older address keeps its country when edited. */
+function requireAddressCountry(country: string) {
+  if (!isAddressCountry(country)) throw badRequest('We do not ship to this country yet', { country: 'unsupported' });
+}
+
 export async function createAddress(deps: Deps, userId: string, input: unknown) {
   const data = parse(addressInput, input);
+  requireAddressCountry(data.country);
   validatePostal(data.country, data.postalCode);
   const existing = await deps.repos.addresses.listAllByOwner(userId);
   if (existing.length >= 20) throw badRequest('You can save up to 20 addresses');
@@ -157,6 +163,7 @@ export async function updateAddress(deps: Deps, userId: string, id: string, inpu
   const current = await deps.repos.addresses.getOwned(id, userId, 'Address');
   const data = parse(partialUpdate(addressInput), input);
   const next = { ...current, ...data };
+  if (next.country !== current.country) requireAddressCountry(next.country);
   validatePostal(next.country, next.postalCode);
   const saved = await deps.repos.addresses.save(next);
   if (saved.isDefault) await clearDefaults(deps, userId, saved.type, saved.id);

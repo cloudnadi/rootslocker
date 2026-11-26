@@ -45,5 +45,13 @@ export const SUPPORTED_DESTINATIONS: readonly SupportedDestination[] = [
 /** ISO codes of every supported destination (the default for the admin setting). */
 export const SUPPORTED_DESTINATION_CODES: readonly string[] = SUPPORTED_DESTINATIONS.map((d) => d.code);
 
+/**
+ * Countries a saved address can be in: every destination we ship to, plus India for domestic addresses (gift
+ * recipients and billing in India). Nothing else, so a customer cannot save an address we cannot serve (BUG-016).
+ */
+export const ADDRESS_COUNTRY_CODES: readonly string[] = [...SUPPORTED_DESTINATION_CODES, 'IN'];
+
+export const isAddressCountry = (code: string | undefined) => !!code && ADDRESS_COUNTRY_CODES.includes(code.toUpperCase());
+
 /** Label for a region of countries, written the same way everywhere. */
 export const regionLabel = (region: string, count: number) => `${region} (${count} ${count === 1 ? 'country' : 'countries'})`;

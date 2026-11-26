@@ -123,7 +123,7 @@ test.describe('creating the account and the request', () => {
     await page.getByRole('button', { name: 'Create account and continue' }).click();
 
     await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
-    await expect(page.getByText(`We sent a 6-digit code to ${email}.`)).toBeVisible();
+    await expect(page.getByText(`If ${email} can be used for a new account, we have sent a 6-digit code to it.`)).toBeVisible();
     // still kept on this device
     expect(await page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)).toContain('Kanjivaram silk saree');
     expect(await page.evaluate(() => localStorage.getItem('rl.guestRequest.pending.v1'))).not.toMatch(/Abcdefghij1/);
@@ -144,7 +144,7 @@ test.describe('creating the account and the request', () => {
     await expect(page.getByLabel('Product name')).toHaveValue(''); // a fresh form
   });
 
-  test('an email that already has an account is told so, with a way to sign in', async ({ page }) => {
+  test('BUG-014: an email that already has an account gets the same code step as a new one, never "already exists"', async ({ page }) => {
     // Every test has its own browser, so put the account in this browser's local sign-in store first.
     const taken = 'taken.account@example.com';
     await page.goto('/login/');
@@ -159,8 +159,11 @@ test.describe('creating the account and the request', () => {
     await page.getByLabel('Confirm password').fill('Abcdefghij1!');
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Create account and continue' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'There is already an account with this email.' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Sign in to send this request' })).toHaveAttribute('href', '/login/?next=%2Fpersonal-shopper%2Frequest%2F');
+    await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+    await expect(page.getByText(`If ${taken} can be used for a new account, we have sent a 6-digit code to it.`)).toBeVisible();
+    await expect(page.getByText(/already exists|already an account/i)).toHaveCount(0);
+    await expect(page.getByTestId('verify-have-account').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login/?next=%2Fpersonal-shopper%2Frequest%2F');
+    await expect(page.getByTestId('verify-have-account').getByRole('link', { name: 'Reset your password' })).toHaveAttribute('href', '/forgot-password/');
   });
 });
 
@@ -181,7 +184,7 @@ test.describe('leaving before verifying', () => {
 
     await page.reload(); // the password was only in memory
     await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
-    await expect(page.getByText(`We sent a 6-digit code to ${email2}.`)).toBeVisible();
+    await expect(page.getByText(`If ${email2} can be used for a new account, we have sent a 6-digit code to it.`)).toBeVisible();
     await page.getByLabel('Verification code').fill('123456');
     await page.getByLabel('Enter your password to finish').fill('Abcdefghij1!');
     await page.getByRole('button', { name: 'Verify and send request' }).click();

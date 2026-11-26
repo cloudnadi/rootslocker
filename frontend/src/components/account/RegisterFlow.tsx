@@ -14,6 +14,7 @@ import { PHONE_INPUT } from '@/lib/phone';
 import { api } from '@/lib/api';
 import { authClient } from '@/lib/auth/client';
 import { isLocalDevAuth } from '@/lib/env';
+import { codeErrorMessage, resendCodeNeutral, signUpNeutral } from '@/lib/auth/neutral-signup';
 
 interface Form { fullName: string; email: string; phone: string; country: string; currency: string; password: string }
 
@@ -48,7 +49,8 @@ export function RegisterFlow() {
     setBusy(true);
     setError(undefined);
     try {
-      await client.signUp({ email: form.email, password: form.password, fullName: form.fullName, country: form.country, currency: form.currency });
+      // A taken email goes to the same code screen as a new one, so the page never reveals an existing account (BUG-014).
+      await signUpNeutral(client, { email: form.email, password: form.password, fullName: form.fullName, country: form.country, currency: form.currency });
       setStep('verify');
     } catch (err) {
       setError((err as Error).message);
@@ -63,9 +65,14 @@ export function RegisterFlow() {
     setBusy(true);
     setError(undefined);
     try {
-      await client.confirmSignUp(form.email, code);
-      const result = await client.signIn(form.email, form.password);
-      if (result.status !== 'SIGNED_IN') return router.replace('/login/');
+      try {
+        await client.confirmSignUp(form.email, code);
+      } catch (err) {
+        return setError(codeErrorMessage(err));
+      }
+      // An earlier, unverified sign-up keeps its first password: then the person signs in on the login page.
+      const result = await client.signIn(form.email, form.password).catch(() => undefined);
+      if (result?.status !== 'SIGNED_IN') return router.replace('/login/');
       // Idempotent: the Cognito post-confirmation trigger may already have created it.
       await api('/auth/profile', {
         body: { fullName: form.fullName, phone: form.phone || undefined, country: form.country, preferredCurrency: form.currency, preferredLanguage: 'en' },
@@ -89,10 +96,13 @@ export function RegisterFlow() {
           {error && <Alert tone="error">{error}</Alert>}
           {info && <Alert tone="success">{info}</Alert>}
           <Button type="submit" loading={busy} className="w-full">{t('auth.verify')}</Button>
-          <button type="button" className="text-sm font-semibold text-accent-700 underline" onClick={async () => { await client.resendCode(form.email); setInfo(t('auth.resent')); }}>
+          <button type="button" className="text-sm font-semibold text-accent-700 underline" onClick={async () => { setError(undefined); try { await resendCodeNeutral(client, form.email); setInfo(t('auth.resent')); } catch (err) { setError(codeErrorMessage(err)); } }}>
             {t('auth.resend')}
           </button>
         </form>
+        <p className="mt-6 text-sm text-charcoal-600" data-testid="verify-have-account">
+          {t('auth.verifyHaveAccount')} <Link href="/login/" className="font-semibold text-accent-700 underline">{t('auth.signIn')}</Link> · <Link href="/forgot-password/" className="font-semibold text-accent-700 underline">{t('auth.verifyResetPassword')}</Link>
+        </p>
       </Card>
     );
   }

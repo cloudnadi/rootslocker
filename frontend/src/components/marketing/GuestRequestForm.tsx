@@ -12,6 +12,7 @@ import { CountrySelect } from '@/components/ui/CountrySelect';
 import { t } from '@/i18n';
 import { api, ApiError, uploadToPresignedUrl } from '@/lib/api';
 import { authClient } from '@/lib/auth/client';
+import { codeErrorMessage, resendCodeNeutral } from '@/lib/auth/neutral-signup';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 import { detectCountry } from '@/lib/country';
 import { browserBlobStore, type BlobStore } from '@/lib/draft-blobs';
@@ -73,7 +74,6 @@ export function GuestRequestForm() {
   const [verifyPassword, setVerifyPassword] = useState('');
   const [info, setInfo] = useState<string>();
   const [error, setError] = useState<string>();
-  const [emailTaken, setEmailTaken] = useState(false);
   const [needSignIn, setNeedSignIn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [flagged, setFlagged] = useState<Map<number, ChosenShipCheck>>();
@@ -235,7 +235,6 @@ export function GuestRequestForm() {
     }
     setBusy(true);
     setError(undefined);
-    setEmailTaken(false);
     const currency = getCountry(account.country)?.defaultCurrency ?? 'USD';
     try {
       await startGuestAccount({ auth: authClient('customer') }, { fullName: account.fullName, email: account.email, country: account.country, currency, password: account.password });
@@ -247,8 +246,7 @@ export function GuestRequestForm() {
       setStep('verify');
       window.scrollTo({ top: 0 });
     } catch (err) {
-      if ((err as { code?: string }).code === 'UsernameExistsException' || /already exists/i.test((err as Error).message ?? '')) setEmailTaken(true);
-      else setError(message(err));
+      setError(message(err));
     } finally {
       setBusy(false);
     }
@@ -271,7 +269,8 @@ export function GuestRequestForm() {
       setPending(undefined);
       setStep('form');
     } catch (err) {
-      setError(message(err));
+      // A wrong code and a code typed for an existing account read the same (BUG-014).
+      setError(err instanceof ApiError ? message(err) : codeErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -298,10 +297,13 @@ export function GuestRequestForm() {
           {info && <div role="status"><Alert tone="success">{info}</Alert></div>}
           <div className="flex flex-wrap items-center gap-4">
             <Button type="submit" loading={busy}>{t('site.request.verifySend')}</Button>
-            <button type="button" className="text-sm font-semibold text-navy-800 underline underline-offset-2" onClick={async () => { await authClient('customer').resendCode(pending.email); setInfo(t('auth.resent')); }}>{t('auth.resend')}</button>
+            <button type="button" className="text-sm font-semibold text-navy-800 underline underline-offset-2" onClick={async () => { setError(undefined); try { await resendCodeNeutral(authClient('customer'), pending.email); setInfo(t('auth.resent')); } catch (err) { setError(codeErrorMessage(err)); } }}>{t('auth.resend')}</button>
             <button type="button" className="text-sm font-semibold text-navy-800 underline underline-offset-2" onClick={() => { clearPending(window.localStorage); password.current = ''; setPending(undefined); setStep('account'); }}>{t('site.request.differentEmail')}</button>
           </div>
         </form>
+        <p className="mt-6 text-sm text-charcoal-700" data-testid="verify-have-account">
+          {t('auth.verifyHaveAccount')} <Link href={`/login/?next=${encodeURIComponent(NEXT_PATH)}`} className="font-semibold text-navy-800 underline">{t('auth.signIn')}</Link> · <Link href="/forgot-password/" className="font-semibold text-navy-800 underline">{t('auth.verifyResetPassword')}</Link>
+        </p>
       </Card>
     );
   }
@@ -316,18 +318,13 @@ export function GuestRequestForm() {
         <p className="mt-3 text-sm font-semibold text-charcoal-900" data-testid="request-summary">{count === 1 ? t('site.request.summaryOne') : t('site.request.summary', { count })}: {draft.items.map((i) => i.productName.trim()).filter(Boolean).join(', ')}</p>
         <form onSubmit={onCreateAccount} noValidate className="mt-6 grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><Input name="fullName" label={t('auth.fullName')} autoComplete="name" maxLength={120} value={account.fullName} error={fieldError('fullName')} onChange={(e) => setField('fullName', e.target.value)} /></div>
-          <Input name="email" type="email" label={t('auth.email')} autoComplete="email" value={account.email} error={fieldError('email')} onChange={(e) => { setEmailTaken(false); setField('email', e.target.value); }} />
+          <Input name="email" type="email" label={t('auth.email')} autoComplete="email" value={account.email} error={fieldError('email')} onChange={(e) => setField('email', e.target.value)} />
           <CountrySelect residence name="country" label={t('auth.country')} value={account.country} error={fieldError('country')} onChange={(e) => setField('country', e.target.value)} />
           <Input name="password" type="password" label={t('auth.password')} autoComplete="new-password" value={account.password} error={fieldError('password')} hint={<PasswordChecklist id="guest-password-checklist" password={account.password} />} onChange={(e) => setField('password', e.target.value)} />
           <Input name="confirm" type="password" label={t('auth.confirmPassword')} autoComplete="new-password" value={account.confirm} error={fieldError('confirm')} onChange={(e) => setField('confirm', e.target.value)} />
           <div className="sm:col-span-2">
             <Checkbox name="terms" checked={account.terms} error={fieldError('terms')} onChange={(e) => setField('terms', e.target.checked)} label={<>{t('auth.acceptTermsStart')} <Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link> {t('auth.acceptTermsAnd')} <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link></>} />
           </div>
-          {emailTaken && (
-            <div className="sm:col-span-2" role="alert">
-              <Alert tone="warning">{t('site.request.emailTaken')} <Link className="font-semibold underline" href={`/login/?next=${encodeURIComponent(NEXT_PATH)}`}>{t('site.request.emailTakenLink')}</Link></Alert>
-            </div>
-          )}
           {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
           <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
             <Button type="submit" loading={busy} className="px-8 py-3">{t('site.request.createAndSend')}</Button>

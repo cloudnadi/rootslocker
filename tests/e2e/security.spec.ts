@@ -58,3 +58,16 @@ test('a super admin can see the exchange-rate settings and run an update', async
   // Live source when reachable (CI); a clear failure message when offline. Never silent.
   await expect(page.getByText(/Source rates dated|Could not reach the exchange-rate source/)).toBeVisible({ timeout: 20_000 });
 });
+
+test('BUG-019: the sign-in redirect stays on the site for backslash and tab tricks', async ({ page }) => {
+  await page.goto('/dev-login/?realm=customer');
+  await page.getByRole('button', { name: /Rahul/ }).click();
+  await page.waitForURL(/\/account\//);
+  for (const next of ['/\\evil.example/', '/\t/evil.example', '//evil.example', 'https://evil.example/']) {
+    await page.goto(`/login/?next=${encodeURIComponent(next)}`);
+    await page.waitForURL((u) => u.pathname.startsWith('/account/'));
+    expect(page.url()).not.toContain('evil');
+  }
+  await page.goto(`/login/?next=${encodeURIComponent('/account/payments/')}`);
+  await page.waitForURL(/\/account\/payments\//);
+});

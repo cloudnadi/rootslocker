@@ -7,7 +7,7 @@ import type { UserProfile } from '@rootslocker/shared';
 import { LogoFull } from '@/components/brand/Logo';
 import { Alert, cx } from '@/components/ui';
 import { t } from '@/i18n';
-import { useApi } from '@/lib/api';
+import { prefetchApi, useApi } from '@/lib/api';
 import { ACCOUNT_TITLES, SITE_NAME } from '@/lib/page-title';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
 import { AccountBottomNav } from './AccountBottomNav';
@@ -54,7 +54,13 @@ function Guarded({ children }: { children: ReactNode }) {
   const { session, loading, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const me = useApi<MeResponse>(session ? '/me' : null);
+  // The profile is shown from this tab's last copy at once and refreshed in the background, and the dashboard's data is
+  // requested at the same time as the profile instead of after it (BUG-018: two round trips in a row made the
+  // dashboard's main content appear 2.8 s after opening on a phone).
+  const me = useApi<MeResponse>(session ? '/me' : null, 'customer', { cacheKey: session ? `me.${session.sub}` : undefined });
+  useEffect(() => {
+    if (session && pathname === '/account/') prefetchApi('/me/dashboard');
+  }, [session, pathname]);
 
   useEffect(() => {
     if (!loading && !session) router.replace(`/login/?next=${encodeURIComponent(pathname)}`);

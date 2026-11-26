@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { authClient } from './client';
+import { clearApiCache } from '../api';
 import type { Realm, Session } from './types';
 
 interface AuthState {
@@ -30,6 +31,7 @@ export function AuthProvider({ realm, children }: { realm: Realm; children: Reac
   }, [refresh]);
 
   const signOut = useCallback(async () => {
+    clearApiCache(); // no cached profile survives sign-out
     await authClient(realm).signOut();
     setSession(null);
   }, [realm]);

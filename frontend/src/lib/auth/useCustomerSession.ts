@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, clearApiCache } from '../api';
 import { authClient } from './client';
 
 export type SessionState = 'loading' | 'in' | 'out';
@@ -35,6 +35,7 @@ export function useCustomerSession() {
 
   const signOut = useCallback(async () => {
     try {
+      clearApiCache();
       await authClient('customer').signOut();
     } finally {
       setState('out');

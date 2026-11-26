@@ -13,6 +13,8 @@
  *   --order <ORD-…>     the order to fix; must be one of those listed
  *   --reopen            cancel the unpaid order and put its quotation back to "Awaiting approval" (needs --reason)
  *   --start             start a new payment for the customer (needs the payment provider settings, see below)
+ *   --manual            with --start: a bank-transfer payment instead (no gateway call); record it as paid in
+ *                       Admin → Payments when the money arrives
  *   --reason <text>     why, for --reopen (kept in the audit log)
  *   --apply             make the change (default: dry run). Asks you to type the order number to confirm.
  *   --yes               skip that question
@@ -52,11 +54,13 @@ export async function run(deps: Deps, args: string[], io: RecoveryIo) {
   const orderNumber = opt('order')?.toUpperCase();
   const reason = opt('reason');
   const apply = flag('apply');
+  const manual = flag('manual');
+  if (manual && !start) throw new Error('--manual goes with --start.');
   if (reopen && start) throw new Error('Choose one: --reopen or --start.');
   if ((reopen || start) && !orderNumber) throw new Error('Pass --order <ORD-…> with --reopen or --start.');
   if (reopen && !reason?.trim()) throw new Error('--reopen needs --reason "<why>" (kept in the audit log).');
-  if (start && !io.env.PAYMENT_PROVIDER) {
-    throw new Error('--start needs the payment provider settings (PAYMENT_PROVIDER, PAYMENT_SECRET_ARN, RAZORPAY_CURRENCIES). Without them the payment would be created with manual bank-transfer instructions.');
+  if (start && !manual && !io.env.PAYMENT_PROVIDER) {
+    throw new Error('--start needs the payment provider settings (PAYMENT_PROVIDER, PAYMENT_SECRET_ARN, RAZORPAY_CURRENCIES). Add --manual for a bank-transfer payment instead.');
   }
 
   const actor: AdminActor = { type: 'ADMIN', id: `script:payments-recover:${by}`, email: by };
@@ -68,17 +72,18 @@ export async function run(deps: Deps, args: string[], io: RecoveryIo) {
     out(`${items.length} unpaid order(s) need attention:\n`);
     for (const i of items) {
       out(`  ${i.order.orderNumber}  ${formatMoney(i.order.amount).padStart(14)}  ${i.issue === 'NO_PAYMENT' ? 'NO PAYMENT' : 'FAILED    '}  ${i.customer.email ?? i.customer.userId}`);
-      out(`      ${i.quotation ? `quotation ${i.quotation.quotationNumber}${i.canReopen ? ' (can reopen)' : ''}` : 'no quotation (start payment only)'}${i.latest ? ` · last attempt ${i.latest.paymentId}: ${i.latest.failureReason ?? 'failed'}` : ''}`);
+      out(`      ${i.quotation ? `quotation ${i.quotation.quotationNumber}${i.canReopen ? ' (can reopen)' : ' (cannot reopen)'}` : 'no quotation (start payment only)'}${i.latest ? ` · last attempt ${i.latest.paymentId}: ${i.latest.failureReason ?? 'failed'}` : ''}`);
+      if (i.reopenBlockedReason) out(`      ${i.reopenBlockedReason}`);
     }
-    return out('\nFix one with --order <ORD-…> and --reopen --reason "…" or --start (add --apply to make the change).');
+    return out('\nFix one with --order <ORD-…> and --reopen --reason "…", --start, or --start --manual (add --apply to make the change).');
   }
 
   const issue = items.find((i) => i.order.orderNumber.toUpperCase() === orderNumber);
   if (!issue) throw new Error(`${orderNumber} is not an unpaid order that needs attention (run without --order to list them).`);
-  if (reopen && !issue.canReopen) throw new Error(`${orderNumber} has no approved quotation to reopen. Use --start instead.`);
+  if (reopen && !issue.canReopen) throw new Error(`${orderNumber} cannot be reopened. ${issue.reopenBlockedReason ?? 'It has no approved quotation. Use --start instead.'}`);
   const what = reopen
     ? `cancel order ${orderNumber} and reopen quotation ${issue.quotation!.quotationNumber} for ${issue.customer.email} (reason: ${reason})`
-    : `start a new payment of ${formatMoney(issue.order.amount)} for order ${orderNumber} (${issue.customer.email})`;
+    : `start a new ${manual ? 'bank-transfer ' : ''}payment of ${formatMoney(issue.order.amount)} for order ${orderNumber} (${issue.customer.email})`;
   if (!apply) return out(`DRY RUN: would ${what}.\nAdd --apply to do it.`);
   if (!flag('yes')) {
     const answer = (await io.ask(`About to ${what} on stage ${io.env.STAGE ?? 'local'}.\nType ${orderNumber} to confirm: `)).trim().toUpperCase();
@@ -89,10 +94,12 @@ export async function run(deps: Deps, args: string[], io: RecoveryIo) {
     const r = await adminReopenQuotation(deps, issue.order.id, { reason }, actor);
     out(`DONE: quotation ${r.quotation.quotationNumber} is "Awaiting approval" again (valid until ${r.quotation.validUntil?.slice(0, 10)}); order ${r.order.orderNumber} is cancelled. The customer has been notified.`);
   } else {
-    const p = await adminStartPayment(deps, issue.order.id, actor);
+    const p = await adminStartPayment(deps, issue.order.id, actor, { manual });
     out(p.status === 'FAILED'
-      ? `NOT STARTED: payment ${p.paymentId} still could not be started (${p.failureReason}). Check the payment provider settings and try again.`
-      : `DONE: payment ${p.paymentId} (${p.provider}) is ready for the customer under Payments. They have been notified.`);
+      ? `NOT STARTED: payment ${p.paymentId} still could not be started (${p.failureReason}). Check the payment provider settings and try again, or use --manual.`
+      : manual
+        ? `DONE: bank-transfer payment ${p.paymentId} is waiting under Admin → Payments (Pending). When the money arrives, use Record → Paid there. The customer has been notified.`
+        : `DONE: payment ${p.paymentId} (${p.provider}) is ready for the customer under Payments. They have been notified.`);
   }
 }
 

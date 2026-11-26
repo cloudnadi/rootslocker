@@ -4,6 +4,7 @@ import { updateConfig } from '../services/config';
 import { customerDashboard } from '../services/dashboard';
 import { PAYMENT_START_FAILED, listCustomerPayments, recordPayment, retryPayment } from '../services/payments';
 import { adminReopenQuotation, adminStartPayment, listPaymentIssues } from '../services/payment-recovery';
+import { run as runRecovery } from '../scripts/payment-recovery';
 import { approveQuotation, createQuotation, getCustomerQuotationDetail, sendQuotation } from '../services/quotations';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
 import { createAddress } from '../services/profile';
@@ -158,5 +159,52 @@ describe('staff payment recovery', () => {
     await expect(adminReopenQuotation(deps, order.id, { reason: 'x' }, ADMIN)).rejects.toThrow(new RegExp(`${payment.paymentId} is pending`));
     await recordPayment(deps, payment.id, { status: 'FAILED', failureReason: 'Customer will not pay this one' }, ADMIN);
     await expect(adminReopenQuotation(deps, order.id, { reason: 'Customer asked to start over' }, ADMIN)).resolves.toMatchObject({ quotation: { status: 'SENT' } });
+  });
+});
+
+describe('payments:recover script', () => {
+  const io = (answers: string[] = []) => {
+    const lines: string[] = [];
+    return { lines, io: { out: (l = '') => lines.push(l), ask: async () => answers.shift() ?? '', env: { STAGE: 'staging', PAYMENT_PROVIDER: 'GATEWAY' } } };
+  };
+
+  it('lists the orders, does nothing on a dry run, and reopens after the order number is typed', async () => {
+    const { deps, q } = await setup();
+    const { order } = await approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: q.totalDisplay, expectedCurrency: 'INR' }, actor('u1'));
+
+    await expect(runRecovery(deps, [], io().io)).rejects.toThrow(/--by/);
+    const list = io();
+    await runRecovery(deps, ['--by', 'ops@rootslocker.com'], list.io);
+    expect(list.lines.join('\n')).toMatch(new RegExp(`${order.orderNumber}.*FAILED.*u1@example.com`));
+    expect(list.lines.join('\n')).toContain(`quotation ${q.quotationNumber} (can reopen)`);
+
+    const base = ['--by', 'ops@rootslocker.com', '--order', order.orderNumber.toLowerCase(), '--reopen', '--reason', 'Gateway was down'];
+    const dry = io();
+    await runRecovery(deps, base, dry.io);
+    expect(dry.lines.join('\n')).toContain('DRY RUN: would cancel order');
+    expect((await deps.repos.quotations.getOrThrow(q.id)).status).toBe('APPROVED');
+
+    const wrong = io(['nope']);
+    await runRecovery(deps, [...base, '--apply'], wrong.io);
+    expect(wrong.lines.at(-1)).toBe('Not confirmed. Nothing was changed.');
+    expect((await deps.repos.quotations.getOrThrow(q.id)).status).toBe('APPROVED');
+
+    const ok = io([order.orderNumber]);
+    await runRecovery(deps, [...base, '--apply'], ok.io);
+    expect(ok.lines.at(-1)).toMatch(/^DONE: quotation .* is "Awaiting approval" again/);
+    expect((await deps.repos.quotations.getOrThrow(q.id)).status).toBe('SENT');
+    const entry = (await deps.repos.audit.forEntity('QUOTATION', q.id)).find((a) => a.action === 'quotation.reopened');
+    expect(entry).toMatchObject({ actorEmail: 'ops@rootslocker.com' });
+  });
+
+  it('starts a payment once the provider is back, and refuses without the provider settings', async () => {
+    const { deps, state, q } = await setup();
+    const { order } = await approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: q.totalDisplay, expectedCurrency: 'INR' }, actor('u1'));
+    const args = ['--by', 'ops@rootslocker.com', '--order', order.orderNumber, '--start', '--apply', '--yes'];
+    await expect(runRecovery(deps, args, { ...io().io, env: { STAGE: 'staging' } })).rejects.toThrow(/payment provider settings/);
+    state.down = false;
+    const ok = io();
+    await runRecovery(deps, args, ok.io);
+    expect(ok.lines.at(-1)).toMatch(/^DONE: payment PAY-\w+ \(GATEWAY\) is ready/);
   });
 });

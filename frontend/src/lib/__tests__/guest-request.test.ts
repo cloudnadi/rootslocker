@@ -242,3 +242,12 @@ describe('account and request creation', () => {
     expect(blobs.size()).toBe(0);
   });
 });
+
+describe('BUG-017: upload error messages', () => {
+  it('prefers the field message over "Some fields are invalid", keeps the server message otherwise, and falls back for network errors', async () => {
+    const { uploadErrorMessage } = await import('../guest-request');
+    expect(uploadErrorMessage({ status: 400, message: 'Some fields are invalid', details: [{ path: 'contentType', message: 'This file type is not supported. Use a JPEG, PNG, WebP or PDF file.' }] }, 'fallback')).toBe('This file type is not supported. Use a JPEG, PNG, WebP or PDF file.');
+    expect(uploadErrorMessage({ status: 400, message: 'This file is not a valid JPEG, PNG, WebP or PDF, so it was not accepted.' }, 'fallback')).toBe('This file is not a valid JPEG, PNG, WebP or PDF, so it was not accepted.');
+    expect(uploadErrorMessage(new TypeError('Failed to fetch'), 'fallback')).toBe('fallback');
+  });
+});

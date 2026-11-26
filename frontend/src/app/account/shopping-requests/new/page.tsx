@@ -8,6 +8,7 @@ import { ItemShipCheckField, NotShippableConfirm, flaggedFromError, useShipCheck
 import { Alert, Button, Card, Input, PageHeader, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError, uploadToPresignedUrl } from '@/lib/api';
+import { imageError, uploadErrorMessage } from '@/lib/guest-request';
 
 interface ItemDraft { key: number; referenceImageKeys: string[]; uploading: boolean; uploadError?: string; check?: ChosenShipCheck }
 
@@ -28,8 +29,17 @@ export default function NewShoppingRequestPage() {
     setItems((s) => s.map((it, i) => (i === idx ? { ...it, uploading: true, uploadError: undefined } : it)));
     const keys: string[] = [];
     let uploadError: string | undefined;
+    const already = items[idx]?.referenceImageKeys.length ?? 0;
     try {
-      for (const file of Array.from(files).slice(0, 5)) {
+      for (const file of Array.from(files)) {
+        // Checked here first, with a message that names the file and the problem (BUG-017): an unsupported type
+        // (an SVG chosen with "All files"), an empty or too-large file, or a sixth image never reach the server.
+        const bad = imageError(file, already + keys.length);
+        if (bad) {
+          uploadError = bad === 'count' ? t('site.request.imageCount') : t(`site.request.image${bad === 'type' ? 'Type' : bad === 'size' ? 'Size' : 'Empty'}`, { name: file.name });
+          if (bad === 'count') break;
+          continue;
+        }
         const presigned = await api<{ key: string; url: string; method: 'PUT'; headers: Record<string, string> }>('/me/uploads/reference-image', { body: { contentType: file.type, contentLength: file.size } });
         await uploadToPresignedUrl(presigned, file);
         // The server checks what the file really is (not what its name says); a rejected file is deleted and explained here.
@@ -37,7 +47,7 @@ export default function NewShoppingRequestPage() {
         keys.push(presigned.key);
       }
     } catch (err) {
-      uploadError = err instanceof ApiError ? err.message : t('common.errorGeneric');
+      uploadError = uploadErrorMessage(err, t('site.request.uploadFailed'));
     }
     // Files accepted before a rejected one stay attached.
     setItems((s) => s.map((it, i) => (i === idx ? { ...it, referenceImageKeys: [...it.referenceImageKeys, ...keys].slice(0, 5), uploading: false, uploadError } : it)));

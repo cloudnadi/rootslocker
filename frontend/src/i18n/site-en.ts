@@ -668,6 +668,7 @@ const siteEn = {
     imageSize: '{{name}}: the file is larger than 10 MB.',
     imageEmpty: '{{name}}: the file is empty.',
     imageCount: 'You can attach up to 5 files to each item.',
+    uploadFailed: 'The file was not uploaded. Check your connection and try again.',
     imagesOnDevice: 'JPEG, PNG, WebP or PDF, up to 10 MB each. Files stay on this device until you send the request.',
     itemErrors: { required: 'Tell us what you want us to buy.', url: 'Enter a web address starting with https://', quantity: 'Enter a whole number from 1 to 100.', budget: 'Enter an amount of 0 or more.' },
     continueSignedOut: 'Continue: create your account to send this',

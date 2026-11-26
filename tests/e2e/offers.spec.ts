@@ -117,3 +117,59 @@ test('when a code stops applying before the customer confirms, they can still pl
   await customer.getByRole('button', { name: 'Place order' }).click();
   await expect(customer.getByText(/Order ORD-\w+ placed/)).toBeVisible();
 });
+
+test('BUG-020: after approving with a code, the quotation shows the discount and what is payable', async ({ browser }) => {
+  const code = `QUOTE${Date.now().toString(36).slice(-5).toUpperCase()}`;
+  const admin = await (await browser.newContext()).newPage();
+  await admin.goto('/dev-login/?realm=admin');
+  await admin.getByRole('button', { name: /Super Admin/ }).click();
+  await expect(admin.getByRole('heading', { name: 'Operations overview' })).toBeVisible();
+  await admin.goto('/admin/offers/');
+  await admin.getByRole('button', { name: '+ New offer' }).click();
+  const editor = admin.getByTestId('offer-editor');
+  await editor.getByLabel('Name (for staff)').fill('Quotation discount test');
+  await editor.getByLabel(/Code customers type/).fill(code);
+  await editor.getByLabel('Type', { exact: true }).selectOption('FIXED');
+  await editor.getByLabel('Amount off (₹)').fill('500');
+  await editor.getByLabel(/Product price/).check();
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(admin.getByText('Offer saved.')).toBeVisible();
+
+  const customer = await (await browser.newContext()).newPage();
+  await customer.goto('/dev-login/?realm=customer');
+  await customer.getByRole('button', { name: /Rahul/ }).click();
+  await customer.waitForURL(/\/account\//);
+  await customer.goto('/account/shopping-requests/new/');
+  await customer.getByLabel('Product name').fill(`Quotation discount saree ${code}`);
+  await customer.getByRole('button', { name: 'Submit request' }).click();
+  await expect(customer.getByText(/Request SR-\w+ submitted/)).toBeVisible();
+
+  await admin.goto('/admin/shopping-requests/');
+  await admin.getByRole('row').filter({ hasText: code }).getByRole('link', { name: /^SR-/ }).click();
+  await admin.getByLabel('Move to').selectOption('REVIEWING');
+  await admin.getByRole('button', { name: 'Update status' }).click();
+  await admin.getByLabel('Product price (₹)').fill('4000');
+  await admin.getByRole('button', { name: 'Create & send to customer' }).click();
+  await expect(admin.getByText('Quotation saved.')).toBeVisible();
+
+  await customer.goto('/account/quotations/');
+  await customer.getByRole('link', { name: /^Q-/ }).first().click(); // newest first
+  await expect(customer.getByText('Personal shopping fee')).toBeVisible();
+  const before = (await customer.getByTestId('quotation-total').textContent())!;
+  await customer.getByRole('button', { name: 'Approve & Pay' }).click();
+  const offer = customer.getByTestId('offer-code');
+  await offer.getByLabel('Discount code').fill(code);
+  await offer.getByRole('button', { name: 'Apply' }).click();
+  await expect(offer.getByTestId('offer-applied')).toContainText(`Offer ${code} applied`);
+  await customer.getByLabel(/I accept the/).check();
+  await customer.getByRole('button', { name: 'Confirm approval' }).click();
+  await customer.waitForURL(/\/account\/payments\//);
+
+  await customer.goBack();
+  await expect(customer.getByTestId('quotation-discount')).toContainText(`Offer ${code}`);
+  await expect(customer.getByTestId('quotation-discount')).toContainText('500.00');
+  await expect(customer.getByText('You pay').first()).toBeVisible();
+  const after = (await customer.getByTestId('quotation-total').textContent())!;
+  const num = (s: string) => Number(/₹([\d,]+(?:\.\d+)?)/.exec(s)![1]!.replace(/,/g, ''));
+  expect(num(before) - num(after)).toBeCloseTo(500, 0);
+});

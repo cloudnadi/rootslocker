@@ -195,6 +195,10 @@ export interface QuotationPaymentState {
   orderId: string;
   orderNumber: string;
   orderStatus: Order['status'];
+  /** What the customer pays for this order in INR paise: the quotation total less any offer applied at approval. */
+  payableInr: number;
+  /** The offer applied at approval, shown as a discount line under the quotation's own lines (BUG-020). */
+  offer?: { label: string; discountInr: number };
   latest?: Pick<Payment, 'id' | 'paymentId' | 'status' | 'failureReason' | 'amount'>;
 }
 
@@ -212,6 +216,8 @@ export async function getCustomerQuotationDetail(deps: Deps, userId: string, id:
     orderId: order.id,
     orderNumber: order.orderNumber,
     orderStatus: order.status,
+    payableInr: order.baseAmountInr,
+    ...(order.offer && order.offer.status !== 'RELEASED' && order.offer.discountInr > 0 ? { offer: { label: order.offer.label, discountInr: order.offer.discountInr } } : {}),
     ...(latest ? { latest: { id: latest.id, paymentId: latest.paymentId, status: latest.status, failureReason: latest.failureReason, amount: latest.amount } } : {}),
   };
   return { ...q, payment };

@@ -174,3 +174,12 @@ describe('presigned PUT is pinned to the declared type and size', () => {
     expect(url.searchParams.get('response-content-type')).toBe('image/png');
   });
 });
+
+describe('BUG-017: presign refusals say what is wrong', () => {
+  it('names the unsupported type, an empty file and a file over 10 MB', async () => {
+    const t = testDeps();
+    await expect(presignReferenceImage(t.deps, 'u1', { contentType: 'image/svg+xml', contentLength: 100 })).rejects.toMatchObject({ statusCode: 400, details: [expect.objectContaining({ message: 'This file type is not supported. Use a JPEG, PNG, WebP or PDF file.' })] });
+    await expect(presignReferenceImage(t.deps, 'u1', { contentType: 'image/png', contentLength: 0 })).rejects.toMatchObject({ details: [expect.objectContaining({ message: 'The file is empty.' })] });
+    await expect(presignReferenceImage(t.deps, 'u1', { contentType: 'image/png', contentLength: 10 * 1024 * 1024 + 1 })).rejects.toMatchObject({ details: [expect.objectContaining({ message: 'The file is larger than 10 MB.' })] });
+  });
+});

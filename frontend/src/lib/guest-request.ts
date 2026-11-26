@@ -197,6 +197,21 @@ export function imageError(file: { type: string; size: number }, alreadyAttached
   return undefined;
 }
 
+/**
+ * The message for a failed upload: the server's own words for a rejected file ("This file is not a valid JPEG, …"),
+ * the field message rather than "Some fields are invalid" when the server lists one, and a plain retry message for a
+ * network or storage failure.
+ */
+export function uploadErrorMessage(err: unknown, fallback: string): string {
+  const e = err as { status?: number; message?: string; details?: { message?: string }[] } | undefined;
+  if (e && typeof e.status === 'number') {
+    const detail = e.details?.find((d) => d.message)?.message;
+    if (e.status === 400 && detail) return detail;
+    if (e.message) return e.message;
+  }
+  return fallback;
+}
+
 /** The request body for POST /me/shopping-requests. `imageKeys` maps each draft image id to the key it was uploaded under. */
 /** The notes sent to the team: the "needed by" date and destination first (when given), then the customer's own notes. */
 export function requestNotes(d: Pick<RequestDraft, 'customerNotes' | 'neededBy' | 'destinationCountry'>, countryName: (code: string) => string = (c) => c): string {

@@ -11,7 +11,7 @@ import {
 import { AppError, badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
 import { httpUrl, money, parse, requiredText, text } from '../lib/validation';
-import { ALLOWED_UPLOAD_TYPES } from '../integrations/storage';
+import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES } from '../integrations/storage';
 import { audit } from './audit';
 import { assertReferenceImagesVerified, safeDownload } from './uploads';
 import type { Actor, AdminActor, Deps } from './context';
@@ -47,7 +47,10 @@ export function withNextAction(r: ShoppingRequest) {
 
 export async function presignReferenceImage(deps: Deps, userId: string, input: unknown) {
   const data = parse(
-    z.object({ contentType: z.string().refine((t) => !!ALLOWED_UPLOAD_TYPES[t], 'Unsupported file type'), contentLength: z.number().int().positive() }),
+    z.object({
+      contentType: z.string().refine((t) => !!ALLOWED_UPLOAD_TYPES[t], 'This file type is not supported. Use a JPEG, PNG, WebP or PDF file.'),
+      contentLength: z.number().int().positive('The file is empty.').max(MAX_UPLOAD_BYTES, 'The file is larger than 10 MB.'),
+    }),
     input,
   );
   const key = `customers/${userId}/references/${newId()}.${ALLOWED_UPLOAD_TYPES[data.contentType]}`;

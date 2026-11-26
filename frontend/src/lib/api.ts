@@ -60,29 +60,92 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
   return data as T;
 }
 
-/** Minimal data-fetching hook with reload. Keeps components free of fetch boilerplate. */
-export function useApi<T>(path: string | null, realm: ApiOptions['realm'] = 'customer') {
+/**
+ * Requests started ahead of the component that needs them (BUG-018: the dashboard used to wait for /me, then ask for
+ * /me/dashboard). `useApi` takes a matching request that is at most 15 s old instead of starting a new one.
+ */
+const prefetched = new Map<string, { at: number; promise: Promise<unknown> }>();
+const PREFETCH_TTL_MS = 15_000;
+
+export function prefetchApi(path: string, realm: ApiOptions['realm'] = 'customer') {
+  const key = `${realm}:${path}`;
+  const hit = prefetched.get(key);
+  if (hit && Date.now() - hit.at < PREFETCH_TTL_MS) return;
+  const promise = api(path, { realm });
+  promise.catch(() => undefined); // an unused prefetch must not raise an unhandled rejection
+  prefetched.set(key, { at: Date.now(), promise });
+}
+
+function takePrefetched<T>(key: string): Promise<T> | undefined {
+  const hit = prefetched.get(key);
+  prefetched.delete(key);
+  return hit && Date.now() - hit.at < PREFETCH_TTL_MS ? (hit.promise as Promise<T>) : undefined;
+}
+
+/** Cached answers kept for this browser tab (sessionStorage), shown at once while a fresh copy loads. */
+const CACHE_PREFIX = 'rl.cache.';
+
+function readCache<T>(key: string): T | undefined {
+  try {
+    const raw = sessionStorage.getItem(CACHE_PREFIX + key);
+    return raw ? (JSON.parse(raw) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCache(key: string, value: unknown) {
+  try {
+    sessionStorage.setItem(CACHE_PREFIX + key, JSON.stringify(value));
+  } catch {
+    /* storage full or blocked: the page still works without the cache */
+  }
+}
+
+/** Forgets every cached answer (sign-out). */
+export function clearApiCache() {
+  try {
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith(CACHE_PREFIX)) sessionStorage.removeItem(k);
+  } catch {
+    /* nothing to clear */
+  }
+  prefetched.clear();
+}
+
+/**
+ * Minimal data-fetching hook with reload. Keeps components free of fetch boilerplate.
+ * `cacheKey` shows the last answer for this tab immediately and refreshes it in the background.
+ */
+export function useApi<T>(path: string | null, realm: ApiOptions['realm'] = 'customer', opts: { cacheKey?: string } = {}) {
   const [data, setData] = useState<T | undefined>();
   const [error, setError] = useState<ApiError | undefined>();
   const [loading, setLoading] = useState(!!path);
   const counter = useRef(0);
+  const { cacheKey } = opts;
 
   const load = useCallback(async () => {
     if (!path) return;
     const id = ++counter.current;
-    setLoading(true);
+    const cached = cacheKey ? readCache<T>(cacheKey) : undefined;
+    if (cached !== undefined) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
-      const result = await api<T>(path, { realm });
+      const result = await (takePrefetched<T>(`${realm}:${path}`) ?? api<T>(path, { realm }));
       if (id === counter.current) {
         setData(result);
         setError(undefined);
+        if (cacheKey) writeCache(cacheKey, result);
       }
     } catch (err) {
       if (id === counter.current) setError(err instanceof ApiError ? err : new ApiError(0, 'ERROR', String(err)));
     } finally {
       if (id === counter.current) setLoading(false);
     }
-  }, [path, realm]);
+  }, [path, realm, cacheKey]);
 
   useEffect(() => {
     void load();

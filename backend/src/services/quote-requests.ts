@@ -69,7 +69,8 @@ export async function createQuoteRequest(deps: Deps, input: unknown) {
     service: data.service,
     shipmentValue: data.shipmentValue,
   };
-  const issues = validateShipmentInput(shipment, { requirePostcode: true });
+  // The destination postal code is optional (validated when given): the team asks for it if the carrier needs it.
+  const issues = validateShipmentInput(shipment);
   if (issues.length) throw badRequest('Some fields are invalid', Object.fromEntries(issues.map((i) => [i.field, i.code])));
 
   const estimate = estimateShipment(shipment, {

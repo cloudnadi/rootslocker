@@ -25,12 +25,15 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [consent, setConsent] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const missingRef = useRef<HTMLDivElement>(null);
+  const [missingAttempted, setMissingAttempted] = useState(false);
   const captcha = useCaptcha('quote_request');
   usePrefillContact(formRef);
 
-  // A confirmed quote needs the origin PIN, destination postal code and full dimensions.
+  // A confirmed quote needs full dimensions. The destination postal code is optional (checked only when given):
+  // the team asks for it when the carrier needs it.
   const shipmentIssues = [
-    ...validateShipmentInput(shipment, { requirePostcode: true }),
+    ...validateShipmentInput(shipment),
     ...(!shipment.dimensionsCm ? [{ field: 'dimensionsCm', code: 'required' }] : []),
   ];
   const MISSING_LABEL: Record<string, string> = {
@@ -61,7 +64,13 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
     if (!description) next.contentsDescription = t('site.calc.errors.required');
     if (!consent) next.consent = t('site.calc.errors.required');
     setErrors(next);
-    if (Object.keys(next).length || shipmentIssues.length) return;
+    if (shipmentIssues.length) {
+      // Never fail silently: say what is missing and take the visitor to the list (BUG-013).
+      setMissingAttempted(true);
+      missingRef.current?.focus();
+      return;
+    }
+    if (Object.keys(next).length) return;
 
     setBusy(true);
     try {
@@ -129,14 +138,17 @@ export function QuoteRequestForm({ shipment, onEditShipment, defaultNotes = '' }
         </div>
       )}
       {missing.length > 0 && (
-        <Alert tone="warning">
+        <div ref={missingRef} tabIndex={-1} data-testid="quote-missing-box" className="outline-none">
+        <Alert tone={missingAttempted ? 'error' : 'warning'}>
           <span className="block" data-testid="quote-missing">{t('site.quote.missing', { fields: missing.map(([label]) => label).join(', ') })}</span>
+          {missingAttempted && <span className="mt-1 block font-semibold" data-testid="quote-missing-submit">{t('site.quote.missingSubmit')}</span>}
           <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             {missing.map(([label, field]) => (
               <button key={label} type="button" onClick={() => onEditShipment(field)} className="font-semibold underline">{t('site.quote.fillIn', { field: label })}</button>
             ))}
           </span>
         </Alert>
+        </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Input name="name" label={t('site.quote.name')} autoComplete="name" required maxLength={120} error={errors.name} />

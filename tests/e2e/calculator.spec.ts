@@ -152,38 +152,57 @@ test('flags contents that need a manual review', async ({ page }) => {
   await expect(page.getByText(/A category does not confirm that an item can be shipped/)).toBeVisible();
 });
 
-test('quote request: requires full shipment details and consent, then stores the request', async ({ page }) => {
+test('quote request: needs the parcel size and consent but not a postal code, and never fails silently (BUG-013)', async ({ page }) => {
   await open(page, 'GB');
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await express(page).getByRole('button', { name: 'Request a Confirmed Quote' }).click();
   await expect(page.getByRole('heading', { name: 'Request a confirmed quote' })).toBeFocused();
-  await expect(page.getByTestId('quote-missing')).toContainText('Destination postal code, Parcel dimensions (cm)');
-  await expect(page.getByTestId('quote-missing')).not.toContainText('Origin');
+  await expect(page.getByTestId('quote-missing')).toHaveText('For a confirmed quote, please add these shipment details: Parcel dimensions (cm).');
 
   await page.getByRole('button', { name: 'Send quote request' }).click();
   await expect(page.getByText('This field is required.').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Add Destination postal code' }).click();
-  await expect(page.getByLabel('Postal code')).toBeFocused(); // jumps straight to the missing field
-  await page.getByLabel('Postal code').fill('SW1A 1AA');
-  await page.getByText('Medium · 35×30×25').click(); // standard box size fills the dimensions
-  await expect(page.getByLabel('Length')).toHaveValue('35');
-  await expect(page.getByTestId('quote-missing')).toHaveCount(0);
-  // Everything from the calculator is carried over; only name, email and contents are left to add.
-  await expect(page.getByTestId('quote-shipment-summary')).toContainText('5 kg to United Kingdom (SW1A 1AA) · 35×30×25 cm · General merchandise');
-
+  // Every contact field filled, the parcel size still missing: the visitor is told, not left with a button that does nothing.
   await page.getByLabel('Your name').fill('E2E Quote');
   await page.getByLabel('Email address').fill('quote@example.com');
   await page.getByLabel('What is in the parcel?').fill('Two cotton sarees');
-  await page.getByRole('button', { name: 'Send quote request' }).click();
-  await expect(page.getByText('This field is required.')).toBeVisible(); // consent
   await page.getByLabel(/I agree to the/).check();
+  let posted = 0;
+  page.on('request', (r) => { if (r.url().includes('/public/quote-requests')) posted++; });
   await page.getByRole('button', { name: 'Send quote request' }).click();
+  await expect(page.getByTestId('quote-missing-submit')).toHaveText('Your request was not sent yet. Add the details above, then send it again.');
+  await expect(page.getByTestId('quote-missing-box')).toBeFocused();
+  await expect(page.getByRole('alert').filter({ has: page.getByTestId('quote-missing') })).toBeVisible(); // announced
+  expect(posted).toBe(0);
+
+  await page.getByRole('button', { name: 'Add Parcel dimensions (cm)' }).click();
+  await page.getByText('Medium · 35×30×25').click(); // standard box size fills the dimensions
+  await expect(page.getByLabel('Length')).toHaveValue('35');
+  await expect(page.getByTestId('quote-missing')).toHaveCount(0);
+  // Everything from the calculator is carried over; no postal code was given and none is asked for.
+  await expect(page.getByTestId('quote-shipment-summary')).toContainText('5 kg to United Kingdom · 35×30×25 cm · General merchandise');
+
+  const [req] = await Promise.all([
+    page.waitForRequest((r) => r.url().includes('/public/quote-requests')),
+    page.getByRole('button', { name: 'Send quote request' }).click(),
+  ]);
+  expect(req.postDataJSON().destinationPostcode).toBeUndefined();
   const success = page.getByRole('status').filter({ hasText: /your request Q-\w+ has been received/ });
   await expect(success).toBeVisible();
   await expect(success).toContainText('quote@example.com');
   // The local outbox accepts the acknowledgement, so the site says it was e-mailed.
   await expect(page.getByText(/We have also emailed a confirmation with your reference/)).toBeVisible();
+});
+
+test('quote request: consent is still required', async ({ page }) => {
+  await open(page, 'GB');
+  await page.getByText('Medium · 35×30×25').click();
+  await page.getByLabel('Your name').fill('E2E Quote');
+  await page.getByLabel('Email address').fill('quote@example.com');
+  await page.getByLabel('What is in the parcel?').fill('Two cotton sarees');
+  await page.getByRole('button', { name: 'Send quote request' }).click();
+  await expect(page.getByText('This field is required.')).toBeVisible();
+  await expect(page.getByTestId('quote-missing-submit')).toHaveCount(0);
 });
 
 test('quote request failures are reported honestly', async ({ page }) => {

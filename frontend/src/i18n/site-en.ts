@@ -323,6 +323,7 @@ const siteEn = {
       required: 'This field is required.',
       positive: 'Enter a number greater than zero.',
       tooHeavy: 'For parcels over 70 kg, please request a quote.',
+      halfKgSteps: 'Enter the weight in 0.5 kg steps, for example 0.5, 1 or 2.5 kg.',
       tooLarge: 'For sides over 300 cm, please request a quote.',
       invalidPostcode: 'Check the format of this postal code.',
       invalidPin: 'Enter a 6-digit Indian PIN code.',

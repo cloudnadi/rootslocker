@@ -113,6 +113,26 @@ test('every 0.5 kg step has one exact price, never a range', async ({ page }) =>
   await expect(express(page)).not.toContainText('This range runs from');
 });
 
+test('a typed weight goes in 0.5 kg steps, and the billing note agrees with every card (BUG-015)', async ({ page }) => {
+  await open(page, 'US');
+  await page.getByText('Other', { exact: true }).click();
+  const weight = page.getByLabel('Weight (kg)');
+  await expect(weight).toHaveAttribute('min', '0.5');
+  await expect(weight).toHaveAttribute('step', '0.5');
+  for (const kg of ['0.05', '0.1', '1.2']) {
+    await weight.fill(kg);
+    await page.getByRole('button', { name: 'Show estimate' }).click();
+    await expect(page.getByText('Enter the weight in 0.5 kg steps, for example 0.5, 1 or 2.5 kg.')).toBeVisible();
+    await expect(page.getByTestId('result-EXPRESS')).toHaveCount(0);
+  }
+  await weight.fill('0.5');
+  await page.getByRole('button', { name: 'Show estimate' }).click();
+  await expect(page.getByText('Enter the weight in 0.5 kg steps, for example 0.5, 1 or 2.5 kg.')).toHaveCount(0);
+  await expect(express(page)).toContainText('Chargeable weight used: 0.5 kg');
+  // Economy (whole kilos, quote required at this weight) shows 1 kg, so the note must not claim a single billed weight.
+  await expect(page.getByTestId('rounding-note')).toHaveText('Actual weight 0.5 kg is used. Each service rounds up in its own steps; the billed weight is shown on each result.');
+});
+
 test('a weight beyond every published rate asks for a quote and fills in the quote form', async ({ page }) => {
   await open(page, 'AE');
   await page.getByText('Other', { exact: true }).click();

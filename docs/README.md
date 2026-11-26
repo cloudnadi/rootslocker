@@ -35,6 +35,7 @@ Start with the [project README](../README.md) for what the platform is and how t
 - [Rate cards](rate-cards.md) and [rate data](rate-data): carrier rates and how to validate them
 - ["Can I ship this?" checker](ship-check.md), [research notes](ship-check-research.md) and the root `RULES_TO_REVIEW.md`
 - [Repacking](repacking.md), [guest shopping request](guest-shopping-request.md), [brand](brand.md)
+- [Customer benefits](benefits.md): discount codes and automatic offers (rules, admin screen, design)
 - [Admin guide](admin-guide.md): roles and day-to-day operations
 
 ## Records and history

@@ -13,6 +13,7 @@ import { createShoppingRequest } from '../services/shopping';
 import { createProduct, upsertCategory } from '../services/catalog';
 import { updateConfig } from '../services/config';
 import { loadStarterDataset } from '../services/ship-check-admin';
+import { createOffer } from '../benefits';
 
 export const LOCAL_PERSONAS = [
   { sub: 'local-customer-1', email: 'aiko.menon@example.com', name: 'Aiko Menon', groups: [], kind: 'customer' },
@@ -104,6 +105,9 @@ export async function seedLocalData(deps: Deps) {
 
   for (const [slug, name, kind] of CATEGORIES) await upsertCategory(deps, { slug, name, kind }, seedAdmin);
   for (const p of PRODUCTS) await createProduct(deps, p, seedAdmin);
+  // SAMPLE welcome offer (the launch campaign's code): 10% off RootsLocker fees on a first order, up to ₹500, also applied
+  // automatically. The real values are set in Admin → Offers.
+  await createOffer(deps, { name: 'Welcome offer (SAMPLE)', description: '10% off RootsLocker fees on your first order', code: 'WELCOMEHOME', automatic: true, benefit: { type: 'PERCENT', percent: 10, maxDiscountInr: 50_000 }, firstOrderOnly: true, perCustomerLimit: 1 }, seedAdmin);
 
   const [c1, c2] = LOCAL_PERSONAS;
   await ensureProfile(deps, { userId: c1.sub, email: c1.email }, { fullName: c1.name, country: 'JP', preferredCurrency: 'JPY', phone: '+81 90 0000 0000' });

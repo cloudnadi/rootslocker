@@ -23,10 +23,11 @@ export interface ReceiptData {
   quotation?: Quotation;
 }
 
-/** Lines to print: a quotation's lines (INR), else the order's items. */
+/** Lines to print: a quotation's lines (INR), else the order's items; then any offer as a negative line. */
 export function receiptLines(order: Order, quotation?: Quotation): { description: string; amountInr: number; tax: boolean }[] {
-  if (quotation) return quotation.lines.map((l) => ({ description: l.label, amountInr: l.amount, tax: l.code === 'TAX' }));
-  return (order.items ?? []).map((i) => ({ description: i.quantity > 1 ? `${i.description} x ${i.quantity}` : i.description, amountInr: i.unitPriceInr * i.quantity, tax: false }));
+  const offer = order.offer && order.offer.status !== 'RELEASED' ? [{ description: order.offer.label, amountInr: -order.offer.discountInr, tax: false }] : [];
+  if (quotation) return [...quotation.lines.map((l) => ({ description: l.label, amountInr: l.amount, tax: l.code === 'TAX' })), ...offer];
+  return [...(order.items ?? []).map((i) => ({ description: i.quantity > 1 ? `${i.description} x ${i.quantity}` : i.description, amountInr: i.unitPriceInr * i.quantity, tax: false })), ...offer];
 }
 
 /** The receipt as a PDF: company details, payment and order references, lines, tax, totals, currency and date. */

@@ -20,3 +20,4 @@ export * from './ship-check-products';
 export * from './couriers';
 export * from './gst';
 export * from './repack';
+export * from './benefits';

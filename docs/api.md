@@ -54,14 +54,15 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/me/shopping-requests/{id}` | Detail with non-draft quotations and reference images |
 | POST | `/me/shopping-requests/{id}/cancel` | Cancel before purchase |
 | GET | `/me/quotations` · `/{id}` | Quotations (drafts never shown; expired computed). An approved quotation's detail includes `payment`: `{orderId, orderNumber, orderStatus, latest?: {id, paymentId, status, failureReason, amount}}` |
-| POST | `/me/quotations/{id}/approve` | `{confirm:true, acceptTerms:true, expectedTotal, expectedCurrency}` → order + payment |
+| POST | `/me/quotations/{id}/approve` | `{confirm:true, acceptTerms:true, expectedTotal, expectedCurrency, offerCode?, expectedDiscountInr?}` → order + payment. The best offer that applies is taken off; 400 `OFFER_NOT_APPLICABLE` for a code that does not apply, 409 `OFFER_CHANGED` if the discount differs from `expectedDiscountInr` |
 | POST | `/me/quotations/{id}/request-changes` | `{message}` |
 | GET / POST | `/me/payments` | List / restart payment for an unpaid order `{orderId}`: returns the open payment if there is one, restarts a payment that never started in place, else starts a new one. A payment the provider could not start comes back `FAILED` with `failureReason` |
 | GET | `/me/payments/{id}/invoice` | GST tax invoice PDF for a paid payment: `{filename, contentType, invoiceNumber, contentBase64}`. Issued on first request if it was not issued at payment time; 409 `GST_NOT_CONFIGURED` until the company's GST details are set |
 | GET | `/me/payments/{id}/receipt` | PDF receipt for a paid or refunded payment: `{filename, contentType, contentBase64}` (404 for pending or failed payments) |
 | POST | `/me/payments/{id}/razorpay/confirm` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` from Razorpay Checkout → verified server-side, marks the payment paid |
 | GET | `/me/orders` | Orders |
-| POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true}` |
+| POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true, offerCode?, expectedDiscountInr?}` (offers as for quotation approval) |
+| POST | `/me/checkout/preview` | `{context:{type:'QUOTATION',quotationId} \| {type:'STORE_ORDER',items} \| {type:'GIFT',productId,quantity}, code?}` → `{totalInr, discountInr, payableInr, applied?, codeStatus?}`: the offer that would apply (code or automatic). Nothing is reserved |
 | POST | `/me/shipping-estimate` | `{itemIds, country?}` → weight, dimensions, fees, carrier estimates, restrictions |
 | GET · PUT | `/me/ship-check/destination` | `{destination?, suggested?}` · PUT `{country}` saves it and re-checks the shopping list |
 | POST | `/me/ship-check/classify?context=shopping\|package` · `/me/ship-check/check` | As the public endpoints, for the customer's own destination (100 per hour) |
@@ -70,7 +71,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/shopping-list/check-all` · `/me/shopping-list/request` | Re-check every item · `{itemIds, acknowledgeNotShippable?, customerNotes?}` → shopping request (409 `SHIP_CHECK_CONFIRM` for ❌ items not acknowledged) |
 | POST | `/me/consolidations` | `{itemIds, addressId, repack, notes?, acknowledgeWarnings}` → shipment (or `requiresAcknowledgement`) |
 | GET | `/me/shipments` · `/{id}` | Shipments · detail with items, events, milestone timeline, carrier tracking URL |
-| GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?}` — LOCAL returns order + payment; INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
+| GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?,offerCode?,expectedDiscountInr?}` — LOCAL returns order + payment (offers as for quotation approval; an order an offer makes free is paid at once); INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
 | POST | `/me/uploads/verify` | `{key}` — after the browser's PUT to an upload URL: checks the file's real first bytes (JPEG, PNG, WebP, PDF) and size. A file that is not what it claims is **deleted** and answered `400 UPLOAD_REJECTED`; unknown key → 404. Shopping requests only accept reference images that pass this check |
 | POST | `/me/gift-orders/custom-request` | Signed-in custom hamper request `{occasion,budget?:{amount,currency},hamperName?,recipient,preferredDeliveryDate,details?,giftMessage?,senderName,consent:true}` → gift order in status `REQUESTED` (shown in My gifts; no payment). The team is e-mailed like a contact message and the customer gets an acknowledgement |
 | GET | `/me/gift-orders/{id}` | Detail with quotations and next action |
@@ -104,6 +105,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH | `/admin/gift-orders/{id}` (status, carrier, tracking) | `shipments:write` |
 | GET | `/admin/payments?status=` · `/admin/orders` | `payments:read` |
 | GET | `/admin/invoices` · `/admin/invoices/{id}/pdf` | `payments:read` (GST invoices, newest first · one invoice as a PDF) |
+| GET | `/admin/offers` · `/admin/offers/{id}` | `offers:read` (offers and discount codes with usage · one offer with its audit trail) |
+| POST · PUT | `/admin/offers` · `/admin/offers/{id}` | `offers:manage` (create · replace the editable fields, with `expectedVersion`; 409 when the code is already used) |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
 | GET | `/admin/payment-issues` | `payments:read` (unpaid orders with no payment or a failed latest payment: order, customer, quotation, latest attempt, `canReopen`) |
 | POST | `/admin/orders/{id}/start-payment` | `payments:write` (starts a payment for an unpaid order; 400 if one is already waiting; comes back `FAILED` if the provider still fails) |

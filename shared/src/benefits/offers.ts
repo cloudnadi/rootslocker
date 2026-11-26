@@ -1,0 +1,250 @@
+import type { TransactionType } from '../statuses';
+import type { BaseEntity, QuotationLine, QuotationLineCode } from '../types';
+
+/**
+ * Offers: discount codes and automatic offers (Customer Benefits Platform, Phase 1).
+ *
+ * Everything here is pure, so the rules can be tested without a database: which charges an offer applies to, whether a
+ * customer and order qualify, how much the discount is, and which single offer wins when both a code and an automatic
+ * offer apply. The backend benefits module (backend/src/benefits) stores offers and counts their use.
+ *
+ * Amounts are INR minor units (paise), like quotation lines.
+ */
+
+export const OFFER_STATUSES = ['ACTIVE', 'PAUSED'] as const;
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
+
+/** Charges an offer may apply to. Taxes and discounts never can. */
+export const OFFER_LINE_CODES = ['PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER'] as const satisfies readonly QuotationLineCode[];
+export type OfferLineCode = (typeof OFFER_LINE_CODES)[number];
+
+/**
+ * By default an offer applies to RootsLocker's own fees only. Product value and carrier charges are passed on to sellers
+ * and carriers, so an offer covers them only when the admin chooses those charges explicitly.
+ */
+export const DEFAULT_OFFER_LINE_CODES: OfferLineCode[] = ['SERVICE_FEE', 'HANDLING', 'PACKAGING', 'STORAGE'];
+
+/** Order types an offer can be limited to (empty list = all). */
+export const OFFER_ORDER_TYPES = ['PERSONAL_SHOPPING', 'INTERNATIONAL_SHIPPING', 'STORE_ORDER', 'GIFT_HAMPER'] as const satisfies readonly TransactionType[];
+export type OfferOrderType = (typeof OFFER_ORDER_TYPES)[number];
+
+export type OfferBenefit =
+  /** % off the eligible charges, optionally capped. 100% off one kind of charge makes it free. */
+  | { type: 'PERCENT'; percent: number; maxDiscountInr?: number }
+  /** A fixed amount off, never more than the eligible charges. */
+  | { type: 'FIXED'; amountInr: number };
+
+export interface OfferUsage {
+  /** Uses held by unpaid orders. */
+  reserved: number;
+  /** Uses on paid orders. */
+  redeemed: number;
+  reservedDiscountInr: number;
+  redeemedDiscountInr: number;
+}
+
+export const EMPTY_OFFER_USAGE: OfferUsage = { reserved: 0, redeemed: 0, reservedDiscountInr: 0, redeemedDiscountInr: 0 };
+
+export interface Offer extends BaseEntity {
+  name: string;
+  /** Shown to the customer under the applied offer. */
+  description?: string;
+  /** What the customer types (upper case). An automatic-only offer may have no code. */
+  code?: string;
+  /** Applies without a code to every customer and order that qualifies. */
+  automatic: boolean;
+  status: OfferStatus;
+  benefit: OfferBenefit;
+  eligibleLineCodes: OfferLineCode[];
+  /** Empty = every order type. */
+  orderTypes: OfferOrderType[];
+  /** Customer countries (ISO codes); empty = everywhere. */
+  destinations: string[];
+  /** Minimum order total before the discount. */
+  minOrderInr?: number;
+  /** ISO timestamps; open-ended when missing. */
+  startsAt?: string;
+  endsAt?: string;
+  /** Total uses across all customers (reserved + redeemed). */
+  totalLimit?: number;
+  perCustomerLimit: number;
+  /** Only for a customer's first paid order. */
+  firstOrderOnly: boolean;
+  /** Stops once the discount given (reserved + redeemed) would pass this amount. */
+  budgetInr?: number;
+  /** Influencer or partner the code belongs to, for reports. */
+  owner?: string;
+  usage: OfferUsage;
+  createdBy: string;
+}
+
+/** The offer applied to an order: what it took off and whether that use is held, spent or given back. */
+export interface OrderOffer {
+  offerId: string;
+  code?: string;
+  name: string;
+  /** Line label on the order, receipt and invoice, e.g. "Offer WELCOMEHOME". */
+  label: string;
+  automatic: boolean;
+  /** Discount in INR paise. */
+  discountInr: number;
+  /** The same discount in the order's currency (minor units). */
+  discountAmount: number;
+  status: 'RESERVED' | 'REDEEMED' | 'RELEASED';
+}
+
+export const OFFER_CODE_PATTERN = /^[A-Z0-9-]{4,20}$/;
+
+/** "  welcomeHome " → "WELCOMEHOME". */
+export const normalizeOfferCode = (code: string) => code.trim().toUpperCase().replace(/\s+/g, '');
+
+export type OfferRejection =
+  | 'NOT_FOUND'
+  | 'NOT_ACTIVE'
+  | 'NOT_STARTED'
+  | 'ENDED'
+  | 'ORDER_TYPE'
+  | 'DESTINATION'
+  | 'FIRST_ORDER'
+  | 'MIN_ORDER'
+  | 'NOT_ELIGIBLE'
+  | 'CUSTOMER_LIMIT'
+  | 'TOTAL_LIMIT'
+  | 'BUDGET';
+
+export interface OfferCheckContext {
+  lines: Pick<QuotationLine, 'code' | 'amount'>[];
+  orderType: TransactionType;
+  /** Customer's country (ISO code). */
+  destination?: string;
+  now: Date;
+  /** The customer has no paid order yet. */
+  isFirstOrder: boolean;
+  /** This customer's uses of this offer (reserved + redeemed). */
+  customerUses: number;
+}
+
+export type OfferEvaluation =
+  | { ok: true; discountInr: number; eligibleInr: number }
+  | { ok: false; reason: OfferRejection };
+
+/** The order total: every line, including taxes and staff discounts. */
+export const orderTotalInr = (lines: OfferCheckContext['lines']) => lines.reduce((s, l) => s + l.amount, 0);
+
+/**
+ * The charges an offer applies to. A staff discount already on the quotation is applied first: it is shared across
+ * all charges in proportion, so the offer only works on what is left of its charges.
+ */
+export function eligibleChargesInr(lines: OfferCheckContext['lines'], codes: readonly OfferLineCode[]): number {
+  const charges = lines.filter((l) => l.amount > 0 && l.code !== 'TAX' && l.code !== 'DISCOUNT');
+  const all = charges.reduce((s, l) => s + l.amount, 0);
+  const eligible = charges.filter((l) => (codes as readonly string[]).includes(l.code)).reduce((s, l) => s + l.amount, 0);
+  const staffDiscount = -lines.filter((l) => l.code === 'DISCOUNT').reduce((s, l) => s + Math.min(0, l.amount), 0);
+  if (!eligible || !all) return 0;
+  return Math.max(0, eligible - Math.round((staffDiscount * eligible) / all));
+}
+
+/** Whether an offer applies to this customer and order, and the discount it gives. */
+export function evaluateOffer(offer: Offer, ctx: OfferCheckContext): OfferEvaluation {
+  const fail = (reason: OfferRejection): OfferEvaluation => ({ ok: false, reason });
+  const now = ctx.now.toISOString();
+  if (offer.status !== 'ACTIVE') return fail('NOT_ACTIVE');
+  if (offer.startsAt && now < offer.startsAt) return fail('NOT_STARTED');
+  if (offer.endsAt && now > offer.endsAt) return fail('ENDED');
+  if (offer.orderTypes.length && !(offer.orderTypes as readonly string[]).includes(ctx.orderType)) return fail('ORDER_TYPE');
+  if (offer.destinations.length && !(ctx.destination && offer.destinations.includes(ctx.destination.toUpperCase()))) return fail('DESTINATION');
+  if (offer.firstOrderOnly && !ctx.isFirstOrder) return fail('FIRST_ORDER');
+  const total = orderTotalInr(ctx.lines);
+  if (offer.minOrderInr && total < offer.minOrderInr) return fail('MIN_ORDER');
+  const eligibleInr = eligibleChargesInr(ctx.lines, offer.eligibleLineCodes);
+  if (eligibleInr <= 0 || total <= 0) return fail('NOT_ELIGIBLE');
+  if (ctx.customerUses >= offer.perCustomerLimit) return fail('CUSTOMER_LIMIT');
+  const used = offer.usage.reserved + offer.usage.redeemed;
+  if (offer.totalLimit !== undefined && used >= offer.totalLimit) return fail('TOTAL_LIMIT');
+
+  let discountInr =
+    offer.benefit.type === 'PERCENT'
+      ? Math.round((eligibleInr * offer.benefit.percent) / 100)
+      : offer.benefit.amountInr;
+  if (offer.benefit.type === 'PERCENT' && offer.benefit.maxDiscountInr !== undefined) discountInr = Math.min(discountInr, offer.benefit.maxDiscountInr);
+  discountInr = Math.max(0, Math.min(discountInr, eligibleInr, total));
+  if (!discountInr) return fail('NOT_ELIGIBLE');
+
+  if (offer.budgetInr !== undefined) {
+    const spent = offer.usage.reservedDiscountInr + offer.usage.redeemedDiscountInr;
+    if (spent + discountInr > offer.budgetInr) return fail('BUDGET');
+  }
+  return { ok: true, discountInr, eligibleInr };
+}
+
+export interface OfferCandidate {
+  offer: Offer;
+  evaluation: OfferEvaluation;
+}
+
+/**
+ * One offer per order. When the customer's code and an automatic offer both apply, the customer gets the larger
+ * discount; on a tie the code wins, because the customer chose it.
+ */
+export function chooseOffer(code: OfferCandidate | undefined, automatic: readonly OfferCandidate[]): OfferCandidate | undefined {
+  const valid = [...(code?.evaluation.ok ? [code] : []), ...automatic.filter((a) => a.evaluation.ok)];
+  let best: OfferCandidate | undefined;
+  for (const c of valid) {
+    const d = (c.evaluation as { discountInr: number }).discountInr;
+    if (!best || d > (best.evaluation as { discountInr: number }).discountInr) best = c;
+  }
+  return best;
+}
+
+/** What the customer is told when a code does not apply. */
+export function offerRejectionMessage(reason: OfferRejection, offer?: Pick<Offer, 'minOrderInr' | 'endsAt'>): string {
+  switch (reason) {
+    case 'NOT_FOUND':
+      return 'This code is not valid. Check the spelling and try again.';
+    case 'NOT_ACTIVE':
+      return 'This code is not available at the moment.';
+    case 'NOT_STARTED':
+      return 'This offer has not started yet.';
+    case 'ENDED':
+      return 'This offer has ended.';
+    case 'ORDER_TYPE':
+      return 'This code cannot be used for this kind of order.';
+    case 'DESTINATION':
+      return 'This code is not available in your country.';
+    case 'FIRST_ORDER':
+      return 'This code is for your first order only.';
+    case 'MIN_ORDER':
+      return offer?.minOrderInr
+        ? `This code needs an order of at least ₹${(offer.minOrderInr / 100).toLocaleString('en-IN')}.`
+        : 'This order is below the minimum for this code.';
+    case 'NOT_ELIGIBLE':
+      return 'This code does not apply to any of the charges in this order.';
+    case 'CUSTOMER_LIMIT':
+      return 'You have already used this code.';
+    case 'TOTAL_LIMIT':
+    case 'BUDGET':
+      return 'This offer has been fully used.';
+  }
+}
+
+/** "10% off fees (up to ₹500)" / "₹500 off" — for admin lists and the customer's applied-offer note. */
+export function describeOfferBenefit(b: OfferBenefit): string {
+  const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
+  if (b.type === 'FIXED') return `${rupees(b.amountInr)} off`;
+  return `${b.percent}% off${b.maxDiscountInr !== undefined ? ` (up to ${rupees(b.maxDiscountInr)})` : ''}`;
+}
+
+/** Whether the code a customer entered applies. */
+export type OfferCodeStatus =
+  | { code: string; ok: true; /** A different offer gave a bigger discount and was applied instead. */ betterOfferApplied: boolean }
+  | { code: string; ok: false; reason: OfferRejection; message: string };
+
+/** What the customer will pay, with the offer that applies, before they confirm (POST /me/checkout/preview). */
+export interface OfferPreview {
+  totalInr: number;
+  discountInr: number;
+  payableInr: number;
+  applied?: { offerId: string; code?: string; name: string; description?: string; label: string; automatic: boolean; discountInr: number };
+  /** Present when the customer entered a code. */
+  codeStatus?: OfferCodeStatus;
+}

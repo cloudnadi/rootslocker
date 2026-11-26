@@ -5,6 +5,7 @@ import {
   type Order,
   type Payment,
   type Quotation,
+  type QuotationLine,
   type Refund,
   type TransactionType,
 } from '@rootslocker/shared';
@@ -21,6 +22,7 @@ import { transitionShipment } from './shipments';
 import { onGiftPaid } from './gifts';
 import { invoiceStates, tryIssueInvoice } from './invoices';
 import { RECEIPT_STATUSES } from './receipts';
+import { commitOffer, placeOrderWithOffer, withOffer } from '../benefits';
 
 /** Shown on a payment whose gateway call failed: the customer can try again from Payments. */
 export const PAYMENT_START_FAILED = 'We could not start the payment. Please try again in a moment.';
@@ -82,13 +84,11 @@ export async function startPayment(deps: Deps, order: Order, customerEmail: stri
 /** A payment the gateway never started (FAILED before any checkout existed): retried in place, not duplicated. */
 const neverStarted = (p: Payment) => p.status === 'FAILED' && !p.providerReference && !p.providerPaymentId;
 
-export async function createOrderWithPayment(
-  deps: Deps,
-  params: { userId: string; customerEmail: string; transactionType: TransactionType; quotation: Quotation },
-) {
+/** The order for an approved quotation, at the quotation's full price (an offer is taken off with `withOffer`). Not saved. */
+export function orderFromQuotation(deps: Deps, params: { userId: string; transactionType: TransactionType; quotation: Quotation }): Order {
   const q = params.quotation;
   const now = deps.clock.now().toISOString();
-  const order: Order = {
+  return {
     id: newId(),
     orderNumber: humanRef('ORD'),
     userId: params.userId,
@@ -105,9 +105,31 @@ export async function createOrderWithPayment(
     updatedAt: now,
     version: 1,
   };
-  await deps.repos.orders.create(order);
-  const payment = await startPayment(deps, order, params.customerEmail);
-  return { order, payment };
+}
+
+/**
+ * Starts the payment for a new order, or, when an offer has brought the amount to zero, records it as paid at once
+ * with no payment gateway (Razorpay cannot take a zero amount). Either way the order moves on exactly as if paid.
+ */
+export async function startPaymentOrComplete(deps: Deps, order: Order, customerEmail: string, actor: Actor): Promise<Payment> {
+  if (order.amount.amount > 0) return startPayment(deps, order, customerEmail);
+  const now = deps.clock.now().toISOString();
+  const payment: Payment = {
+    id: newId(),
+    paymentId: humanRef('PAY'),
+    userId: order.userId,
+    orderId: order.id,
+    amount: order.amount,
+    status: 'PENDING',
+    provider: 'BENEFITS',
+    nextAction: { type: 'NONE' },
+    refundedAmount: 0,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.payments.create(payment);
+  return markPaymentPaid(deps, payment, {}, actor);
 }
 
 export async function retryPayment(deps: Deps, userId: string, input: unknown) {
@@ -203,7 +225,14 @@ export const storeOrderInput = z.object({
   items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(50) })).min(1).max(30),
   acknowledgeWarnings: z.boolean().default(false),
   confirm: z.literal(true),
+  /** Discount code the customer entered, and the discount they were shown (checked again here). */
+  offerCode: z.string().trim().max(40).optional(),
+  expectedDiscountInr: z.number().int().nonnegative().optional(),
 });
+
+/** Shop order lines as charges, for offers: each product line is a PRODUCT charge. */
+export const storeOrderLines = (items: { unitPriceInr: number; quantity: number }[]): Pick<QuotationLine, 'code' | 'amount'>[] =>
+  items.map((i) => ({ code: 'PRODUCT', amount: i.unitPriceInr * i.quantity }));
 
 export async function createStoreOrder(deps: Deps, userId: string, input: unknown, actor: Actor) {
   const data = parse(storeOrderInput, input);
@@ -235,7 +264,7 @@ export async function createStoreOrder(deps: Deps, userId: string, input: unknow
   const converted = { amount: totalInr, rate: 1 };
   const currency = 'INR' as const;
   const now = deps.clock.now().toISOString();
-  const order: Order = {
+  const fullPrice: Order = {
     id: newId(),
     orderNumber: humanRef('ORD'),
     userId,
@@ -249,9 +278,17 @@ export async function createStoreOrder(deps: Deps, userId: string, input: unknow
     updatedAt: now,
     version: 1,
   };
-  await deps.repos.orders.create(order);
-  const payment = await startPayment(deps, order, profile.email);
-  await audit(deps, actor, 'store_order.created', { type: 'ORDER', id: order.id, userId }, undefined, { totalInr, items: items.length });
+  const { order } = await placeOrderWithOffer(
+    deps,
+    { userId, orderType: 'STORE_ORDER', lines: storeOrderLines(items), destination: profile.country },
+    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr },
+    (offer) => {
+      const o = withOffer(fullPrice, offer);
+      return { result: { order: o }, ops: [deps.repos.orders.createOp(o)] };
+    },
+  );
+  const payment = await startPaymentOrComplete(deps, order, profile.email, actor);
+  await audit(deps, actor, 'store_order.created', { type: 'ORDER', id: order.id, userId }, undefined, { totalInr, items: items.length, ...(order.offer ? { offer: order.offer.code ?? order.offer.name, discountInr: order.offer.discountInr } : {}) });
   return { order, payment };
 }
 
@@ -304,6 +341,8 @@ export async function markPaymentPaid(
 
   const order = await deps.repos.orders.getOrThrow(payment.orderId, 'Order');
   await deps.repos.orders.save({ ...order, status: 'PAID' });
+  // The offer use held by this order is now spent (no-op when there is none, or it was already settled).
+  await commitOffer(deps, order.id, actor);
   if (order.subjectType === 'SHIPMENT' && order.subjectId) {
     const s = await deps.repos.shipments.getOrThrow(order.subjectId);
     // Only a shipment still waiting for this payment moves to PAID. One the team already moved on (packed, shipped,

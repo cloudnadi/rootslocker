@@ -25,7 +25,8 @@ import { audit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { sendEnquiryEmails } from './enquiry-emails';
 import { notify } from './notifications';
-import { startPayment } from './payments';
+import { startPaymentOrComplete } from './payments';
+import { placeOrderWithOffer, releaseOffer, withOffer } from '../benefits';
 import { getActiveProfile } from './profile';
 
 /**
@@ -64,6 +65,9 @@ export const giftOrderInput = z.object({
   confirm: z.literal(true),
   /** LOCAL only: total the customer saw (INR paise) — guards against price changes. */
   expectedTotalInr: z.number().int().optional(),
+  /** LOCAL only: discount code the customer entered, and the discount they were shown (checked again here). */
+  offerCode: z.string().trim().max(40).optional(),
+  expectedDiscountInr: z.number().int().nonnegative().optional(),
 });
 
 /**
@@ -259,7 +263,7 @@ export async function createGiftOrder(deps: Deps, userId: string, input: unknown
     // Customers are billed in INR; their own currency is only shown beside it as an approximation.
     const converted = { amount: totalInr, rate: 1 };
     const currency = 'INR' as const;
-    order = {
+    const fullPrice: Order = {
       id: newId(),
       orderNumber: humanRef('ORD'),
       userId,
@@ -275,14 +279,26 @@ export async function createGiftOrder(deps: Deps, userId: string, input: unknown
       updatedAt: now,
       version: 1,
     };
-    gift.orderId = order.id;
-    await deps.repos.orders.create(order);
-    payment = await startPayment(deps, order, profile.email);
+    gift.orderId = fullPrice.id;
+    // The gift, its order and any offer use are written together: all or nothing.
+    ({ order } = await placeOrderWithOffer(
+      deps,
+      { userId, orderType: 'GIFT_HAMPER', lines, destination: profile.country },
+      { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr },
+      (offer) => {
+        const o = withOffer(fullPrice, offer);
+        return { result: { order: o }, ops: [deps.repos.orders.createOp(o), deps.repos.giftOrders.createOp(gift)] };
+      },
+    ));
+    payment = await startPaymentOrComplete(deps, order, profile.email, actor);
+  } else {
+    await deps.repos.giftOrders.create(gift);
   }
-  await deps.repos.giftOrders.create(gift);
   await audit(deps, actor, 'gift_order.created', { type: 'GIFT_ORDER', id: gift.id, userId }, undefined, { mode: gift.mode, productId: p.id, quantity: gift.quantity });
   await notify(deps, userId, 'GIFT_ORDER_RECEIVED', { giftOrderNumber: gift.giftOrderNumber, recipient: gift.recipient.name }, `/account/gifts/view/?id=${gift.id}`);
-  return { giftOrder: withGiftNextAction(gift), order, payment };
+  // An order an offer made free is already paid, which moved the gift on.
+  const latest = payment?.status === 'PAID' ? await deps.repos.giftOrders.getOrThrow(gift.id, 'Gift order') : gift;
+  return { giftOrder: withGiftNextAction(latest), order, payment };
 }
 
 export async function listCustomerGifts(deps: Deps, userId: string) {
@@ -303,7 +319,10 @@ export async function cancelCustomerGift(deps: Deps, userId: string, id: string,
   const saved = await transitionGift(deps, g, 'CANCELLED', { cancelledReason: 'Cancelled by customer' });
   if (g.orderId) {
     const order = await deps.repos.orders.get(g.orderId);
-    if (order && order.status === 'PENDING_PAYMENT') await deps.repos.orders.save({ ...order, status: 'CANCELLED' });
+    if (order && order.status === 'PENDING_PAYMENT') {
+      await deps.repos.orders.save({ ...order, status: 'CANCELLED' });
+      await releaseOffer(deps, order.id, actor);
+    }
   }
   await audit(deps, actor, 'gift_order.cancelled', { type: 'GIFT_ORDER', id, userId }, g, saved);
   return withGiftNextAction(saved);

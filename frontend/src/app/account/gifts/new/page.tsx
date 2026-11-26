@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
 import { HamperRequestForm } from '@/components/marketing/HamperRequestForm';
 import { GiftCardPreview } from '@/components/account/GiftCardPreview';
+import { OfferCode, OFFER_RETRY_CODES, type OfferSelection } from '@/components/account/OfferCode';
 import type { PublicProduct } from '@/components/marketing/ProductGrid';
 import { Alert, Button, Card, Checkbox, Input, LinkButton, Loading, PageHeader, Select, Textarea, cx } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
@@ -39,6 +40,8 @@ function GiftForm() {
   const [ack, setAck] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [offer, setOffer] = useState<OfferSelection>({});
+  const [offerKey, setOfferKey] = useState(0);
 
   const available = useMemo(() => (hampers.data?.items ?? []).filter((h) => h.availability !== 'OUT_OF_STOCK'), [hampers.data]);
   const product = available.find((h) => h.id === productId);
@@ -112,12 +115,18 @@ function GiftForm() {
           acknowledgeWarnings: ack,
           confirm: true,
           expectedTotalInr: preview?.mode === 'LOCAL' ? preview.totalInr : undefined,
+          // Delivery within India is paid now, so a discount code applies here (abroad, it applies to the quotation).
+          ...(mode === 'LOCAL' && offer.offerCode ? { offerCode: offer.offerCode } : {}),
+          ...(mode === 'LOCAL' && offer.expectedDiscountInr !== undefined ? { expectedDiscountInr: offer.expectedDiscountInr } : {}),
         },
       });
       if (res.giftOrder) router.push(`/account/gifts/view/?id=${res.giftOrder.id}&created=1`);
       else setError(t('gifts.account.acknowledge'));
     } catch (err) {
       setError(err instanceof ApiError ? [err.message, ...(err.details ?? []).map((d) => `${d.path}: ${d.message}`)].join(' — ') : t('common.errorGeneric'));
+      // The offer changed or no longer applies (used up, ended, already used on another order): reload the offer box
+      // without the code, so the customer sees what applies now and can confirm again instead of retrying the same code.
+      if (err instanceof ApiError && OFFER_RETRY_CODES.has(err.code)) { setOffer({}); setOfferKey((k) => k + 1); }
     } finally {
       setBusy(false);
     }
@@ -210,6 +219,7 @@ function GiftForm() {
                 </ul>
                 <p className="mt-3 flex justify-between border-t border-charcoal-900/10 pt-3 text-lg font-bold"><span>{t('common.total')}</span><span data-testid="gift-total">{inr(preview.totalInr)}</span></p>
                 <p className="mt-2 text-xs text-charcoal-600">{t('gifts.account.deliveryDays', preview.deliveryDays)}</p>
+                {productId && <div className="mt-4"><OfferCode key={offerKey} context={{ type: 'GIFT', productId, quantity }} onChange={setOffer} /></div>}
               </>
             ) : (
               <>
@@ -225,7 +235,7 @@ function GiftForm() {
             )}
             {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
             <Button type="submit" className="mt-4 w-full" loading={busy} disabled={!preview || blocked || (needsAck && !ack) || (mode === 'INTERNATIONAL' && !country)}>
-              {preview?.mode === 'LOCAL' ? t('gifts.account.confirmLocal', { total: inr(preview.totalInr) }) : t('gifts.account.confirmIntl')}
+              {preview?.mode === 'LOCAL' ? t('gifts.account.confirmLocal', { total: inr(offer.preview?.payableInr ?? preview.totalInr) }) : t('gifts.account.confirmIntl')}
             </Button>
           </Card>
         </div>

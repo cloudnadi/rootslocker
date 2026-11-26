@@ -28,6 +28,8 @@ type PaymentState = {
   orderId: string;
   orderNumber: string;
   orderStatus: string;
+  payableInr?: number;
+  offer?: { label: string; discountInr: number };
   latest?: { id: string; paymentId: string; status: string; failureReason?: string };
 };
 
@@ -140,6 +142,9 @@ function QuotationDetail() {
     }
   }
 
+  const offerApplied = q.status === 'APPROVED' ? q.payment?.offer : undefined;
+  const payable = offerApplied ? q.payment?.payableInr ?? q.totalBase - offerApplied.discountInr : q.totalBase;
+
   return (
     <>
       <PageHeader title={`${t('quotations.number')} ${q.quotationNumber}`} intro={t(`quotations.subject.${q.subjectType}`)} actions={<StatusBadge entity="quotation" status={q.status} />} />
@@ -162,11 +167,18 @@ function QuotationDetail() {
                 <th scope="row" className="py-2 text-left font-semibold">{t('quotations.totalBase')}</th>
                 <td className="py-2 text-right font-semibold">{inr(q.totalBase)}</td>
               </tr>
+              {/* Approved with a discount code or an automatic offer: the discount and what is actually payable (BUG-020). */}
+              {offerApplied && (
+                <tr data-testid="quotation-discount">
+                  <th scope="row" className="py-2 text-left font-normal">{t('offers.discount')}: {offerApplied.label}</th>
+                  <td className="py-2 text-right">−{inr(offerApplied.discountInr)}</td>
+                </tr>
+              )}
             </tbody>
           </table>
           <div className="mt-6 flex items-end justify-between rounded-xl bg-navy-800 px-5 py-4 text-mist-50">
-            <span className="text-sm">{t('quotations.total')}</span>
-            <span className="text-2xl font-bold" data-testid="quotation-total"><BilledMoney amount={{ amount: q.totalBase, currency: 'INR' }} /></span>
+            <span className="text-sm">{t(offerApplied ? 'offers.payable' : 'quotations.total')}</span>
+            <span className="text-2xl font-bold" data-testid="quotation-total"><BilledMoney amount={{ amount: payable, currency: 'INR' }} /></span>
           </div>
           <p className="mt-2 text-xs text-charcoal-600">{t('quotations.billedNote')}</p>
           {q.notesToCustomer && <div className="mt-6"><Alert title={t('quotations.notes')}>{q.notesToCustomer}</Alert></div>}

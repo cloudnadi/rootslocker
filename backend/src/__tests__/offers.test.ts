@@ -10,7 +10,7 @@ import { updateConfig } from '../services/config';
 import { cancelCustomerGift, createGiftOrder } from '../services/gifts';
 import { issueInvoiceForPayment } from '../services/invoices';
 import { createStoreOrder, recordPayment } from '../services/payments';
-import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
+import { approveQuotation, createQuotation, getCustomerQuotationDetail, sendQuotation } from '../services/quotations';
 import { receiptLines } from '../services/receipts';
 import { adminReopenQuotation } from '../services/payment-recovery';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
@@ -116,6 +116,28 @@ describe('offers at quotation approval', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'OFFER_NOT_APPLICABLE', details: { reason: 'TOTAL_LIMIT' } } });
     expect((await deps.repos.offers.findByCode('LAST1'))!.usage.reserved).toBe(1);
+  });
+});
+
+describe('BUG-020: an approved quotation shows the discount and what is payable', () => {
+  it('returns the offer line and the payable amount with the quotation, and the full total without an offer', async () => {
+    const { deps } = await setup();
+    await createOffer(deps, WELCOME, ADMIN);
+    const q = await sentQuotation(deps);
+    const fee = q.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
+    const expected = Math.min(Math.round(fee / 10), 50_000);
+    await approve(deps, 'u1', q, { expectedDiscountInr: expected });
+    expect(await getCustomerQuotationDetail(deps, 'u1', q.id)).toMatchObject({
+      totalBase: q.totalBase,
+      payment: { payableInr: q.totalBase - expected, offer: { label: 'Offer WELCOMEHOME', discountInr: expected } },
+    });
+
+    const plain = (await setup()).deps; // no offers at all
+    const q2 = await sentQuotation(plain, 'u2');
+    await approve(plain, 'u2', q2);
+    const d2 = (await getCustomerQuotationDetail(plain, 'u2', q2.id)) as { payment?: { payableInr: number; offer?: unknown } };
+    expect(d2.payment?.payableInr).toBe(q2.totalBase);
+    expect(d2.payment).not.toHaveProperty('offer');
   });
 });
 

@@ -28,6 +28,8 @@ test('customer pays for a gift hamper with Razorpay and the order moves on', asy
 
   await customer.goto('/gift-hampers/');
   await customer.getByRole('listitem').filter({ hasText: 'Shubh Deepavali Gift Hamper' }).getByRole('link', { name: 'Send as a gift' }).click();
+  // Wait for the gift form: the hamper page has its own recipient fields, which a quick fill would type into.
+  await customer.getByRole('heading', { name: 'Send a gift hamper' }).waitFor();
   await customer.getByLabel('Recipient name').fill('Achan');
   await customer.getByLabel('Recipient phone').fill('+91 98470 11111');
   await customer.getByLabel('Address line 1').fill('7 Beach Road');

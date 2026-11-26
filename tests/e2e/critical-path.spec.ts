@@ -42,6 +42,12 @@ test('customer registers, verifies email and completes onboarding', async () => 
   await customer.getByRole('button', { name: 'Verify email' }).click();
 
   await expect(customer.getByRole('heading', { name: 'Where should we ship your parcels?' })).toBeVisible();
+  // BUG-016: only countries we ship to, plus India for domestic addresses.
+  const countries = await customer.getByLabel('Country', { exact: true }).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  expect(countries).toHaveLength(29);
+  expect(countries).toEqual(expect.arrayContaining(['JP', 'US', 'DE', 'IN']));
+  for (const notServed of ['AT', 'PT', 'GR', 'DK']) expect(countries).not.toContain(notServed);
+  await expect(customer.getByLabel('Country', { exact: true })).toHaveValue('JP'); // the customer's own country
   await customer.getByLabel('Recipient name').fill('Priya E2E');
   await customer.getByLabel('Postal code').fill('150-0001');
   await customer.getByLabel('Address line 1').fill('1-1-1 Jingumae');

@@ -133,7 +133,7 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/payments/{id}/record', can('payments:write', (req) => payments.recordPayment(deps(), req.params.id!, req.body, actor(req))));
   // Payment recovery: unpaid orders with no payment or a failed one (Admin → Payments → Needs attention).
   r.get('/admin/payment-issues', can('payments:read', () => recovery.listPaymentIssues(deps())));
-  r.post('/admin/orders/{id}/start-payment', can('payments:write', (req) => recovery.adminStartPayment(deps(), req.params.id!, actor(req))));
+  r.post('/admin/orders/{id}/start-payment', can('payments:write', (req) => recovery.adminStartPayment(deps(), req.params.id!, actor(req), req.body)));
   r.post('/admin/orders/{id}/reopen-quotation', can('payments:write', (req) => recovery.adminReopenQuotation(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/refunds', can('refunds:write', (req) => payments.createRefund(deps(), req.body, actor(req))), 201);
 

@@ -34,6 +34,8 @@ export interface PaymentIssueRow {
   latest?: Pick<Payment, 'id' | 'paymentId' | 'status' | 'failureReason' | 'createdAt'>;
   /** The quotation can be reopened for the customer to approve again. */
   canReopen: boolean;
+  /** Why it cannot, when it has a quotation that cannot be reopened. */
+  reopenBlockedReason?: string;
 }
 
 const OPEN = new Set(['PENDING', 'AUTHORIZED']);
@@ -58,16 +60,39 @@ export async function listPaymentIssues(deps: Deps): Promise<{ items: PaymentIss
     const latest = payments[0];
     if (latest && latest.status !== 'FAILED') continue;
     const [user, quotation] = await Promise.all([deps.repos.users.get(order.userId), order.quotationId ? deps.repos.quotations.get(order.quotationId) : undefined]);
+    const blocked = quotation ? await reopenBlocker(deps, quotation) : undefined;
     items.push({
       issue: latest ? 'FAILED' : 'NO_PAYMENT',
       order: { id: order.id, orderNumber: order.orderNumber, amount: order.amount, transactionType: order.transactionType, subjectType: order.subjectType, subjectId: order.subjectId, createdAt: order.createdAt },
       customer: { userId: order.userId, name: user?.fullName, email: user?.email },
       ...(quotation ? { quotation: { id: quotation.id, quotationNumber: quotation.quotationNumber } } : {}),
       ...(latest ? { latest: { id: latest.id, paymentId: latest.paymentId, status: latest.status, failureReason: latest.failureReason, createdAt: latest.createdAt } } : {}),
-      canReopen: quotation?.status === 'APPROVED',
+      canReopen: !!quotation && !blocked,
+      ...(quotation && blocked ? { reopenBlockedReason: blocked } : {}),
     });
   }
   return { items };
+}
+
+/**
+ * Why a quotation cannot be reopened, if it cannot: the shipment, shopping request or gift it is for has moved on past
+ * "awaiting payment" (for example staff marked the shipment delivered), so there is no approval to go back to.
+ */
+async function reopenBlocker(deps: Deps, q: { subjectType: string; subjectId: string; status: string }): Promise<string | undefined> {
+  if (q.status !== 'APPROVED') return `The quotation is ${q.status.toLowerCase()}, not approved`;
+  const moved = (what: string, ref: string, status: string) =>
+    `${what} ${ref} is already ${status.toLowerCase().replace(/_/g, ' ')}, so there is no approval to go back to. Start a payment so the customer pays, or a bank-transfer payment to record when they have paid.`;
+  if (q.subjectType === 'SHOPPING_REQUEST') {
+    const sr = await deps.repos.shoppingRequests.get(q.subjectId);
+    if (sr && !['APPROVED', 'CUSTOMER_APPROVAL_REQUIRED'].includes(sr.status)) return moved('Shopping request', sr.requestNumber, sr.status);
+  } else if (q.subjectType === 'GIFT_ORDER') {
+    const g = await deps.repos.giftOrders.get(q.subjectId);
+    if (g && !['PENDING_PAYMENT', 'QUOTATION_SENT'].includes(g.status)) return moved('Gift order', g.giftOrderNumber, g.status);
+  } else {
+    const s = await deps.repos.shipments.get(q.subjectId);
+    if (s && !['PAYMENT_PENDING', 'QUOTATION_PENDING'].includes(s.status)) return moved('Shipment', s.shipmentNumber, s.status);
+  }
+  return undefined;
 }
 
 async function unpaidOrder(deps: Deps, orderId: string) {
@@ -79,16 +104,24 @@ async function unpaidOrder(deps: Deps, orderId: string) {
 /**
  * Starts a new payment for an unpaid order (a payment that never started is restarted in place). The customer then
  * sees it under Payments and is told. If the gateway is still failing, the payment comes back FAILED with the reason.
+ * `manual` makes it a bank-transfer payment (no gateway call), which finance records as paid when the money arrives:
+ * the way to settle an order the customer pays outside the website, or while the gateway is down.
  */
-export async function adminStartPayment(deps: Deps, orderId: string, actor: AdminActor) {
+export const startPaymentInput = z.object({
+  /** A bank-transfer payment (MANUAL): finance records it as paid in Admin → Payments when the money arrives. */
+  manual: z.boolean().default(false),
+});
+
+export async function adminStartPayment(deps: Deps, orderId: string, actor: AdminActor, input: unknown = {}) {
+  const { manual } = parse(startPaymentInput, input ?? {});
   const order = await unpaidOrder(deps, orderId);
   const payments = await orderPayments(deps, order);
   const open = payments.find((p) => OPEN.has(p.status));
   if (open) throw badRequest(`Payment ${open.paymentId} is already waiting for the customer`);
   const user = await deps.repos.users.getOrThrow(order.userId, 'Customer');
   const unstarted = payments.find((p) => p.status === 'FAILED' && !p.providerReference && !p.providerPaymentId);
-  const payment = await startPayment(deps, order, user.email, unstarted);
-  await audit(deps, actor, 'payment.started_by_staff', { type: 'PAYMENT', id: payment.id, userId: order.userId }, undefined, { orderId: order.id, status: payment.status });
+  const payment = await startPayment(deps, order, user.email, unstarted, manual ? 'MANUAL' : undefined);
+  await audit(deps, actor, 'payment.started_by_staff', { type: 'PAYMENT', id: payment.id, userId: order.userId }, undefined, { orderId: order.id, status: payment.status, provider: payment.provider });
   if (payment.status !== 'FAILED') {
     await notify(deps, order.userId, 'CUSTOMER_ACTION_REQUIRED', { message: `Your payment of ${formatMoney(payment.amount)} for order ${order.orderNumber} is ready. Please complete it from Payments.` }, '/account/payments/');
   }
@@ -109,6 +142,9 @@ export async function adminReopenQuotation(deps: Deps, orderId: string, input: u
   const open = (await orderPayments(deps, order)).find((p) => OPEN.has(p.status) || p.status === 'PAID');
   if (open) throw badRequest(`Payment ${open.paymentId} is ${open.status.toLowerCase()}. Record it as failed in Payments first, if the customer will not complete it.`);
   const q = await deps.repos.quotations.getOrThrow(order.quotationId, 'Quotation');
+  // Checked before anything is written, so a refusal changes nothing.
+  const blocked = await reopenBlocker(deps, q);
+  if (blocked) throw badRequest(blocked);
   assertTransition('Quotation', QUOTATION_TRANSITIONS, q.status, 'SENT');
   const config = await deps.repos.config.get();
   const now = deps.clock.now();

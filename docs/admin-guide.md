@@ -106,12 +106,18 @@ with `payments:write`:
 
 - **Start payment** gives the customer a payment to complete under Payments, and tells them. If the
   provider is still failing, the card says so; check the payment provider settings and try later.
+- **Bank transfer** creates a payment with bank-transfer instructions instead (no payment gateway).
+  Use it when the customer pays outside the website or the gateway is down; when the money
+  arrives, use **Record → Paid** on it. Recording it never moves a shipment or gift backwards: if
+  the team already packed or delivered it, it keeps that status.
 - **Reopen quotation** (orders from a quotation) cancels the unpaid order and puts the quotation
   back to *Awaiting approval*, with the shipment, shopping request or gift back to where it was
   when the quotation was sent. The customer is told and approves (and pays) again; an expired
   quotation gets the usual validity again. A reason is required and kept in the audit log. It is
   refused while a payment is still pending: if the customer will not complete it, record that
-  payment as **Failed** first.
+  payment as **Failed** first. It is not offered when the shipment, shopping request or gift has already
+  moved on (for example a shipment marked delivered): the card says why; use **Start payment** or
+  **Bank transfer** instead.
 
 The same actions are available from a terminal, for an environment where this screen is not
 deployed yet. It uses the admin API's configuration, so copy it from that function first
@@ -128,6 +134,7 @@ npm run payments:recover -- --by you@rootslocker.com                       # lis
 npm run payments:recover -- --by you@rootslocker.com --order ORD-ABC123 --reopen --reason "Gateway was down"   # dry run
 npm run payments:recover -- --by you@rootslocker.com --order ORD-ABC123 --reopen --reason "Gateway was down" --apply
 npm run payments:recover -- --by you@rootslocker.com --order ORD-ABC123 --start --apply
+npm run payments:recover -- --by you@rootslocker.com --order ORD-ABC123 --start --manual --apply   # bank transfer
 ```
 
 Nothing changes without `--apply`, which asks you to type the order number. `--by` is recorded in

@@ -7,6 +7,7 @@ import { AdminLink, StatusFilteredList, adminApi, errorText } from '@/components
 import { Alert, Button, Card, Input, PageHeader, StatusBadge, Td } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, money } from '@/lib/format';
+import { PaymentIssues } from '@/components/admin/PaymentIssues';
 
 export default function AdminPayments() {
   const { can } = useAdmin();
@@ -36,6 +37,7 @@ export default function AdminPayments() {
   return (
     <RequirePermission permission="payments:read">
       <PageHeader title={t('admin.nav.payments')} intro="MVP uses the MANUAL provider: verify funds received (bank transfer / payment link) before recording a payment as Paid." />
+      <PaymentIssues onChange={() => setKey((k) => k + 1)} />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       {active && (
         <Card className="mb-6 border-accent-400">

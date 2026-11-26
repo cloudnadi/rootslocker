@@ -318,6 +318,8 @@ export async function transitionGift(deps: Deps, g: GiftOrder, status: GiftOrder
 /** Called when the gift's order is paid: reserve stock and move the gift to PAID. */
 export async function onGiftPaid(deps: Deps, giftId: string) {
   const g = await deps.repos.giftOrders.getOrThrow(giftId, 'Gift order');
+  // A gift the team already moved on (prepared or sent before the payment was recorded) keeps its status and stock.
+  if (g.status !== 'PENDING_PAYMENT') return g;
   const p = g.productId ? await deps.repos.products.get(g.productId) : undefined;
   if (p) {
     const stock = Math.max(0, p.stock - g.quantity);

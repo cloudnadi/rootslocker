@@ -14,6 +14,7 @@ interface Issue {
   quotation?: { id: string; quotationNumber: string };
   latest?: { id: string; paymentId: string; status: string; failureReason?: string; createdAt: string };
   canReopen: boolean;
+  reopenBlockedReason?: string;
 }
 
 /**
@@ -35,14 +36,16 @@ export function PaymentIssues({ onChange }: { onChange: () => void }) {
     onChange();
   };
 
-  async function start(i: Issue) {
+  async function start(i: Issue, manual = false) {
     setBusy(i.order.id);
     setMsg(undefined);
     try {
-      const p = await adminApi<{ paymentId: string; status: string; failureReason?: string }>(`/admin/orders/${i.order.id}/start-payment`, { body: {} });
+      const p = await adminApi<{ paymentId: string; status: string; failureReason?: string }>(`/admin/orders/${i.order.id}/start-payment`, { body: { manual } });
       setMsg(p.status === 'FAILED'
-        ? { tone: 'warning', text: `Payment ${p.paymentId} still could not be started: ${p.failureReason ?? 'the payment provider did not answer'}. Check the payment provider settings and try again later.` }
-        : { tone: 'success', text: `Payment ${p.paymentId} is ready for the customer and they have been told. Recorded in the audit log.` });
+        ? { tone: 'warning', text: `Payment ${p.paymentId} still could not be started: ${p.failureReason ?? 'the payment provider did not answer'}. Check the payment provider settings and try again later, or use a bank-transfer payment.` }
+        : manual
+          ? { tone: 'success', text: `Bank-transfer payment ${p.paymentId} is waiting below (Pending). When the money arrives, use Record → Paid. The customer has been told.` }
+          : { tone: 'success', text: `Payment ${p.paymentId} is ready for the customer and they have been told. Recorded in the audit log.` });
       done();
     } catch (err) {
       setMsg({ tone: 'error', text: errorText(err) });
@@ -73,6 +76,7 @@ export function PaymentIssues({ onChange }: { onChange: () => void }) {
       <h2 id="payment-issues" className="mb-1 text-lg font-bold">Needs attention ({data.items.length})</h2>
       <p className="mb-3 text-sm text-charcoal-600">
         Unpaid orders whose payment could not be started or whose last attempt failed. <strong>Start payment</strong> gives the customer a payment to complete under Payments.{' '}
+        <strong>Bank transfer</strong> creates a payment to record as paid when the money arrives (no payment gateway).{' '}
         <strong>Reopen quotation</strong> cancels the unpaid order and puts the quotation back to &ldquo;Awaiting approval&rdquo;, so the customer approves and pays again.
       </p>
       {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
@@ -93,12 +97,14 @@ export function PaymentIssues({ onChange }: { onChange: () => void }) {
                   <p className="mt-1 text-charcoal-700">
                     {i.latest ? <>Last attempt {i.latest.paymentId}, {date(i.latest.createdAt, true)}: {i.latest.failureReason ?? 'failed'}</> : <>No payment was ever created (approved {date(i.order.createdAt, true)}).</>}
                   </p>
+                  {i.reopenBlockedReason && <p className="mt-1 text-charcoal-600">Cannot reopen: {i.reopenBlockedReason}</p>}
                 </div>
                 {i.latest ? <StatusBadge entity="payment" status={i.latest.status} /> : <span className="rounded-full bg-[#7A3522]/10 px-2.5 py-0.5 text-xs font-semibold text-[#7A3522]">No payment</span>}
               </div>
               {editable && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => void start(i)} loading={busy === i.order.id && reopening !== i.order.id} disabled={!!busy}>Start payment</Button>
+                  <Button variant="ghost" onClick={() => void start(i, true)} disabled={!!busy}>Bank transfer</Button>
                   {i.canReopen && reopening !== i.order.id && <Button variant="ghost" onClick={() => { setReopening(i.order.id); setReason(''); }} disabled={!!busy}>Reopen quotation</Button>}
                 </div>
               )}

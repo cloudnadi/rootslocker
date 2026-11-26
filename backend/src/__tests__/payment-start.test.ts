@@ -35,7 +35,7 @@ function flakyGateway() {
 async function setup() {
   const t = testDeps('2026-11-26T09:00:00.000Z');
   const { state, gateway } = flakyGateway();
-  const deps: Deps = { ...t.deps, payments: new PaymentProviderRegistry([gateway], 'GATEWAY') };
+  const deps: Deps = { ...t.deps, payments: new PaymentProviderRegistry([gateway, new ManualPaymentProvider()], 'GATEWAY') };
   await updateConfig(deps, { expectedVersion: 0 }, ADMIN);
   await customer(deps, 'u1', 'JP', 'JPY');
   const sr = await createShoppingRequest(deps, 'u1', { items: [{ productName: 'Saree', quantity: 1 }] }, actor('u1'));
@@ -159,6 +159,59 @@ describe('staff payment recovery', () => {
     await expect(adminReopenQuotation(deps, order.id, { reason: 'x' }, ADMIN)).rejects.toThrow(new RegExp(`${payment.paymentId} is pending`));
     await recordPayment(deps, payment.id, { status: 'FAILED', failureReason: 'Customer will not pay this one' }, ADMIN);
     await expect(adminReopenQuotation(deps, order.id, { reason: 'Customer asked to start over' }, ADMIN)).resolves.toMatchObject({ quotation: { status: 'SENT' } });
+  });
+});
+
+describe('an unpaid order whose shipment has already moved on (ORD-XFXMN2 on staging)', () => {
+  async function deliveredUnpaid() {
+    const t = await setup();
+    const { deps } = t;
+    const addr = await createAddress(deps, 'u1', { type: 'SHIPPING', name: 'A', line1: 'x', city: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000' });
+    const u = await deps.repos.users.getOrThrow('u1');
+    const item = await receivePackage(deps, { lockerId: u.lockerId!, noPhotosReason: 'test fixture', productName: 'Saree', weightGrams: 900, condition: 'GOOD' }, ADMIN);
+    await adminUpdateItem(deps, item.id, { expectedVersion: item.version, shippingEligibility: 'ALLOWED' }, ADMIN);
+    const { shipment } = (await requestConsolidation(deps, 'u1', { itemIds: [item.id], addressId: addr.id, acknowledgeWarnings: true }, actor('u1'))) as { shipment: { id: string } };
+    let s = await deps.repos.shipments.getOrThrow(shipment.id);
+    s = await adminUpdateShipment(deps, s.id, { expectedVersion: s.version, status: 'PREPARING' }, ADMIN);
+    const sq = await createQuotation(deps, { subjectType: 'SHIPMENT', subjectId: s.id, pricing: { internationalShippingInr: 300000, applyPackagingFee: true } }, ADMIN);
+    await sendQuotation(deps, sq.id, ADMIN);
+    const sent = await deps.repos.quotations.getOrThrow(sq.id);
+    const { order } = await approveQuotation(deps, 'u1', sq.id, { confirm: true, acceptTerms: true, expectedTotal: sent.totalDisplay, expectedCurrency: 'INR' }, actor('u1'));
+    // What happened on staging: the shipment went all the way to delivered although the order was never paid.
+    const current = await deps.repos.shipments.getOrThrow(s.id);
+    await deps.repos.shipments.save({ ...current, status: 'DELIVERED' });
+    return { ...t, order, quotationId: sq.id, shipment: await deps.repos.shipments.getOrThrow(s.id) };
+  }
+
+  it('says why it cannot be reopened, and refuses without changing anything', async () => {
+    const { deps, order, quotationId, shipment } = await deliveredUnpaid();
+    const [issue] = (await listPaymentIssues(deps)).items;
+    expect(issue).toMatchObject({ canReopen: false, reopenBlockedReason: expect.stringContaining(`Shipment ${shipment.shipmentNumber} is already delivered`) });
+    await expect(adminReopenQuotation(deps, order.id, { reason: 'x' }, ADMIN)).rejects.toThrow(/already delivered/);
+    expect((await deps.repos.orders.getOrThrow(order.id)).status).toBe('PENDING_PAYMENT');
+    expect((await deps.repos.quotations.getOrThrow(quotationId)).status).toBe('APPROVED');
+  });
+
+  it('can be settled with a bank-transfer payment, even while the gateway is down, and recorded as paid', async () => {
+    const { deps, order, shipment } = await deliveredUnpaid();
+    const manual = await adminStartPayment(deps, order.id, ADMIN, { manual: true });
+    expect(manual).toMatchObject({ provider: 'MANUAL', status: 'PENDING', nextAction: { type: 'INSTRUCTIONS' } });
+    expect((await listPaymentIssues(deps)).items).toHaveLength(0);
+    await recordPayment(deps, manual.id, { status: 'PAID', providerReference: 'NEFT-123' }, ADMIN);
+    expect((await deps.repos.orders.getOrThrow(order.id)).status).toBe('PAID');
+    expect((await deps.repos.shipments.getOrThrow(shipment.id)).status).toBe('DELIVERED'); // left as the team set it
+    expect((await deps.repos.payments.getOrThrow(manual.id)).status).toBe('PAID');
+  });
+
+  it('the script explains the refusal before asking for confirmation, and offers --manual', async () => {
+    const { deps, order } = await deliveredUnpaid();
+    const lines: string[] = [];
+    const io = { out: (l = '') => lines.push(l), ask: async () => { throw new Error('should not ask'); }, env: { STAGE: 'staging' } };
+    await runRecovery(deps, ['--by', 'ops@rootslocker.com'], io);
+    expect(lines.join('\n')).toMatch(/\(cannot reopen\)[\s\S]*already delivered/);
+    await expect(runRecovery(deps, ['--by', 'ops@rootslocker.com', '--order', order.orderNumber, '--reopen', '--reason', 'x', '--apply'], io)).rejects.toThrow(/cannot be reopened.*already delivered/);
+    await runRecovery(deps, ['--by', 'ops@rootslocker.com', '--order', order.orderNumber, '--start', '--manual', '--apply', '--yes'], io);
+    expect(lines.at(-1)).toMatch(/^DONE: bank-transfer payment PAY-\w+ is waiting/);
   });
 });
 

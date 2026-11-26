@@ -30,8 +30,9 @@ export const PAYMENT_START_FAILED = 'We could not start the payment. Please try 
  * checkout or instructions) once the provider has answered. So if the provider fails or times out, the customer still
  * has a payment under Payments with the reason and a "Try again" button, instead of an approved order with no payment.
  * `retry` reuses a payment that never started rather than adding another one.
+ * `providerCode` forces a provider (staff recovery: MANUAL for a bank transfer) instead of the usual choice.
  */
-export async function startPayment(deps: Deps, order: Order, customerEmail: string, retry?: Payment): Promise<Payment> {
+export async function startPayment(deps: Deps, order: Order, customerEmail: string, retry?: Payment, providerCode?: string): Promise<Payment> {
   const now = deps.clock.now().toISOString();
   const draft: Payment = retry
     ? await deps.repos.payments.save({ ...retry, status: 'FAILED', failureReason: PAYMENT_START_FAILED, nextAction: { type: 'NONE' } }, now)
@@ -53,7 +54,8 @@ export async function startPayment(deps: Deps, order: Order, customerEmail: stri
   let provider;
   let result;
   try {
-    provider = await deps.payments.forCurrency(order.amount.currency);
+    // `providerCode` lets staff choose the provider (e.g. MANUAL for a bank transfer); otherwise the usual choice.
+    provider = providerCode ? deps.payments.get(providerCode) : await deps.payments.forCurrency(order.amount.currency);
     result = await provider.createPayment({
       paymentId: draft.id,
       orderNumber: order.orderNumber,
@@ -304,7 +306,9 @@ export async function markPaymentPaid(
   await deps.repos.orders.save({ ...order, status: 'PAID' });
   if (order.subjectType === 'SHIPMENT' && order.subjectId) {
     const s = await deps.repos.shipments.getOrThrow(order.subjectId);
-    await transitionShipment(deps, s, 'PAID', {}, 'Payment received — preparing your consolidated parcel');
+    // Only a shipment still waiting for this payment moves to PAID. One the team already moved on (packed, shipped,
+    // even delivered before the money came in) keeps its status: the payment is still recorded, invoiced and confirmed.
+    if (s.status === 'PAYMENT_PENDING') await transitionShipment(deps, s, 'PAID', {}, 'Payment received — preparing your consolidated parcel');
   }
   if (order.subjectType === 'GIFT_ORDER' && order.subjectId) await onGiftPaid(deps, order.subjectId);
   await tryIssueInvoice(deps, saved);

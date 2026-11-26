@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { ManualPaymentProvider, PaymentProviderRegistry, type PaymentProvider } from '../integrations/payments';
 import { updateConfig } from '../services/config';
 import { customerDashboard } from '../services/dashboard';
-import { PAYMENT_START_FAILED, listCustomerPayments, retryPayment } from '../services/payments';
+import { PAYMENT_START_FAILED, listCustomerPayments, recordPayment, retryPayment } from '../services/payments';
+import { adminReopenQuotation, adminStartPayment, listPaymentIssues } from '../services/payment-recovery';
 import { approveQuotation, createQuotation, getCustomerQuotationDetail, sendQuotation } from '../services/quotations';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
+import { createAddress } from '../services/profile';
+import { adminUpdateItem, receivePackage } from '../services/locker';
+import { adminUpdateShipment, requestConsolidation } from '../services/shipments';
 import type { Deps } from '../services/context';
 import { ADMIN, customer, testDeps } from './helpers';
 
@@ -80,5 +84,79 @@ describe('a payment the gateway fails to start', () => {
     expect((await getCustomerQuotationDetail(deps, 'u1', q.id)) as { payment?: { latest?: unknown } }).not.toHaveProperty('payment.latest');
     const started = await retryPayment(deps, 'u1', { orderId: order.id });
     expect(started).toMatchObject({ status: 'PENDING', orderId: order.id });
+  });
+});
+
+describe('staff payment recovery', () => {
+  const approve = (deps: Deps, q: { id: string; totalDisplay: number }) =>
+    approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: q.totalDisplay, expectedCurrency: 'INR' }, actor('u1'));
+
+  it('lists unpaid orders whose payment failed or never started, and lets staff start a payment for the customer', async () => {
+    const { deps, state, q } = await setup();
+    const { order, payment } = await approve(deps, q);
+    const issues = await listPaymentIssues(deps);
+    expect(issues.items).toEqual([expect.objectContaining({ issue: 'FAILED', order: expect.objectContaining({ id: order.id }), quotation: { id: q.id, quotationNumber: q.quotationNumber }, canReopen: true, customer: expect.objectContaining({ userId: 'u1', email: 'u1@example.com' }) })]);
+
+    // Gateway still down: the payment stays failed and the issue stays listed.
+    expect((await adminStartPayment(deps, order.id, ADMIN)).status).toBe('FAILED');
+    state.down = false;
+    const started = await adminStartPayment(deps, order.id, ADMIN);
+    expect(started).toMatchObject({ id: payment.id, status: 'PENDING' });
+    expect((await listPaymentIssues(deps)).items).toHaveLength(0);
+    await expect(adminStartPayment(deps, order.id, ADMIN)).rejects.toThrow(/already waiting/);
+    expect((await deps.repos.audit.forEntity('PAYMENT', payment.id)).map((a) => a.action)).toContain('payment.started_by_staff');
+  });
+
+  it('reopens the quotation (cancelling the unpaid order) so the customer can approve and pay again', async () => {
+    const { deps, state, q } = await setup();
+    const first = await approve(deps, q);
+    await deps.repos.payments.delete(first.payment.id); // an order left with no payment, as before the fix
+    expect((await listPaymentIssues(deps)).items).toEqual([expect.objectContaining({ issue: 'NO_PAYMENT' })]);
+
+    await expect(adminReopenQuotation(deps, first.order.id, {}, ADMIN)).rejects.toMatchObject({ statusCode: 400 }); // a reason is required
+    const { quotation, order } = await adminReopenQuotation(deps, first.order.id, { reason: 'Payment gateway was down at approval' }, ADMIN);
+    expect(quotation.status).toBe('SENT');
+    expect(order.status).toBe('CANCELLED');
+    const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
+    expect(sr).toMatchObject({ status: 'CUSTOMER_APPROVAL_REQUIRED' });
+    expect(sr.orderId).toBeUndefined();
+    expect((await listPaymentIssues(deps)).items).toHaveLength(0);
+    expect((await deps.repos.audit.forEntity('QUOTATION', q.id)).map((a) => a.action)).toContain('quotation.reopened');
+
+    state.down = false;
+    const again = await approve(deps, await deps.repos.quotations.getOrThrow(q.id));
+    expect(again.payment.status).toBe('PENDING');
+    expect(again.order.id).not.toBe(first.order.id);
+    expect(await getCustomerQuotationDetail(deps, 'u1', q.id)).toMatchObject({ payment: { orderId: again.order.id, latest: { status: 'PENDING' } } });
+  });
+
+  it('reopens a shipment quotation: the shipment goes back to awaiting approval', async () => {
+    const { deps } = await setup();
+    const addr = await createAddress(deps, 'u1', { type: 'SHIPPING', name: 'A', line1: 'x', city: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000' });
+    const u = await deps.repos.users.getOrThrow('u1');
+    const item = await receivePackage(deps, { lockerId: u.lockerId!, noPhotosReason: 'test fixture', productName: 'Saree', weightGrams: 900, condition: 'GOOD' }, ADMIN);
+    await adminUpdateItem(deps, item.id, { expectedVersion: item.version, shippingEligibility: 'ALLOWED' }, ADMIN);
+    const { shipment } = (await requestConsolidation(deps, 'u1', { itemIds: [item.id], addressId: addr.id, acknowledgeWarnings: true }, actor('u1'))) as { shipment: { id: string } };
+    let s = await deps.repos.shipments.getOrThrow(shipment.id);
+    s = await adminUpdateShipment(deps, s.id, { expectedVersion: s.version, status: 'PREPARING' }, ADMIN);
+    const sq = await createQuotation(deps, { subjectType: 'SHIPMENT', subjectId: s.id, pricing: { internationalShippingInr: 300000, applyPackagingFee: true } }, ADMIN);
+    await sendQuotation(deps, sq.id, ADMIN);
+    const { order } = await approve(deps, await deps.repos.quotations.getOrThrow(sq.id));
+    expect((await deps.repos.shipments.getOrThrow(s.id)).status).toBe('PAYMENT_PENDING');
+
+    await adminReopenQuotation(deps, order.id, { reason: 'Gateway outage' }, ADMIN);
+    const back = await deps.repos.shipments.getOrThrow(s.id);
+    expect(back.status).toBe('QUOTATION_PENDING');
+    expect(back.orderId).toBeUndefined();
+    expect((await deps.repos.quotations.getOrThrow(sq.id)).status).toBe('SENT');
+  });
+
+  it('refuses to reopen while a payment could still complete', async () => {
+    const { deps, state, q } = await setup();
+    state.down = false;
+    const { order, payment } = await approve(deps, q);
+    await expect(adminReopenQuotation(deps, order.id, { reason: 'x' }, ADMIN)).rejects.toThrow(new RegExp(`${payment.paymentId} is pending`));
+    await recordPayment(deps, payment.id, { status: 'FAILED', failureReason: 'Customer will not pay this one' }, ADMIN);
+    await expect(adminReopenQuotation(deps, order.id, { reason: 'Customer asked to start over' }, ADMIN)).resolves.toMatchObject({ quotation: { status: 'SENT' } });
   });
 });

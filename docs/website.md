@@ -104,8 +104,8 @@ in the customer's shipment estimate.
 ## Quote requests
 
 `POST /public/quote-requests` validates everything server-side (same rules as the browser, plus
-origin PIN, destination postcode — optional for the UAE — dimensions, contents description and
-privacy consent), then stores a **SHIPPING_QUOTE** ticket with the shipment details and the
+parcel dimensions, contents description and privacy consent; the origin PIN and the destination
+postal code are optional and checked only when given), then stores a **SHIPPING_QUOTE** ticket with the shipment details and the
 estimate shown. The team handles it in **Admin → Support**. Spam: hidden honeypot field + AWS WAF
 rate limits on `/public/*`.
 

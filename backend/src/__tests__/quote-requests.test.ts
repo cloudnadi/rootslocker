@@ -78,11 +78,16 @@ describe('shipping quote requests', () => {
     await expect(createQuoteRequest(deps, { ...valid, consent: false })).rejects.toMatchObject({ statusCode: 400 });
     await expect(createQuoteRequest(deps, { ...valid, originPin: '12' })).rejects.toMatchObject({ statusCode: 400 });
     await expect(createQuoteRequest(deps, { ...valid, destinationPostcode: 'nope' })).rejects.toMatchObject({ statusCode: 400 });
-    await expect(createQuoteRequest(deps, { ...valid, destinationPostcode: undefined })).rejects.toMatchObject({ statusCode: 400 });
     await expect(createQuoteRequest(deps, { ...valid, dimensionsCm: { lengthCm: 0, widthCm: 1, heightCm: 1 } })).rejects.toMatchObject({ statusCode: 400 });
     await expect(createQuoteRequest(deps, { ...valid, destinationCountry: 'IN' })).rejects.toMatchObject({ statusCode: 400 });
     await expect(createQuoteRequest(deps, { ...valid, website: 'http://spam' })).rejects.toMatchObject({ statusCode: 400 });
     // UAE has no postcodes.
     await expect(createQuoteRequest(deps, { ...valid, destinationCountry: 'AE', destinationPostcode: undefined })).resolves.toHaveProperty('reference');
+  });
+
+  it('accepts a request without a destination postal code (BUG-013)', async () => {
+    const { deps } = testDeps();
+    await expect(createQuoteRequest(deps, { ...valid, destinationPostcode: undefined })).resolves.toHaveProperty('reference');
+    await expect(createQuoteRequest(deps, { ...valid, destinationPostcode: '  ' })).resolves.toHaveProperty('reference');
   });
 });

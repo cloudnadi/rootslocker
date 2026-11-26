@@ -449,6 +449,7 @@ const siteEn = {
     emailInvalid: 'Enter a valid email address.',
     fillIn: 'Add {{field}}',
     missing: 'For a confirmed quote, please add these shipment details: {{fields}}.',
+    missingSubmit: 'Your request was not sent yet. Add the details above, then send it again.',
     missingPostcode: 'Destination postal code',
     success: 'Thank you — your request {{ref}} has been received. Our team will review it and reply to {{email}}. We have not charged you anything.',
     successNoEmail: 'Please note: we reply personally; there is no automatic confirmation email.',

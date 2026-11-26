@@ -113,6 +113,26 @@ with `payments:write`:
   refused while a payment is still pending: if the customer will not complete it, record that
   payment as **Failed** first.
 
+The same actions are available from a terminal, for an environment where this screen is not
+deployed yet. It uses the admin API's configuration, so copy it from that function first
+(staging shown; it needs AWS credentials for the environment and `jq`):
+
+```bash
+export AWS_REGION=ap-south-1
+eval "$(aws lambda get-function-configuration --function-name rootslocker-staging-admin-api \
+  --query 'Environment.Variables' --output json | jq -r 'to_entries[] | "export \(.key)=\(.value|@sh)"')"
+```
+
+```bash
+npm run payments:recover -- --by you@rootslocker.com                       # list the orders that need attention
+npm run payments:recover -- --by you@rootslocker.com --order ORD-ABC123 --reopen --reason "Gateway was down"   # dry run
+npm run payments:recover -- --by you@rootslocker.com --order ORD-ABC123 --reopen --reason "Gateway was down" --apply
+npm run payments:recover -- --by you@rootslocker.com --order ORD-ABC123 --start --apply
+```
+
+Nothing changes without `--apply`, which asks you to type the order number. `--by` is recorded in
+the audit log. Without `EMAIL_FROM` the customer gets the in-app notification only.
+
 ### Staff (Super Admin only)
 Invite team members, choose their roles, disable accounts and email new temporary passwords.
 - **Invite:** enter name, work email and at least one role. Cognito emails a temporary password

@@ -12,8 +12,10 @@ steps that need a Cloudflare or AWS login (they cannot be done from the reposito
 
 - `scripts/deploy-frontend.sh` bakes the site key into the build: `TURNSTILE_SITE_KEY` if set (CI passes the GitHub
   environment variable), otherwise the per-environment default above. Hand-run and CI deploys therefore use the same key.
-- Only the `public-api` Lambda can read the secret (`TURNSTILE_SECRET_ARN`). While the secret is still the Terraform
-  `PLACEHOLDER`, the API does not enforce the check.
+- Only the `public-api` Lambda can read the secret (`TURNSTILE_SECRET_ARN`). On staging and production, a secret that
+  is missing or still the Terraform `PLACEHOLDER` blocks the three public forms with 503 `CAPTCHA_UNAVAILABLE` and logs
+  "Turnstile secret is not configured" (BUG-021). Store the real secret before deploying a new environment.
+  Locally (`STAGE` local or test) a missing or placeholder secret simply turns the check off.
 - Local and E2E builds have no site key and no secret: no widget, no check. To try the widget locally, use Cloudflare's
   published test keys (see Cloudflare's Turnstile documentation), never the real ones.
 
@@ -30,6 +32,8 @@ Client (`frontend/src/lib/captcha.tsx`): explicit render with the site key and t
 
 Server (`backend/src/integrations/captcha.ts`, `services/abuse.ts`), all fail closed:
 - missing token or longer than 2,048 characters → 400 `CAPTCHA_FAILED`, without calling Cloudflare;
+- a token already sent in the last 10 minutes → 400 `CAPTCHA_FAILED`, without calling Cloudflare (a SHA-256 hash of the
+  token is counted in the ship-check counters table; Cloudflare refuses duplicates too, but this does not rely on it);
 - siteverify with secret, token and client IP, 5-second timeout; provider unreachable → 503 `CAPTCHA_UNAVAILABLE`;
 - `success` must be true, `action` must be the route's action, and `hostname` must be in the allow-list;
 - allow-list: `TURNSTILE_ALLOWED_HOSTNAMES` (comma-separated) if set, else the host of `APP_URL` (set on every Lambda

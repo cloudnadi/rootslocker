@@ -38,13 +38,24 @@ export class TurnstileCaptcha implements CaptchaVerifier {
     private readonly fetchImpl: typeof fetch = fetch,
     /** Hostnames a token may come from (turnstileAllowedHostnames). Empty = not checked (local tests only). */
     private readonly hostnames: readonly string[] = [],
+    /**
+     * Staging and production: a missing or PLACEHOLDER secret blocks the forms (503) instead of letting every token
+     * through (BUG-021). Elsewhere it stays off, so local development works before keys exist.
+     */
+    private readonly failClosed = false,
   ) {}
 
   async verify(token: string | undefined, ip?: string, action?: CaptchaAction) {
     // A missing/oversized token is a plain failure: no call to the provider.
     if (!token || token.length > 2048) return false;
     const secret = await this.secret();
-    if (!secret) return true; // still the PLACEHOLDER secret: not configured yet, so not enforced
+    if (!secret) {
+      if (this.failClosed) {
+        logger.error('Turnstile secret is not configured: public forms are blocked until it is stored (docs/turnstile.md)');
+        throw new Error('Turnstile secret not configured');
+      }
+      return true; // local/dev before keys exist: not enforced
+    }
     const body = new URLSearchParams({ secret, response: token });
     if (ip) body.set('remoteip', ip);
     const res = await this.fetchImpl(SITEVERIFY_URL, { method: 'POST', body, signal: AbortSignal.timeout(5000) });
@@ -82,6 +93,9 @@ export function turnstileAllowedHostnames(env: NodeJS.ProcessEnv = process.env):
   }
   return env.STAGE === 'production' ? hosts.filter((h) => !LOCAL_HOSTS.has(h)) : hosts;
 }
+
+/** Stages where an unconfigured bot check must block the forms rather than be skipped. */
+export const captchaFailsClosed = (env: NodeJS.ProcessEnv = process.env) => ['staging', 'production'].includes(env.STAGE ?? '');
 
 /** Secret from TURNSTILE_SECRET_KEY (local/tests) or the Secrets Manager secret `{ "secretKey": "…" }` (AWS). */
 export function turnstileSecretLoader(env: NodeJS.ProcessEnv = process.env): (() => Promise<string | null>) | undefined {

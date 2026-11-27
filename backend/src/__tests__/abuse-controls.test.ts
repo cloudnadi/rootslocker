@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { publicRouter } from '../api/public-routes';
 import { resolveAnonymous } from '../auth/context';
-import { createDeps } from '../container';
+import { buildCaptcha, createDeps } from '../container';
 import { MemoryStore } from '../data/memory-store';
-import { TurnstileCaptcha, turnstileAllowedHostnames, turnstileSecretLoader, type CaptchaVerifier } from '../integrations/captcha';
+import { DisabledCaptcha, TurnstileCaptcha, captchaFailsClosed, turnstileAllowedHostnames, turnstileSecretLoader, type CaptchaVerifier } from '../integrations/captcha';
 import { OutboxEmailSender } from '../integrations/email';
 import { KeywordHsClassifier } from '../integrations/hs-classifier';
 import { OfflineProductPageReader } from '../integrations/product-page';
@@ -85,10 +85,10 @@ describe('BUG-002: bot check (Turnstile) on public forms', () => {
     expect(email.outbox.length).toBe(0);
   });
 
-  it('accepts a valid token', async () => {
-    const { call } = setup(fake('good'));
-    expect((await call('POST', '/public/contact', contact({ captchaToken: 'good' }))).statusCode).toBe(201);
-    expect((await call('POST', '/public/ship-check/classify', { query: 'green tea', destination: 'JP', captchaToken: 'good' })).statusCode).toBe(200);
+  it('accepts a valid token (one per submission)', async () => {
+    const { call } = setup({ enabled: true, verify: async (t) => t?.startsWith('good') ?? false });
+    expect((await call('POST', '/public/contact', contact({ captchaToken: 'good-1' }))).statusCode).toBe(201);
+    expect((await call('POST', '/public/ship-check/classify', { query: 'green tea', destination: 'JP', captchaToken: 'good-2' })).statusCode).toBe(200);
   });
 
   it('answers 503 (not 200) when the provider cannot be reached', async () => {
@@ -99,6 +99,50 @@ describe('BUG-002: bot check (Turnstile) on public forms', () => {
   it('is not enforced while no secret is configured (local dev / before keys exist)', async () => {
     const { call } = setup();
     expect((await call('POST', '/public/contact', contact())).statusCode).toBe(201);
+  });
+
+  it('BUG-021: refuses a token that was already used, even if the provider would accept it again', async () => {
+    const { call, email } = setup({ enabled: true, verify: async (t) => t === 'good' });
+    expect((await call('POST', '/public/contact', contact({ captchaToken: 'good' }))).statusCode).toBe(201);
+    const replay = await call('POST', '/public/contact', contact({ captchaToken: 'good' }));
+    expect(replay.statusCode).toBe(400);
+    expect(JSON.parse(replay.body).error.code).toBe('CAPTCHA_FAILED');
+    // A replay with a malformed body is refused by the bot check, before validation (was BAD_REQUEST on staging).
+    const malformed = await call('POST', '/public/contact', { captchaToken: 'good', message: '' });
+    expect(JSON.parse(malformed.body).error.code).toBe('CAPTCHA_FAILED');
+    // ...and on another form.
+    expect(JSON.parse((await call('POST', '/public/quote-requests', { ...quote(), captchaToken: 'good' })).body).error.code).toBe('CAPTCHA_FAILED');
+    expect(email.outbox.length).toBe(1);
+  });
+
+  it('BUG-021: on staging/production an unconfigured secret blocks the forms with 503', async () => {
+    const stg = buildCaptcha({ STAGE: 'staging', TURNSTILE_SECRET_KEY: 'PLACEHOLDER-secret', APP_URL: 'https://stg.rootslocker.com' } as NodeJS.ProcessEnv);
+    const { call, email } = setup(stg);
+    const res = await call('POST', '/public/contact', contact({ captchaToken: 'anything' }));
+    expect(res.statusCode).toBe(503);
+    expect(JSON.parse(res.body).error.code).toBe('CAPTCHA_UNAVAILABLE');
+    expect(email.outbox.length).toBe(0);
+  });
+});
+
+describe('BUG-021: captcha wiring per stage', () => {
+  it('fails closed only on staging and production', () => {
+    expect(captchaFailsClosed({ STAGE: 'staging' } as NodeJS.ProcessEnv)).toBe(true);
+    expect(captchaFailsClosed({ STAGE: 'production' } as NodeJS.ProcessEnv)).toBe(true);
+    expect(captchaFailsClosed({ STAGE: 'local' } as NodeJS.ProcessEnv)).toBe(false);
+    expect(captchaFailsClosed({ STAGE: 'test' } as NodeJS.ProcessEnv)).toBe(false);
+  });
+
+  it('keeps the check off locally without a secret, but never on staging/production', async () => {
+    expect(buildCaptcha({ STAGE: 'local' } as NodeJS.ProcessEnv)).toBeInstanceOf(DisabledCaptcha);
+    const prod = buildCaptcha({ STAGE: 'production', APP_URL: 'https://rootslocker.com' } as NodeJS.ProcessEnv);
+    expect(prod.enabled).toBe(true);
+    await expect(prod.verify('tok', undefined, 'contact')).rejects.toThrow(); // no secret variable at all: blocked
+  });
+
+  it('a local PLACEHOLDER secret still lets submissions through', async () => {
+    const local = buildCaptcha({ STAGE: 'local', TURNSTILE_SECRET_KEY: 'PLACEHOLDER-secret' } as NodeJS.ProcessEnv);
+    await expect(local.verify('tok')).resolves.toBe(true);
   });
 });
 

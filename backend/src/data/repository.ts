@@ -196,6 +196,18 @@ export class ChildCollection<C extends { id: string }> {
     return child;
   }
 
+  /** Deletes every child of `parentId` (e.g. a ticket's messages before the ticket goes). Returns how many. */
+  async deleteAll(parentId: string): Promise<number> {
+    let n = 0;
+    let cursor: string | undefined;
+    do {
+      const res = await this.store.query({ pk: `${this.parentPrefix}#${parentId}`, skPrefix: `${this.childType}#`, cursor, limit: 200 });
+      for (const i of res.items) { await this.store.delete(String(i.PK), String(i.SK)); n++; }
+      cursor = res.cursor;
+    } while (cursor);
+    return n;
+  }
+
   async list(parentId: string, descending = false): Promise<C[]> {
     const out: C[] = [];
     let cursor: string | undefined;

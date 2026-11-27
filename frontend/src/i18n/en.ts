@@ -528,7 +528,7 @@ const en = {
     forgot: 'Forgot password?',
     verifyTitle: 'Verify your email',
     // Neutral on purpose: the same words whether or not the email already has an account (BUG-014).
-    verifyIntro: 'If {{email}} can be used for a new account, we have sent a 6-digit code to it. It can take a minute to arrive.',
+    verifyIntro: 'Check {{email}} for a 6-digit code. It can take a minute to arrive. If you already have an account with this email, we have emailed you how to sign in instead.',
     verifyHaveAccount: 'Already have an account with this email?',
     verifyResetPassword: 'Reset your password',
     codeInvalid: 'That code is not right or has expired. Check your latest email, or ask for a new code.',

@@ -52,13 +52,18 @@ DynamoDB throttled requests, API Gateway 5xx, and whether Lambda duration or mem
 
 The WAF allows 600 requests per IP per 5 minutes to `/public/*`. Ten users on one runner send about 350, so the
 workflow gives every 10 users their own runner, and each runner has its own IP. Putting 100 users on one machine
-would mostly measure WAF blocks. If you'd rather use one or two runners, raise `rate_limit_public_5min` for
-staging for the duration of the test, then put it back.
+would mostly measure WAF blocks. To use one machine instead, exempt its IP with `load_test_cidrs` (as the EC2
+option does).
 
 ## Cost
 
 The repository is private, so runner time counts against the organisation's GitHub Actions minutes. A 4-hour,
 100-user run uses about 10 runners × 4.5 h ≈ 2,600 minutes.
+
+## Cheaper: one EC2 instance
+
+`tests/perf/ec2/` runs the same soak from a single small instance for about $0.15 a run, with the staging WAF
+exempting that instance's IP during the test. Step by step in `tests/perf/ec2/README.md`.
 
 ## Running locally
 

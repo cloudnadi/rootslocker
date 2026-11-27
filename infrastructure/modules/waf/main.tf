@@ -147,16 +147,48 @@ resource "aws_wafv2_web_acl" "this" {
           limit                 = rule.value.limit
           aggregate_key_type    = "IP"
           evaluation_window_sec = 300
+          # Normally just "this path". During a load test (load_test_cidrs set, staging only) also "and not the
+          # load generator's IP", so one machine can send a soak test's traffic without being rate limited.
           scope_down_statement {
-            byte_match_statement {
-              search_string         = rule.value.path
-              positional_constraint = "STARTS_WITH"
-              field_to_match {
-                uri_path {}
+            dynamic "byte_match_statement" {
+              for_each = length(var.load_test_cidrs) == 0 ? [1] : []
+              content {
+                search_string         = rule.value.path
+                positional_constraint = "STARTS_WITH"
+                field_to_match {
+                  uri_path {}
+                }
+                text_transformation {
+                  priority = 0
+                  type     = "LOWERCASE"
+                }
               }
-              text_transformation {
-                priority = 0
-                type     = "LOWERCASE"
+            }
+            dynamic "and_statement" {
+              for_each = length(var.load_test_cidrs) > 0 ? [1] : []
+              content {
+                statement {
+                  byte_match_statement {
+                    search_string         = rule.value.path
+                    positional_constraint = "STARTS_WITH"
+                    field_to_match {
+                      uri_path {}
+                    }
+                    text_transformation {
+                      priority = 0
+                      type     = "LOWERCASE"
+                    }
+                  }
+                }
+                statement {
+                  not_statement {
+                    statement {
+                      ip_set_reference_statement {
+                        arn = aws_wafv2_ip_set.load_test[0].arn
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -253,6 +285,26 @@ resource "aws_wafv2_ip_set" "admin" {
   scope              = "CLOUDFRONT"
   ip_address_version = "IPV4"
   addresses          = var.admin_allowed_cidrs
+}
+
+# Load generator for a soak/load test (tests/perf/ec2). The per-IP rate limits skip these addresses; the managed
+# rule groups still apply. Staging only: the stack never passes it for production. Empty it after the test.
+resource "aws_wafv2_ip_set" "load_test" {
+  count              = length(var.load_test_cidrs) > 0 ? 1 : 0
+  name               = "${var.name}-load-test"
+  scope              = "CLOUDFRONT"
+  ip_address_version = "IPV4"
+  addresses          = var.load_test_cidrs
+}
+
+variable "load_test_cidrs" {
+  description = "Load-generator IPs (/32) exempt from the per-IP rate limits during a soak test. Empty = none."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for c in var.load_test_cidrs : can(regex("^\\d{1,3}(\\.\\d{1,3}){3}/32$", c))])
+    error_message = "List single IPv4 addresses as /32, e.g. 203.0.113.10/32."
+  }
 }
 
 variable "name" { type = string }

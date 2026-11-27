@@ -53,6 +53,7 @@ module "stack" {
   email_from          = var.email_from
   alarm_emails        = var.alarm_emails
   admin_allowed_cidrs = var.admin_allowed_cidrs
+  load_test_cidrs     = var.load_test_cidrs
   admin_entry_path    = var.admin_entry_path
   lambda_dist_dir     = "${path.root}/../../../backend/dist"
   log_retention_days  = var.log_retention_days
@@ -91,6 +92,11 @@ variable "admin_entry_path" {
 variable "admin_allowed_cidrs" {
   type    = list(string)
   default = []
+}
+variable "load_test_cidrs" {
+  description = "During a soak test only: the load generator's Elastic IP as /32 (tests/perf/ec2/README.md). Empty it afterwards."
+  type        = list(string)
+  default     = []
 }
 variable "cognito_email_via_ses" {
   description = "Set true after the SES domain is verified (see docs/deployment.md)."

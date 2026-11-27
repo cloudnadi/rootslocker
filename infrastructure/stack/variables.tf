@@ -54,6 +54,12 @@ variable "admin_entry_path" {
   default     = ""
 }
 
+variable "load_test_cidrs" {
+  description = "Soak-test load generator IPs (/32) exempt from the WAF per-IP rate limits. Ignored in production. Empty after the test."
+  type        = list(string)
+  default     = []
+}
+
 variable "admin_allowed_cidrs" {
   description = "Optional IP allow-list for /admin/ API routes (office/VPN). Empty = no restriction."
   type        = list(string)

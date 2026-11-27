@@ -213,6 +213,7 @@ module "waf" {
   providers           = { aws = aws.us_east_1 }
   name                = local.prefix
   admin_allowed_cidrs = var.admin_allowed_cidrs
+  load_test_cidrs     = local.is_production ? [] : var.load_test_cidrs # never in production
   cors_allow_origin   = local.web_origin
   log_retention_days  = var.security_log_retention_days
   tags                = local.tags

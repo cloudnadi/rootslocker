@@ -9,7 +9,7 @@ import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, type Pl
  * These are drafts written for RootsLocker's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
-export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-23T00:00:00.000Z';
+export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-27T00:00:00.000Z';
 
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
@@ -171,8 +171,10 @@ If you are the recipient of a gift or parcel arranged by someone else, we use yo
 ## Security
 We use encryption in transit and at rest, access controls with multi-factor authentication for staff, and audit logging of administrative actions. No system is completely secure; we will notify you and the authorities of a personal data breach as the law requires.
 
-## Cookies
-We use only the cookies and local storage needed to keep you signed in, remember your preferences (such as your display currency) and protect the service. We do not use third-party advertising cookies.
+## Cookies and analytics
+We use the cookies and local storage needed to keep you signed in, remember your preferences (such as your display currency) and protect the service.
+
+We also use Google Analytics, through Google Tag Manager, to understand how visitors use our website so we can improve it. It records things such as the pages you visit, how you reached us, your device and browser, and your approximate location (country or city), using cookies such as _ga. Google processes this data on our behalf. Visitors in the European Economic Area, the United Kingdom and Switzerland are not given analytics cookies; for them Google receives only measurements without cookies. Our staff pages are not measured. We do not use advertising cookies, and we do not send your name, email address or account details to Google Analytics. You can block analytics cookies in your browser settings or with Google's opt-out add-on (https://tools.google.com/dlpage/gaoptout).
 
 ## Children
 Our services are for adults. We do not knowingly collect personal data from children.

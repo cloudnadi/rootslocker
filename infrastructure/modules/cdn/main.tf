@@ -162,13 +162,16 @@ resource "aws_cloudfront_response_headers_policy" "web" {
       # the page's own list is blocked. Keep the script hosts below in step with SCRIPT_SRC_HOSTS in frontend/scripts/csp-lib.mjs
       # (a unit test compares them).
       # Razorpay Checkout: script from checkout.razorpay.com, iframe from api.razorpay.com.
+      # Google Tag Manager / Analytics (Google's CSP guidance for GA4): scripts from www.googletagmanager.com, hits to
+      # *.google-analytics.com and *.analytics.google.com. Tags from other vendors added in the GTM container are blocked
+      # until their hosts are added here.
       content_security_policy = join("; ", [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com",
+        "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com https://www.googletagmanager.com",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: https://${var.uploads_bucket_regional_domain} https://*.razorpay.com",
+        "img-src 'self' data: https://${var.uploads_bucket_regional_domain} https://*.razorpay.com https://*.google-analytics.com https://*.googletagmanager.com",
         "font-src 'self'",
-        "connect-src 'self' https://${var.api_domain} https://cognito-idp.${var.region}.amazonaws.com https://${var.uploads_bucket_regional_domain} https://api.razorpay.com https://lumberjack.razorpay.com",
+        "connect-src 'self' https://${var.api_domain} https://cognito-idp.${var.region}.amazonaws.com https://${var.uploads_bucket_regional_domain} https://api.razorpay.com https://lumberjack.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
         "frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",

@@ -12,6 +12,8 @@ export const env = {
   adminClientId: process.env.NEXT_PUBLIC_ADMIN_CLIENT_ID ?? '',
   /** Cloudflare Turnstile site key (public). Empty = no bot check widget. */
   turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '',
+  /** Google Tag Manager container (public). Empty = no tag manager or analytics. Set per environment in deploy-frontend.sh. */
+  gtmId: (process.env.NEXT_PUBLIC_GTM_ID ?? '').trim(),
 };
 
 export const isLocalDevAuth = env.authMode === 'local-dev';

@@ -27,6 +27,15 @@ esac
 export NEXT_PUBLIC_TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-$DEFAULT_TURNSTILE_SITE_KEY}"
 if [ -n "$NEXT_PUBLIC_TURNSTILE_SITE_KEY" ]; then echo "Turnstile site key: $NEXT_PUBLIC_TURNSTILE_SITE_KEY"; else echo "WARNING: no Turnstile site key; public forms show no bot check" >&2; fi
 
+# Google Tag Manager container (public). GTM_ID overrides it. Production only by default, so staging visits do not count
+# in the live analytics; to check tags on staging, deploy it with GTM_ID=GTM-T3N5Z7PN.
+case "$ENV" in
+  production) DEFAULT_GTM_ID="GTM-T3N5Z7PN" ;;
+  *) DEFAULT_GTM_ID="" ;;
+esac
+export NEXT_PUBLIC_GTM_ID="${GTM_ID:-$DEFAULT_GTM_ID}"
+if [ -n "$NEXT_PUBLIC_GTM_ID" ]; then echo "Google Tag Manager: $NEXT_PUBLIC_GTM_ID"; else echo "Google Tag Manager: off"; fi
+
 npm run build --workspace frontend
 # The local-dev persona picker is inert outside local builds; do not publish it at all.
 rm -rf "$ROOT/frontend/out/dev-login"

@@ -79,6 +79,8 @@ jobs:
         # "Please complete the verification" and no widget on the page. Set it per environment in GitHub.
         env:
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          # Optional: overrides the per-environment Google Tag Manager container in deploy-frontend.sh.
+          GTM_ID: ${{ vars.GTM_ID }}
         run: scripts/deploy-frontend.sh "$ENV_NAME"
       - name: Smoke tests
         run: |

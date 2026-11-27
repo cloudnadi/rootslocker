@@ -20,7 +20,8 @@ function setup() {
 }
 
 const BAD = [0, -1, 1.5, 10_001, '2', null, Number.NaN];
-const body = (quantity: unknown) => ({ query: 'green tea', destination: 'JP', quantity, captchaToken: 'tok' });
+let n = 0;
+const body = (quantity: unknown) => ({ query: 'green tea', destination: 'JP', quantity, captchaToken: `tok-${++n}` }); // a token works once (BUG-021)
 const claims = { sub: 'u1', email: 'u1@example.com', 'cognito:groups': [] as string[] };
 
 async function expectQuantity400(res: { statusCode: number; body: string }) {

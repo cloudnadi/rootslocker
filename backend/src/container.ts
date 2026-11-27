@@ -11,7 +11,7 @@ import { HttpProductPageReader, OfflineProductPageReader } from './integrations/
 import { InlineJobQueue, SqsJobQueue } from './integrations/job-queue';
 import { processShipCheckJob } from './services/shopping-list';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
-import { DisabledCaptcha, TurnstileCaptcha, turnstileSecretLoader, turnstileAllowedHostnames } from './integrations/captcha';
+import { DisabledCaptcha, TurnstileCaptcha, captchaFailsClosed, turnstileSecretLoader, turnstileAllowedHostnames } from './integrations/captcha';
 import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
 import { LocalFileStorage, S3FileStorage, type FileStorage } from './integrations/storage';
@@ -94,7 +94,7 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     staff: overrides.staff ?? staff,
     fx: overrides.fx ?? new FrankfurterFxProvider(),
     hsClassifier: overrides.hsClassifier ?? hsClassifier,
-    captcha: overrides.captcha ?? (turnstileSecretLoader() ? new TurnstileCaptcha(turnstileSecretLoader()!, fetch, turnstileAllowedHostnames()) : new DisabledCaptcha()),
+    captcha: overrides.captcha ?? buildCaptcha(),
     productPages: overrides.productPages ?? (isLocal && process.env.PRODUCT_PAGES !== 'live' ? new OfflineProductPageReader() : new HttpProductPageReader()),
     clock: overrides.clock ?? systemClock,
     settings: overrides.settings ?? { stage, appUrl: process.env.APP_URL ?? 'http://localhost:3000' },
@@ -108,4 +108,14 @@ let cached: Deps | undefined;
 export function getDeps(): Deps {
   cached ??= createDeps();
   return cached;
+}
+
+/**
+ * Turnstile when a secret is wired; otherwise disabled, except on staging and production, where a missing or
+ * PLACEHOLDER secret blocks the public forms (503) rather than letting every submission through (BUG-021).
+ */
+export function buildCaptcha(env: NodeJS.ProcessEnv = process.env) {
+  const failClosed = captchaFailsClosed(env);
+  const loader = turnstileSecretLoader(env) ?? (failClosed ? async () => null : undefined);
+  return loader ? new TurnstileCaptcha(loader, fetch, turnstileAllowedHostnames(env), failClosed) : new DisabledCaptcha();
 }

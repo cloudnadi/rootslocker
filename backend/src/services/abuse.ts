@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import type { CaptchaAction } from '../integrations/captcha';
 import { AppError } from '../lib/errors';
 import type { Deps } from './context';
@@ -31,6 +31,12 @@ export async function limitByIp(deps: Deps, limit: IpLimit, ip: string | undefin
 export async function requireCaptcha(deps: Deps, body: unknown, ip: string | undefined, action: CaptchaAction) {
   if (!deps.captcha.enabled) return;
   const token = (body as { captchaToken?: unknown } | undefined)?.captchaToken;
+  // A token is good for one submission. Cloudflare refuses a reused token too, but this does not depend on it: a token
+  // seen in the last 10 minutes (the token's own lifetime is 5) is refused here, without calling Cloudflare (BUG-021).
+  if (typeof token === 'string' && token.length > 0 && token.length <= 2048) {
+    const seen = await deps.repos.shipCheckCounters.hit(`CAPTCHA#${createHash('sha256').update(token).digest('hex').slice(0, 40)}`, 600, deps.clock.now());
+    if (seen > 1) throw new AppError(400, 'CAPTCHA_FAILED', 'Please complete the verification ("I am human") and try again.');
+  }
   let ok: boolean;
   try {
     ok = await deps.captcha.verify(typeof token === 'string' ? token : undefined, ip, action);

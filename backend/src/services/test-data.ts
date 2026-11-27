@@ -1,11 +1,16 @@
 import type { Deps } from './context';
 
-export const CLEAR_TARGETS = ['items', 'orders', 'quotations', 'shopping-requests', 'shopping-list'] as const;
+export const CLEAR_TARGETS = ['items', 'orders', 'quotations', 'shopping-requests', 'shopping-list', 'tickets', 'gift-orders', 'notifications'] as const;
 export type ClearTarget = (typeof CLEAR_TARGETS)[number];
 
 export interface ClearOptions {
   /** Whose test data to clear. Always explicit: there is no "everything" default. */
   userIds: string[];
+  /**
+   * Signed-out form submissions to clear (contact, quote request, hamper request): support tickets with no account whose
+   * guest e-mail matches. Exact addresses, or `name+*@domain` for that mailbox and all its plus-tags. Needs `tickets`.
+   */
+  guestEmails?: string[];
   /** What to clear. Default all of CLEAR_TARGETS. */
   targets?: ClearTarget[];
   /** Actually delete. Without it nothing is changed and the report says what would be. */
@@ -29,25 +34,34 @@ export interface ClearReport {
   shoppingRequestsKept: { id: string; requestNumber: string; reason: string }[];
   shoppingList: { id: string; productName: string }[];
   invoices: { id: string; invoiceNumber: string }[];
+  tickets: { id: string; ticketNumber: string; subject: string; from: string }[];
+  giftOrders: { id: string; giftOrderNumber: string; status: string }[];
+  giftOrdersKept: { id: string; giftOrderNumber: string; reason: string }[];
+  notifications: { id: string }[];
+  /** Messages inside the cleared tickets (deleted with them). */
+  ticketMessages: number;
   /** Uploaded photo / invoice files that belong to the cleared items. They stay in storage (the app has no delete for them). */
   filesLeftInStorage: number;
 }
 
 /**
  * Clears test data for the named accounts: locker items, orders (with their payments and refunds), quotations, shopping
- * requests and the shopping list, and invoices only on request. Dry run unless `apply`. Refused in production.
+ * requests, the shopping list, gift orders, support tickets (with their messages) and notifications, and invoices only
+ * on request. Also signed-out form submissions (tickets) sent from the given guest e-mails. Dry run unless `apply`. Refused in production.
  *
  * Kept on purpose, and listed in the report: orders with an issued GST invoice (unless `includeInvoiced`), orders whose
  * shipment is still in flight, items that are part of a shipment, and quotations another kept order still uses.
  */
 export async function clearTestData(deps: Deps, opts: ClearOptions): Promise<ClearReport> {
   if (deps.settings.stage === 'production') throw new Error('Refusing to clear data in production.');
-  if (!opts.userIds.length) throw new Error('Name the accounts to clear (userIds). There is no "all accounts" default.');
+  const guestMatchers = (opts.guestEmails ?? []).map(guestEmailMatcher);
+  if (!opts.userIds.length && !guestMatchers.length) throw new Error('Name the accounts (userIds) or guest e-mails to clear. There is no "all accounts" default.');
   const targets = new Set<ClearTarget>(opts.targets?.length ? opts.targets : CLEAR_TARGETS);
   const apply = opts.apply ?? false;
-  const r: ClearReport = { apply, users: [], items: [], itemsKept: [], orders: [], ordersKept: [], payments: [], refunds: [], quotations: [], quotationsKept: [], shoppingRequests: [], shoppingRequestsKept: [], shoppingList: [], invoices: [], filesLeftInStorage: 0 };
+  const r: ClearReport = { apply, users: [], items: [], itemsKept: [], orders: [], ordersKept: [], payments: [], refunds: [], quotations: [], quotationsKept: [], shoppingRequests: [], shoppingRequestsKept: [], shoppingList: [], invoices: [], tickets: [], giftOrders: [], giftOrdersKept: [], notifications: [], ticketMessages: 0, filesLeftInStorage: 0 };
   const del = {
     items: [] as string[], shoppingRequests: [] as string[], shoppingList: [] as string[], orders: [] as string[], payments: [] as string[], refunds: [] as string[], quotations: [] as string[], invoices: [] as string[],
+    tickets: [] as string[], giftOrders: [] as string[], notifications: [] as string[],
   };
 
   for (const userId of [...new Set(opts.userIds)]) {
@@ -70,9 +84,11 @@ export async function clearTestData(deps: Deps, opts: ClearOptions): Promise<Cle
     // Orders that stay (not selected, or kept below) still point at their quotation and request, which must then stay too.
     const keepQuotations = new Map<string, string>();
     const keepRequests = new Map<string, string>();
+    const keepGifts = new Map<string, string>();
     const keepFor = (o: { id: string; orderNumber: string; quotationId?: string; subjectType?: string; subjectId?: string }, why: string) => {
       if (o.quotationId) keepQuotations.set(o.quotationId, `used by order ${o.orderNumber} (${why})`);
       if (o.subjectType === 'SHOPPING_REQUEST' && o.subjectId) keepRequests.set(o.subjectId, `used by order ${o.orderNumber} (${why})`);
+      if (o.subjectType === 'GIFT_ORDER' && o.subjectId) keepGifts.set(o.subjectId, `used by order ${o.orderNumber} (${why})`);
     };
     const userOrders = await deps.repos.orders.listAllByOwner(userId);
     if (!targets.has('orders')) for (const o of userOrders) keepFor(o, 'not being cleared');
@@ -134,6 +150,32 @@ export async function clearTestData(deps: Deps, opts: ClearOptions): Promise<Cle
     if (targets.has('shopping-list')) {
       for (const li of await deps.repos.shoppingList.listAllByOwner(userId)) { r.shoppingList.push({ id: li.id, productName: li.productName }); del.shoppingList.push(li.id); }
     }
+    if (targets.has('gift-orders')) {
+      for (const g of await deps.repos.giftOrders.listAllByOwner(userId)) {
+        const why = keepGifts.get(g.id);
+        if (why) r.giftOrdersKept.push({ id: g.id, giftOrderNumber: g.giftOrderNumber, reason: why });
+        else { r.giftOrders.push({ id: g.id, giftOrderNumber: g.giftOrderNumber, status: g.status }); del.giftOrders.push(g.id); }
+      }
+    }
+    if (targets.has('tickets')) {
+      for (const t of await deps.repos.tickets.listAllByOwner(userId)) { r.tickets.push({ id: t.id, ticketNumber: t.ticketNumber, subject: t.subject, from: profile.email }); del.tickets.push(t.id); }
+    }
+    if (targets.has('notifications')) {
+      for (const n of await deps.repos.notifications.listAllByOwner(userId)) { r.notifications.push({ id: n.id }); del.notifications.push(n.id); }
+    }
+  }
+
+  // Signed-out submissions have no account: find them among all tickets by the guest e-mail they were sent with.
+  if (guestMatchers.length && targets.has('tickets')) {
+    let cursor: string | undefined;
+    do {
+      const page = await deps.repos.tickets.listAll({ limit: 200, cursor });
+      for (const t of page.items) {
+        if (t.userId || !t.guestEmail || del.tickets.includes(t.id)) continue;
+        if (guestMatchers.some((m) => m(t.guestEmail!))) { r.tickets.push({ id: t.id, ticketNumber: t.ticketNumber, subject: t.subject, from: t.guestEmail }); del.tickets.push(t.id); }
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
   }
 
   if (apply) {
@@ -145,11 +187,33 @@ export async function clearTestData(deps: Deps, opts: ClearOptions): Promise<Cle
     for (const id of del.items) await deps.repos.items.delete(id);
     for (const id of del.shoppingRequests) await deps.repos.shoppingRequests.delete(id);
     for (const id of del.shoppingList) await deps.repos.shoppingList.delete(id);
+    for (const id of del.giftOrders) await deps.repos.giftOrders.delete(id);
+    for (const id of del.tickets) { r.ticketMessages += await deps.repos.tickets.messages.deleteAll(id); await deps.repos.tickets.delete(id); }
+    for (const id of del.notifications) await deps.repos.notifications.delete(id);
     await deps.repos.audit.add({
       id: `test-data-cleared-${deps.clock.now().getTime()}`, actorId: 'script', actorType: 'SYSTEM', action: 'test_data.cleared', entityType: 'TEST_DATA', entityId: 'clear',
-      newValue: { users: r.users.map((u) => u.userId), items: del.items.length, orders: del.orders.length, payments: del.payments.length, refunds: del.refunds.length, quotations: del.quotations.length, shoppingRequests: del.shoppingRequests.length, shoppingList: del.shoppingList.length, invoices: del.invoices.length },
+      newValue: { users: r.users.map((u) => u.userId), items: del.items.length, orders: del.orders.length, payments: del.payments.length, refunds: del.refunds.length, quotations: del.quotations.length, shoppingRequests: del.shoppingRequests.length, shoppingList: del.shoppingList.length, invoices: del.invoices.length, tickets: del.tickets.length, giftOrders: del.giftOrders.length, notifications: del.notifications.length, guestEmails: opts.guestEmails ?? [] },
       timestamp: deps.clock.now().toISOString(),
     });
   }
   return r;
+}
+
+/**
+ * `qa@x.com` matches that address only; `qa+*@x.com` matches qa@x.com and every plus-tag of it (qa+quote@x.com).
+ * Nothing broader: a `*` anywhere else is refused, so a typo cannot select every customer of a domain.
+ */
+export function guestEmailMatcher(pattern: string): (email: string) => boolean {
+  const p = pattern.trim().toLowerCase();
+  const m = /^([^*@+\s]+)(\+\*)?@([^*@\s]+\.[^*@\s]+)$/.exec(p);
+  if (!m) throw new Error(`Guest e-mail "${pattern}" must be an address, or name+*@domain for a mailbox and its plus-tags.`);
+  const [, local, tags, domain] = m;
+  return (email) => {
+    const e = email.trim().toLowerCase();
+    if (!tags) return e === p;
+    const at = e.lastIndexOf('@');
+    if (at < 0 || e.slice(at + 1) !== domain) return false;
+    const l = e.slice(0, at);
+    return l === local || l.startsWith(`${local}+`);
+  };
 }

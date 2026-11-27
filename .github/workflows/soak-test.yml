@@ -1,0 +1,156 @@
+name: Soak test (staging)
+
+# Endurance test PERF-EN-001: the QA load-test traffic mix for hours against staging, then a pass/fail report.
+# Run it from Actions → "Soak test (staging)" → Run workflow. See tests/perf/README.md.
+#
+# Users are split over several runners (about 10 each). Each runner has its own IP, which keeps every runner under the
+# WAF's per-IP limit on /public/* (600 requests per 5 minutes), so the test measures the service, not the WAF.
+# Billing: a 4-hour run with 100 users uses about 10 runners x 4.5 h of runner time (~2,600 minutes).
+
+on:
+  workflow_dispatch:
+    inputs:
+      users:
+        description: "Total simulated users"
+        type: number
+        default: 100
+      duration_minutes:
+        description: "Test length in minutes, including the ramp-up (4 h = 240; at most 330)"
+        type: number
+        default: 240
+      ramp_minutes:
+        description: "Ramp-up minutes (excluded from the pass/fail judgement)"
+        type: number
+        default: 10
+      users_per_runner:
+        description: "Users per runner (keep at 10 or below so each runner stays under the WAF per-IP limit)"
+        type: number
+        default: 10
+
+permissions:
+  contents: read
+
+# One soak at a time: two would double the load and spoil both results.
+concurrency:
+  group: soak-test-staging
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan runners
+    runs-on: ubuntu-latest
+    outputs:
+      runners: ${{ steps.plan.outputs.runners }}
+      per_runner: ${{ steps.plan.outputs.per_runner }}
+    steps:
+      - id: plan
+        env:
+          USERS: ${{ inputs.users }}
+          DURATION: ${{ inputs.duration_minutes }}
+          RAMP: ${{ inputs.ramp_minutes }}
+          PER: ${{ inputs.users_per_runner }}
+        run: |
+          python3 - <<'PY'
+          import json, math, os, sys
+          users, duration, ramp, per = (int(float(os.environ[k])) for k in ("USERS", "DURATION", "RAMP", "PER"))
+          problems = []
+          if not 1 <= users <= 400: problems.append("users must be 1-400")
+          if not 5 <= duration <= 330: problems.append("duration_minutes must be 5-330 (GitHub stops a job after 6 h)")
+          if not 0 <= ramp < duration: problems.append("ramp_minutes must be shorter than the test")
+          if not 1 <= per <= 25: problems.append("users_per_runner must be 1-25")
+          if problems:
+              print("::error::" + "; ".join(problems)); sys.exit(1)
+          n = math.ceil(users / per)
+          per = math.ceil(users / n)
+          if per > 10:
+              print(f"::warning::{per} users per runner may exceed the WAF per-IP limit on /public/* (expect HTTP 429s).")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"runners={json.dumps(list(range(1, n + 1)))}\nper_runner={per}\n")
+          print(f"{n} runners x {per} users = {n * per} users for {duration} min (ramp {ramp} min)")
+          PY
+
+  soak:
+    name: Runner ${{ matrix.runner }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.plan.outputs.runners) }}
+    env:
+      SOAK_WEB_URL: https://stg.rootslocker.com
+      SOAK_API_URL: https://api.stg.rootslocker.com
+      # Public values from the staging website; override with repository variables if the pool is ever replaced.
+      SOAK_USER_POOL_ID: ${{ vars.SOAK_USER_POOL_ID || 'ap-south-1_q4nFh90v3' }}
+      SOAK_CLIENT_ID: ${{ vars.SOAK_CLIENT_ID || '18jvihers6mm38cifr5iioa5f0' }}
+      # QA shopper accounts for the signed-in calls (/me, /me/dashboard). Repository secrets; without them the test
+      # runs anonymous traffic only.
+      QA_USER_SHOPPER1: ${{ secrets.QA_USER_SHOPPER1 }}
+      QA_PASS_SHOPPER1: ${{ secrets.QA_PASS_SHOPPER1 }}
+      QA_USER_SHOPPER2: ${{ secrets.QA_USER_SHOPPER2 }}
+      QA_PASS_SHOPPER2: ${{ secrets.QA_PASS_SHOPPER2 }}
+      QA_USER_SHOPPER3: ${{ secrets.QA_USER_SHOPPER3 }}
+      QA_PASS_SHOPPER3: ${{ secrets.QA_PASS_SHOPPER3 }}
+      PER_RUNNER: ${{ needs.plan.outputs.per_runner }}
+      DURATION: ${{ inputs.duration_minutes }}
+      RAMP: ${{ inputs.ramp_minutes }}
+      SOAK_HIST: out/histogram.json
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Locust
+        working-directory: tests/perf
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r requirements.txt
+      - name: Check sign-in
+        working-directory: tests/perf
+        run: |
+          if [ -z "$QA_USER_SHOPPER1" ]; then
+            echo "::warning::No QA shopper secrets: running anonymous traffic only (no /me or /me/dashboard)."
+          else
+            .venv/bin/python -c "from cognito_tokens import TokenPool; p = TokenPool.from_env().start(); print(f'{len(p.tokens)} of {len(p.accounts)} QA accounts signed in'); [print('::warning::' + m) for _, m in p.events]"
+          fi
+      - name: Run soak
+        working-directory: tests/perf
+        run: |
+          rate=$(python3 -c "import os; r=int(float(os.environ['RAMP'])); print(f\"{int(os.environ['PER_RUNNER']) / max(r * 60, 1):.4f}\")")
+          mkdir -p out
+          .venv/bin/locust -f locustfile.py --headless \
+            --users "$PER_RUNNER" --spawn-rate "$rate" --run-time "${DURATION}m" --stop-timeout 30 \
+            --csv out/soak --csv-full-history --html out/soak.html --only-summary 2>&1 | tail -n 60
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: soak-runner-${{ matrix.runner }}
+          path: tests/perf/out/
+          retention-days: 30
+
+  report:
+    name: Report
+    needs: [plan, soak]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: soak-runner-*
+          path: runners
+      - name: Merge runners and judge
+        shell: bash # -eo pipefail: a FAIL verdict fails the job even through tee
+        env:
+          RAMP: ${{ inputs.ramp_minutes }}
+        run: |
+          shopt -s nullglob
+          files=(runners/*/histogram.json)
+          if [ ${#files[@]} -eq 0 ]; then echo "::error::No runner produced results."; exit 1; fi
+          python3 tests/perf/analyze_soak.py --ramp-minutes "$RAMP" "${files[@]}" | tee soak-report.md
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: soak-report
+          path: soak-report.md
+          retention-days: 90

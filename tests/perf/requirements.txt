@@ -1,0 +1,2 @@
+locust==2.47.0
+pycognito==2024.5.1

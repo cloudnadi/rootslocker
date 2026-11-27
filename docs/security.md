@@ -4,7 +4,7 @@
 
 | Area | Implementation |
 | --- | --- |
-| Authentication | Amazon Cognito, SRP (password never sent), e-mail verification, 12+ char complex passwords, optional TOTP MFA for customers, **mandatory MFA for admins**, separate admin user pool without self sign-up, token revocation, short-lived ID tokens (60 min), admin refresh tokens 1 day |
+| Authentication | Amazon Cognito, SRP (password never sent), e-mail verification, sign-up through our API with Cognito self sign-up off (no answer reveals whether an e-mail is registered: BUG-012), 12+ char complex passwords, optional TOTP MFA for customers, **mandatory MFA for admins**, separate admin user pool without self sign-up, token revocation, short-lived ID tokens (60 min), admin refresh tokens 1 day |
 | Token validation | API Gateway **Lambda authorizer** (`backend/src/handlers/authorizer.ts`): verifies the Cognito **access** token (signature, issuer, expiry, `client_id`) and calls Cognito `GetUser`, so tokens revoked by sign-out get 401 (max delay = authorizer cache TTL, default 30 s). ID tokens are rejected (they cannot be revoked) unless `authorizer_accept_id_tokens` is set during a rollout. Lambdas pin the issuer and reject admin identities on the customer API |
 | Authorization | RBAC per admin route (`requirePermission`), tenant isolation in every customer service (`getOwned` → 404 for others' records), internal fields stripped from customer views, internal ticket notes never returned |
 | Edge | CloudFront (HTTPS only, TLS 1.2+), WAF managed rule groups, per-IP rate limits, stricter contact-form limit, optional admin IP allow-list; API only reachable through CloudFront (origin-verify secret) |

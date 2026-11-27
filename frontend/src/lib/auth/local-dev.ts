@@ -59,10 +59,10 @@ export class LocalDevAuthClient implements AuthClient {
     localStorage.setItem(this.usersKey, JSON.stringify(users));
   }
 
-  async confirmSignUp(email: string, code: string) {
+  async confirmSignUp(p: SignUpParams, code: string) {
     if (code !== VERIFY_CODE) throw new Error('Invalid verification code (local mode: use 123456)');
     const users = this.users();
-    const u = users[email.toLowerCase()];
+    const u = users[p.email.toLowerCase()];
     if (!u) throw new Error('Unknown account');
     u.confirmed = true;
     localStorage.setItem(this.usersKey, JSON.stringify(users));

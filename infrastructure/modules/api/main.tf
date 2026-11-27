@@ -41,6 +41,7 @@ locals {
     "POST /public/ship-check/classify" = { target = "public", auth = null }
     "POST /public/contact"             = { target = "public", auth = null }
     "POST /public/quote-requests"      = { target = "public", auth = null }
+    "POST /public/sign-up"             = { target = "public", auth = null }
     "ANY /me"                          = { target = "customer", auth = "customer" }
     "ANY /me/{proxy+}"                 = { target = "customer", auth = "customer" }
     "ANY /auth/{proxy+}"               = { target = "customer", auth = "customer" }
@@ -62,6 +63,7 @@ locals {
     "POST /public/ship-check/classify" = { rate = var.throttle_classify_rate, burst = var.throttle_classify_burst }
     "POST /public/contact"             = { rate = var.throttle_forms_rate, burst = var.throttle_forms_burst }
     "POST /public/quote-requests"      = { rate = var.throttle_forms_rate, burst = var.throttle_forms_burst }
+    "POST /public/sign-up"             = { rate = var.throttle_forms_rate, burst = var.throttle_forms_burst } # e-mails a code
   }
 }
 

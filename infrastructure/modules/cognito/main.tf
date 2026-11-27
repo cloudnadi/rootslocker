@@ -23,8 +23,10 @@ resource "aws_cognito_user_pool" "this" {
     }
   }
 
+  # Customers sign up through the API (POST /public/sign-up), never Cognito's own SignUp: that answers "User already
+  # exists" for a taken email to anyone holding the public client id (BUG-012). The pool keeps the sign-up attributes.
   admin_create_user_config {
-    allow_admin_create_user_only = !var.self_signup
+    allow_admin_create_user_only = !(var.self_signup && var.cognito_sign_up_api)
   }
 
   password_policy {
@@ -155,6 +157,11 @@ data "aws_region" "current" {}
 
 variable "name" { type = string }
 variable "self_signup" { type = bool }
+variable "cognito_sign_up_api" {
+  description = "Allow Cognito's own SignUp API (public client). Off for customers: sign-up goes through our API (BUG-012). Only for a staged rollout."
+  type        = bool
+  default     = false
+}
 variable "mfa" {
   type    = string
   default = "OPTIONAL" # OFF | OPTIONAL | ON

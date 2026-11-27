@@ -255,10 +255,13 @@ export function GuestRequestForm() {
   async function onVerify(e: React.FormEvent) {
     e.preventDefault();
     if (!pending) return;
+    // The account is created with this password when the code is checked (BUG-012), so it must meet the rules.
+    const chosen = password.current || verifyPassword;
+    if (!passwordMeetsPolicy(chosen)) return setError(t('site.request.passwordRules'));
     setBusy(true);
     setError(undefined);
     try {
-      const outcome = await verifyGuestAccount({ auth: authClient('customer'), api }, { ...pending, code, password: password.current || verifyPassword || undefined });
+      const outcome = await verifyGuestAccount({ auth: authClient('customer'), api }, { ...pending, code, password: chosen });
       clearPending(window.localStorage);
       if (outcome.status === 'SIGNED_IN') {
         setBusy(false);

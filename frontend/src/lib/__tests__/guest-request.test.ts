@@ -1,3 +1,4 @@
+import type { SignUpParams } from '../auth/types';
 import { describe, expect, it } from 'vitest';
 import { memoryBlobStore } from '../draft-blobs';
 import { DRAFT_KEY, PENDING_KEY, buildRequestBody, clearDraft, emptyDraft, hasContent, imageError, loadDraft, loadPending, newItem, parseDraft, saveDraft, savePending, validateDraft, type KeyValueStore, type RequestDraft } from '../guest-request';
@@ -138,7 +139,7 @@ describe('account and request creation', () => {
       calls, posted, blobs,
       auth: {
         signUp: async (p: unknown) => { calls.push('signUp'); posted.push({ path: 'signUp', body: p }); if (opts.signUpError) throw opts.signUpError; },
-        confirmSignUp: async (email: string, code: string) => { calls.push(`confirm:${email}:${code}`); },
+        confirmSignUp: async (p: SignUpParams, code: string) => { calls.push(`confirm:${p.email}:${code}`); posted.push({ path: 'confirmSignUp', body: p }); },
         resendCode: async (email: string) => { calls.push(`resend:${email}`); if (opts.resendError) throw opts.resendError; },
         signIn: async () => { calls.push('signIn'); if (opts.signInError) throw opts.signInError; return opts.signInStatus === 'MFA_REQUIRED' ? ({ status: 'MFA_REQUIRED', kind: 'TOTP' } as const) : ({ status: 'SIGNED_IN', session: {} as never } as const); },
       },
@@ -185,11 +186,11 @@ describe('account and request creation', () => {
     expect(f.calls).not.toContain('/me/shopping-requests');
   });
 
-  it('does not sign in or create a profile when the visitor came back without the password', async () => {
+  it('BUG-012: the account is created at the code step, with the password and details typed there', async () => {
     const f = fakes();
-    const outcome = await verifyGuestAccount(f, { email: 'aiko@example.com', code: '123456', fullName: 'Aiko', country: 'JP', currency: 'JPY' });
-    expect(outcome).toEqual({ status: 'NEEDS_SIGN_IN' });
-    expect(f.calls).toEqual(['confirm:aiko@example.com:123456']);
+    await verifyGuestAccount(f, { email: ' aiko@example.com ', code: ' 123456 ', password: 'Abcdefghij1!', fullName: ' Aiko ', country: 'JP', currency: 'JPY' });
+    expect(f.posted.find((p) => p.path === 'confirmSignUp')!.body).toEqual({ email: 'aiko@example.com', password: 'Abcdefghij1!', fullName: 'Aiko', country: 'JP', currency: 'JPY' });
+    expect(f.calls.slice(0, 2)).toEqual(['confirm:aiko@example.com:123456', 'signIn']);
   });
 
   it('leaves the sign-in to the person when more than a password is needed (for example MFA)', async () => {
@@ -215,7 +216,7 @@ describe('account and request creation', () => {
     expect(f.calls).toEqual(['signUp']);
   });
 
-  it('BUG-014: after verifying an earlier sign-up whose password differs, leaves the sign-in to the person', async () => {
+  it('leaves the sign-in to the person when signing in fails after the account was created', async () => {
     const f = fakes({ signInError: Object.assign(new Error('Incorrect username or password.'), { code: 'NotAuthorizedException' }) });
     const outcome = await verifyGuestAccount(f, { email: 'aiko@example.com', code: '123456', password: 'other', fullName: 'Aiko', country: 'JP', currency: 'JPY' });
     expect(outcome).toEqual({ status: 'NEEDS_SIGN_IN' });

@@ -1,10 +1,10 @@
 import {
   AuthenticationDetails,
   CognitoUser,
-  CognitoUserAttribute,
   CognitoUserPool,
   type CognitoUserSession,
 } from 'amazon-cognito-identity-js';
+import { completeSignUp, postJson, requestSignUpCode, type PostJson } from './sign-up-api';
 import type { AuthClient, Realm, Session, SignInResult, SignUpParams } from './types';
 
 const REVOKE_TIMEOUT_MS = 4000;
@@ -21,6 +21,7 @@ export class CognitoAuthClient implements AuthClient {
     private readonly realm: Realm,
     poolId: string,
     clientId: string,
+    private readonly post: PostJson = postJson,
   ) {
     this.pool = new CognitoUserPool({ UserPoolId: poolId, ClientId: clientId });
   }
@@ -44,24 +45,17 @@ export class CognitoAuthClient implements AuthClient {
     };
   }
 
+  // Sign-up goes through the RootsLocker API, not Cognito's SignUp, which is switched off (BUG-012).
   signUp(p: SignUpParams) {
-    const attrs = [
-      new CognitoUserAttribute({ Name: 'email', Value: p.email.trim().toLowerCase() }),
-      new CognitoUserAttribute({ Name: 'name', Value: p.fullName }),
-      new CognitoUserAttribute({ Name: 'custom:country', Value: p.country }),
-      new CognitoUserAttribute({ Name: 'custom:currency', Value: p.currency }),
-    ];
-    return new Promise<void>((ok, fail) =>
-      this.pool.signUp(p.email.trim().toLowerCase(), p.password, attrs, [], (err) => (err ? fail(err) : ok())),
-    );
+    return requestSignUpCode(this.post, p.email);
   }
 
-  confirmSignUp(email: string, code: string) {
-    return new Promise<void>((ok, fail) => this.user(email).confirmRegistration(code, true, (err) => (err ? fail(err) : ok())));
+  confirmSignUp(p: SignUpParams, code: string) {
+    return completeSignUp(this.post, p, code);
   }
 
   resendCode(email: string) {
-    return new Promise<void>((ok, fail) => this.user(email).resendConfirmationCode((err) => (err ? fail(err) : ok())));
+    return requestSignUpCode(this.post, email);
   }
 
   private callbacks(user: CognitoUser, ok: (r: SignInResult) => void, fail: (e: unknown) => void) {

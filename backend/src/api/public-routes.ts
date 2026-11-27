@@ -10,6 +10,7 @@ import type { Deps } from '../services/context';
 import type { CaptchaAction } from '../integrations/captcha';
 import { FORM_LIMIT, limitByIp, rejectHoneypot, requireCaptcha } from '../services/abuse';
 import { createContactTicket } from '../services/support';
+import { startSignUp, verifySignUp } from '../services/signup';
 import { previewGift } from '../services/gifts';
 import { handlePaymentWebhook } from '../services/payments';
 import { createQuoteRequest } from '../services/quote-requests';
@@ -48,6 +49,9 @@ export function publicRouter(deps: () => Deps) {
     await guardForm(deps(), 'quote', 'quote_request', req);
     return createQuoteRequest(deps(), req.body);
   }, 201);
+  // Sign-up (BUG-012): Cognito self sign-up is off; these never reveal whether an email has an account.
+  r.post('/public/sign-up', (req) => { rejectHoneypot(req.body); return startSignUp(deps(), req.body, req.ip); }, 202);
+  r.post('/public/sign-up/verify', (req) => verifySignUp(deps(), req.body, req.ip), 201);
   // "Can I ship this?" — rate-limited per IP here and by WAF; AI calls are also capped per day.
   r.get('/public/ship-check/options', () => shipCheck.publicOptions(deps()));
   r.post('/public/ship-check/classify', async (req) => {

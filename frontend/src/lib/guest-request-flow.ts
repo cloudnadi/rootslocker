@@ -56,12 +56,12 @@ export type VerifyOutcome = { status: 'SIGNED_IN' } | { status: 'NEEDS_SIGN_IN' 
 
 /**
  * Step 2: the visitor typed the code from the e-mail. Confirm the account, sign in, and create the customer profile
- * (which also creates their locker). With no password (they left and came back) the sign-in is left to the person.
+ * (which also creates their locker). Someone who left and came back types their password again on the code screen.
  */
-export async function verifyGuestAccount(deps: { auth: Pick<AuthClient, 'confirmSignUp' | 'signIn'>; api: FlowDeps['api'] }, p: { email: string; code: string; password?: string; fullName: string; country: string; currency: string }): Promise<VerifyOutcome> {
-  await deps.auth.confirmSignUp(p.email.trim(), p.code.trim());
-  if (!p.password) return { status: 'NEEDS_SIGN_IN' };
-  // An earlier, unverified sign-up keeps its first password: then the person signs in themselves.
+export async function verifyGuestAccount(deps: { auth: Pick<AuthClient, 'confirmSignUp' | 'signIn'>; api: FlowDeps['api'] }, p: { email: string; code: string; password: string; fullName: string; country: string; currency: string }): Promise<VerifyOutcome> {
+  // The account is created now, with this password (BUG-012: nothing exists in Cognito before the code is checked).
+  await deps.auth.confirmSignUp({ email: p.email.trim(), password: p.password, fullName: p.fullName.trim(), country: p.country, currency: p.currency }, p.code.trim());
+  // If signing in still fails, the person signs in themselves.
   const result = await deps.auth.signIn(p.email.trim(), p.password).catch(() => undefined);
   if (result?.status !== 'SIGNED_IN') return { status: 'NEEDS_SIGN_IN' };
   await ensureCustomerProfile(deps.api, p);

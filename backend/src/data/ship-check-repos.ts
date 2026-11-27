@@ -173,6 +173,31 @@ export class ShipCheckCounters {
   }
 }
 
+/** A pending sign-up's emailed code (BUG-012): only a keyed hash of the email and of the code, gone after 15 minutes. */
+export interface SignUpCode {
+  codeHash: string;
+  attempts: number;
+  expiresAt: number;
+}
+
+export class SignUpCodes {
+  constructor(private readonly store: Store) {}
+
+  async get(emailKey: string, now: Date): Promise<SignUpCode | undefined> {
+    const item = await this.store.get(`SIGNUP#${emailKey}`, 'CODE');
+    if (!item || Number(item.expiresAt) <= epoch(now)) return undefined;
+    return { codeHash: String(item.codeHash), attempts: Number(item.attempts ?? 0), expiresAt: Number(item.expiresAt) };
+  }
+
+  async put(emailKey: string, value: SignUpCode) {
+    await this.store.put({ PK: `SIGNUP#${emailKey}`, SK: 'CODE', _type: 'SIGNUP_CODE', ...value });
+  }
+
+  async delete(emailKey: string) {
+    await this.store.delete(`SIGNUP#${emailKey}`, 'CODE');
+  }
+}
+
 export interface ShipCheckRepos {
   shipRules: ShipRuleRepository;
   shipCategories: ShipCheckCollection<ShipCategory>;
@@ -185,6 +210,7 @@ export interface ShipCheckRepos {
   shipCheckLog: ShipCheckLogRepository;
   hsCache: HsClassificationCache;
   shipCheckCounters: ShipCheckCounters;
+  signUpCodes: SignUpCodes;
 }
 
 export function createShipCheckRepos(store: Store): ShipCheckRepos {
@@ -200,5 +226,6 @@ export function createShipCheckRepos(store: Store): ShipCheckRepos {
     shipCheckLog: new ShipCheckLogRepository(store),
     hsCache: new HsClassificationCache(store),
     shipCheckCounters: new ShipCheckCounters(store),
+    signUpCodes: new SignUpCodes(store),
   };
 }

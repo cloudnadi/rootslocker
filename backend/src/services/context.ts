@@ -9,6 +9,7 @@ import type { JobQueue } from '../integrations/job-queue';
 import type { PaymentProviderRegistry } from '../integrations/payments';
 import type { ProductPageReader } from '../integrations/product-page';
 import type { StaffDirectory } from '../integrations/staff-directory';
+import type { CustomerIdentity } from '../integrations/customer-identity';
 import type { FileStorage } from '../integrations/storage';
 import type { Clock } from '../lib/clock';
 import type { NotificationChannelSender } from './notifications';
@@ -24,6 +25,8 @@ export interface Deps {
   fx: FxProvider;
   /** Staff accounts and roles (admin user pool). */
   staff: StaffDirectory;
+  /** Customer sign-in accounts, for sign-up (public API only has access). */
+  identity: CustomerIdentity;
   /** "Can I ship this?": HS-code suggestions and shop product pages. */
   hsClassifier: HsClassifier;
   productPages: ProductPageReader;

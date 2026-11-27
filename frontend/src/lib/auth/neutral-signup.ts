@@ -2,12 +2,12 @@ import { t } from '@/i18n';
 import type { AuthClient, SignUpParams } from './types';
 
 /**
- * Sign-up that never tells the visitor whether an email already has an account (BUG-014).
+ * Sign-up that never tells the visitor whether an email already has an account (BUG-014, BUG-012).
  *
- * Cognito answers SignUp for a taken email with UsernameExistsException, and showing that ("User already exists") lets
- * anyone test which addresses are customers. So a taken email gets the same next step as a new one: the "enter the
- * code we sent" screen. If the earlier sign-up was never verified, a fresh code goes to that address, so its owner can
- * still finish; a verified owner gets nothing and can sign in or reset the password from the same screen.
+ * Since BUG-012 the API's sign-up never says so either (Cognito's SignUp is switched off): a taken email gets the same
+ * "enter the code we sent" screen, and its owner gets a "you already have an account" email instead of a code. These
+ * wrappers stay for the local-dev client, which still throws UsernameExistsException, and keep a wrong code, a used
+ * one and an expired one reading the same.
  */
 
 type Coded = { code?: string; name?: string; message?: string };
@@ -43,6 +43,7 @@ export async function resendCodeNeutral(auth: Pick<AuthClient, 'resendCode'>, em
  */
 export function codeErrorMessage(err: unknown): string {
   if (isThrottled(err)) return (err as Coded).message || t('common.errorGeneric');
+  if (codeOf(err) === 'InvalidPasswordException') return t('auth.passwordHint');
   if (['CodeMismatchException', 'ExpiredCodeException', 'NotAuthorizedException', 'UserNotFoundException', 'InvalidParameterException'].includes(codeOf(err))) return t('auth.codeInvalid');
   if (/code/i.test((err as Coded)?.message ?? '')) return t('auth.codeInvalid');
   return t('common.errorGeneric');

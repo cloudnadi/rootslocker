@@ -1,5 +1,6 @@
 # One Lambda per bounded context, each with its OWN least-privilege IAM role:
-#  - public-api:   read catalog/content/config, write contact tickets, payment webhooks
+#  - public-api:   read catalog/content/config, write contact tickets, payment webhooks,
+#                  create customer accounts at sign-up (customer pool, separate policy below)
 #                  (reads the payment-providers secret; e-mails payment confirmations)
 #  - customer-api: read/write the table, presign uploads/downloads, send email
 #  - admin-api:    same data access as customer-api (RBAC enforced in code per route), plus
@@ -221,6 +222,23 @@ data "aws_iam_policy_document" "fn" {
   }
 }
 
+# Customer sign-up (BUG-012): the public API creates customer accounts after checking the emailed code. A separate
+# policy, not a statement above: the customer pool depends on the post-confirmation function, which waits for the
+# policies above, so referencing the pool there would be a cycle.
+resource "aws_iam_role_policy" "customer_signup" {
+  name   = "customer-signup"
+  role   = aws_iam_role.fn["public-api"].id
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{
+      Sid      = "CustomerSignUp"
+      Effect   = "Allow"
+      Action   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword", "cognito-idp:AdminDeleteUser"]
+      Resource = var.customer_pool_arn
+    }]
+  })
+}
+
 resource "aws_iam_role_policy" "fn" {
   for_each = local.functions
   name     = "least-privilege"
@@ -430,6 +448,10 @@ variable "razorpay_currencies" {
   default = ["INR"]
 }
 variable "admin_pool_arn" { type = string }
+variable "customer_pool_arn" {
+  description = "Customer user pool; only public-api may create accounts in it (sign-up)."
+  type        = string
+}
 variable "log_level" {
   type    = string
   default = "info"

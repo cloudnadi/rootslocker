@@ -30,8 +30,10 @@ export interface SignUpParams {
 
 /** Same contract for Cognito and the isolated local-dev implementation. */
 export interface AuthClient {
+  /** Starts sign-up: emails a code. Never reveals whether the email already has an account (BUG-012). */
   signUp(p: SignUpParams): Promise<void>;
-  confirmSignUp(email: string, code: string): Promise<void>;
+  /** Finishes sign-up with the emailed code; the account is created then, with these details and password. */
+  confirmSignUp(p: SignUpParams, code: string): Promise<void>;
   resendCode(email: string): Promise<void>;
   signIn(email: string, password: string): Promise<SignInResult>;
   submitMfa(code: string): Promise<SignInResult>;

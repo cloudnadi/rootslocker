@@ -6,7 +6,9 @@ locals {
     # and caps AI calls per day; this stops floods before they reach the Lambda.
     classify = { name = "RateLimitShipCheck", priority = 51, path = "/public/ship-check/classify", limit = var.rate_limit_classify_5min, metric = "rate-limit-ship-check" }
     quote    = { name = "RateLimitQuoteRequests", priority = 52, path = "/public/quote-requests", limit = var.rate_limit_forms_5min, metric = "rate-limit-quote" }
-    public   = { name = "RateLimitPublicApi", priority = 60, path = "/public/", limit = var.rate_limit_public_5min, metric = "rate-limit-public" }
+    # Sign-up and its code check (/public/sign-up and /public/sign-up/verify): each start e-mails the address.
+    signup = { name = "RateLimitSignUp", priority = 53, path = "/public/sign-up", limit = var.rate_limit_forms_5min, metric = "rate-limit-sign-up" }
+    public = { name = "RateLimitPublicApi", priority = 60, path = "/public/", limit = var.rate_limit_public_5min, metric = "rate-limit-public" }
   }
 }
 

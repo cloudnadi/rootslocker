@@ -13,6 +13,7 @@ import { processShipCheckJob } from './services/shopping-list';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
 import { DisabledCaptcha, TurnstileCaptcha, captchaFailsClosed, turnstileSecretLoader, turnstileAllowedHostnames } from './integrations/captcha';
 import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
+import { CognitoCustomerIdentity, MemoryCustomerIdentity, UnconfiguredCustomerIdentity, poolIdFromIssuer, type CustomerIdentity } from './integrations/customer-identity';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
 import { LocalFileStorage, S3FileStorage, type FileStorage } from './integrations/storage';
 import { systemClock, type Clock } from './lib/clock';
@@ -53,6 +54,9 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
   // Only the admin API is given the admin pool id (and IAM access to it).
   const poolId = process.env.ADMIN_USER_POOL_ID;
   const staff: StaffDirectory = isLocal ? new MemoryStaffDirectory() : poolId ? new CognitoStaffDirectory(poolId) : new UnconfiguredStaffDirectory();
+  // Customer sign-up (BUG-012): only the public API has IAM access to the customer pool; its id is in the issuer URL.
+  const customerPoolId = process.env.CUSTOMER_USER_POOL_ID ?? poolIdFromIssuer(process.env.CUSTOMER_POOL_ISSUER);
+  const identity: CustomerIdentity = isLocal ? new MemoryCustomerIdentity() : customerPoolId ? new CognitoCustomerIdentity(customerPoolId) : new UnconfiguredCustomerIdentity();
 
   // HS classification: Anthropic when a key is configured. Local/test runs without a key (or
   // with HS_CLASSIFIER=keyword) use the offline keyword matcher; AWS without a key sends
@@ -92,6 +96,7 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
       ),
     carriers: overrides.carriers ?? new CarrierRegistry(),
     staff: overrides.staff ?? staff,
+    identity: overrides.identity ?? identity,
     fx: overrides.fx ?? new FrankfurterFxProvider(),
     hsClassifier: overrides.hsClassifier ?? hsClassifier,
     captcha: overrides.captcha ?? buildCaptcha(),

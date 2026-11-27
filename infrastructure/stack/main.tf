@@ -146,6 +146,7 @@ module "lambda" {
   admin_pool_issuer     = module.cognito_admin.issuer
   admin_pool_id         = module.cognito_admin.user_pool_id
   admin_pool_arn        = module.cognito_admin.user_pool_arn
+  customer_pool_arn     = module.cognito_customer.user_pool_arn
   customer_client_id    = module.cognito_customer.client_id
   admin_client_id       = module.cognito_admin.client_id
   accept_id_tokens      = var.authorizer_accept_id_tokens
@@ -164,6 +165,7 @@ module "cognito_customer" {
   source                       = "../modules/cognito"
   name                         = "${local.prefix}-customers"
   self_signup                  = true
+  cognito_sign_up_api          = var.cognito_sign_up_api
   mfa                          = "OPTIONAL"
   advanced_security            = var.cognito_threat_protection
   deletion_protection          = local.is_production

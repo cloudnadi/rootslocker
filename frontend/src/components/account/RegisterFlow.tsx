@@ -49,7 +49,7 @@ export function RegisterFlow() {
     setBusy(true);
     setError(undefined);
     try {
-      // A taken email goes to the same code screen as a new one, so the page never reveals an existing account (BUG-014).
+      // A taken email goes to the same code screen as a new one, so the page never reveals an existing account (BUG-012).
       await signUpNeutral(client, { email: form.email, password: form.password, fullName: form.fullName, country: form.country, currency: form.currency });
       setStep('verify');
     } catch (err) {
@@ -66,11 +66,11 @@ export function RegisterFlow() {
     setError(undefined);
     try {
       try {
-        await client.confirmSignUp(form.email, code);
+        await client.confirmSignUp({ email: form.email, password: form.password, fullName: form.fullName, country: form.country, currency: form.currency }, code);
       } catch (err) {
         return setError(codeErrorMessage(err));
       }
-      // An earlier, unverified sign-up keeps its first password: then the person signs in on the login page.
+      // The account was just created with this password; if signing in still fails, the login page takes over.
       const result = await client.signIn(form.email, form.password).catch(() => undefined);
       if (result?.status !== 'SIGNED_IN') return router.replace('/login/');
       // Idempotent: the Cognito post-confirmation trigger may already have created it.

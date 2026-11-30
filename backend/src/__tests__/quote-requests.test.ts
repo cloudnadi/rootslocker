@@ -44,10 +44,10 @@ describe('shipping quote requests', () => {
     expect(ticket).toMatchObject({ category: 'SHIPPING_QUOTE', guestEmail: 'anita@example.com', ticketNumber: reference });
     const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
     expect(msg!.body).toContain('Origin: India, Kerala, PIN 682001');
-    // India Post parcels start at 5 kg, so 2 kg to Japan has no Economy rate and the ticket says "quote required".
-    expect(msg!.body).toContain('ECONOMY: quote required');
-    // The test stage may show the (labelled) public benchmark.
-    expect(msg!.body).toContain('EXPRESS: verified_quote'); // the contracted FedEx rate comes first
+    // Only India Post is switched on by default (DHL, FedEx and UPS are off), so Economy is priced from its card
+    // (1 kg steps) and Express has no provider: "quote required".
+    expect(msg!.body).toContain('ECONOMY: verified_quote');
+    expect(msg!.body).not.toContain('EXPRESS'); // no Express provider is switched on, so the request lists Economy only
   });
 
   it('accepts any enabled destination, including the European Union member states', async () => {
@@ -57,7 +57,7 @@ describe('shipping quote requests', () => {
     const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
     const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
     expect(msg!.body).toContain('Destination: Germany, 10115');
-    expect(msg!.body).toContain('EXPRESS: verified_quote'); // Germany is FedEx zone F
+    expect(msg!.body).toContain('ECONOMY: verified_quote'); // India Post prices Germany; Express providers are off
   });
 
   it('asks for a quote, and never guesses, for a weight beyond the rate card', async () => {
@@ -65,7 +65,7 @@ describe('shipping quote requests', () => {
     await createQuoteRequest(deps, { ...valid, actualWeightKg: 40 });
     const [ticket] = (await deps.repos.tickets.listAll({ limit: 5 })).items;
     const [msg] = await deps.repos.tickets.messages.list(ticket!.id);
-    expect(msg!.body).toContain('EXPRESS: quote required');
+    expect(msg!.body).toContain('ECONOMY: quote required'); // 40 kg is past the 20 kg India Post card
   });
 
   it('rejects a destination that is not enabled in the configuration', async () => {

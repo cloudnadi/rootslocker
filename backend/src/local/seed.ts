@@ -46,7 +46,7 @@ const SAMPLE_CONFIG: Partial<PlatformConfig> = {
     // No economy sample rates: the website must never show a fabricated economy price.
     { code: 'INDIA_POST', name: 'India Post', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }], rateCard: [] },
     { code: 'FEDEX', name: 'FedEx', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'IP', name: 'International Priority' }], rateCard: [] },
-    { code: 'UPS', name: 'UPS', enabled: false, volumetricDivisor: 5000, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [] },
+    { code: 'UPS', name: 'UPS', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [] },
   ],
   countryRestrictions: { AU: ['PERISHABLE', 'FOOD'] },
   business: {
@@ -98,8 +98,16 @@ const CATEGORIES = [
   ['gift-hampers', 'Gift Hampers', 'COLLECTION'],
 ] as const;
 
+/**
+ * Which sample providers are switched on. Only India Post by default (the current launch setup); set
+ * SEED_CARRIERS_ON=INDIA_POST,FEDEX (comma-separated codes) to switch others on, as the e2e run does for Express.
+ */
+const carriersOn = () => new Set((process.env.SEED_CARRIERS_ON ?? 'INDIA_POST').split(',').map((c) => c.trim().toUpperCase()).filter(Boolean));
+
 export async function seedLocalData(deps: Deps) {
-  await updateConfig(deps, { expectedVersion: 0, ...SAMPLE_CONFIG }, seedAdmin);
+  const on = carriersOn();
+  const carriers = (SAMPLE_CONFIG.carriers ?? []).map((c) => ({ ...c, enabled: on.has(c.code) }));
+  await updateConfig(deps, { expectedVersion: 0, ...SAMPLE_CONFIG, carriers }, seedAdmin);
   // "Can I ship this?" dataset (rootslocker_seed_rules.json) — all rules unverified, as given.
   await loadStarterDataset(deps, seedAdmin);
 

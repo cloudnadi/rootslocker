@@ -1,6 +1,6 @@
 'use client';
 
-import { approxFromInr, type AllInTotal, formatMoney, SUPPORT_CONTACT, type CurrencyCode, type ServiceEstimate } from '@rootslocker/shared';
+import { approxFromInr, estimateLabel, type AllInTotal, formatMoney, SUPPORT_CONTACT, type CurrencyCode, type ServiceEstimate } from '@rootslocker/shared';
 import { cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inrWhole } from '@/lib/format';
@@ -75,7 +75,7 @@ export function ShippingResultCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 id={`result-${s.serviceType}`} className="font-display text-2xl font-semibold text-navy-900">{t(`site.plans.${s.serviceType.toLowerCase()}.name`)}</h3>
-          {s.carrierName && <p className="text-sm text-muted">{[s.carrierName, s.serviceName].filter(Boolean).join(' · ')}</p>}
+          {(s.displayName || s.carrierName) && <p className="text-sm text-muted">{estimateLabel(s)}</p>}
         </div>
         <EstimateBadge type={s.estimateType} />
       </div>
@@ -147,7 +147,7 @@ export function ShippingResultCard({
         </>
       ) : (
         <div className="mt-5 space-y-2" data-testid="no-rate">
-          <p className="font-semibold text-charcoal-900">{t(`site.calc.quoteReason.${s.quoteRequiredReason === 'WEIGHT_NOT_COVERED' && s.serviceType === 'ECONOMY' ? 'WEIGHT_NOT_COVERED_ECONOMY' : (s.quoteRequiredReason ?? 'NO_RATE_DATA')}`, { reply: SUPPORT_CONTACT.replyTime })}</p>
+          <p className="font-semibold text-charcoal-900">{t(`site.calc.quoteReason.${s.quoteRequiredReason ?? 'NO_RATE_DATA'}`, { reply: SUPPORT_CONTACT.replyTime })}</p>
           {s.chargeableWeightKg !== undefined && <p className="text-sm text-muted">{t('site.calc.quoteWeightKnown', { weight: s.chargeableWeightKg })}</p>}
         </div>
       )}
@@ -166,7 +166,7 @@ export function ShippingResultCard({
           <div>
             <h4 className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.calc.excluded')}</h4>
             <ul className="mt-2 space-y-1 text-muted">
-              {s.excluded.map((k) => <li key={k}>– {t(`site.calc.lines.${k}`)}</li>)}
+              {s.excludedText ? s.excludedText.map((x) => <li key={x}>– {x}</li>) : s.excluded.map((k) => <li key={k}>– {t(`site.calc.lines.${k}`)}</li>)}
               {s.extraCharges?.map((x) => <li key={x}>– {x}</li>)}
             </ul>
           </div>
@@ -176,7 +176,7 @@ export function ShippingResultCard({
       {((s.rateSource && s.lastUpdated) || s.validUntil) && (
         <p className="mt-4 text-xs text-muted">
           {/* Customer-facing label only (carrier and service), never the internal source title of the rate card. */}
-          {s.rateSource && s.lastUpdated && t('site.calc.source', { source: [s.carrierName, s.serviceName].filter(Boolean).join(' ') || t('site.calc.sourceFallback'), date: date(s.lastUpdated) })}
+          {s.rateSource && s.lastUpdated && t('site.calc.source', { source: estimateLabel(s, ' ') || t('site.calc.sourceFallback'), date: date(s.lastUpdated) })}
           {s.rateSource && s.lastUpdated && s.validUntil && ' · '}
           {s.validUntil && t('site.calc.validUntil', { date: date(s.validUntil) })}
         </p>

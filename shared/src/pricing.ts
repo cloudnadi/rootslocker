@@ -1,4 +1,4 @@
-import type { CarrierConfig, PlatformConfig } from './config';
+import { forwardingFeeFor, type CarrierConfig, type PlatformConfig } from './config';
 import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, zoneRateInr } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
 import type { Dimensions, QuotationLine, QuotationLineCode } from './types';
@@ -26,6 +26,8 @@ export interface PricingInput {
   domesticShippingInr?: number;
   applyHandlingFee?: boolean;
   applyPackagingFee?: boolean;
+  /** The carrier the shipment goes with: its own forwarding & consolidation fee (if set) replaces the platform default. */
+  carrierCode?: string;
   /** Repacking: remove the seller boxes (the configured repacking fee, once). */
   repack?: boolean;
   /** Repacking: how many items get extra protection (the configured fee per item). */
@@ -47,7 +49,7 @@ export interface PricingContext {
     PlatformConfig,
     'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
   > &
-    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr'>>;
+    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'carriers'>>;
 }
 
 export type PricingRule = (input: PricingInput, ctx: PricingContext, linesSoFar: QuotationLine[]) => QuotationLine[];
@@ -85,7 +87,7 @@ export const handlingRule: PricingRule = (input, ctx) =>
 
 export const packagingRule: PricingRule = (input, ctx) => {
   const out: QuotationLine[] = [];
-  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Forwarding & consolidation', ctx.config.packagingFeeInr));
+  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Forwarding & consolidation', forwardingFeeFor(ctx.config, input.carrierCode)));
   if (input.repack) out.push(line('PACKAGING', 'Repacking', ctx.config.repackFeeInr));
   return out;
 };

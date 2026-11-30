@@ -422,7 +422,6 @@ const siteEn = {
     quoteReason: {
       NO_RATE_DATA: 'We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price {{reply}}.',
       WEIGHT_NOT_COVERED: 'We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price {{reply}}.',
-      WEIGHT_NOT_COVERED_ECONOMY: 'We don’t have a published rate for this yet: online Economy prices currently cover 5–20 kg. Send the form below and we’ll reply with a confirmed price {{reply}}.',
       DESTINATION_NOT_COVERED: 'We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price {{reply}}.',
     },
     quoteFormCta: 'Send the form below',

@@ -17,7 +17,7 @@ describe('critical path', () => {
 
   it('configures the platform (exchange rates, carrier rate card)', async () => {
     const cfg = await h.ok(superAdmin, 'GET', '/admin/config');
-    const carriers = cfg.carriers.map((c: any) => (c.code === 'DHL' ? { ...c, rateCard: [{ zone: 'ASIA', countries: ['JP'], baseInr: 150000, perKgInr: 80000, estimatedDays: { min: 3, max: 5 } }] } : c));
+    const carriers = cfg.carriers.map((c: any) => (c.code === 'DHL' ? { ...c, enabled: true, rateCard: [{ zone: 'ASIA', countries: ['JP'], baseInr: 150000, perKgInr: 80000, estimatedDays: { min: 3, max: 5 } }] } : c));
     await h.ok(superAdmin, 'PUT', '/admin/config', { expectedVersion: cfg.version, exchangeRates: { JPY: 0.56 }, carriers });
   });
 

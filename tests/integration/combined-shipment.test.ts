@@ -43,7 +43,7 @@ describe('combining three parcels into one shipment', () => {
 
   it('set-up: customer, address and three received parcels, each with photos, weight, dimensions and its own seller', async () => {
     const cfg = await h.ok(superAdmin, 'GET', '/admin/config');
-    const carriers = cfg.carriers.map((c: any) => (c.code === 'DHL' ? { ...c, rateCard: [{ zone: 'ASIA', countries: ['JP'], baseInr: 150000, perKgInr: 80000, estimatedDays: { min: 3, max: 5 } }] } : c));
+    const carriers = cfg.carriers.map((c: any) => (c.code === 'DHL' ? { ...c, enabled: true, rateCard: [{ zone: 'ASIA', countries: ['JP'], baseInr: 150000, perKgInr: 80000, estimatedDays: { min: 3, max: 5 } }] } : c));
     await h.ok(superAdmin, 'PUT', '/admin/config', { expectedVersion: cfg.version, exchangeRates: { JPY: 0.56 }, carriers });
     const profile = await h.ok(customer, 'POST', '/auth/profile', { fullName: 'Combine Tester', country: 'JP', preferredCurrency: 'JPY' });
     state.lockerId = profile.lockerId;

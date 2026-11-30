@@ -37,6 +37,7 @@ export const pricingInputSchema = z.object({
   domesticShippingInr: amount.optional(),
   applyHandlingFee: z.boolean().optional(),
   applyPackagingFee: z.boolean().optional(),
+  carrierCode: z.string().regex(/^[A-Z0-9_]{2,20}$/).optional(),
   repack: z.boolean().optional(),
   fragileProtectionItems: z.number().int().min(0).max(50).optional(),
   giftPreparation: z.boolean().optional(),
@@ -87,7 +88,8 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
   const subject = await loadSubject(deps, data.subjectType, data.subjectId);
   await deps.repos.users.getOrThrow(subject.userId, 'Customer');
   const config = await deps.repos.config.get();
-  const { lines, totalInr } = calculateQuotation(data.pricing, { config });
+  // The forwarding & consolidation fee follows the carrier chosen for the shipment (data.carrierCode) unless the pricing names one.
+  const { lines, totalInr } = calculateQuotation({ ...data.pricing, carrierCode: data.pricing.carrierCode ?? data.carrierCode }, { config });
   if (!lines.length) throw badRequest('Quotation has no charges');
   // Customers are always billed in INR; their own currency is only shown beside it as an approximation.
   const displayCurrency: CurrencyCode = BASE_CURRENCY;

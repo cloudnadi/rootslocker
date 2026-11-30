@@ -37,6 +37,8 @@ export default defineConfig({
       command: 'npx tsx ../backend/src/local/server.ts',
       url: 'http://localhost:4100/public/health',
       env: {
+        // Only India Post is switched on by default; these specs also cover Express, so FedEx is on for the e2e run.
+        SEED_CARRIERS_ON: 'INDIA_POST,FEDEX',
         STAGE: 'test', AUTH_MODE: 'local-dev', HS_CLASSIFIER: 'keyword', SHIP_CHECK_IP_LIMIT: '1000', PORT: '4100', WEB_ORIGIN: 'http://localhost:3100', LOCAL_API_URL: 'http://localhost:4100', LOG_LEVEL: 'warn', LOCAL_UPLOAD_DIR: '../backend/.local-data/e2e-uploads',
         // Razorpay test-mode stand-ins: INR and GBP payments use the checkout flow against e2e/fake-razorpay.mjs.
         PAYMENT_PROVIDER: 'RAZORPAY', RAZORPAY_CURRENCIES: 'INR,GBP', RAZORPAY_API_URL: 'http://localhost:4200/v1',

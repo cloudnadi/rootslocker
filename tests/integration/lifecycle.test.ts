@@ -53,7 +53,7 @@ describe('item lifecycle: locker, item page, shipment page and dashboard agree',
 
   it('set-up: configuration, customer, address, and two items received into the locker', async () => {
     const cfg = await h.ok(superAdmin, 'GET', '/admin/config');
-    const carriers = cfg.carriers.map((c: any) => (c.code === 'DHL' ? { ...c, rateCard: [{ zone: 'ASIA', countries: ['JP'], baseInr: 150000, perKgInr: 80000, estimatedDays: { min: 3, max: 5 } }] } : c));
+    const carriers = cfg.carriers.map((c: any) => (c.code === 'DHL' ? { ...c, enabled: true, rateCard: [{ zone: 'ASIA', countries: ['JP'], baseInr: 150000, perKgInr: 80000, estimatedDays: { min: 3, max: 5 } }] } : c));
     await h.ok(superAdmin, 'PUT', '/admin/config', { expectedVersion: cfg.version, exchangeRates: { JPY: 0.56 }, carriers });
     const profile = await h.ok(customer, 'POST', '/auth/profile', { fullName: 'Lifecycle Customer', country: 'JP', preferredCurrency: 'JPY' });
     state.lockerId = profile.lockerId;

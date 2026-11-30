@@ -108,19 +108,17 @@ describe('the FedEx and India Post cards imported from the owner\'s spreadsheets
     expect(r.find((x) => x.destination === 'AE' && x.weight_kg === 0.5)!.amount_inr_paise).toBe(244500); // zone A, 0.5 kg
   });
 
-  it('India Post International Parcel: the verified 5, 10 and 20 kg prices for all 28 destinations, and a straight line between them', () => {
-    const s = service('INDIA_POST', 'International Parcel');
-    expect(s).toMatchObject({ service_type: 'ECONOMY', volumetric: { divisor: 5000, round_up_to_kg: 1, verified: true }, validation: { status: 'VALIDATED' } });
-    const r = rows('INDIA_POST', 'International Parcel');
-    expect(r).toHaveLength(28 * 16);
-    const at = (d: string, kg: number) => r.find((x) => x.destination === d && x.weight_kg === kg)!;
-    for (const [d, p5, p10, p20] of [['JP', 3198, 5440, 9924], ['NZ', 5705, 10307, 19511], ['AE', 1900, 3080, 5440], ['US', 5050, 9180, 17440]] as const) {
-      expect([at(d, 5).amount_inr_paise, at(d, 10).amount_inr_paise, at(d, 20).amount_inr_paise]).toEqual([p5 * 100, p10 * 100, p20 * 100]);
-      expect(at(d, 5).source).toMatch(/screenshot-verified/);
-      expect(at(d, 6).source).toMatch(/^DERIVED/);
+  it('India Post International Parcel: tariff x 1.058 (excl. GST), rounded up, whole kilos 1 to 20 for all 28 destinations', () => {
+    const s = service('INDIA_POST', 'RootsLocker Economy');
+    expect(s).toMatchObject({ service_type: 'ECONOMY', volumetric: { divisor: 5000, round_up_to_kg: 1, verified: true }, validation: { status: 'VALIDATED' }, valid_from: '2026-11-30', valid_until: '2026-12-31' });
+    const r = rows('INDIA_POST', 'RootsLocker Economy');
+    expect(r).toHaveLength(28 * 20);
+    const at = (d: string, kg: number) => r.find((x) => x.destination === d && x.weight_kg === kg)!.amount_inr_paise;
+    for (const [d, p1, p5, p10, p20] of [['JP', 1260, 2868, 4878, 8898], ['AE', 857, 1704, 2762, 4878]] as const) {
+      expect([at(d, 1), at(d, 5), at(d, 10), at(d, 20)]).toEqual([p1 * 100, p5 * 100, p10 * 100, p20 * 100]);
     }
-    expect(at('US', 8).amount_inr_paise).toBe(752800); // 5,050 + 3 × 826
-    expect(rows('INDIA_POST', 'International Parcel').every((x) => x.weight_kg >= 5 && x.weight_kg <= 20 && Number.isInteger(x.weight_kg))).toBe(true);
+    expect(at('US', 8)).toBe(675100);
+    expect(r.every((x) => x.weight_kg >= 1 && x.weight_kg <= 20 && Number.isInteger(x.weight_kg))).toBe(true);
   });
 
   it('uses India Post International Parcel for Economy only: no EMS quote and no old approximate Air Parcel rows', () => {

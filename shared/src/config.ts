@@ -53,6 +53,11 @@ export interface CarrierConfig {
   /** Extra charges customers should know about, shown under "Not included". */
   extraCharges?: string[];
   enabled: boolean;
+  /**
+   * Forwarding & consolidation fee for shipments sent with this carrier (INR paise). Absent = the platform-wide
+   * `packagingFeeInr`. Lets each carrier carry its own fee (e.g. cheaper for postal economy, higher for express).
+   */
+  forwardingFeeInr?: number;
   serviceLevels: { code: string; name: string }[];
   /** Admin-maintained rate card used for *estimates only*. Final price is always quoted. */
   rateCard: RateCardZone[];
@@ -224,9 +229,9 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   exchangeRates: {},
   fxAutoUpdate: { enabled: true, marginPct: 2, maxDailyChangePct: 5 },
   carriers: [
-    { code: 'DHL', name: 'DHL Express', enabled: true, serviceLevels: [{ code: 'EXPRESS', name: 'Express Worldwide' }], rateCard: [], volumetricDivisor: 5000 },
-    { code: 'FEDEX', name: 'FedEx', enabled: true, serviceLevels: [{ code: 'IP', name: 'International Priority' }, { code: 'IE', name: 'International Economy' }], rateCard: [], volumetricDivisor: 5000 },
-    { code: 'UPS', name: 'UPS', enabled: true, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'DHL', name: 'DHL Express', enabled: false, serviceLevels: [{ code: 'EXPRESS', name: 'Express Worldwide' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'FEDEX', name: 'FedEx', enabled: false, serviceLevels: [{ code: 'IP', name: 'International Priority' }, { code: 'IE', name: 'International Economy' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'UPS', name: 'UPS', enabled: false, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'INDIA_POST', name: 'India Post', enabled: true, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
   ],
   couriers: DEFAULT_COURIERS,
@@ -252,3 +257,9 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     phone: '+91 00000 00000',
   },
 };
+
+/** The forwarding & consolidation fee (INR paise) for a carrier: its own fee when set, else the platform-wide default. */
+export function forwardingFeeFor(config: { packagingFeeInr: number; carriers?: Pick<CarrierConfig, 'code' | 'forwardingFeeInr'>[] }, carrierCode?: string): number {
+  const own = carrierCode ? config.carriers?.find((c) => c.code === carrierCode)?.forwardingFeeInr : undefined;
+  return own !== undefined && own >= 0 ? own : config.packagingFeeInr;
+}

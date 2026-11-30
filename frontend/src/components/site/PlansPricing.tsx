@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import {
   calculateQuotation,
   estimateShipment,
+  estimateLabel,
   fromPrice,
   FEATURED_DESTINATIONS,
   feeGstInr,
@@ -274,7 +275,7 @@ function RateTable({ c }: { c: PublicConfig }) {
   }));
   const sources = new Map<string, { date: string; fuelIncluded: boolean }>();
   // Customer-facing label only (carrier and service), never the internal source title of the rate card.
-  rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && s.carrierName && sources.set([s.carrierName, s.serviceName].filter(Boolean).join(' '), { date: s.lastUpdated, fuelIncluded: !!s.fuelIncluded })));
+  rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && s.carrierName && sources.set(estimateLabel(s, ' '), { date: s.lastUpdated, fuelIncluded: !!s.fuelIncluded })));
   return (
     <div>
       <fieldset>

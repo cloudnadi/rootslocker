@@ -9,6 +9,7 @@ import {
   TRACKING_MILESTONES,
   assertTransition,
   buildRepackPreview,
+  forwardingFeeFor,
   isRepackSelected,
   repackFeeLines,
   repackFeeTotal,
@@ -83,15 +84,17 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
     country,
     dimensions: dims,
   });
+  const shippingOptions = estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country }, config.carriers);
   return {
     country,
     itemCount: items.length,
     totalWeightGrams: weight,
     estimatedDimensions: dims,
-    packagingFeeInr: config.packagingFeeInr,
+    // The forwarding & consolidation fee follows the cheapest carrier shown (each carrier can have its own fee).
+    packagingFeeInr: forwardingFeeFor(config, shippingOptions[0]?.carrierCode),
     repackFeeInr: config.repackFeeInr,
     repack,
-    shippingOptions: estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country }, config.carriers),
+    shippingOptions,
     restrictions,
     disclaimerKey: 'shipping.estimate.disclaimer',
   };

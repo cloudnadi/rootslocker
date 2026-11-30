@@ -37,6 +37,7 @@ for (const i of issues) console.log(`  ✗ [${i.code}] ${i.where}: ${i.message}`
 // Fuel surcharges change monthly: warn (without failing) when the figure on file is getting old.
 for (const svc of file.services) {
   const f = svc.fuel_surcharge;
+  if (svc.fuel_included) continue; // the rates already include fuel: the calculator says so, no separate figure needed
   if (!f) console.log(`\n  ! ${rateCardServiceId(svc)}: no fuel surcharge on file; the calculator says it is not included.`);
   else if (Date.now() - Date.parse(f.as_of) > 35 * 86_400_000) console.log(`\n  ! ${rateCardServiceId(svc)}: fuel surcharge (${f.pct}%) is from ${f.as_of}; check the carrier's current figure.`);
 }

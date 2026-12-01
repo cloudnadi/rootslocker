@@ -63,7 +63,8 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
     otherCharges: v.other ? [{ label: v.otherLabel || 'Other charges', amountInr: paise(v.other)! }] : undefined,
     discountInr: paise(v.discount),
   };
-  const pricingKey = JSON.stringify(pricing);
+  // The subject lets the server add what it decides (Personal Shopper wording, price differences on a shipping quotation).
+  const pricingKey = JSON.stringify({ ...pricing, subjectType, subjectId });
 
   useEffect(() => {
     const h = setTimeout(() => {

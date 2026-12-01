@@ -175,6 +175,35 @@ export interface ShoppingRequest extends BaseEntity {
   activeQuotationId?: string;
   orderId?: string;
   cancelledReason?: string;
+  /** Shop invoices and photos of the purchased items, uploaded by the shopper and shown to the customer. */
+  purchaseDocuments?: PurchaseDocument[];
+  /** The shop's actual bill against the quoted product price; the difference goes on the customer's final bill. */
+  priceAdjustment?: ShopperPriceAdjustment;
+}
+
+export interface PurchaseDocument {
+  id: string;
+  kind: 'INVOICE' | 'PHOTO';
+  /** Private S3 object key. Never a public URL. */
+  s3Key: string;
+  contentType: string;
+  uploadedAt: string;
+  uploadedBy: string;
+}
+
+export interface ShopperPriceAdjustment {
+  /** Product price on the paid quotation (INR paise, GST included as expected). */
+  quotedProductInr: number;
+  /** What the shops actually billed (INR paise, GST included). */
+  actualProductInr: number;
+  /** actual − quoted: positive is added to the final bill, negative is deducted. */
+  differenceInr: number;
+  /** Set when the difference was more than the allowed % above the quote: the customer approved it first. */
+  customerApprovedOverage?: boolean;
+  recordedAt: string;
+  recordedBy: string;
+  /** The approved shipping quotation that carried the difference (once it is on a final bill). */
+  appliedQuotationId?: string;
 }
 
 export type QuotationLineCode =
@@ -187,7 +216,9 @@ export type QuotationLineCode =
   | 'INTERNATIONAL_SHIPPING'
   | 'TAX'
   | 'OTHER'
-  | 'DISCOUNT';
+  | 'DISCOUNT'
+  /** Personal Shopper: the shop's actual bill minus the quoted product price (signed), carried to the final bill. */
+  | 'PRICE_ADJUSTMENT';
 
 export interface QuotationLine {
   code: QuotationLineCode;
@@ -223,6 +254,8 @@ export interface Quotation extends BaseEntity {
   shipmentTerms?: ShipmentTerms;
   validUntil?: string;
   notesToCustomer?: string;
+  /** Shipment quotations: the shopping requests whose price difference is on this quotation (marked applied on approval). */
+  priceAdjustmentRequestIds?: string[];
   changeRequest?: string;
   approvedAt?: string;
   createdBy: string;

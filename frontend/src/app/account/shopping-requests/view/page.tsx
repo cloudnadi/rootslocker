@@ -12,10 +12,18 @@ import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { NextActionPanel } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { api, useApi } from '@/lib/api';
-import { date, money } from '@/lib/format';
+import { date, inrShort as inr, money } from '@/lib/format';
 import { RawImage } from '@/components/ui/RawImage';
 
-type Detail = ShoppingRequest & { nextAction: NextAction; quotations: Quotation[]; referenceImages: { itemId: string; url: string }[]; lockerItems: { itemId: string; lockerItemId: string; status: LockerItemStatus }[] };
+type Detail = Omit<ShoppingRequest, 'purchaseDocuments' | 'priceAdjustment'> & {
+  nextAction: NextAction;
+  quotations: Quotation[];
+  referenceImages: { itemId: string; url: string }[];
+  lockerItems: { itemId: string; lockerItemId: string; status: LockerItemStatus }[];
+  purchaseDocuments?: { id: string; kind: 'INVOICE' | 'PHOTO'; contentType: string; uploadedAt: string; url: string }[];
+  priceAdjustment?: { quotedProductInr: number; actualProductInr: number; differenceInr: number; applied: boolean };
+  priceTolerancePct?: number;
+};
 
 function RequestDetail() {
   const params = useSearchParams();
@@ -66,6 +74,36 @@ function RequestDetail() {
               ))}
             </Card>
           ))}
+          <Alert title={t('shopping.priceNote.title')}>{t('shopping.priceNote.text', { pct: r.priceTolerancePct ?? 5 })}</Alert>
+          {(r.purchaseDocuments?.length || r.priceAdjustment) ? (
+            <Card>
+              <h2 className="mb-3 font-bold">{t('shopping.purchased.title')}</h2>
+              {r.priceAdjustment && (
+                <p className="mb-4 text-sm" data-testid="price-difference">
+                  {t('shopping.purchased.bill', { actual: inr(r.priceAdjustment.actualProductInr), quoted: inr(r.priceAdjustment.quotedProductInr) })}{' '}
+                  <strong>
+                    {r.priceAdjustment.differenceInr === 0
+                      ? t('shopping.purchased.noDifference')
+                      : t(r.priceAdjustment.differenceInr > 0 ? (r.priceAdjustment.applied ? 'shopping.purchased.addedDone' : 'shopping.purchased.added') : (r.priceAdjustment.applied ? 'shopping.purchased.deductedDone' : 'shopping.purchased.deducted'), { amount: inr(Math.abs(r.priceAdjustment.differenceInr)) })}
+                  </strong>
+                </p>
+              )}
+              {(['INVOICE', 'PHOTO'] as const).map((kind) => {
+                const docs = (r.purchaseDocuments ?? []).filter((d) => d.kind === kind);
+                if (!docs.length) return null;
+                return (
+                  <div key={kind} className="mb-3">
+                    <h3 className="text-sm font-semibold">{t(kind === 'INVOICE' ? 'shopping.purchased.invoices' : 'shopping.purchased.photos')}</h3>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {docs.map((d, n) => d.contentType.startsWith('image/')
+                        ? <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer"><RawImage src={d.url} alt={t(kind === 'INVOICE' ? 'shopping.purchased.invoiceAlt' : 'shopping.purchased.photoAlt', { n: n + 1 })} className="h-24 w-24 rounded-lg object-cover" /></a>
+                        : <a key={d.id} className="text-sm font-semibold text-accent-700 underline" href={d.url} target="_blank" rel="noopener noreferrer">{t('shopping.purchased.invoicePdf', { n: n + 1 })}</a>)}
+                    </div>
+                  </div>
+                );
+              })}
+            </Card>
+          ) : null}
           {r.quotations.length > 0 && (
             <Card>
               <h2 className="mb-3 font-bold">{t('quotations.title')}</h2>

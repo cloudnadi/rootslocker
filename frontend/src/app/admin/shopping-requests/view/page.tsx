@@ -7,17 +7,101 @@ import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminShipCheck } from '@/components/admin/AdminShipCheck';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
-import { Alert, Button, Card, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td } from '@/components/ui';
+import { uploadToPresignedUrl } from '@/lib/api';
 import { t } from '@/i18n';
-import { date, inCurrency, money } from '@/lib/format';
+import { date, inCurrency, inr, money } from '@/lib/format';
 import { RawImage } from '@/components/ui/RawImage';
 
-type Detail = ShoppingRequest & {
+type Detail = Omit<ShoppingRequest, "purchaseDocuments"> & {
   customer?: { userId: string; fullName: string; email: string; country: string; lockerId?: string; preferredCurrency: string };
   quotations: Quotation[];
   referenceImages: { itemId: string; url: string }[];
+  purchaseDocuments: { id: string; kind: 'INVOICE' | 'PHOTO'; contentType: string; uploadedAt: string; url: string }[];
+  /** Product price on the approved quotation (paise). */
+  quotedProductInr?: number;
   audit: AuditLogEntry[];
 };
+
+/** After purchase: the shop's invoices and photos (shown to the customer) and the shop bill against the quote. */
+function PurchaseCard({ r, onDone, onMessage }: { r: Detail; onDone: () => void; onMessage: (m: { tone: 'success' | 'error'; text: string }) => void }) {
+  const [busy, setBusy] = useState(false);
+  const base = `/admin/shopping-requests/${r.id}`;
+  const a = r.priceAdjustment;
+  async function upload(kind: 'INVOICE' | 'PHOTO', files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      for (const file of Array.from(files)) {
+        const up = await adminApi<{ documentId: string; key: string; url: string; method: 'PUT'; headers: Record<string, string> }>(`${base}/purchase-documents/presign`, { body: { kind, contentType: file.type, contentLength: file.size } });
+        await uploadToPresignedUrl(up, file);
+        await adminApi(`${base}/purchase-documents`, { body: { documentId: up.documentId, kind, key: up.key } });
+      }
+      onMessage({ tone: 'success', text: kind === 'INVOICE' ? 'Invoice added. The customer can see it on their request.' : 'Photos added. The customer can see them on their request.' });
+      onDone();
+    } catch (err) {
+      onMessage({ tone: 'error', text: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove(id: string) {
+    try {
+      await adminApi(`${base}/purchase-documents/${id}`, { method: 'DELETE' });
+      onDone();
+    } catch (err) {
+      onMessage({ tone: 'error', text: errorText(err) });
+    }
+  }
+  const docs = (kind: 'INVOICE' | 'PHOTO') => r.purchaseDocuments.filter((d) => d.kind === kind);
+  return (
+    <Card>
+      <h2 className="font-bold">Purchase &amp; shop bill</h2>
+      <p className="mt-1 text-sm text-charcoal-600">Upload the shop invoices (issued to RootsLocker, GST included) and photos of what you bought: the customer sees them on their request. Enter the total of the shop bills: the difference from the quoted product price is added to or deducted from the customer&apos;s final bill (their next shipping quotation for these items).</p>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        {(['INVOICE', 'PHOTO'] as const).map((kind) => (
+          <div key={kind}>
+            <h3 className="text-sm font-semibold">{kind === 'INVOICE' ? 'Shop invoices' : 'Photos of purchased items'}</h3>
+            <ul className="mt-2 space-y-1 text-sm">
+              {docs(kind).map((d) => (
+                <li key={d.id} className="flex items-center gap-2">
+                  {d.contentType.startsWith('image/') ? <a href={d.url} target="_blank" rel="noopener noreferrer"><RawImage src={d.url} alt="" className="h-14 w-14 rounded object-cover" /></a> : <a className="underline" href={d.url} target="_blank" rel="noopener noreferrer">PDF · {date(d.uploadedAt, true)}</a>}
+                  <Button variant="ghost" onClick={() => void remove(d.id)}>Remove</Button>
+                </li>
+              ))}
+              {!docs(kind).length && <li className="text-charcoal-600">None yet</li>}
+            </ul>
+            <label className="mt-2 block text-sm">
+              <span className="sr-only">{kind === 'INVOICE' ? 'Add shop invoice' : 'Add photos'}</span>
+              <input type="file" multiple accept={kind === 'INVOICE' ? 'application/pdf,image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp'} disabled={busy} onChange={(e) => void upload(kind, e.currentTarget.files)} aria-label={kind === 'INVOICE' ? 'Add shop invoice' : 'Add photos'} />
+            </label>
+          </div>
+        ))}
+      </div>
+      <form className="mt-5 grid gap-3 md:grid-cols-3 md:items-end" onSubmit={async (e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        try {
+          await adminApi(`${base}/actual-price`, { method: 'PUT', body: { actualProductInr: Math.round(Number(f.get('actual')) * 100), customerApprovedOverage: f.get('approved') === 'on' || undefined } });
+          onMessage({ tone: 'success', text: 'Shop bill recorded. The difference will be on the customer\'s next shipping quotation for these items.' });
+          onDone();
+        } catch (err) {
+          onMessage({ tone: 'error', text: errorText(err) });
+        }
+      }}>
+        <Input name="actual" type="number" step="0.01" min={0} required label="Total of the shop bills, incl. GST (₹)" defaultValue={a ? String(a.actualProductInr / 100) : ''} disabled={!!a?.appliedQuotationId} hint={r.quotedProductInr !== undefined ? `Quoted product price: ${inr(r.quotedProductInr)}` : 'No approved quotation yet'} />
+        <Checkbox name="approved" label="Customer approved a bill above the allowed difference" disabled={!!a?.appliedQuotationId} />
+        <Button type="submit" variant="secondary" disabled={!!a?.appliedQuotationId || r.quotedProductInr === undefined}>Record shop bill</Button>
+      </form>
+      {a && (
+        <p className="mt-3 text-sm" data-testid="price-difference">
+          Shop bill {inr(a.actualProductInr)} − quoted {inr(a.quotedProductInr)} = <strong>{a.differenceInr >= 0 ? '+' : '−'}{inr(Math.abs(a.differenceInr))}</strong>
+          {a.differenceInr === 0 ? ' (no difference)' : a.appliedQuotationId ? ' · on an approved shipping quotation' : a.differenceInr > 0 ? ' · to be added to the final bill' : ' · to be deducted from the final bill'}
+        </p>
+      )}
+    </Card>
+  );
+}
 
 function RequestAdmin() {
   const id = useSearchParams().get('id');
@@ -78,6 +162,7 @@ function RequestAdmin() {
               )}
             </Card>
           ))}
+          {['PURCHASE_IN_PROGRESS', 'PURCHASED', 'RECEIVED', 'COMPLETED'].includes(r.status) && can('shopping:write') && <PurchaseCard r={r} onDone={() => void reload()} onMessage={setMsg} />}
           {canQuote && (
             <QuotationBuilder subjectType="SHOPPING_REQUEST" subjectId={r.id} defaultCurrency={r.customer?.preferredCurrency ?? 'INR'} suggestedProductInr={suggested || undefined} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
           )}

@@ -24,6 +24,7 @@ const MONEY_FIELDS: [keyof PlatformConfig, string][] = [
 ];
 const NUMBER_FIELDS: [keyof PlatformConfig, string][] = [
   ['personalShoppingFeePct', 'Personal Shopper fee (% of product value)'],
+  ['personalShopperPriceTolerancePct', 'Personal Shopper: allowed price difference (± % of quoted product price)'],
   ['shippingHandlingFeePct', 'Shipping handling fee (% of carrier cost)'],
   ['freeStorageDays', 'Free storage days'],
   ['storageReminderDaysBefore', 'Storage reminder (days before deadline)'],

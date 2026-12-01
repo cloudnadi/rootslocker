@@ -86,8 +86,8 @@ const gstSchema = z
     stateCode: z.string().trim().refine((s) => s === '' || GST_STATES.some((x) => x.code === s), 'Use the two-digit GST state code, e.g. 32 for Kerala'),
     invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,3}$/, 'Use 1-3 letters or digits (invoice numbers are limited to 16 characters)'),
     defaultRatePct: z.number().min(0).max(40),
-    rateByCode: z.partialRecord(z.enum(['PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT']), z.number().min(0).max(40)),
-    sacByCode: z.partialRecord(z.enum(['DEFAULT', 'PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT']), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits')),
+    rateByCode: z.partialRecord(z.enum(['PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT', 'PRICE_ADJUSTMENT']), z.number().min(0).max(40)),
+    sacByCode: z.partialRecord(z.enum(['DEFAULT', 'PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT', 'PRICE_ADJUSTMENT']), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits')),
     exportZeroRated: z.boolean(),
     lutNumber: text(60).optional(),
     invoiceNotes: text(600).optional(),
@@ -99,6 +99,7 @@ export const configUpdateInput = z
   .object({
     expectedVersion: z.number().int().min(0),
     personalShoppingFeePct: z.number().min(0).max(100),
+    personalShopperPriceTolerancePct: z.number().min(0).max(50),
     minimumServiceFeeInr: inr,
     handlingFeeInr: inr,
     packagingFeeInr: inr,
@@ -225,6 +226,7 @@ export async function getPublicConfig(deps: Deps) {
   const c = await deps.repos.config.get();
   return {
     personalShoppingFeePct: c.personalShoppingFeePct,
+    personalShopperPriceTolerancePct: c.personalShopperPriceTolerancePct ?? DEFAULT_CONFIG.personalShopperPriceTolerancePct,
     minimumServiceFeeInr: c.minimumServiceFeeInr,
     handlingFeeInr: c.handlingFeeInr,
     packagingFeeInr: c.packagingFeeInr,

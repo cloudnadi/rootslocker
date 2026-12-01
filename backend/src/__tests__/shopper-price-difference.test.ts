@@ -49,9 +49,8 @@ async function paidRequest() {
   const quote = await getCustomerQuotation(t.deps, 'u1', q.id);
   const { payment } = await approveQuotation(t.deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: quote.totalDisplay, expectedCurrency: 'INR' }, actor('u1'));
   await recordPayment(t.deps, payment.id, { status: 'PAID', providerReference: 'BANK-1' }, ADMIN);
-  let current = await t.deps.repos.shoppingRequests.getOrThrow(sr.id);
+  const current = await t.deps.repos.shoppingRequests.getOrThrow(sr.id);
   await adminUpdateRequest(t.deps, sr.id, { expectedVersion: current.version, status: 'PURCHASE_IN_PROGRESS' }, ADMIN);
-  current = await t.deps.repos.shoppingRequests.getOrThrow(sr.id);
   const upload = async (kind: 'INVOICE' | 'PHOTO', bytes: Uint8Array, type: string) => {
     const up = await presignPurchaseDocument(t.deps, sr.id, { kind, contentType: type, contentLength: bytes.length });
     bucket.objects.set(up.key, { bytes, contentType: type, size: bytes.length });

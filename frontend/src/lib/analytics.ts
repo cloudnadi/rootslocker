@@ -16,3 +16,22 @@ export function track(event: EventName, props: Record<string, string | number | 
     // Analytics must never break the page.
   }
 }
+
+/**
+ * Google tag event: `gtag('event', 'conversion_event_signup', {})`. The GTM loader (GoogleTagManager.tsx) keeps `gtag`
+ * private, so this pushes to `dataLayer` the same way gtag.js does (an `arguments` object). No-op without GTM and on the
+ * server. Carries no personal data.
+ */
+export function trackSignupConversion() {
+  if (typeof window === 'undefined') return;
+  try {
+    const w = window as unknown as { dataLayer?: unknown[] };
+    w.dataLayer = w.dataLayer || [];
+    (function gtag(..._args: unknown[]) {
+      // eslint-disable-next-line prefer-rest-params
+      w.dataLayer!.push(arguments);
+    })('event', 'conversion_event_signup', {});
+  } catch {
+    // Analytics must never break the page.
+  }
+}

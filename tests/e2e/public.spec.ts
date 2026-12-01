@@ -46,12 +46,13 @@ test.describe('public website', () => {
     // The rate table opens at 5 kg (the 2 kg preset was removed): every featured destination has both services priced.
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
     // Shipping charges (carrier + our handling); the carrier rate alone is never shown.
-    await expect(japan).toContainText('₹3,548'); // Economy: India Post ₹3,198 + ₹350
+    await expect(japan).toContainText('₹3,218'); // Economy: India Post ₹2,868 + ₹350
     await expect(japan).toContainText('₹9,518'); // Express: FedEx ₹8,653 + ₹865
-    await expect(japan).not.toContainText('₹3,198');
+    await expect(japan).not.toContainText('₹2,868');
     await expect(japan).not.toContainText('From ₹');
     const uk = page.locator('#rates tr').filter({ hasText: 'United Kingdom' });
-    await expect(uk).toContainText('₹4,991'); // ₹4,537 + ₹454
+    await expect(uk).toContainText('₹4,476'); // Economy: ₹4,069 + ₹407
+    await expect(uk).toContainText('₹9,057'); // Express: FedEx ₹8,234 + ₹823
     await expect(page.locator('#rates')).not.toContainText('supplied by the owner');
     await expect(page.locator('#rates')).not.toContainText('special account rates');
     await page.locator('#rates').getByText('10 kg', { exact: true }).click();

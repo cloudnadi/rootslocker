@@ -1,0 +1,6734 @@
+[
+  {
+    "code": "INDIA_POST",
+    "enabled": true,
+    "forwardingFeeInr": 79900,
+    "name": "India Post",
+    "serviceType": "ECONOMY",
+    "weightStepKg": 1,
+    "dutiesIncluded": false,
+    "validUntil": "2026-12-31",
+    "extraCharges": [
+      "Customs clearance and origin handling are charged separately",
+      "GST is added to the final invoice"
+    ],
+    "rateCard": [
+      {
+        "zone": "INDIA_POST_AE",
+        "countries": [
+          "AE"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 85700,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 106900
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 128100
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 149200
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 170400
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 191500
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 212700
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 233900
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 255000
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 276200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 297300
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 318500
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 339700
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 360800
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 382000
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 403100
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 424300
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 445500
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 466600
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 487800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_AU",
+        "countries": [
+          "AU"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 160300,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 232300
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 304200
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 376200
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 448100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 520100
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 592000
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 663900
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 735900
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 807800
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 879800
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 951700
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1023700
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1095600
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1167600
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1239500
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1311400
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1383400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1455300
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1527300
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_BE",
+        "countries": [
+          "BE"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 197900,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 248700
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 299500
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 350200
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 401000
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 451800
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 502600
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 553400
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 604200
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 655000
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 705700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 756500
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 807300
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 858100
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 908900
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 959700
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1010400
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1061200
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1112000
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1162800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_BH",
+        "countries": [
+          "BH"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 96900,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 122200
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 147600
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 173000
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 198400
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 223800
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 249200
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 274600
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 300000
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 325400
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 350800
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 376200
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 401600
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 427000
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 452300
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 477700
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 503100
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 528500
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 553900
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 579300
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_CA",
+        "countries": [
+          "CA"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 171400,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 241300
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 311100
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 380900
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 450800
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 520600
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 590400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 660200
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 730100
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 799900
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 869700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 939600
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1009400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1079200
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1149000
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1218900
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1288700
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1358500
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1428300
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1498200
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_CH",
+        "countries": [
+          "CH"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 129700,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 178300
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 227000
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 275700
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 324300
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 373000
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 421700
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 470300
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 519000
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 567700
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 616300
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 665000
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 713700
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 762300
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 811000
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 859700
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 908300
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 957000
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1005700
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1054300
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_DE",
+        "countries": [
+          "DE"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 187800,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 223800
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 259800
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 295800
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 331700
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 367700
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 403700
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 439600
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 475600
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 511600
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 547600
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 583500
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 619500
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 655500
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 691500
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 727400
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 763400
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 799400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 835300
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 871300
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_ES",
+        "countries": [
+          "ES"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 142900,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 181000
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 219100
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 257100
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 295200
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 333300
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 371400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 409500
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 447600
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 485700
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 523800
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 561800
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 599900
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 638000
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 676100
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 714200
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 752300
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 790400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 828500
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 866600
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_FR",
+        "countries": [
+          "FR"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 149200,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 183100
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 216900
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 250800
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 284700
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 318500
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 352400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 386200
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 420100
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 453900
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 487800
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 521600
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 555500
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 589400
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 623200
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 657100
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 690900
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 724800
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 758600
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 792500
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_GB",
+        "countries": [
+          "GB"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 195300,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 248200
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 301100
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 354000
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 406900
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 459800
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 512700
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 565600
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 618500
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 671400
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 724300
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 777200
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 830100
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 883000
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 935900
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 988800
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1041700
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1094600
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1147500
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1200400
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_HK",
+        "countries": [
+          "HK"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 158200,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 196300
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 234400
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 272500
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 310600
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 348700
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 386700
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 424800
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 462900
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 501000
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 539100
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 577200
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 615300
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 653400
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 691500
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 729500
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 767600
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 805700
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 843800
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 881900
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_IE",
+        "countries": [
+          "IE"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 141300,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 198400
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 255600
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 312700
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 369800
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 427000
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 484100
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 541200
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 598300
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 655500
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 712600
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 769700
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 826900
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 884000
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 941100
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 998300
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1055400
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1112500
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1169700
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1226800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_IT",
+        "countries": [
+          "IT"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 130200,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 164000
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 197900
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 231800
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 265600
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 299500
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 333300
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 367200
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 401000
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 434900
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 468700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 502600
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 536500
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 570300
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 604200
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 638000
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 671900
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 705700
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 739600
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 773400
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_JP",
+        "countries": [
+          "JP"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 126000,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 166200
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 206400
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 246600
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 286800
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 327000
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 367200
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 407400
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 447600
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 487800
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 528000
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 568200
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 608400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 648600
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 688800
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 729000
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 769200
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 809400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 849600
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 889800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_KR",
+        "countries": [
+          "KR"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 129700,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 163500
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 197400
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 231200
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 265100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 298900
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 332800
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 366600
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 400500
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 434400
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 468200
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 502100
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 535900
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 569800
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 603600
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 637500
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 671400
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 705200
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 739100
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 772900
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_KW",
+        "countries": [
+          "KW"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 100000,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 127500
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 155000
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 182600
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 210100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 237600
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 265100
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 292600
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 320100
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 347600
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 375100
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 402600
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 430100
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 457600
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 485100
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 512700
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 540200
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 567700
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 595200
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 622700
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_LU",
+        "countries": [
+          "LU"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 142400,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 191000
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 239700
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 288400
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 337000
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 385700
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 434400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 483000
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 531700
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 580400
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 629000
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 677700
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 726400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 775000
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 823700
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 872400
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 921000
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 969700
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1018400
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1067000
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_MT",
+        "countries": [
+          "MT"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 139700,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 192600
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 245500
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 298400
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 351300
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 404200
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 457100
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 510000
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 562900
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 615800
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 668700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 721600
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 774500
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 827400
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 880300
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 933200
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 986100
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1039000
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1091900
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1144800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_MY",
+        "countries": [
+          "MY"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 110600,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 140200
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 169900
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 199500
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 229100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 258700
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 288400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 318000
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 347600
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 377200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 406900
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 436500
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 466100
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 495700
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 525300
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 555000
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 584600
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 614200
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 643800
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 673500
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_NL",
+        "countries": [
+          "NL"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 147600,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 200500
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 253400
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 306300
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 359200
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 412100
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 465000
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 517900
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 570800
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 623700
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 676600
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 729500
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 782400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 835300
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 888200
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 941100
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 994000
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1046900
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1099800
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1152700
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_NZ",
+        "countries": [
+          "NZ"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 181500,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 264000
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 346500
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 429100
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 511600
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 594100
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 676600
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 759200
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 841700
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 924200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1006700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1089300
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1171800
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1254300
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1336800
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1419400
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1501900
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1584400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1666900
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1749500
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_OM",
+        "countries": [
+          "OM"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 102700,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 126000
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 149200
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 172500
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 195800
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 219100
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 242300
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 265600
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 288900
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 312200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 335400
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 358700
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 382000
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 405300
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 428500
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 451800
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 475100
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 498400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 521600
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 544900
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_PL",
+        "countries": [
+          "PL"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 152900,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 203700
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 254500
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 305300
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 356100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 406900
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 457600
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 508400
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 559200
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 610000
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 660800
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 711600
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 762300
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 813100
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 863900
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 914700
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 965500
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1016300
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1067000
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1117800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_QA",
+        "countries": [
+          "QA"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 92100,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 117500
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 142900
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 168300
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 193700
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 219100
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 244400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 269800
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 295200
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 320600
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 346000
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 371400
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 396800
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 422200
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 447600
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 473000
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 498400
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 523800
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 549200
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 574500
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_SA",
+        "countries": [
+          "SA"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 88400,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 113800
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 139200
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 164600
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 190000
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 215400
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 240700
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 266100
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 291500
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 316900
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 342300
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 367700
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 393100
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 418500
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 443900
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 469300
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 494700
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 520100
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 545400
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 570800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_SE",
+        "countries": [
+          "SE"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 174100,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 222800
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 271400
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 320100
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 368800
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 417400
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 466100
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 514800
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 563400
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 612100
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 660800
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 709400
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 758100
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 806800
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 855400
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 904100
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 952800
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1001400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1050100
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1098800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_SG",
+        "countries": [
+          "SG"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 109600,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 139200
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 168800
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 198400
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 228000
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 257700
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 287300
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 316900
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 346500
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 376200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 405800
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 435400
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 465000
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 494700
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 524300
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 553900
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 583500
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 613200
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 642800
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 672400
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      {
+        "zone": "INDIA_POST_US",
+        "countries": [
+          "US"
+        ],
+        "steps": [
+          {
+            "upToKg": 1,
+            "amountInr": 156600,
+            "fromKg": 1
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 230700
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 304800
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 378800
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 452900
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 526900
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 601000
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 675100
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 749100
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 823200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 897200
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 971300
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1045400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1119400
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1193500
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1267500
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1341600
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1415700
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1489700
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 1563800
+          }
+        ],
+        "estimatedDays": {
+          "min": 7,
+          "max": 10
+        }
+      }
+    ],
+    "serviceLevels": [
+      {
+        "code": "ECONOMY",
+        "name": "RootsLocker Economy"
+      }
+    ],
+    "volumetricDivisor": 5000
+  },
+  {
+    "code": "DHL",
+    "enabled": false,
+    "forwardingFeeInr": 49900,
+    "name": "DHL Express",
+    "serviceType": "EXPRESS",
+    "weightStepKg": 0.5,
+    "validUntil": "2026-12-31",
+    "rateCard": [
+      {
+        "zone": "ZONE_1",
+        "countries": [
+          "AE"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 503600
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 569100
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 634700
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 700200
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 765700
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 831300
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 896800
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 962300
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 1027900
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 1093400
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1130600
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1167800
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1205000
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1242200
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1279400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1316600
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1353800
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1391000
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1428200
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1465400
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1502600
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1539800
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1577000
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1614200
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1651400
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1688600
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1725800
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1763000
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 1800200
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1837400
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 1874600
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1911800
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 1949000
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1986200
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2023400
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2060600
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2097800
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2135000
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2172200
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2209400
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2246600
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2283800
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2321000
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2358200
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2395400
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2432600
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 2469800
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 2507000
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 2544200
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 2581400
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 2618600
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 2655800
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 2693000
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 2730200
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 2767400
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 2804600
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 2841800
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 2879000
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 2916200
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 2953400
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_6",
+        "countries": [
+          "AU"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 704900
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 807200
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 909500
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 1011800
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 1114100
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 1216400
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 1318800
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 1421100
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 1523400
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 1625700
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1692600
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1759500
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1826500
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1893400
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1960300
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 2027200
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 2094100
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 2161100
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 2228000
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 2294900
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 2361800
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 2428700
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 2495700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 2562600
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 2629500
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 2696400
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 2763300
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 2830300
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2897200
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2964100
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 3031000
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 3097900
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 3164900
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 3231800
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 3298700
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 3365600
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 3432500
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 3499500
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 3566400
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 3633300
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 3700200
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 3767100
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 3834100
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 3901000
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 3967900
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 4034800
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 4101700
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 4168700
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 4235600
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 4302500
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 4369400
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 4436300
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 4503300
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 4570200
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 4637100
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 4704000
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 4770900
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 4837900
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 4904800
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 4971700
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_8",
+        "countries": [
+          "CA",
+          "US"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 619400
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 708500
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 797600
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 886700
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 975800
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 1064900
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 1154000
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 1243100
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 1332200
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 1421300
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1495200
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1569000
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1642900
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1716800
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1790700
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1864500
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1938400
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 2012300
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 2086100
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 2160000
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 2233900
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 2307700
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 2381600
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 2455500
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 2529400
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 2603200
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 2677100
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 2751000
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2824800
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2898700
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 2972600
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 3046400
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 3120300
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 3194200
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 3268100
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 3341900
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 3415800
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 3489700
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 3563500
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 3637400
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 3711300
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 3785100
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 3859000
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 3932900
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 4006800
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 4080600
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 4154500
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 4228400
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 4302200
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 4376100
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 4450000
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 4523800
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 4597700
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 4671600
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 4745500
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 4819300
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 4893200
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 4967100
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 5040900
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 5114800
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_7",
+        "countries": [
+          "GB"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 605500
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 691100
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 776700
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 862300
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 947900
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 1033500
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 1119200
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 1204800
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 1290400
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 1376000
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1444200
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1512400
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1580600
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1648800
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1717000
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1785200
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1853400
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1921600
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1989800
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 2058000
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 2126200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 2194400
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 2262600
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 2330800
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 2399000
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 2467200
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 2535400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 2603600
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2671800
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2740000
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 2808200
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 2876400
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 2944600
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 3012800
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 3081000
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 3149200
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 3217400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 3285600
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 3353800
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 3422000
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 3490200
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 3558400
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 3626600
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 3694800
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 3763000
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 3831200
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 3899400
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 3967600
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 4035800
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 4104000
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 4172200
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 4240400
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 4308600
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 4376800
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 4445000
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 4513200
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 4581400
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 4649600
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 4717800
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 4786000
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_5",
+        "countries": [
+          "JP"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 704900
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 802400
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 900000
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 997500
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 1095100
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 1192600
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 1290200
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 1387700
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 1485300
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 1582800
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1651000
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1719200
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1787400
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1855600
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1923800
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1992000
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 2060200
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 2128400
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 2196600
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 2264800
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 2333000
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 2401200
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 2469400
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 2537600
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 2605800
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 2674000
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 2742200
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 2810400
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2878600
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2946800
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 3015000
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 3083200
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 3151400
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 3219600
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 3287800
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 3356000
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 3424200
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 3492400
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 3560600
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 3628800
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 3697000
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 3765200
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 3833400
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 3901600
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 3969800
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 4038000
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 4106200
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 4174400
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 4242600
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 4310800
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 4379000
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 4447200
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 4515400
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 4583600
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 4651800
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 4720000
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 4788200
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 4856400
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 4924600
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 4992800
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      }
+    ],
+    "serviceLevels": [
+      {
+        "code": "EXPRESS",
+        "name": "Express Worldwide"
+      }
+    ],
+    "volumetricDivisor": 5000
+  },
+  {
+    "code": "FEDEX",
+    "enabled": false,
+    "forwardingFeeInr": 49900,
+    "name": "FedEx",
+    "serviceType": "EXPRESS",
+    "weightStepKg": 0.5,
+    "validUntil": "2026-12-31",
+    "rateCard": [
+      {
+        "zone": "ZONE_A",
+        "countries": [
+          "AE"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 244500
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 274400
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 322600
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 370900
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 419100
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 555200
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 597500
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 639700
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 682000
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 724200
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 849900
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 893600
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 937300
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 981000
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1024600
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1068300
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1112000
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1155700
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1199300
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1243000
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1283000
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1323500
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1364100
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1404700
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1445200
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1485800
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1526400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1566900
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 1607500
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1648000
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 1688600
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1729200
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 1769700
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1810300
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 1850800
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1891400
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 1932000
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 1972500
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2013100
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2053600
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2094200
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2263600
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2302800
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2342000
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2381200
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2420300
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 2459500
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 2498700
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 2537900
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 2577000
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 2616200
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 2655400
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 2694600
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 2733700
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 2772900
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 2812100
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 2851300
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 2890500
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 2929600
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 2968800
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_E",
+        "countries": [
+          "AU",
+          "KR",
+          "MY",
+          "NZ"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 346800
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 354500
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 426000
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 497500
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 569100
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 654000
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 699700
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 745300
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 791000
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 836600
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1075100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1127600
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1180200
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1232800
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1285400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1337900
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1390500
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1443100
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1495600
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1548200
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1602700
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1656700
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1710700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1764800
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1818800
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1872800
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1926900
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1980900
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2034900
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2089000
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 2143000
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 2197000
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 2251100
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 2305100
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2359100
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2413200
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2467200
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2521200
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2575300
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2629300
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2683300
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2744500
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2804600
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2864700
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2924900
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2985000
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 3045200
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 3105300
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 3165500
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 3225600
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 3285800
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 3345900
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 3406100
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 3466200
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 3526400
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 3586500
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 3646600
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 3706800
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 3766900
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 3827100
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_F",
+        "countries": [
+          "BE",
+          "CH",
+          "DE",
+          "ES",
+          "FR",
+          "GB",
+          "IT",
+          "LU",
+          "NL"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 313700
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 338000
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 392500
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 446900
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 501300
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 614900
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 667100
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 719200
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 771300
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 823400
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 840400
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 886100
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 931900
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 977600
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1023300
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1069000
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1114800
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1160500
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1206200
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1252000
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1308400
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1360200
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1411900
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1463700
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1515500
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1567300
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1619000
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1670800
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 1722600
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1774400
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 1826100
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1877900
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 1929700
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1981500
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2033200
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2085000
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2136800
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2188500
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2240300
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2292100
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2343900
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2360200
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2412100
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2464000
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2515900
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2567900
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 2619800
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 2671700
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 2723600
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 2775500
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 2827500
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 2879400
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 2931300
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 2983200
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 3035100
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 3087100
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 3139000
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 3190900
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 3242800
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 3294700
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_M",
+        "countries": [
+          "BH",
+          "KW",
+          "OM",
+          "QA"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 260200
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 288100
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 338300
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 388600
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 438900
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 570000
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 613200
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 656400
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 699600
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 742700
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 887200
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 932500
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 977900
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1023200
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1068500
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1113900
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1159200
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1204600
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1249900
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1295200
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1336700
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1378700
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1420800
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1462900
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1504900
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1547000
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1589000
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1631100
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 1673100
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1715200
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 1757200
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1799300
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 1841300
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 1883400
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 1925500
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 1967500
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2009600
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2051600
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2093700
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2135700
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2177800
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2354000
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2394500
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2435100
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2475700
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2516300
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 2556900
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 2597400
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 2638000
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 2678600
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 2719200
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 2759700
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 2800300
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 2840900
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 2881500
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 2922100
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 2962600
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 3003200
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 3043800
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 3084400
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_L",
+        "countries": [
+          "CA"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 334300
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 357300
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 413300
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 469300
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 525300
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 632700
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 688200
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 743700
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 799200
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 854700
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 887100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 933800
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 980600
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1027300
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1074100
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1120800
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1167600
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1214300
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1261100
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1307800
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1455200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1511800
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1568400
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1625000
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1681700
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1738300
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1794900
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1851500
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 1908100
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1964700
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 2021300
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 2077900
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 2134500
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 2191200
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2247800
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2304400
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2361000
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2417600
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2474200
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2530800
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2587400
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2670800
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2732300
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2793700
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2855200
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2916700
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 2978100
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 3039600
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 3101100
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 3162500
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 3224000
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 3285500
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 3346900
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 3408400
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 3469900
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 3531300
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 3592800
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 3654300
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 3715700
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 3777200
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_D",
+        "countries": [
+          "HK"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 304000
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 314900
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 378600
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 442300
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 506000
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 607300
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 652600
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 697800
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 743100
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 788400
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1143100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1196500
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1249900
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1303400
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1356800
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1410200
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1463600
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1517100
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1570500
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1623900
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1670200
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1716800
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1763300
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1809800
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1856300
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1902800
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1949300
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1995800
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2042400
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2088900
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 2135400
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 2181900
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 2228400
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 2274900
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2321500
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2368000
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2414500
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2461000
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2507500
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2554000
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2600500
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2665600
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2729200
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2792900
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2856500
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2920200
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 2983900
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 3047500
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 3111200
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 3174800
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 3238500
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 3302100
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 3365800
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 3429500
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 3493100
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 3556800
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 3620400
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 3684100
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 3747800
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 3811400
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_I",
+        "countries": [
+          "IE",
+          "MT",
+          "PL",
+          "SE"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 338200
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 350100
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 416900
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 483700
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 550500
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 635000
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 690400
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 745900
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 801300
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 856700
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1080900
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1146400
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1212100
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1277700
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1343300
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1408900
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1474500
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1540100
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1605700
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1671300
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1734500
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1797900
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1861200
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1924600
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1988000
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 2051300
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 2114700
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 2178100
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2241400
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2304800
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 2368200
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 2431500
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 2494900
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 2558300
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2621600
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2685000
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2748400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2811800
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2875100
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2938500
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 3001900
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 3062900
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 3126000
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 3189100
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 3252300
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 3315400
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 3378500
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 3441600
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 3504800
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 3567900
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 3631000
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 3694100
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 3757300
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 3820400
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 3883500
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 3946700
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 4009800
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 4072900
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 4136000
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 4199100
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_H",
+        "countries": [
+          "JP"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 327400
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 339300
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 406900
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 474500
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 542100
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 620900
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 682000
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 743100
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 804200
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 865300
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1153100
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1194500
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1236000
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1277400
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1318800
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1360300
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1401700
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1443100
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1484500
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1526000
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1680300
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1740200
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1800000
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1859900
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1919700
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1979600
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 2039400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 2099300
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2159100
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2219000
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 2278800
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 2338700
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 2398500
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 2458400
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2518200
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2578100
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2637900
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2697800
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2757600
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2817500
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2877400
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 3138700
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 3205900
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 3273000
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 3340200
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 3407300
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 3474500
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 3541700
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 3608800
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 3676000
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 3743100
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 3810300
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 3877400
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 3944600
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 4011800
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 4078900
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 4146100
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 4213200
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 4280400
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 4347500
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_C",
+        "countries": [
+          "SA"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 283800
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 301700
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 362600
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 423500
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 484400
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 606900
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 637300
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 667800
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 698200
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 728700
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1001000
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1053700
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1106300
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1158900
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1211500
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1264100
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1316700
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1369300
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1421900
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1474500
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1506400
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1545800
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1585200
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1624600
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1663900
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1703300
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1742700
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1782100
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 1821500
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1860800
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 1900200
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 1939600
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 1979000
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 2018400
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2057700
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2097100
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2136500
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2175900
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2215300
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2254600
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2294000
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2344000
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2394200
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2444400
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2494600
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2544800
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 2595100
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 2645300
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 2695500
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 2745700
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 2795900
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 2846100
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 2896300
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 2946600
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 2996800
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 3047000
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 3097200
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 3147400
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 3197600
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 3247900
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_B",
+        "countries": [
+          "SG"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 264800
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 278200
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 343100
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 408000
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 473000
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 583700
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 617700
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 651700
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 685700
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 719600
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 1144000
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 1203100
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 1262200
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1321300
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1380400
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1439600
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1498700
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1557800
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1616900
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1676000
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1732400
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1789000
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1845700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1902300
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1958900
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 2015500
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 2072200
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 2128800
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 2185400
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 2242000
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 2298600
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 2355300
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 2411900
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 2468500
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2525100
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2581800
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2638400
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2695000
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2751600
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2808200
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2864900
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2917500
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2971800
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 3026200
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 3080600
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 3135000
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 3189300
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 3243700
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 3298100
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 3352500
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 3406900
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 3461200
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 3515600
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 3570000
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 3624300
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 3678700
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 3733100
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 3787500
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 3841800
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 3896200
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      },
+      {
+        "zone": "ZONE_G",
+        "countries": [
+          "US"
+        ],
+        "steps": [
+          {
+            "upToKg": 0.5,
+            "amountInr": 306000
+          },
+          {
+            "upToKg": 1,
+            "amountInr": 346600
+          },
+          {
+            "upToKg": 1.5,
+            "amountInr": 401300
+          },
+          {
+            "upToKg": 2,
+            "amountInr": 455900
+          },
+          {
+            "upToKg": 2.5,
+            "amountInr": 510500
+          },
+          {
+            "upToKg": 3,
+            "amountInr": 621700
+          },
+          {
+            "upToKg": 3.5,
+            "amountInr": 676400
+          },
+          {
+            "upToKg": 4,
+            "amountInr": 731100
+          },
+          {
+            "upToKg": 4.5,
+            "amountInr": 785800
+          },
+          {
+            "upToKg": 5,
+            "amountInr": 840500
+          },
+          {
+            "upToKg": 5.5,
+            "amountInr": 864300
+          },
+          {
+            "upToKg": 6,
+            "amountInr": 909900
+          },
+          {
+            "upToKg": 6.5,
+            "amountInr": 955500
+          },
+          {
+            "upToKg": 7,
+            "amountInr": 1001100
+          },
+          {
+            "upToKg": 7.5,
+            "amountInr": 1046700
+          },
+          {
+            "upToKg": 8,
+            "amountInr": 1092200
+          },
+          {
+            "upToKg": 8.5,
+            "amountInr": 1137800
+          },
+          {
+            "upToKg": 9,
+            "amountInr": 1183400
+          },
+          {
+            "upToKg": 9.5,
+            "amountInr": 1229000
+          },
+          {
+            "upToKg": 10,
+            "amountInr": 1274600
+          },
+          {
+            "upToKg": 10.5,
+            "amountInr": 1417900
+          },
+          {
+            "upToKg": 11,
+            "amountInr": 1473300
+          },
+          {
+            "upToKg": 11.5,
+            "amountInr": 1528700
+          },
+          {
+            "upToKg": 12,
+            "amountInr": 1584100
+          },
+          {
+            "upToKg": 12.5,
+            "amountInr": 1639500
+          },
+          {
+            "upToKg": 13,
+            "amountInr": 1694900
+          },
+          {
+            "upToKg": 13.5,
+            "amountInr": 1750400
+          },
+          {
+            "upToKg": 14,
+            "amountInr": 1805800
+          },
+          {
+            "upToKg": 14.5,
+            "amountInr": 1861200
+          },
+          {
+            "upToKg": 15,
+            "amountInr": 1916600
+          },
+          {
+            "upToKg": 15.5,
+            "amountInr": 1972000
+          },
+          {
+            "upToKg": 16,
+            "amountInr": 2027400
+          },
+          {
+            "upToKg": 16.5,
+            "amountInr": 2082800
+          },
+          {
+            "upToKg": 17,
+            "amountInr": 2138300
+          },
+          {
+            "upToKg": 17.5,
+            "amountInr": 2193700
+          },
+          {
+            "upToKg": 18,
+            "amountInr": 2249100
+          },
+          {
+            "upToKg": 18.5,
+            "amountInr": 2304500
+          },
+          {
+            "upToKg": 19,
+            "amountInr": 2359900
+          },
+          {
+            "upToKg": 19.5,
+            "amountInr": 2415300
+          },
+          {
+            "upToKg": 20,
+            "amountInr": 2470700
+          },
+          {
+            "upToKg": 20.5,
+            "amountInr": 2526200
+          },
+          {
+            "upToKg": 21,
+            "amountInr": 2615100
+          },
+          {
+            "upToKg": 21.5,
+            "amountInr": 2675100
+          },
+          {
+            "upToKg": 22,
+            "amountInr": 2735200
+          },
+          {
+            "upToKg": 22.5,
+            "amountInr": 2795300
+          },
+          {
+            "upToKg": 23,
+            "amountInr": 2855400
+          },
+          {
+            "upToKg": 23.5,
+            "amountInr": 2915500
+          },
+          {
+            "upToKg": 24,
+            "amountInr": 2975600
+          },
+          {
+            "upToKg": 24.5,
+            "amountInr": 3035700
+          },
+          {
+            "upToKg": 25,
+            "amountInr": 3095700
+          },
+          {
+            "upToKg": 25.5,
+            "amountInr": 3155800
+          },
+          {
+            "upToKg": 26,
+            "amountInr": 3215900
+          },
+          {
+            "upToKg": 26.5,
+            "amountInr": 3276000
+          },
+          {
+            "upToKg": 27,
+            "amountInr": 3336100
+          },
+          {
+            "upToKg": 27.5,
+            "amountInr": 3396200
+          },
+          {
+            "upToKg": 28,
+            "amountInr": 3456200
+          },
+          {
+            "upToKg": 28.5,
+            "amountInr": 3516300
+          },
+          {
+            "upToKg": 29,
+            "amountInr": 3576400
+          },
+          {
+            "upToKg": 29.5,
+            "amountInr": 3636500
+          },
+          {
+            "upToKg": 30,
+            "amountInr": 3696600
+          }
+        ],
+        "estimatedDays": {
+          "min": 3,
+          "max": 7
+        }
+      }
+    ],
+    "serviceLevels": [
+      {
+        "code": "IP",
+        "name": "International Priority"
+      },
+      {
+        "code": "IE",
+        "name": "International Economy"
+      }
+    ],
+    "volumetricDivisor": 5000
+  },
+  {
+    "code": "UPS",
+    "enabled": false,
+    "forwardingFeeInr": 49900,
+    "name": "UPS",
+    "serviceType": "EXPRESS",
+    "rateCard": [],
+    "serviceLevels": [
+      {
+        "code": "SAVER",
+        "name": "Worldwide Saver"
+      }
+    ],
+    "volumetricDivisor": 5000
+  }
+]

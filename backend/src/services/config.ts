@@ -55,6 +55,7 @@ const carrierSchema = z.object({
   code: z.string().regex(/^[A-Z0-9_]{2,20}$/),
   name: text(60).pipe(z.string().min(1)),
   enabled: z.boolean(),
+  forwardingFeeInr: z.number().int().min(0).max(1e9).optional(),
   serviceLevels: z.array(z.object({ code: z.string().regex(/^[A-Z0-9_]{1,20}$/), name: text(60) })).min(1).max(10),
   rateCard: z.array(zoneSchema).max(50),
   weightStepKg: z.number().positive().max(5).optional(),
@@ -254,7 +255,7 @@ export async function getPublicConfig(deps: Deps) {
       .map((x) => ({
         code: x.code, name: x.name, rateCard: x.rateCard, volumetricDivisor: x.volumetricDivisor, weightStepKg: x.weightStepKg,
         serviceLevels: x.serviceLevels, serviceType: x.serviceType, dutiesIncluded: x.dutiesIncluded, validUntil: x.validUntil,
-        extraCharges: x.extraCharges, enabled: true,
+        extraCharges: x.extraCharges, forwardingFeeInr: x.forwardingFeeInr, enabled: true,
       })),
   };
 }

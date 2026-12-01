@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CarrierConfig } from '../config';
 import { estimateInternationalShipping } from '../pricing';
 import { TRANSIT_ESTIMATES } from '../site';
-import { DHL_EXPRESS_2026_BENCHMARK, RATE_DATASETS, isDatasetUsable, type RateDataset } from '../shipping-rates';
+import { RATE_DATASETS, isDatasetUsable, type RateDataset } from '../shipping-rates';
 import {
   chargeableWeightKg,
   allInTotal,
@@ -20,7 +20,19 @@ import {
 
 const HANDLING = { pct: 10, minInr: 35000 };
 // The older tests are about the DHL benchmark and the one India Post EMS quote; FedEx and the India Post parcel card have their own tests below.
-const FIXTURE_DATASETS = RATE_DATASETS.filter((d) => d.carrierCode === 'DHL' || d.serviceName === 'EMS');
+// The shipped DHL card is now a validated, dated account rate. These tests are about benchmark classification, so they use its rows
+// relabelled as an unvalidated public benchmark (no dates, no fuel, volumetric not verified) instead of the shipped labels.
+const DHL_EXPRESS_2026_BENCHMARK: RateDataset = {
+  ...RATE_DATASETS.find((d) => d.carrierCode === 'DHL')!,
+  kind: 'PUBLIC_BENCHMARK',
+  validation: { status: 'UNVALIDATED' },
+  volumetric: { divisor: 5000, roundUpToKg: 0.5, verified: false },
+  fuelIncluded: undefined,
+  fuelSurcharge: undefined,
+  validFrom: undefined,
+  validUntil: undefined,
+};
+const FIXTURE_DATASETS = [DHL_EXPRESS_2026_BENCHMARK, ...RATE_DATASETS.filter((d) => d.serviceName === 'EMS')];
 const dev: EstimateContext = { stage: 'dev', handlingFee: HANDLING, datasets: FIXTURE_DATASETS };
 const prod: EstimateContext = { stage: 'production', handlingFee: HANDLING, datasets: FIXTURE_DATASETS };
 const parcel = (o: Partial<ShipmentEstimateInput> = {}): ShipmentEstimateInput => ({
@@ -349,8 +361,9 @@ describe('contracted rates first, public benchmark as the fallback', () => {
     expect(s).toMatchObject({ estimateType: 'configured_estimate', carrierName: 'India Post', carrierAmountInr: 336200 });
   });
   it('falls back to the public benchmark when the contracted card has no row for the destination or weight', () => {
-    expect(estimateShipment({ ...two, destinationCountry: 'US' }, { ...dev, carriers: [ems] }).services[0]!.estimateType).toBe('published_tariff_benchmark');
-    expect(estimateShipment({ ...two, actualWeightKg: 5 }, { ...dev, carriers: [ems] }).services[0]!.estimateType).toBe('published_tariff_benchmark');
+    const dhlOn: CarrierConfig = { code: 'DHL', name: 'DHL Express', enabled: true, serviceLevels: [], volumetricDivisor: 5000, rateCard: [] }; // the benchmark is DHL's, so DHL must be switched on
+    expect(estimateShipment({ ...two, destinationCountry: 'US' }, { ...dev, carriers: [ems, dhlOn] }).services[0]!.estimateType).toBe('published_tariff_benchmark');
+    expect(estimateShipment({ ...two, actualWeightKg: 5 }, { ...dev, carriers: [ems, dhlOn] }).services[0]!.estimateType).toBe('published_tariff_benchmark');
   });
   it('shows the same transit window as the public pages, whichever rate source priced it', () => {
     const contracted = estimateShipment(two, { ...prod, carriers: [ems] }).services[0]!;
@@ -411,11 +424,14 @@ describe('all-in total', () => {
 });
 
 describe('the shipped FedEx and India Post data', () => {
-  const real: EstimateContext = { stage: 'dev', handlingFee: HANDLING, today: new Date('2026-11-15T10:00:00Z') }; // every shipped dataset, on a date inside the FedEx card's validity
+  // The default setup: FedEx and India Post switched on, DHL and UPS off (a provider that is off is not used, so DHL's shipped card stays out of the way).
+  const on = (code: string, name: string): CarrierConfig => ({ code, name, enabled: true, serviceLevels: [], volumetricDivisor: 5000, rateCard: [] });
+  const carriers = [on('FEDEX', 'FedEx'), on('INDIA_POST', 'India Post')];
+  const real: EstimateContext = { stage: 'dev', handlingFee: HANDLING, carriers, today: new Date('2026-12-01T10:00:00Z') }; // on a date inside the FedEx and India Post cards' validity
   const LAUNCH = ['AE', 'AU', 'BE', 'BH', 'CA', 'CH', 'DE', 'ES', 'FR', 'GB', 'HK', 'IE', 'IT', 'JP', 'KR', 'KW', 'LU', 'MT', 'MY', 'NL', 'NZ', 'OM', 'PL', 'QA', 'SA', 'SE', 'SG', 'US'];
   const one = (o: Partial<ShipmentEstimateInput>, ctx = real) => estimateShipment(parcel({ dimensionsCm: undefined, ...o }), ctx).services[0]!;
 
-  it('Express uses the contracted FedEx rate (zone H for Japan), ahead of the DHL benchmark', () => {
+  it('Express uses the contracted FedEx rate (zone H for Japan) when DHL is switched off', () => {
     const s = one({ actualWeightKg: 2 });
     expect(s).toMatchObject({ estimateType: 'verified_quote', carrierName: 'FedEx', serviceName: 'International Priority', carrierAmountInr: 474500, handlingFeeInr: 47500, totalBeforeTaxesInr: 522000, chargeableWeightConfirmed: true });
     expect(s.fuelSurcharge).toBeUndefined(); // fuel is included in the rate, so there is no separate line
@@ -437,30 +453,84 @@ describe('the shipped FedEx and India Post data', () => {
     const bulky = estimateShipment(parcel({ actualWeightKg: 3, dimensionsCm: { lengthCm: 40, widthCm: 30, heightCm: 20 }, service: 'EXPRESS' }), real).services[0]!;
     expect(bulky.chargeableWeightKg).toBe(5); // 4.8 kg volumetric, rounded up to 5
   });
-  it('Economy uses the India Post parcel card from 5 kg, billed in whole kilos', () => {
+  it('Economy uses the India Post parcel card (excl. GST, 5.8% buffer) from 1 kg, billed in whole kilos', () => {
     const us = one({ destinationCountry: 'US', actualWeightKg: 7.3, service: 'ECONOMY' });
-    expect(us).toMatchObject({ estimateType: 'published_tariff_benchmark', carrierName: 'India Post', serviceName: 'International Parcel', chargeableWeightKg: 8, carrierAmountInr: 752800 });
-    expect(one({ destinationCountry: 'JP', actualWeightKg: 5, service: 'ECONOMY' }).carrierAmountInr).toBe(319800);
-    expect(one({ destinationCountry: 'NZ', actualWeightKg: 20, service: 'ECONOMY' }).carrierAmountInr).toBe(1951100);
+    expect(us).toMatchObject({ estimateType: 'verified_quote', carrierName: 'India Post', serviceName: 'RootsLocker Economy', chargeableWeightKg: 8, carrierAmountInr: 675100 });
+    expect(one({ destinationCountry: 'JP', actualWeightKg: 5, service: 'ECONOMY' }).carrierAmountInr).toBe(286800); // 2,710 x 1.058, rounded up
+    expect(one({ destinationCountry: 'JP', actualWeightKg: 0.4, service: 'ECONOMY' }).carrierAmountInr).toBe(126000); // 1 kg minimum
+    expect(one({ destinationCountry: 'NZ', actualWeightKg: 20, service: 'ECONOMY' }).carrierAmountInr).toBe(1749500);
   });
-  it('below 5 kg and above 20 kg India Post has no rate: quote required (Japan too)', () => {
-    expect(one({ destinationCountry: 'US', actualWeightKg: 3, service: 'ECONOMY' }).estimateType).toBe('quote_required');
+  it('above 20 kg India Post has no rate: quote required', () => {
     expect(one({ destinationCountry: 'US', actualWeightKg: 21, service: 'ECONOMY' }).estimateType).toBe('quote_required');
-    expect(one({ destinationCountry: 'JP', actualWeightKg: 2, service: 'ECONOMY' }).estimateType).toBe('quote_required');
   });
-  it('"from" Economy prices exist for every destination, starting at 5 kg (Japan included)', () => {
-    for (const c of LAUNCH) expect(fromPrice('ECONOMY', c, real), c).toMatchObject({ weightKg: 5 });
-    expect(fromPrice('ECONOMY', 'JP', real)).toEqual({ carrierAmountInr: 319800, weightKg: 5 });
-    expect(fromPrice('ECONOMY', 'AE', real)).toEqual({ carrierAmountInr: 190000, weightKg: 5 });
+  it('"from" Economy prices exist for every destination, starting at 1 kg (Japan included)', () => {
+    for (const c of LAUNCH) expect(fromPrice('ECONOMY', c, real), c).toMatchObject({ weightKg: 1 });
+    expect(fromPrice('ECONOMY', 'JP', real)).toEqual({ carrierAmountInr: 126000, weightKg: 1 });
+    expect(fromPrice('ECONOMY', 'AE', real)).toEqual({ carrierAmountInr: 85700, weightKg: 1 });
   });
-  it('FedEx and the India Post parcel card are validated, so production uses them; DHL and EMS stay hidden there', () => {
-    const prodReal: EstimateContext = { stage: 'production', handlingFee: HANDLING, today: new Date('2026-11-15T10:00:00Z') };
+  it('FedEx and the India Post card are both validated, so production uses them', () => {
+    const prodReal: EstimateContext = { stage: 'production', handlingFee: HANDLING, carriers, today: new Date('2026-12-01T10:00:00Z') };
     expect(one({ actualWeightKg: 5 }, prodReal)).toMatchObject({ estimateType: 'verified_quote', carrierName: 'FedEx' });
-    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, prodReal)).toMatchObject({ carrierName: 'India Post', serviceName: 'International Parcel' });
-    expect(one({ actualWeightKg: 2, service: 'ECONOMY' }, prodReal).estimateType).toBe('quote_required'); // the EMS quote is not validated
+    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, prodReal)).toMatchObject({ estimateType: 'verified_quote', carrierName: 'India Post', serviceName: 'RootsLocker Economy' });
   });
-  it('the FedEx card stops being used after 31 December 2026 (expired rates are never quoted)', () => {
+  it('the FedEx and India Post cards stop being used after 31 December 2026 (expired rates are never quoted)', () => {
     const after: EstimateContext = { ...real, today: new Date('2027-01-02T10:00:00Z') };
-    expect(one({ actualWeightKg: 5 }, after).carrierName).toBe('DHL Express');
+    expect(one({ actualWeightKg: 5 }, after).estimateType).toBe('quote_required');
+    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, after).estimateType).toBe('quote_required');
+  });
+});
+
+describe('provider switches (Admin → Carriers)', () => {
+  const on = (code: string, enabled: boolean): CarrierConfig => ({ code, name: code, enabled, serviceLevels: [], volumetricDivisor: 5000, rateCard: [] });
+  const ctx = { stage: 'dev', handlingFee: { pct: 0, minInr: 0 }, today: new Date('2026-12-01T10:00:00Z') } as const;
+  const jp = (service: 'ECONOMY' | 'EXPRESS') => ({ destinationCountry: 'JP', actualWeightKg: 5, contents: 'GENERAL', service }) as const;
+  it('a switched-off provider is not used, even for its built-in rate card; switching it on restores it', () => {
+    expect(estimateShipment(jp('EXPRESS'), { ...ctx, carriers: [on('FEDEX', true), on('INDIA_POST', true)] }).services[0]!.carrierName).toBe('FedEx');
+    expect(estimateShipment(jp('EXPRESS'), { ...ctx, carriers: [on('FEDEX', false), on('INDIA_POST', true)] }).services[0]!.estimateType).toBe('quote_required');
+    expect(estimateShipment(jp('ECONOMY'), { ...ctx, carriers: [on('FEDEX', false), on('INDIA_POST', true)] }).services[0]!.carrierName).toBe('India Post');
+    expect(estimateShipment(jp('ECONOMY'), { ...ctx, carriers: [on('INDIA_POST', false)] }).services[0]!.estimateType).toBe('quote_required');
+  });
+});
+
+describe('what Compare shows', () => {
+  const on = (code: string, enabled: boolean): CarrierConfig => ({ code, name: code, enabled, serviceLevels: [], volumetricDivisor: 5000, rateCard: [] });
+  const ctx = { stage: 'dev', handlingFee: { pct: 0, minInr: 0 }, today: new Date('2026-12-01T10:00:00Z') } as const;
+  const jp = (service: 'COMPARE') => ({ destinationCountry: 'JP', actualWeightKg: 5, contents: 'GENERAL', service }) as const;
+  it('leaves out a service no switched-on provider offers (no empty Express card with only India Post on)', () => {
+    const only = estimateShipment(jp('COMPARE'), { ...ctx, carriers: [on('INDIA_POST', true), on('FEDEX', false), on('DHL', false)] }).services;
+    expect(only.map((s) => s.serviceType)).toEqual(['ECONOMY']);
+    const both = estimateShipment(jp('COMPARE'), { ...ctx, carriers: [on('INDIA_POST', true), on('FEDEX', true)] }).services;
+    expect(both.map((s) => s.serviceType)).toEqual(['ECONOMY', 'EXPRESS']);
+  });
+  it('shows the transit window from the rate card, not a site-wide constant', () => {
+    const s = estimateShipment({ ...jp('COMPARE'), service: 'ECONOMY' }, { ...ctx, carriers: [on('INDIA_POST', true)] }).services[0]!;
+    expect(s.transit).toMatchObject({ min: 7, max: 10, unit: 'businessDays', mayBeLonger: true });
+  });
+});
+
+describe('per-carrier forwarding & consolidation fee', () => {
+  const rules = { forwardingFeeInr: 49900, personalShoppingFeePct: 7, minimumServiceFeeInr: 29900, forwardingFeeByCarrier: { INDIA_POST: 29900 } };
+  const est = { estimateType: 'verified_quote' as const, totalBeforeTaxesInr: 300000, totalBeforeTaxesMaxInr: undefined };
+  it('the all-in total uses the carrier\'s own fee, and the platform default for any other carrier', () => {
+    expect(allInTotal({ ...est, carrierCode: 'INDIA_POST' }, 'OWN_PURCHASES', rules).serviceFeeInr).toBe(29900);
+    expect(allInTotal({ ...est, carrierCode: 'FEDEX' }, 'OWN_PURCHASES', rules).serviceFeeInr).toBe(49900);
+    expect(allInTotal({ ...est }, 'OWN_PURCHASES', rules).serviceFeeInr).toBe(49900);
+    expect(allInTotal({ ...est, carrierCode: 'INDIA_POST' }, 'PERSONAL_SHOPPER', rules, 200000).forwardingFeeInr).toBe(29900);
+  });
+  it('a quotation charges the fee of the carrier chosen for the shipment', async () => {
+    const { calculateQuotation } = await import('../pricing');
+    const { DEFAULT_CONFIG } = await import('../config');
+    const config = { ...DEFAULT_CONFIG, packagingFeeInr: 49900, carriers: [{ ...DEFAULT_CONFIG.carriers.find((c) => c.code === 'INDIA_POST')!, forwardingFeeInr: 29900 }, ...DEFAULT_CONFIG.carriers.filter((c) => c.code !== 'INDIA_POST')] };
+    const fee = (carrierCode?: string) => calculateQuotation({ applyPackagingFee: true, carrierCode }, { config }).lines.find((l) => l.label === 'Forwarding & consolidation')!.amount;
+    expect(fee('INDIA_POST')).toBe(29900);
+    expect(fee('DHL')).toBe(49900); // no fee of its own: the platform default
+    expect(fee()).toBe(49900);
+  });
+  it('estimates carry the carrier code, display name and the rate card\'s own "not included" lines', () => {
+    const on = (code: string): CarrierConfig => ({ code, name: code, enabled: true, serviceLevels: [], volumetricDivisor: 5000, rateCard: [] });
+    const s = estimateShipment({ destinationCountry: 'JP', actualWeightKg: 5, contents: 'GENERAL', service: 'ECONOMY' }, { stage: 'dev', handlingFee: { pct: 0, minInr: 0 }, today: new Date('2026-12-01T10:00:00Z'), carriers: [on('INDIA_POST')] }).services[0]!;
+    expect(s).toMatchObject({ carrierCode: 'INDIA_POST', displayName: 'RootsLocker Economy' });
+    expect(s.excludedText).toContain('Customs duties and destination taxes');
+    expect(s.excludedText).toEqual(RATE_DATASETS.find((d) => d.carrierCode === 'INDIA_POST')!.excludes); // exactly what the rate card says
   });
 });

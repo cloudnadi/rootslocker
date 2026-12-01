@@ -9,6 +9,8 @@ import type { RateDataset } from './shipping-rates';
 export interface RateCardService {
   carrier: string;
   carrier_name: string;
+  /** Customer-facing name for the whole offer (e.g. "RootsLocker Economy"). When set it replaces "carrier · service" on the website. */
+  display_name?: string;
   service: string;
   service_type: ShippingServiceType;
   kind: 'VERIFIED_RATE' | 'PUBLIC_BENCHMARK';
@@ -29,6 +31,8 @@ export interface RateCardService {
   /** Carrier zone per destination (informational). */
   zones?: Record<string, string>;
   excludes: string[];
+  /** Planning transit window shown to customers for this service. Falls back to the site-wide default when absent. */
+  transit?: { min: number; max: number; unit: 'weeks' | 'businessDays'; may_be_longer: boolean };
 }
 
 export interface RateCardRow {
@@ -68,6 +72,7 @@ export function datasetsFromRateCard(file: RateCardFile): RateDataset[] {
       kind: s.kind,
       carrierCode: s.carrier,
       carrierName: s.carrier_name,
+      displayName: s.display_name,
       serviceName: s.service,
       serviceType: s.service_type,
       currency: s.currency,
@@ -83,6 +88,7 @@ export function datasetsFromRateCard(file: RateCardFile): RateDataset[] {
       fuelSurcharge: s.fuel_surcharge && s.fuel_surcharge.pct > 0 ? { pct: s.fuel_surcharge.pct, asOf: s.fuel_surcharge.as_of, source: s.fuel_surcharge.source } : undefined,
       rates,
       excludes: s.excludes,
+      transit: s.transit ? { min: s.transit.min, max: s.transit.max, unit: s.transit.unit, mayBeLonger: s.transit.may_be_longer } : undefined,
     } satisfies RateDataset;
   });
 }

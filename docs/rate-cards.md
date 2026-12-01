@@ -56,12 +56,22 @@ Imported from the owner's spreadsheets; the CSVs they came from are in `docs/rat
 | Service | Type | Data | Notes |
 |---|---|---|---|
 | FedEx International Priority | Express, `VERIFIED_RATE` ("Based on our current rates") | All 28 destinations, every 0.5 kg from 0.5 to 30 kg (the card runs to 70.5 kg) | Zone rates (A–Q) from the account "Pandhal" card; each destination's zone is in `zones`. Wins over the DHL benchmark. |
-| India Post International Parcel (FGN_AIR_PARCEL) | Economy, `PUBLIC_BENCHMARK` ("Public benchmark") | All 28 destinations, whole kilos 5 to 20 kg, GST included | 5, 10 and 20 kg are screenshot-verified; the other kilos are derived on the straight line through them (marked `DERIVED` on each row). Billed in whole kilos. Below 5 kg and above 20 kg: quote required. |
+| RootsLocker Economy (India Post International Air Parcel, FGN_AIR_PARCEL) | Economy, `PUBLIC_BENCHMARK` ("Public benchmark") | All 28 destinations, whole kilos 1 to 20 kg, **GST excluded** (added at invoicing) | Rebuilt 30 Nov 2026 as Schedule III Table VI base postage × 1.058 (global 5.8% buffer), rounded up to whole rupees; origin PIN 673001; valid 30 Nov to 31 Dec 2026. `UNVALIDATED` until the owner/CA signs off, so it is hidden in production. Billed in whole kilos, 1 kg minimum. Above 20 kg: quote required. |
 | India Post EMS | Economy, `VERIFIED_RATE` | One real account quote: 2 kg to Japan, ₹3,361.82 | |
 
 To check before going live:
 - **FedEx:** whether fuel surcharge and GST are included (the card does not say), the card's valid-from/valid-until dates, the US Western Region zone (no zone in the source; all of the US uses "rest of country", zone G), and the 5.5 kg price jump in most zones.
-- **India Post:** spot-check some derived kilos in the India Post calculator; the volumetric divisor (5000 assumed); delivery times (the sheet says 3–5 days, the site says 1–3 weeks).
+- **India Post:** owner/CA sign-off on the GST basis (buffer applied to the excl. GST base) then set `validation.status` to `VALIDATED`; the card ends 31 Dec 2026; the volumetric divisor (5000 assumed); delivery times (the sheet says 3–5 days, the site says 1–3 weeks).
 - Not imported: the India Post ePacket prices (a separate service with only five 5 kg prices and a 5 kg limit), FedEx rates above 30 kg.
 
-To refresh a card: edit the CSV, then `npm run rates:import -- --csv docs/rate-data/<file>.csv --carrier <FEDEX|INDIA_POST> --service "<service>" --source "<source>" --checked-on <date> --replace`, and `npm run rates:validate`.
+To refresh a card: edit the CSV, then `npm run rates:import -- --csv docs/rate-data/<file>.csv --carrier <FEDEX|INDIA_POST> --service "<service>"  (India Post: "RootsLocker Economy") --source "<source>" --checked-on <date> --replace`, and `npm run rates:validate`.
+
+## What the website shows is driven by the rate card and the admin screen
+
+- **`shared/src/data/rate-card.json`, per service:** `display_name` (customer-facing offer name, e.g. "RootsLocker Economy"; replaces "carrier · service"), `transit` (planning window), `fuel_included` / `fuel_surcharge`, and `excludes` (the "Not included" lines on the result card). Edit these, not the website code.
+- **Admin → Configuration → Shipping providers:** switch each provider on or off, and set its own **forwarding & consolidation fee** (blank = the platform-wide fee). The fee applies in quotations (the carrier chosen for the shipment), the calculator's all-in total and the locker "ship" estimate. The marketing pages (Plans & Pricing) still quote the platform-wide fee.
+- A service type that no switched-on provider offers (for example Express when DHL and FedEx are off) is left out of Compare and of quote requests.
+
+## Carriers JSON for the admin screen (`docs/rate-data/carriers-config.json`)
+
+The ready-to-paste "Carriers" JSON for Admin → Configuration, in the site's default format, built from `shared/src/data/rate-card.json`: India Post on (₹799 forwarding fee, RootsLocker Economy, 1 kg steps, 1–20 kg, valid to 31 Dec 2026), DHL, FedEx and UPS off (₹499), every price in paise. `backend/src/__tests__/carriers-config-file.test.ts` checks it passes the admin validation and matches the rate card price for price. Where the rate card has a validated rate it is used first; this JSON is the admin copy and also carries each provider's switch and forwarding fee.

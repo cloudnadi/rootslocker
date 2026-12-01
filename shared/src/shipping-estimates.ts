@@ -63,6 +63,12 @@ export interface ServiceEstimate {
   estimateType: EstimateType;
   currency: 'INR';
   carrierName?: string;
+  /** Carrier code (e.g. INDIA_POST): lets the all-in total use that carrier's own forwarding fee. */
+  carrierCode?: string;
+  /** Customer-facing name of the offer, from the rate card. Shown instead of "carrier · service" when set. */
+  displayName?: string;
+  /** "Not included" lines written in the rate card (`excludes`). When present they replace the standard list on the website. */
+  excludedText?: string[];
   serviceName?: string;
   /** Carrier shipping cost (INR paise) — the carrier's charge, not ours. For a range, the lower bound. */
   carrierAmountInr?: number;
@@ -292,7 +298,10 @@ function billingWeights(input: ShipmentEstimateInput, rule: { divisor: number; r
 
 function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput, ctx: EstimateContext): ServiceEstimate {
   const country = input.destinationCountry.toUpperCase();
-  const datasets = (ctx.datasets ?? RATE_DATASETS).filter((d) => d.serviceType === type && isDatasetUsable(d, ctx.stage, ctx.today));
+  // A provider switched off in Admin → Configuration → Carriers is not used, including its built-in rate card.
+  // With no carrier list in the context (tests, tools) nothing is switched off.
+  const switchedOn = (code: string) => !ctx.carriers || ctx.carriers.some((c) => c.code === code && c.enabled !== false);
+  const datasets = (ctx.datasets ?? RATE_DATASETS).filter((d) => d.serviceType === type && switchedOn(d.carrierCode) && isDatasetUsable(d, ctx.stage, ctx.today));
   // Order of preference: verified rates → RootsLocker's own configured rate cards (cheapest
   // covering service) → public tariff benchmarks. Real supplier rates beat a public reference.
   const verified = datasets.filter((d) => d.kind === 'VERIFIED_RATE');
@@ -310,7 +319,11 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
       ...weights,
       ...(d.fuelIncluded ? { fuelIncluded: true, included: ['carrierBaseRate', 'fuelIncluded', 'handlingFee'] } : {}),
       chargeableWeightConfirmed: d.kind === 'VERIFIED_RATE' && d.volumetric.verified,
+      ...(d.transit ? { transit: d.transit } : {}),
       carrierName: d.carrierName,
+      carrierCode: d.carrierCode,
+      ...(d.displayName ? { displayName: d.displayName } : {}),
+      ...(d.excludes.length ? { excludedText: d.excludes } : {}),
       serviceName: d.serviceName,
       rateSource: { title: d.source.title, url: d.source.url },
       lastUpdated: d.lastUpdated,
@@ -362,6 +375,7 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
       volumetricDivisor: c.volumetricDivisor,
       weightStepKg: c.weightStepKg ?? 0.5,
       carrierName: c.name,
+      carrierCode: c.code,
       serviceName: c.serviceLevels[0]?.name,
       rateSource: { title: 'RootsLocker rate card' },
       validUntil: c.validUntil,
@@ -398,8 +412,22 @@ export function fromPrice(service: ShippingServiceType, destinationCountry: stri
   return best;
 }
 
+/**
+ * Whether any provider that is switched on can price this kind of service (a built-in rate card or an admin
+ * rate card). Used to leave out a service nobody offers, so the customer is not shown an empty "Express" card.
+ */
+function serviceOffered(type: ShippingServiceType, ctx: EstimateContext): boolean {
+  if (!ctx.carriers) return true; // no provider list: nothing is switched off
+  const live = (code: string) => ctx.carriers!.some((c) => c.code === code && c.enabled !== false);
+  const builtIn = (ctx.datasets ?? RATE_DATASETS).some((d) => d.serviceType === type && live(d.carrierCode));
+  const configured = ctx.carriers.some((c) => c.enabled !== false && carrierServiceType(c) === type);
+  return builtIn || configured;
+}
+
 export function estimateShipment(input: ShipmentEstimateInput, ctx: EstimateContext): ShipmentEstimateResult {
-  const types = input.service === 'COMPARE' ? [...SHIPPING_SERVICE_TYPES] : [input.service];
+  // Compare shows only the services that are on offer; if none is, keep both so the page can still ask for a quote.
+  const offered = SHIPPING_SERVICE_TYPES.filter((t) => serviceOffered(t, ctx));
+  const types = input.service === 'COMPARE' ? (offered.length ? [...offered] : [...SHIPPING_SERVICE_TYPES]) : [input.service];
   const reviewReasons: string[] = [];
   if (CONTENTS_REQUIRING_REVIEW.has(input.contents)) reviewReasons.push(`contents.${input.contents}`);
   if (input.contents === 'BOOKS_DOCUMENTS') reviewReasons.push('contents.BOOKS_DOCUMENTS');
@@ -426,8 +454,10 @@ export const CALCULATOR_SERVICES = ['OWN_PURCHASES', 'PERSONAL_SHOPPER'] as cons
 export type CalculatorServiceMode = (typeof CALCULATOR_SERVICES)[number];
 
 export interface ServiceFeeRules {
-  /** Forwarding & consolidation fee per outbound shipment (INR paise). */
+  /** Forwarding & consolidation fee per outbound shipment (INR paise): the platform default. */
   forwardingFeeInr: number;
+  /** Per-carrier forwarding & consolidation fee (INR paise) by carrier code; a carrier not listed uses `forwardingFeeInr`. */
+  forwardingFeeByCarrier?: Record<string, number>;
   /** Personal Shopper fee: % of product value, with a minimum (INR paise). */
   personalShoppingFeePct: number;
   minimumServiceFeeInr: number;
@@ -478,11 +508,14 @@ export function serviceFeeInr(mode: CalculatorServiceMode, rules: ServiceFeeRule
  * that mode too. GST is charged on the whole shipment total, the carrier part included (decided 24 Nov 2026).
  */
 export function allInTotal(
-  estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr'>,
+  estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr'> & { carrierCode?: string },
   mode: CalculatorServiceMode,
-  rules: ServiceFeeRules,
+  allRules: ServiceFeeRules,
   productValueInr?: number,
 ): AllInTotal {
+  // The forwarding & consolidation fee is per carrier: use this estimate's carrier's fee when it has one.
+  const own = estimate.carrierCode ? allRules.forwardingFeeByCarrier?.[estimate.carrierCode] : undefined;
+  const rules: ServiceFeeRules = own !== undefined ? { ...allRules, forwardingFeeInr: own } : allRules;
   const fee = serviceFeeInr(mode, rules, productValueInr);
   const forwardingFeeInr = mode === 'PERSONAL_SHOPPER' ? wholeRupees(rules.forwardingFeeInr) : undefined;
   const extra = fee === undefined ? undefined : fee + (forwardingFeeInr ?? 0);
@@ -498,4 +531,9 @@ export function allInTotal(
     totalInr: estimate.totalBeforeTaxesInr + extra + gstInr,
     totalMaxInr: estimate.totalBeforeTaxesMaxInr !== undefined ? estimate.totalBeforeTaxesMaxInr + extra + (gstMaxInr ?? 0) : undefined,
   };
+}
+
+/** Customer-facing name of an estimate's offer: the rate card's display name, else "carrier · service". */
+export function estimateLabel(s: Pick<ServiceEstimate, 'displayName' | 'carrierName' | 'serviceName'>, separator = ' · '): string {
+  return s.displayName ?? [s.carrierName, s.serviceName].filter(Boolean).join(separator);
 }

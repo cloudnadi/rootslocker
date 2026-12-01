@@ -174,7 +174,7 @@ export function ShippingCalculator() {
   const show = (field: string) => (submitted ? err[field] : undefined);
 
   const handling = { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr };
-  const feeRules: ServiceFeeRules = { forwardingFeeInr: config.packagingFeeInr, personalShoppingFeePct: config.personalShoppingFeePct, minimumServiceFeeInr: config.minimumServiceFeeInr, feeGstPct: config.feeGstPct };
+  const feeRules: ServiceFeeRules = { forwardingFeeInr: config.packagingFeeInr, forwardingFeeByCarrier: Object.fromEntries(config.carriers.flatMap((c) => (c.forwardingFeeInr !== undefined ? [[c.code, c.forwardingFeeInr]] : []))), personalShoppingFeePct: config.personalShoppingFeePct, minimumServiceFeeInr: config.minimumServiceFeeInr, feeGstPct: config.feeGstPct };
   const productValueRupees = num(state.productValue);
   const productValueInr = productValueRupees !== undefined && Number.isFinite(productValueRupees) && productValueRupees >= 0 ? Math.round(productValueRupees * 100) : undefined;
   // The second currency is the one picked in the header, like every other page (INR there = rupees only).

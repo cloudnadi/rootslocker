@@ -24,6 +24,8 @@ export interface RateDataset {
   kind: RateDatasetKind;
   carrierCode: string;
   carrierName: string;
+  /** Customer-facing name of the offer; replaces "carrier · service" on the website when set. */
+  displayName?: string;
   serviceName: string;
   serviceType: ShippingServiceType;
   currency: 'INR';
@@ -48,6 +50,8 @@ export interface RateDataset {
   /** Rates per destination, keyed by exact chargeable weight in kg. No interpolation is ever done. */
   rates: Partial<Record<string, { zone?: string; byWeightKg: Record<number, number> }>>;
   excludes: string[];
+  /** Planning transit window for this service; the site-wide default for its type applies when absent. */
+  transit?: { min: number; max: number; unit: 'weeks' | 'businessDays'; mayBeLonger: boolean };
 }
 
 /**

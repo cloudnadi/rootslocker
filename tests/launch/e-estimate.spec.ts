@@ -3,7 +3,7 @@ import { openMenuIfMobile, shot } from './helpers';
 
 /**
  * E. Estimate: calculator, Japan, 5 kg, Medium box → a price or range is shown in JPY and INR →
- * "Request a Confirmed Quote" form is prefilled. (STAGE=test shows the labelled public DHL tariff benchmark.)
+ * "Request a Confirmed Quote" form is prefilled. (India Post and FedEx are switched on for this run.)
  */
 test('E. a visitor estimates 5 kg to Japan in a medium box and carries it into a quote request', async ({ page }, info) => {
   // The visitor has picked yen in the header; the estimate shows the same currency.
@@ -21,14 +21,15 @@ test('E. a visitor estimates 5 kg to Japan in a medium box and carries it into a
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(page.getByRole('heading', { name: 'Your estimate' })).toBeFocused();
 
-  // One exact price for the 5.5 kg billed step, in rupees and in yen, labelled as a benchmark
+  // One exact price for the 5.5 kg billed step, in rupees and in yen, as a verified rate
   const express = page.getByTestId('result-EXPRESS');
   await expect(express.getByTestId('estimate-badge')).toHaveText('Based on our current rates');
   await expect(express.getByTestId('range-headline')).toHaveCount(0);
   await expect(express).toContainText('₹12,684');
   await expect(express).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
   await expect(page.getByTestId('rounding-note')).toContainText('billed as 5.5 kg');
-  await expect(page.getByTestId('result-ECONOMY').getByTestId('no-rate')).toBeVisible(); // 5.5 kg to Japan has no Economy rate on file
+  await expect(page.getByTestId('result-ECONOMY').getByTestId('no-rate')).toHaveCount(0); // Economy bills 5.5 kg as 6 kg and has a price (₹3,620)
+  await expect(page.getByTestId('result-ECONOMY')).toContainText('₹3,620');
 
   // "Request a Confirmed Quote": the shipment details come along; only name, email and contents are left
   await express.getByRole('button', { name: 'Request a Confirmed Quote' }).click();

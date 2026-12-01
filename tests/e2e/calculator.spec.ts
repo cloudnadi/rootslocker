@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * Shipping calculator: estimates are honest about their source, economy is never priced
  * without data, handling fees are separate, and quote requests are validated and stored.
- * (E2E runs with STAGE=test, where the unvalidated DHL public benchmark is visible, labelled.)
+ * (E2E runs with India Post and FedEx switched on; DHL and UPS are off.)
  */
 async function open(page: Page, country = '') {
   await page.goto(`/shipping-calculator/${country ? `?country=${country}` : ''}`);
@@ -24,20 +24,20 @@ async function moreOptions(page: Page) {
 const express = (page: Page) => page.getByTestId('result-EXPRESS');
 const economy = (page: Page) => page.getByTestId('result-ECONOMY');
 
-test('labels a public tariff benchmark, shows one shipping charge and updates live', async ({ page }) => {
+test('shows verified rates with one shipping charge and updates live', async ({ page }) => {
   await useYen(page);
   await open(page, 'JP');
   await expect(page.getByText('Calculator results are estimates unless explicitly marked as a verified carrier quote.')).toBeVisible();
   await expect(page.getByLabel('Destination country')).toHaveValue('JP');
   await page.getByRole('button', { name: 'Show estimate' }).click();
 
-  // The calculator opens at 5 kg (the 2 kg preset was removed). Economy: the India Post parcel tariff, labelled as published.
-  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Estimate');
-  await expect(economy(page)).toContainText('India Post · International Parcel');
-  // One shipping charge: carrier ₹3,198 + handling ₹350 (10% is below the minimum). The carrier rate is never shown apart.
+  // The calculator opens at 5 kg (the 2 kg preset was removed). Economy: the RootsLocker Economy card (India Post tariff + buffer), a verified rate.
+  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
+  await expect(economy(page)).toContainText('India Post · RootsLocker Economy');
+  // One shipping charge: carrier ₹2,868 + handling ₹350 (10% is below the minimum). The carrier rate is never shown apart.
   await expect(economy(page)).toContainText('Shipping charge');
-  await expect(economy(page)).toContainText('₹3,548');
-  await expect(economy(page)).not.toContainText('₹3,198');
+  await expect(economy(page)).toContainText('₹3,218');
+  await expect(economy(page)).not.toContainText('₹2,868');
   await expect(economy(page)).toContainText('7–10 business days');
   // Express: the contracted FedEx rate (Japan is zone H) comes first.
   await expect(express(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
@@ -48,7 +48,7 @@ test('labels a public tariff benchmark, shows one shipping charge and updates li
   await expect(express(page)).not.toContainText('Carrier shipping charge');
   await expect(express(page)).not.toContainText('this is not a confirmed price'); // a contracted rate is not marked illustrative
   await expect(express(page)).toContainText('3–7 business days');
-  await expect(express(page)).toContainText('Customs duties and destination taxes (GST is added in the all-in total)');
+  await expect(express(page)).toContainText('Customs duties and destination taxes');
   // Customers see the carrier and service, never the internal source of the rate card.
   await expect(express(page)).toContainText('Based on FedEx International Priority rates, checked');
   for (const internal of ['special account rates', 'supplied by the owner', 'FGN_AIR_PARCEL']) await expect(page.locator('main')).not.toContainText(internal);
@@ -71,14 +71,14 @@ test('the second currency follows the header, not the destination', async ({ pag
   await expect(express(page)).not.toContainText('¥');
 });
 
-test('a destination with no Economy rate keeps "Quote required" with one clear message', async ({ page }) => {
-  // India Post parcels to the UK start at 5 kg, so a 2 kg parcel (typed under "Other") has no Economy rate.
-  await page.goto('/shipping-calculator/?country=GB&weight=2');
-  await expect(page.getByLabel('Weight (kg)')).toHaveValue('2');
+test('a weight beyond the Economy card keeps "Quote required" with one clear message', async ({ page }) => {
+  // The Economy card (India Post) covers 1 to 20 kg, so a 25 kg parcel (typed under "Other") has no Economy rate.
+  await page.goto('/shipping-calculator/?country=GB&weight=25');
+  await expect(page.getByLabel('Weight (kg)')).toHaveValue('25');
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
   await expect(economy(page)).not.toContainText('₹');
-  await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet: online Economy prices currently cover 5–20 kg. Send the form below and we’ll reply with a confirmed price within 1 business day.');
+  await expect(economy(page).getByTestId('no-rate')).toContainText('We don’t have a published rate for this yet. Send the form below and we’ll reply with a confirmed price within 1 business day.');
 });
 
 test('a quote link from the pricing table opens the quote form with destination, weight and service filled in', async ({ page }) => {
@@ -264,11 +264,11 @@ test('Japan, 5 kg, Medium box: explains the rounding, shows one exact price and 
   await expect(express(page).getByTestId('range-headline')).toHaveCount(0);
   await expect(express(page)).not.toContainText('Fuel surcharge (');
   await expect(express(page)).toContainText(/≈ ¥[\d,]+ \(approximate\)/);
-  // Economy: the India Post parcel card, 6 kg (5.25 kg rounded up to a whole kilo), labelled as a public benchmark.
-  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Estimate');
-  await expect(economy(page)).toContainText('India Post · International Parcel');
-  await expect(economy(page)).toContainText('₹4,011'); // carrier ₹3,646 + handling ₹365
-  await expect(economy(page)).toContainText(/this is not a confirmed price/); // a public benchmark is
+  // Economy: the RootsLocker Economy card, 6 kg (5.25 kg rounded up to a whole kilo).
+  await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
+  await expect(economy(page)).toContainText('India Post · RootsLocker Economy');
+  await expect(economy(page)).toContainText('₹3,620'); // carrier ₹3,270 + handling ₹350
+  await expect(economy(page)).not.toContainText(/this is not a confirmed price/); // a verified rate is not marked illustrative
   await expect(page.getByText('will not guess')).toHaveCount(0);
 
   // The phone-width summary bar exists on phones only.
@@ -341,12 +341,12 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   // ₹9,518 + ₹700 + ₹499 = ₹10,717, + 18% GST (₹1,929) = ₹12,646.
   await expect(express(page).getByTestId('all-in')).toContainText('₹1,929');
   await expect(express(page).getByTestId('all-in')).toContainText('₹12,646');
-  // Economy (India Post parcel to Japan): ₹3,548 + ₹700 + ₹499 = ₹4,747, + 18% GST (₹854) = ₹5,601.
-  await expect(economy(page).getByTestId('all-in')).toContainText('₹5,601');
+  // Economy (India Post parcel to Japan): ₹3,218 + ₹700 + ₹499 = ₹4,417, + 18% GST (₹795) = ₹5,212.
+  await expect(economy(page).getByTestId('all-in')).toContainText('₹5,212');
 });
 
 test('a service with no price never shows an all-in total', async ({ page }) => {
-  await page.goto('/shipping-calculator/?country=GB&weight=2'); // no India Post parcel rate below 5 kg
+  await page.goto('/shipping-calculator/?country=GB&weight=25'); // no Economy rate above 20 kg
   await page.getByRole('button', { name: 'Show estimate' }).click();
   await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Quote required');
   await expect(economy(page).getByTestId('all-in')).toHaveCount(0);

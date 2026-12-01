@@ -153,6 +153,18 @@ export default function ConfigPage() {
           throw new Error(`${label}: invalid JSON`);
         }
       }
+      // The on/off switches win over any "enabled" typed into the carriers JSON.
+      if (Array.isArray(body.carriers)) {
+        body.carriers = (body.carriers as { code: string; enabled: boolean; forwardingFeeInr?: number }[]).map((c) => {
+          const known = data!.carriers.some((x) => x.code === c.code);
+          const fee = known ? String(f.get(`carrierFee:${c.code}`) ?? '').trim() : undefined;
+          const { forwardingFeeInr: _drop, ...rest } = c;
+          // A blank fee means "use the platform-wide forwarding & consolidation fee".
+          const own = fee === undefined ? c.forwardingFeeInr : fee === '' ? undefined : Math.round(Number(fee) * 100);
+          if (own !== undefined && !(own >= 0)) throw new Error(`${c.code}: forwarding & consolidation fee must be a number of rupees, 0 or more`);
+          return { ...rest, enabled: known ? f.get(`carrierEnabled:${c.code}`) === 'on' : c.enabled, ...(own !== undefined ? { forwardingFeeInr: own } : {}) };
+        });
+      }
       await adminApi('/admin/config', { method: 'PUT', body });
       setMsg({ tone: 'success', text: 'Configuration saved. Change recorded in the audit log.' });
       void reload();
@@ -253,6 +265,26 @@ export default function ConfigPage() {
               <summary className="cursor-pointer font-semibold">Country code reference (for the JSON sections below)</summary>
               <p className="mt-2 text-muted">{COUNTRIES.map((c) => `${c.code} = ${c.name}`).join(' · ')}</p>
             </details>
+          </Card>
+          <Card>
+            <h2 className="mb-1 font-bold">Shipping providers</h2>
+            <p className="mb-4 text-sm text-charcoal-600">Switch a provider off to stop using it everywhere: the shipping calculator, Plans &amp; Pricing, quote estimates and the shipment carrier list. Its rate data is kept, so switching it back on restores it. Each provider can also have its own forwarding & consolidation fee, used in quotations and the calculator's all-in total. Save to apply.</p>
+            <div className="space-y-3">
+              {data.carriers.map((c) => (
+                <div key={c.code} className="grid items-end gap-3 md:grid-cols-2">
+                  <Checkbox name={`carrierEnabled:${c.code}`} defaultChecked={c.enabled} label={`${c.name} (${c.code})`} />
+                  <Input
+                    name={`carrierFee:${c.code}`}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    label={`Forwarding & consolidation fee for ${c.name} (₹)`}
+                    hint={`Leave blank to use the platform-wide fee (₹${data.packagingFeeInr / 100}).`}
+                    defaultValue={c.forwardingFeeInr === undefined ? '' : String(c.forwardingFeeInr / 100)}
+                  />
+                </div>
+              ))}
+            </div>
           </Card>
           {JSON_FIELDS.map(([k, label]) => (
             <Card key={k}>

@@ -4,16 +4,20 @@ import {
   SHOPPING_REQUEST_STATUSES,
   SHOPPING_REQUEST_TRANSITIONS,
   assertTransition,
+  DEFAULT_CONFIG,
   type LockerItem,
+  type PurchaseDocument,
+  type Quotation,
+  type Shipment,
   type ShoppingRequest,
   customerShipCheck,
 } from '@rootslocker/shared';
-import { AppError, badRequest } from '../lib/errors';
+import { AppError, badRequest, notFound } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
 import { httpUrl, money, parse, requiredText, text } from '../lib/validation';
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES } from '../integrations/storage';
 import { audit } from './audit';
-import { assertReferenceImagesVerified, safeDownload } from './uploads';
+import { REJECTED_MESSAGE, assertReferenceImagesVerified, safeDownload, verifyStoredUpload } from './uploads';
 import type { Actor, AdminActor, Deps } from './context';
 import { getActiveProfile } from './profile';
 import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
@@ -115,8 +119,19 @@ export async function getCustomerRequest(deps: Deps, userId: string, id: string)
   const lockerItems = (await deps.repos.items.listAllByOwner(userId))
     .filter((i) => i.shoppingRequestId === id && i.shoppingRequestItemId)
     .map((i) => ({ itemId: i.shoppingRequestItemId!, lockerItemId: i.id, status: i.status }));
-  const safe = { ...r, items: r.items.map((i) => (i.shipCheck ? { ...i, shipCheck: customerShipCheck(i.shipCheck) } : i)) };
-  return { ...withNextAction(safe), quotations, referenceImages, lockerItems };
+  const { purchaseDocuments: _docs, priceAdjustment, ...rest } = r;
+  const safe = { ...rest, items: r.items.map((i) => (i.shipCheck ? { ...i, shipCheck: customerShipCheck(i.shipCheck) } : i)) };
+  const config = await deps.repos.config.get();
+  return {
+    ...(withNextAction(safe as ShoppingRequest) as Omit<ReturnType<typeof withNextAction>, 'priceAdjustment' | 'purchaseDocuments'>),
+    quotations,
+    referenceImages,
+    lockerItems,
+    // The shop invoices and photos of what we bought, and how the shop bill compares with the quote.
+    purchaseDocuments: await purchaseDocumentLinks(deps, r),
+    ...(priceAdjustment ? { priceAdjustment: { quotedProductInr: priceAdjustment.quotedProductInr, actualProductInr: priceAdjustment.actualProductInr, differenceInr: priceAdjustment.differenceInr, applied: !!priceAdjustment.appliedQuotationId } } : {}),
+    priceTolerancePct: config.personalShopperPriceTolerancePct ?? DEFAULT_CONFIG.personalShopperPriceTolerancePct,
+  };
 }
 
 export async function cancelCustomerRequest(deps: Deps, userId: string, id: string, actor: Actor) {
@@ -208,6 +223,8 @@ export async function createExpectedLockerItems(deps: Deps, request: ShoppingReq
       orderReference: item.purchase?.supplierOrderRef ?? request.requestNumber,
       declaredValue: item.purchase ? { amount: item.purchase.unitPrice.amount * item.quantity, currency: item.purchase.unitPrice.currency } : undefined,
       photos: [],
+      // The shop's invoice goes with the item, for the customs declaration.
+      ...(firstInvoiceKey(request) ? { invoiceKey: firstInvoiceKey(request) } : {}),
       restrictionFlags: [],
       shippingEligibility: 'UNVERIFIED',
       ...(item.shipCheck ? { shipCheck: item.shipCheck } : {}),
@@ -238,6 +255,8 @@ export async function adminGetRequest(deps: Deps, id: string) {
     customer: customer && { userId: customer.userId, fullName: customer.fullName, email: customer.email, country: customer.country, lockerId: customer.lockerId, preferredCurrency: customer.preferredCurrency },
     quotations: quotations.filter((q) => q.subjectType === 'SHOPPING_REQUEST' && q.subjectId === id),
     referenceImages,
+    purchaseDocuments: await purchaseDocumentLinks(deps, r),
+    quotedProductInr: quotedProductInr(quotations.find((q) => q.subjectType === 'SHOPPING_REQUEST' && q.subjectId === id && q.status === 'APPROVED')),
     audit: auditTrail,
   };
 }
@@ -267,4 +286,144 @@ async function saveItemCheck(deps: Deps, r: ShoppingRequest, itemId: string, shi
   const saved = await deps.repos.shoppingRequests.save({ ...r, items: r.items.map((i) => (i.id === itemId ? { ...i, shipCheck } : i)) });
   await audit(deps, actor, action, { type: 'SHOPPING_REQUEST', id: r.id, userId: r.userId }, r, saved);
   return withNextAction(saved);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// After purchase: the shop's invoice and photos for the customer, and the shop bill against the quote.
+// ---------------------------------------------------------------------------------------------------------------
+
+const PURCHASED_STATUSES = ['PURCHASE_IN_PROGRESS', 'PURCHASED', 'RECEIVED', 'COMPLETED'];
+const purchasePrefix = (r: ShoppingRequest) => `shopping/${r.id}/purchase/`;
+const firstInvoiceKey = (r: ShoppingRequest) => r.purchaseDocuments?.find((d) => d.kind === 'INVOICE')?.s3Key;
+
+async function purchaseDocumentLinks(deps: Deps, r: ShoppingRequest) {
+  return Promise.all(
+    (r.purchaseDocuments ?? []).map(async (d) => ({ id: d.id, kind: d.kind, contentType: d.contentType, uploadedAt: d.uploadedAt, url: await deps.storage.presignDownload(d.s3Key, 300, safeDownload(d.s3Key)) })),
+  );
+}
+
+/** The product price on a quotation (INR paise): its product lines. */
+export function quotedProductInr(q?: Pick<Quotation, 'lines'>): number | undefined {
+  if (!q) return undefined;
+  return q.lines.filter((l) => l.code === 'PRODUCT').reduce((s, l) => s + l.amount, 0);
+}
+
+const purchaseDocInput = z.object({
+  kind: z.enum(['INVOICE', 'PHOTO']),
+  contentType: z.string().refine((t) => !!ALLOWED_UPLOAD_TYPES[t], 'Use a JPEG, PNG, WebP or PDF file.'),
+  contentLength: z.number().int().positive('The file is empty.').max(MAX_UPLOAD_BYTES, 'The file is larger than 10 MB.'),
+});
+
+function assertPurchased(r: ShoppingRequest) {
+  if (!PURCHASED_STATUSES.includes(r.status)) throw badRequest('Purchase documents and the shop bill can be added once the purchase has started');
+}
+
+/** Team: a pre-signed upload for a shop invoice or a photo of the purchased items. */
+export async function presignPurchaseDocument(deps: Deps, id: string, input: unknown) {
+  const data = parse(purchaseDocInput, input);
+  const r = await deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request');
+  assertPurchased(r);
+  const documentId = newId();
+  const key = `${purchasePrefix(r)}${data.kind.toLowerCase()}-${documentId}.${ALLOWED_UPLOAD_TYPES[data.contentType]}`;
+  return { documentId, ...(await deps.storage.presignUpload(key, data.contentType, data.contentLength)) };
+}
+
+/** Team: confirm an uploaded invoice or photo. The file is checked (real type and size) before the customer can see it. */
+export async function confirmPurchaseDocument(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(z.object({ documentId: z.string().min(10), kind: z.enum(['INVOICE', 'PHOTO']), key: z.string().min(1).max(300) }), input);
+  const r = await deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request');
+  assertPurchased(r);
+  if (!data.key.startsWith(purchasePrefix(r))) throw badRequest('This file does not belong to this request');
+  const verdict = await verifyStoredUpload(deps.storage, data.key);
+  if (!verdict) throw badRequest('The file was not uploaded. Please upload it again.');
+  if (!verdict.ok) throw new AppError(400, 'UPLOAD_REJECTED', REJECTED_MESSAGE);
+  const doc: PurchaseDocument = { id: data.documentId, kind: data.kind, s3Key: data.key, contentType: verdict.contentType, uploadedAt: deps.clock.now().toISOString(), uploadedBy: actor.id };
+  const saved = await deps.repos.shoppingRequests.save({ ...r, purchaseDocuments: [...(r.purchaseDocuments ?? []).filter((d) => d.id !== doc.id), doc] });
+  // The first shop invoice also goes on the request's locker items that have none yet (customs declaration).
+  if (doc.kind === 'INVOICE') {
+    for (const item of (await deps.repos.items.listAllByOwner(r.userId)).filter((i) => i.shoppingRequestId === r.id && !i.invoiceKey)) {
+      await deps.repos.items.save({ ...item, invoiceKey: doc.s3Key });
+    }
+  }
+  await audit(deps, actor, 'shopping_request.purchase_document.added', { type: 'SHOPPING_REQUEST', id, userId: r.userId }, undefined, { kind: doc.kind, documentId: doc.id });
+  return withNextAction(saved);
+}
+
+/** Team: remove an invoice or photo added by mistake. */
+export async function removePurchaseDocument(deps: Deps, id: string, documentId: string, actor: AdminActor) {
+  const r = await deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request');
+  const doc = r.purchaseDocuments?.find((d) => d.id === documentId);
+  if (!doc) throw notFound('Purchase document');
+  const saved = await deps.repos.shoppingRequests.save({ ...r, purchaseDocuments: r.purchaseDocuments!.filter((d) => d.id !== documentId) });
+  for (const item of (await deps.repos.items.listAllByOwner(r.userId)).filter((i) => i.shoppingRequestId === r.id && i.invoiceKey === doc.s3Key)) {
+    const next = firstInvoiceKey(saved);
+    await deps.repos.items.save({ ...item, invoiceKey: next });
+  }
+  await deps.storage.remove(doc.s3Key);
+  await audit(deps, actor, 'shopping_request.purchase_document.removed', { type: 'SHOPPING_REQUEST', id, userId: r.userId }, { kind: doc.kind, documentId }, undefined);
+  return withNextAction(saved);
+}
+
+/**
+ * Team: record what the shops actually billed (GST included). The difference from the quoted product price is added
+ * to (or deducted from) the customer's final bill: the next shipping quotation for these items. A bill more than the
+ * allowed % above the quote needs the customer's approval first (Personal Shopping Terms).
+ */
+export async function recordActualPrice(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const data = parse(z.object({ actualProductInr: z.number().int().nonnegative().max(1e11), customerApprovedOverage: z.boolean().optional() }), input);
+  const r = await deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request');
+  assertPurchased(r);
+  if (r.priceAdjustment?.appliedQuotationId) throw badRequest('The price difference is already on an approved shipping quotation');
+  const approved = (await deps.repos.quotations.listAllByOwner(r.userId)).find((q) => q.subjectType === 'SHOPPING_REQUEST' && q.subjectId === id && q.status === 'APPROVED');
+  const quoted = quotedProductInr(approved);
+  if (quoted === undefined) throw badRequest('No approved quotation with a product price for this request');
+  const config = await deps.repos.config.get();
+  const tolerance = config.personalShopperPriceTolerancePct ?? DEFAULT_CONFIG.personalShopperPriceTolerancePct;
+  const limit = Math.round(quoted * (1 + tolerance / 100));
+  if (data.actualProductInr > limit && !data.customerApprovedOverage) {
+    throw badRequest(`The shop bill is more than ${tolerance}% above the quoted product price (limit ₹${(limit / 100).toLocaleString('en-IN')}). Get the customer's approval first, then tick "Customer approved".`);
+  }
+  const priceAdjustment = {
+    quotedProductInr: quoted,
+    actualProductInr: data.actualProductInr,
+    differenceInr: data.actualProductInr - quoted,
+    ...(data.actualProductInr > limit ? { customerApprovedOverage: true } : {}),
+    recordedAt: deps.clock.now().toISOString(),
+    recordedBy: actor.id,
+  };
+  const saved = await deps.repos.shoppingRequests.save({ ...r, priceAdjustment });
+  await audit(deps, actor, 'shopping_request.actual_price.recorded', { type: 'SHOPPING_REQUEST', id, userId: r.userId }, r.priceAdjustment, priceAdjustment);
+  return withNextAction(saved);
+}
+
+/**
+ * Price differences still to be billed for a shipment: one per shopping request whose items are in it, recorded and
+ * not yet on an approved quotation. A request split over several shipments is billed once, on the first quotation.
+ */
+export async function pendingPriceAdjustments(deps: Deps, shipment: Pick<Shipment, 'userId' | 'itemIds'>): Promise<{ requestId: string; label: string; amountInr: number }[]> {
+  const items = (await deps.repos.items.listAllByOwner(shipment.userId)).filter((i) => shipment.itemIds.includes(i.id) && i.shoppingRequestId);
+  const ids = [...new Set(items.map((i) => i.shoppingRequestId!))];
+  const out: { requestId: string; label: string; amountInr: number }[] = [];
+  for (const rid of ids) {
+    const r = await deps.repos.shoppingRequests.get(rid);
+    const a = r?.priceAdjustment;
+    if (!r || !a || a.appliedQuotationId || a.differenceInr === 0) continue;
+    const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+    out.push({
+      requestId: r.id,
+      label: `Personal Shopper price difference (${r.requestNumber}): shop bill ${inr(a.actualProductInr)}, quoted ${inr(a.quotedProductInr)}`,
+      amountInr: a.differenceInr,
+    });
+  }
+  return out;
+}
+
+/** Marks requests' price differences as billed on an approved quotation. */
+export async function markPriceAdjustmentsApplied(deps: Deps, requestIds: string[], quotationId: string) {
+  for (const rid of requestIds) {
+    const r = await deps.repos.shoppingRequests.get(rid);
+    if (r?.priceAdjustment && !r.priceAdjustment.appliedQuotationId) {
+      await deps.repos.shoppingRequests.save({ ...r, priceAdjustment: { ...r.priceAdjustment, appliedQuotationId: quotationId } });
+    }
+  }
 }

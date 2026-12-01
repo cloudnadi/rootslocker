@@ -98,6 +98,9 @@ test('admin reviews the request and sends a quotation', async () => {
 test('customer approves the quotation with explicit confirmation', async () => {
   await customer.goto('/account/quotations/');
   await customer.getByRole('link', { name: /^Q-/ }).first().click();
+  // Shop prices include GST as expected; the final shop bill may differ by ±5% and goes on the final bill.
+  await expect(customer.getByText('Product price (incl. GST, as expected)')).toBeVisible();
+  await expect(customer.getByTestId('shopper-price-note')).toContainText('±5%');
   await customer.getByRole('button', { name: 'Approve & Pay' }).click();
   const confirm = customer.getByRole('button', { name: 'Confirm approval' });
   await expect(confirm).toBeDisabled();
@@ -154,6 +157,16 @@ test('finance records payment; agent purchases; operations receives the package'
   await admin.getByLabel('Unit price (₹)').fill('11500');
   await admin.getByRole('button', { name: 'Record purchase' }).click();
   await expect(admin.getByText(/Purchase.*Sample Silks Chennai/).or(admin.getByText(/Sample Silks Chennai · /)).first()).toBeVisible();
+  // The shop invoice and a photo of what was bought, then the shop bill: ₹11,800 against ₹11,500 quoted (+2.6%).
+  const pdf = Buffer.from('%PDF-1.7\n%âãÏÓ\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+  const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await admin.getByLabel('Add shop invoice').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await expect(admin.getByText('Invoice added. The customer can see it on their request.')).toBeVisible();
+  await admin.getByLabel('Add photos').setInputFiles({ name: 'saree.png', mimeType: 'image/png', buffer: photo });
+  await expect(admin.getByText('Photos added. The customer can see them on their request.')).toBeVisible();
+  await admin.getByLabel('Total of the shop bills, incl. GST (₹)').fill('11800');
+  await admin.getByRole('button', { name: 'Record shop bill' }).click();
+  await expect(admin.getByTestId('price-difference')).toContainText('+₹300');
   await admin.getByLabel('Move to').selectOption('PURCHASED');
   await admin.getByRole('button', { name: 'Update status' }).click();
 
@@ -172,6 +185,15 @@ test('finance records payment; agent purchases; operations receives the package'
   await admin.getByTestId('receive-photos').locator('input[type=file]').setInputFiles({ name: 'parcel.png', mimeType: 'image/png', buffer: png });
   await admin.getByRole('button', { name: 'Receive package' }).click();
   await expect(admin.getByText('Package received. The customer has been notified.')).toBeVisible();
+});
+
+test('customer sees the shop invoice, the photos and the price difference on the request', async () => {
+  await customer.goto('/account/shopping-requests/');
+  await customer.getByRole('link', { name: /^SR-/ }).first().click();
+  await expect(customer.getByRole('heading', { name: 'What we bought' })).toBeVisible();
+  await expect(customer.getByTestId('price-difference')).toContainText('₹300 will be added to your final bill.');
+  await expect(customer.getByRole('link', { name: 'Invoice 1 (PDF)' })).toBeVisible();
+  await expect(customer.getByAltText('Photo 1 of your purchased items')).toBeVisible();
 });
 
 test('customer sees the item and requests consolidated shipping', async () => {
@@ -208,6 +230,9 @@ test('operations quotes the shipment; customer approves; payment recorded', asyn
   await customer.goto('/account/shipments/');
   await customer.getByRole('link', { name: /^SH-/ }).first().click();
   await customer.getByRole('link', { name: 'Approve & Pay' }).click();
+  // The Personal Shopper price difference is on this final bill.
+  await expect(customer.getByText(/Personal Shopper price difference \(SR-\w+\): shop bill ₹11,800, quoted ₹11,500/)).toBeVisible();
+  await expect(customer.getByTestId('price-adjustment-note')).toBeVisible();
   await customer.getByRole('button', { name: 'Approve & Pay' }).click();
   await customer.getByLabel(/I accept the Personal Shopping Terms/).check();
   await customer.getByRole('button', { name: 'Confirm approval' }).click();

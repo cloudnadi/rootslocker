@@ -27,6 +27,7 @@ import { placeOrderWithOffer, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
 import { transitionGift } from './gifts';
+import { markPriceAdjustmentsApplied, pendingPriceAdjustments } from './shopping';
 
 const amount = z.number().int().nonnegative().max(1e11);
 
@@ -76,11 +77,30 @@ async function loadSubject(deps: Deps, type: 'SHOPPING_REQUEST' | 'SHIPMENT' | '
     : deps.repos.shipments.getOrThrow(id, 'Shipment');
 }
 
+/** Personal Shopper product line wording: the shop prices include GST, as expected at quoting time. */
+export const SHOPPER_PRODUCT_LABEL = 'Product price (incl. GST, as expected)';
+
+/**
+ * What the server adds to a quotation from its subject, never from the client: the Personal Shopper product
+ * wording, and on a shipping quotation the price differences of the Personal Shopper items in it.
+ */
+async function subjectPricing(deps: Deps, type?: 'SHOPPING_REQUEST' | 'SHIPMENT' | 'GIFT_ORDER', id?: string, subject?: { userId: string; itemIds?: string[] }) {
+  if (type === 'SHOPPING_REQUEST') return { extra: { productLabel: SHOPPER_PRODUCT_LABEL }, requestIds: [] as string[] };
+  if (type === 'SHIPMENT' && id) {
+    const s = (subject as Shipment | undefined) ?? (await deps.repos.shipments.getOrThrow(id, 'Shipment'));
+    const pending = await pendingPriceAdjustments(deps, s);
+    return { extra: pending.length ? { priceAdjustments: pending.map((p) => ({ label: p.label, amountInr: p.amountInr })) } : {}, requestIds: pending.map((p) => p.requestId) };
+  }
+  return { extra: {}, requestIds: [] as string[] };
+}
+
 /** Preview totals without saving (used by the admin quotation builder). */
 export async function previewQuotation(deps: Deps, input: unknown) {
-  const pricing = parse(pricingInputSchema, input);
+  const data = parse(pricingInputSchema.extend({ subjectType: z.enum(['SHOPPING_REQUEST', 'SHIPMENT', 'GIFT_ORDER']).optional(), subjectId: z.string().min(1).optional() }), input);
+  const { subjectType, subjectId, ...pricing } = data;
   const config = await deps.repos.config.get();
-  return calculateQuotation(pricing, { config });
+  const { extra } = await subjectPricing(deps, subjectType, subjectId);
+  return calculateQuotation({ ...pricing, ...extra }, { config });
 }
 
 export async function createQuotation(deps: Deps, input: unknown, actor: AdminActor) {
@@ -89,7 +109,8 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
   await deps.repos.users.getOrThrow(subject.userId, 'Customer');
   const config = await deps.repos.config.get();
   // The forwarding & consolidation fee follows the carrier chosen for the shipment (data.carrierCode) unless the pricing names one.
-  const { lines, totalInr } = calculateQuotation({ ...data.pricing, carrierCode: data.pricing.carrierCode ?? data.carrierCode }, { config });
+  const { extra, requestIds } = await subjectPricing(deps, data.subjectType, data.subjectId, subject as { userId: string; itemIds?: string[] });
+  const { lines, totalInr } = calculateQuotation({ ...data.pricing, ...extra, carrierCode: data.pricing.carrierCode ?? data.carrierCode }, { config });
   if (!lines.length) throw badRequest('Quotation has no charges');
   // Customers are always billed in INR; their own currency is only shown beside it as an approximation.
   const displayCurrency: CurrencyCode = BASE_CURRENCY;
@@ -116,6 +137,7 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
     ...(shipmentTerms ? { shipmentTerms } : {}),
     validUntil: addDays(now, data.validDays ?? config.quotationValidityDays).toISOString(),
     notesToCustomer: data.notesToCustomer,
+    ...(requestIds.length ? { priceAdjustmentRequestIds: requestIds } : {}),
     createdBy: actor.id,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
@@ -284,6 +306,8 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
     // What the customer accepted (carrier, service, transit time, package size) goes onto the shipment now.
     const terms = await resolveShipmentTerms(deps, s, q.shipmentTerms);
     await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id, ...termsToShipmentChanges(s, terms) }, 'Quotation approved — awaiting payment');
+    // The Personal Shopper price differences on this final bill are now billed.
+    if (q.priceAdjustmentRequestIds?.length) await markPriceAdjustmentsApplied(deps, q.priceAdjustmentRequestIds, q.id);
   }
   // Started after the subject has moved on, so an order an offer made free can be marked paid straight away.
   const payment = await startPaymentOrComplete(deps, order, customer.email, actor);

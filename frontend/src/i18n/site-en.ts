@@ -119,7 +119,7 @@ const siteEn = {
     faqTitle: 'Frequently asked questions',
     faq: [
       { q: 'How does RootsLocker work?', a: 'You tell us what you want to buy or send. We buy it for you or receive purchases you have sent to our address in India, check and register each parcel, combine eligible items where it makes sense, and arrange international shipping once you have approved the quote.' },
-      { q: 'Can you buy products on my behalf?', a: 'Yes, through our Personal Shopper service. We confirm availability, the product cost and any domestic delivery first, and only buy after you approve and pay that amount. Some sellers do not accept orders placed this way; we tell you if that happens.' },
+      { q: 'Can you buy products on my behalf?', a: 'Yes, through our Personal Shopper service. We confirm availability, the product cost (shop prices including GST) and any domestic delivery first, and only buy after you approve and pay that amount. The shop’s final bill may differ by up to ±5%; the difference is added to or deducted from your final bill, and you see the shop invoice and photos of your items in your account. Some sellers do not accept orders placed this way; we tell you if that happens.' },
       { q: 'Can I ship purchases from multiple Indian sellers?', a: 'Yes. Eligible parcels from different sellers can be received and, where practical, consolidated into one outbound shipment. Consolidation does not always lower the cost, so we review it with you.' },
       { q: 'How is international shipping calculated?', a: 'Carriers charge on chargeable weight — the greater of the actual weight and the volumetric weight worked out from the box dimensions — together with the route, the service, the contents and any applicable surcharges. Our handling fee is shown separately from the carrier charge.' },
       { q: 'Do you offer economy and express shipping?', a: 'We aim to offer both where available for your route. Economy is usually cheaper but slower and less predictable; express is faster on supported routes. The options and prices are confirmed in your quote.' },
@@ -718,7 +718,7 @@ const siteEn = {
     faqTitle: 'Questions we hear often',
     faqMore: 'Read all FAQs',
     faq: [
-      { q: 'Will you buy things for me?', a: 'Yes. Submit a Personal Shopper request with product links or descriptions. We send a quotation first and only purchase after you approve and pay.' },
+      { q: 'Will you buy things for me?', a: 'Yes. Submit a Personal Shopper request with product links or descriptions. We send a quotation first and only purchase after you approve and pay. The shop’s final bill may differ by up to ±5%; the difference goes on your final bill.' },
       { q: 'Can I pay a seller cash on delivery?', a: 'No. We cannot pay sellers on delivery, so orders must be prepaid.' },
       { q: 'What happens when my parcel arrives?', a: 'We match it to your locker, weigh and measure it and photograph it on arrival. You get an email and can see the photos in your account.' },
       { q: 'Can you combine items from different sellers?', a: 'Yes. Combining parcels often lowers the total, but not always. We show you the price before you decide.' },

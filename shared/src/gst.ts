@@ -61,6 +61,7 @@ export const GST_CATEGORY_OF: Record<Exclude<QuotationLineCode, 'TAX'>, GstCateg
   INTERNATIONAL_SHIPPING: 'carrierCharges',
   DOMESTIC_SHIPPING: 'domesticShipping',
   PRODUCT: 'productPrice',
+  PRICE_ADJUSTMENT: 'productPrice',
 };
 
 /** Defaults: GST on our fees and on shipping (as charged until Dec 2026), not on the product price (as the website says). */

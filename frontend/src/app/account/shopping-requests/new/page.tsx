@@ -9,11 +9,13 @@ import { Alert, Button, Card, Input, PageHeader, Textarea } from '@/components/u
 import { t } from '@/i18n';
 import { api, ApiError, uploadToPresignedUrl } from '@/lib/api';
 import { imageError, uploadErrorMessage } from '@/lib/guest-request';
+import { usePublicConfig } from '@/lib/public-config';
 
 interface ItemDraft { key: number; referenceImageKeys: string[]; uploading: boolean; uploadError?: string; check?: ChosenShipCheck }
 
 export default function NewShoppingRequestPage() {
   const router = useRouter();
+  const { config } = usePublicConfig();
   const [items, setItems] = useState<ItemDraft[]>([{ key: 1, referenceImageKeys: [], uploading: false }]);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -99,6 +101,7 @@ export default function NewShoppingRequestPage() {
   return (
     <>
       <PageHeader title={t('shopping.formTitle')} intro={t('shopping.formIntro')} />
+      <p className="mb-2 text-sm text-muted" data-testid="price-note">{t('shopping.formPriceNote', { pct: config.personalShopperPriceTolerancePct ?? 5 })} <Link href="/legal/personal-shopping-terms/" className="font-semibold text-navy-800 underline underline-offset-2">{t('shopping.termsLink')}</Link></p>
       <p className="mb-4 text-sm text-muted">{t('help.prohibitedHint')} <Link href="/prohibited-items/" className="font-semibold text-navy-800 underline underline-offset-2">{t('help.prohibitedLink')}</Link></p>
       <form ref={formRef} onSubmit={submit} className="space-y-6">
         {items.map((it, idx) => {

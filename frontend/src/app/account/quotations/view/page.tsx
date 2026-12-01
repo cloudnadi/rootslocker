@@ -12,6 +12,7 @@ import { Alert, Button, Card, Checkbox, ErrorState, LinkButton, Loading, PageHea
 import { t } from '@/i18n';
 import { api, ApiError, useApi } from '@/lib/api';
 import { date, inr } from '@/lib/format';
+import { usePublicConfig } from '@/lib/public-config';
 
 /** The shipment or shopping request this quotation is for. */
 function QuotationRecords({ q }: { q: Quotation }) {
@@ -92,6 +93,7 @@ function QuotationDetail() {
   const id = useSearchParams().get('id');
   const router = useRouter();
   const { data: q, error, loading, reload } = useApi<Quotation & { payment?: PaymentState }>(id ? `/me/quotations/${id}` : null);
+  const { config } = usePublicConfig();
   useDocumentTitle(q ? `Quotation ${q.quotationNumber}` : undefined);
   const [mode, setMode] = useState<'idle' | 'confirm' | 'changes'>('idle');
   const [accepted, setAccepted] = useState(false);
@@ -181,6 +183,12 @@ function QuotationDetail() {
             <span className="text-2xl font-bold" data-testid="quotation-total"><BilledMoney amount={{ amount: payable, currency: 'INR' }} /></span>
           </div>
           <p className="mt-2 text-xs text-charcoal-600">{t('quotations.billedNote')}</p>
+          {q.subjectType === 'SHOPPING_REQUEST' && (
+            <p className="mt-4 rounded-xl bg-mist-100 p-3 text-sm" data-testid="shopper-price-note">{t('quotations.shopperPriceNote', { pct: config.personalShopperPriceTolerancePct ?? 5 })}</p>
+          )}
+          {q.lines.some((l) => l.code === 'PRICE_ADJUSTMENT') && (
+            <p className="mt-4 rounded-xl bg-mist-100 p-3 text-sm" data-testid="price-adjustment-note">{t('quotations.priceAdjustmentNote')}</p>
+          )}
           {q.notesToCustomer && <div className="mt-6"><Alert title={t('quotations.notes')}>{q.notesToCustomer}</Alert></div>}
           <p className="mt-4 text-sm text-charcoal-600">{t('quotations.validUntil')}: {date(q.validUntil)}</p>
         </Card>

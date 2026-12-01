@@ -29,6 +29,13 @@ export interface PricingInput {
   applyPackagingFee?: boolean;
   /** The carrier the shipment goes with: its own forwarding & consolidation fee (if set) replaces the platform default. */
   carrierCode?: string;
+  /**
+   * Personal Shopper price differences carried to this (shipping) quotation: the shop's actual bill minus the quoted
+   * product price, one line per request, signed (+ added, − deducted). Set by the server from the shipment's items.
+   */
+  priceAdjustments?: { label: string; amountInr: number }[];
+  /** Label of the product line (Personal Shopper: "Product price (incl. GST, as expected)"). Set by the server. */
+  productLabel?: string;
   /** Repacking: remove the seller boxes (the configured repacking fee, once). */
   repack?: boolean;
   /** Repacking: how many items get extra protection (the configured fee per item). */
@@ -69,7 +76,7 @@ const nonNegative = (n: number | undefined) => {
 };
 
 export const productValueRule: PricingRule = (input) =>
-  input.productValueInr ? [line('PRODUCT', 'Product price', nonNegative(input.productValueInr))] : [];
+  input.productValueInr ? [line('PRODUCT', input.productLabel ?? 'Product price', nonNegative(input.productValueInr))] : [];
 
 export const serviceFeeRule: PricingRule = (input, ctx) => {
   if (!input.applyServiceFee) return [];
@@ -128,6 +135,10 @@ export const shippingHandlingRule: PricingRule = (input, ctx) => {
   return [line('HANDLING', 'Shipping handling fee', fee, !!input.internationalShippingEstimated)];
 };
 
+/** Personal Shopper price differences (signed): the shop bill was higher (+) or lower (−) than the quoted product price. */
+export const priceAdjustmentRule: PricingRule = (input) =>
+  (input.priceAdjustments ?? []).filter((a) => a.amountInr !== 0).map((a) => line('PRICE_ADJUSTMENT', a.label, Math.round(a.amountInr)));
+
 export const otherChargesRule: PricingRule = (input) =>
   (input.otherCharges ?? []).map((c) => line('OTHER', c.label, nonNegative(c.amountInr)));
 
@@ -148,6 +159,7 @@ export const discountRule: PricingRule = (input) =>
 
 export const DEFAULT_RULES: PricingRule[] = [
   productValueRule,
+  priceAdjustmentRule,
   serviceFeeRule,
   domesticShippingRule,
   handlingRule,

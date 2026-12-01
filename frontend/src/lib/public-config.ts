@@ -8,6 +8,7 @@ import { api } from './api';
 export type PublicConfig = Pick<
   PlatformConfig,
   | 'personalShoppingFeePct'
+  | 'personalShopperPriceTolerancePct'
   | 'minimumServiceFeeInr'
   | 'handlingFeeInr'
   | 'packagingFeeInr'

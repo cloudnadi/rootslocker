@@ -158,18 +158,132 @@ resource "aws_iam_role_policy" "deploy_services" {
   })
 }
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Permissions boundary for the roles the stacks create (security audit 2026-12-01, F4).
+#
+# Without it the deploy role, which may manage any rootslocker-* role, could create a role with an administrator policy
+# and use it: anyone able to run the deploy workflow could take over the account. With enforce_permissions_boundary on,
+# the deploy role may only create or change roles that carry this boundary, cannot remove it, and cannot touch the
+# deploy and AWS Config roles. A bounded role can never do more than the boundary allows, whatever policy is attached,
+# and the boundary allows no IAM, STS or other account-level actions.
+#
+# Rollout (docs/security-audit-2026-12-01.md, "F4 rollout"), in this order:
+#   1. apply this stack as it is: creates the boundary policy, changes nothing else;
+#   2. set use_permissions_boundary = true for each environment and deploy it: the Lambda roles get the boundary;
+#   3. set enforce_permissions_boundary = true here and apply: the deploy role is restricted.
+# ---------------------------------------------------------------------------------------------------------------------
+locals {
+  workload_boundary_name = "rootslocker-workload-boundary"
+  workload_boundary_arn  = "arn:aws:iam::${local.account_id}:policy/${local.workload_boundary_name}"
+  rootslocker_roles      = "arn:aws:iam::${local.account_id}:role/rootslocker-*"
+  # Roles this stack manages by hand: the deploy workflow must never change them (or itself).
+  protected_roles = [
+    "arn:aws:iam::${local.account_id}:role/rootslocker-github-deploy-*",
+    "arn:aws:iam::${local.account_id}:role/rootslocker-aws-config",
+  ]
+}
+
+variable "enforce_permissions_boundary" {
+  description = "Restrict the deploy role to roles that carry the workload permissions boundary. Turn on only after every environment has been deployed with use_permissions_boundary = true (see the rollout above)."
+  type        = bool
+  default     = false
+}
+
+# The most any workload (Lambda) role may ever do: the services the functions use, nothing account-level. Each role's
+# own policy (modules/lambda) stays the real, narrower limit; this is the ceiling if a role policy is ever too broad.
+resource "aws_iam_policy" "workload_boundary" {
+  name        = local.workload_boundary_name
+  description = "Permissions boundary for ROOTSLOCKER workload roles (Lambda): no IAM, STS or account-level actions."
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "WorkloadServices"
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogStream", "logs:PutLogEvents",
+          "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:ConditionCheckItem",
+          "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem",
+          "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket",
+          "kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey",
+          "ses:SendEmail", "ses:SendRawEmail",
+          "sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ChangeMessageVisibility",
+          "cognito-idp:Admin*", "cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup",
+          "xray:PutTraceSegments", "xray:PutTelemetryRecords",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid      = "OwnSecretsOnly"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = "arn:aws:secretsmanager:*:${local.account_id}:secret:rootslocker-*"
+      },
+    ]
+  })
+}
+
 resource "aws_iam_role_policy" "deploy_iam" {
   for_each = aws_iam_role.deploy
   name     = "manage-rootslocker-roles"
   role     = each.value.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["iam:*Role*", "iam:*OpenIDConnect*", "iam:PassRole"]
-      Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/rootslocker-*"
-    }]
+    Statement = var.enforce_permissions_boundary ? [
+      {
+        Sid      = "ReadRoles"
+        Effect   = "Allow"
+        Action   = ["iam:GetRole", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies", "iam:ListRoleTags", "iam:ListInstanceProfilesForRole"]
+        Resource = local.rootslocker_roles
+      },
+      {
+        # Creating a role, or changing what it may do, is allowed only when the role has the workload boundary.
+        Sid      = "ChangeBoundedRolesOnly"
+        Effect   = "Allow"
+        Action   = ["iam:CreateRole", "iam:PutRolePermissionsBoundary", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy"]
+        Resource = local.rootslocker_roles
+        Condition = { StringEquals = { "iam:PermissionsBoundary" = local.workload_boundary_arn } }
+      },
+      {
+        # These cannot grant permissions (a bounded role stays bounded); roles may only be handed to Lambda.
+        Sid      = "ManageRoleMetadata"
+        Effect   = "Allow"
+        Action   = ["iam:DeleteRole", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:UpdateAssumeRolePolicy", "iam:TagRole", "iam:UntagRole"]
+        Resource = local.rootslocker_roles
+      },
+      {
+        Sid       = "PassRolesToLambdaOnly"
+        Effect    = "Allow"
+        Action    = "iam:PassRole"
+        Resource  = local.rootslocker_roles
+        Condition = { StringEquals = { "iam:PassedToService" = "lambda.amazonaws.com" } }
+      },
+      {
+        Sid      = "NeverRemoveTheBoundary"
+        Effect   = "Deny"
+        Action   = "iam:DeleteRolePermissionsBoundary"
+        Resource = "*"
+      },
+      {
+        Sid       = "NeverChangeDeployOrConfigRoles"
+        Effect    = "Deny"
+        NotAction = ["iam:Get*", "iam:List*"]
+        Resource  = local.protected_roles
+      },
+      ] : [
+      # Before the rollout (and until step 3): unchanged.
+      {
+        Effect   = "Allow"
+        Action   = ["iam:*Role*", "iam:*OpenIDConnect*", "iam:PassRole"]
+        Resource = local.rootslocker_roles
+      },
+    ]
   })
+}
+
+output "workload_boundary_arn" {
+  description = "Permissions boundary for workload roles; the environments use it when use_permissions_boundary = true."
+  value       = aws_iam_policy.workload_boundary.arn
 }
 
 # Public DNS zones for the account, one per name in hosted_zone_names (for example the root domain, or the subdomains this

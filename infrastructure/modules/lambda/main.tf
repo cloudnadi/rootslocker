@@ -69,6 +69,9 @@ resource "aws_iam_role" "fn" {
   name               = "${var.name_prefix}-${each.key}"
   assume_role_policy = data.aws_iam_policy_document.assume.json
   tags               = var.tags
+
+  # Ceiling on what the role can ever do (infrastructure/bootstrap: rootslocker-workload-boundary). Null = none yet.
+  permissions_boundary = var.permissions_boundary_arn
 }
 
 data "aws_iam_policy_document" "fn" {
@@ -152,12 +155,13 @@ data "aws_iam_policy_document" "fn" {
   }
 
   # Rejected uploads (not what they claim to be) are deleted by the verifier and by the API that finds them.
+  # customers/: customer uploads; shopping/: Personal Shopper invoices and photos (removed by staff, rejected files).
   dynamic "statement" {
     for_each = each.key == "upload-verifier" || each.value.s3 == "readwrite" ? [1] : []
     content {
       sid       = "UploadsDeleteRejected"
       actions   = ["s3:DeleteObject"]
-      resources = ["${var.uploads_bucket_arn}/customers/*"]
+      resources = ["${var.uploads_bucket_arn}/customers/*", "${var.uploads_bucket_arn}/shopping/*"]
     }
   }
 
@@ -467,6 +471,11 @@ variable "reserved_concurrency" {
 variable "tags" {
   type    = map(string)
   default = {}
+}
+variable "permissions_boundary_arn" {
+  description = "Permissions boundary for every function role (null = none)."
+  type        = string
+  default     = null
 }
 
 output "post_confirmation_arn" { value = aws_lambda_function.post_confirmation.arn }

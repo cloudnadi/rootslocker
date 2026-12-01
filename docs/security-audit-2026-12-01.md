@@ -18,9 +18,10 @@ security cases) running.
 | F1 | Secrets | Missing `ORIGIN_VERIFY_SECRET` in AWS would fall back to a public key and switch the CloudFront check off | Medium (latent) | **Fixed** |
 | F2 | Dependencies | `cross-spawn` 7.0.6 (dev tooling, via ESLint): critical command-injection advisory, Windows only | Low in practice | **Fixed** (7.1.2) |
 | F3 | Dependencies | 20+ packages behind on patch/minor versions | Low | **Fixed** (lockfile updated within the existing ranges) |
-| F4 | Infrastructure | GitHub deploy role can create `rootslocker-*` IAM roles with any policy, i.e. become account admin | Medium | Recommendation (owner applies) |
-| F5 | Email | DMARC is `p=none` with no reporting: anyone can send email that claims to be from `@rootslocker.com` | Medium | Recommendation (DNS change) |
+| F4 | Infrastructure | GitHub deploy role can create `rootslocker-*` IAM roles with any policy, i.e. become account admin | Medium | **Prepared**, staged rollout below |
+| F5 | Email | DMARC is `p=none` with no reporting: anyone can send email that claims to be from `@rootslocker.com` | Medium | **Step 1 prepared** (reports); steps 2-3 later |
 | F6 | Auth | Cognito threat protection (compromised-credential and adaptive sign-in checks) is off | Low | Recommendation (paid tier) |
+| F10 | Storage | API could not delete Personal Shopper uploads (`shopping/`): "Remove" and rejected-file clean-up would fail in AWS | Low (functional) | **Fixed** |
 | F7 | Input | Product-page fetcher: DNS rebinding window between the address check and the request | Low | Recommendation |
 | F8 | Headers | Header CSP keeps `'unsafe-inline'` for scripts | Informational | Already offset |
 | F9 | Supply chain | Google Tag Manager can load any script in production pages | Informational | Accepted (marketing) |
@@ -150,3 +151,41 @@ is in `infrastructure/dns/records.auto.tfvars`.
 - `security.txt` lists a Gmail address as the security contact; a domain address (e.g. `security@rootslocker.com`)
   looks more trustworthy and survives staff changes.
 - QA passwords used in the November audit should be rotated once QA is finished (already planned).
+
+## F4 rollout: deploy-role permissions boundary
+
+Prepared in `infrastructure/bootstrap/main.tf`, `infrastructure/modules/lambda`, `infrastructure/stack` and
+`infrastructure/envs/*`. Both switches default to off, so merging changes nothing until these steps are run, in order.
+Each step is safe on its own; do not skip ahead (step 3 before step 2 would make the next deploy fail).
+
+1. **Create the boundary.** In `infrastructure/bootstrap` (with the account owner's credentials): `terraform plan`,
+   check it only adds `aws_iam_policy.workload_boundary` (and the new output), then `terraform apply`.
+2. **Put the boundary on the Lambda roles.** Add `use_permissions_boundary = true` to
+   `infrastructure/envs/staging/terraform.tfvars` and deploy staging; check the plan shows only
+   `permissions_boundary` added to the `rootslocker-staging-*` roles, and run a quick smoke test (sign in, open the
+   calculator, upload a file). Then the same for production (and dev, if used).
+3. **Restrict the deploy role.** In `infrastructure/bootstrap`, set `enforce_permissions_boundary = true` (tfvars or
+   `-var`), plan (only `aws_iam_role_policy.deploy_iam` changes), apply. Then run one deploy of staging to confirm it
+   still succeeds.
+
+After step 3 the deploy role can only create or change roles that carry the boundary, cannot remove it, can pass roles
+only to Lambda, and cannot change the deploy roles or the AWS Config role. The boundary allows only the services the
+functions use (logs, DynamoDB items, S3 objects, KMS data keys, SES send, SQS, Cognito user admin, X-Ray, and
+`rootslocker-*` secrets), and no IAM or STS, so no role it creates can lead to account admin.
+
+Also recommended (GitHub settings, not Terraform): required reviewers on the `staging` and `production` environments,
+so a deploy cannot run without a second person.
+
+Rollback: set `enforce_permissions_boundary = false` and apply the bootstrap stack (restores the previous policy).
+
+## F5 steps: DMARC
+
+1. **Now (prepared):** `infrastructure/dns/records.auto.tfvars` adds `rua=mailto:dmarc-reports@rootslocker.com` and
+   keeps `p=none`, so delivery does not change. Create that mailbox or a Google Workspace alias/group first, then
+   `terraform plan` / `apply` in `infrastructure/dns`. Reports arrive daily as zipped XML; a free DMARC report viewer
+   makes them readable.
+2. **After 2-4 weeks:** when the reports show only Google Workspace and Amazon SES, both passing DKIM or SPF alignment,
+   change to `p=quarantine; pct=25`, then `pct=100` a week later.
+3. **Then:** `p=reject`.
+
+If a legitimate sender shows up failing (for example a newsletter or invoicing tool), set up DKIM for it before step 2.

@@ -25,6 +25,7 @@ import { AppError, badRequest } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { countryCode, parse, requiredText, text } from '../lib/validation';
 import type { AdminActor, Deps } from './context';
+import { serverSecret } from '../lib/server-secret';
 
 /**
  * "Can I ship this?" — classify a product (HS code + our category), then check India export,
@@ -106,7 +107,7 @@ export async function rateLimit(deps: Deps, subjects: RateSubject[]) {
     // IPs are only stored as a keyed hash in a counter that expires within a day.
     const key = who.kind === 'customer'
       ? `user:${who.userId}`
-      : `ip:${createHmac('sha256', process.env.ORIGIN_VERIFY_SECRET ?? 'local-dev-only').update(who.ip ?? 'unknown').digest('hex').slice(0, 32)}`;
+      : `ip:${createHmac('sha256', serverSecret()).update(who.ip ?? 'unknown').digest('hex').slice(0, 32)}`;
     const count = await deps.repos.shipCheckCounters.hit(`RATE#${key}`, windowSeconds, deps.clock.now());
     if (count > max) throw new AppError(429, 'RATE_LIMITED', 'Too many checks in a short time. Please wait a few minutes, or ask us on WhatsApp.');
   }

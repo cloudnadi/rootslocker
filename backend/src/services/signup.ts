@@ -8,6 +8,7 @@ import { parse } from '../lib/validation';
 import { limitByIp } from './abuse';
 import type { Deps } from './context';
 import { ensureProfile, profileInput } from './profile';
+import { serverSecret } from '../lib/server-secret';
 
 /**
  * Customer sign-up through our API (BUG-012). Cognito's own SignUp is switched off, because it answers "User already
@@ -27,7 +28,7 @@ const MAX_EMAILS = 3;
 export const SIGNUP_IP_LIMIT = { max: 10, windowSeconds: 600 } as const;
 export const VERIFY_IP_LIMIT = { max: 20, windowSeconds: 600 } as const;
 
-const secret = () => process.env.ORIGIN_VERIFY_SECRET ?? 'local-dev-only';
+const secret = serverSecret;
 const keyed = (purpose: string, value: string) => createHmac('sha256', secret()).update(`${purpose}:${value}`).digest('hex');
 const emailKey = (email: string) => keyed('signup-email', email).slice(0, 40);
 const epoch = (d: Date) => Math.floor(d.getTime() / 1000);

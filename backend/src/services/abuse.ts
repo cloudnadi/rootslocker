@@ -2,6 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import type { CaptchaAction } from '../integrations/captcha';
 import { AppError } from '../lib/errors';
 import type { Deps } from './context';
+import { serverSecret } from '../lib/server-secret';
 
 /**
  * Abuse controls for the anonymous endpoints. AWS WAF (per-IP rate rules) and API Gateway route throttling are the
@@ -20,7 +21,7 @@ export const FORM_LIMIT = { max: 5, windowSeconds: 300 } as const;
 
 /** Counts this request against the caller's IP (stored only as a keyed hash) and throws 429 once over the limit. */
 export async function limitByIp(deps: Deps, limit: IpLimit, ip: string | undefined) {
-  const key = createHmac('sha256', process.env.ORIGIN_VERIFY_SECRET ?? 'local-dev-only').update(ip ?? 'unknown').digest('hex').slice(0, 32);
+  const key = createHmac('sha256', serverSecret()).update(ip ?? 'unknown').digest('hex').slice(0, 32);
   const count = await deps.repos.shipCheckCounters.hit(`RATE#${limit.scope}#${key}`, limit.windowSeconds, deps.clock.now());
   if (count > limit.max) {
     throw new AppError(429, 'RATE_LIMITED', 'Too many requests from your network. Please wait a few minutes and try again.');

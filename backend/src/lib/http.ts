@@ -2,6 +2,7 @@ import type { AuthContext } from '../auth/context';
 import { timingSafeEqual } from 'node:crypto';
 import { AppError, forbidden, notFound, toAppError, badRequest } from './errors';
 import { logger, type Logger } from './logger';
+import { originVerifySecret } from './server-secret';
 
 /** Minimal subset of the API Gateway HTTP API (payload v2) event we rely on. */
 export interface HttpEvent {
@@ -106,7 +107,7 @@ const MAX_BODY_BYTES = 256 * 1024;
  * CloudFront (and therefore WAF) are rejected here. Disabled when the variable is unset (local).
  */
 export function assertFromCloudFront(headers: Record<string, string | undefined>) {
-  const expected = process.env.ORIGIN_VERIFY_SECRET;
+  const expected = originVerifySecret();
   if (!expected) return;
   const given = headers['x-origin-verify'] ?? '';
   const a = Buffer.from(given);

@@ -82,6 +82,12 @@ variable "cognito_sign_up_api" {
   default     = false
 }
 
+variable "use_permissions_boundary" {
+  description = "Give every workload role the rootslocker-workload-boundary permissions boundary. Needs the boundary policy from infrastructure/bootstrap first (security audit 2026-12-01, F4 rollout step 2)."
+  type        = bool
+  default     = false
+}
+
 variable "cognito_threat_protection" {
   description = "Cognito threat protection (compromised-credential and adaptive-auth checks). Requires the Cognito PLUS plan, billed per monthly active user — recommended for production once launched."
   type        = bool

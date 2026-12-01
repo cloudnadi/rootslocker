@@ -60,6 +60,7 @@ module "stack" {
 
   cognito_email_via_ses        = var.cognito_email_via_ses
   cognito_threat_protection    = var.cognito_threat_protection
+  use_permissions_boundary     = var.use_permissions_boundary
   reserved_concurrency         = var.reserved_concurrency
   access_token_minutes         = var.access_token_minutes
   id_token_minutes             = var.id_token_minutes
@@ -95,6 +96,11 @@ variable "admin_allowed_cidrs" {
 }
 variable "cognito_email_via_ses" {
   description = "Set true after the SES domain is verified (see docs/deployment.md)."
+  type        = bool
+  default     = false
+}
+variable "use_permissions_boundary" {
+  description = "Permissions boundary on every workload role (security audit 2026-12-01, F4 rollout step 2)."
   type        = bool
   default     = false
 }

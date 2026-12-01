@@ -128,6 +128,9 @@ module "ses" {
   mail_domain      = var.mail_domain
 }
 
+# Account ID for the workload permissions boundary ARN (created by infrastructure/bootstrap).
+data "aws_caller_identity" "current" {}
+
 module "lambda" {
   source                = "../modules/lambda"
   name_prefix           = local.prefix
@@ -159,6 +162,9 @@ module "lambda" {
   log_retention_days    = var.log_retention_days
   reserved_concurrency  = var.reserved_concurrency
   tags                  = local.tags
+
+  # Security audit 2026-12-01 (F4): created by infrastructure/bootstrap; turn on per environment (rollout step 2).
+  permissions_boundary_arn = var.use_permissions_boundary ? "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/rootslocker-workload-boundary" : null
 }
 
 module "cognito_customer" {

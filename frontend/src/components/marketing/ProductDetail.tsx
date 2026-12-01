@@ -14,7 +14,8 @@ import { inr, weight } from '@/lib/format';
 import type { PublicProduct } from '@/lib/products';
 import { RawImage } from '@/components/ui/RawImage';
 
-interface Option { carrierName: string; amountInr: number }
+/** amountInr = carrier charge; shippingChargeInr = carrier charge + our shipping handling fee (what the customer pays). */
+interface Option { carrierName: string; amountInr: number; shippingChargeInr?: number }
 
 /**
  * One product. `initial` is the build-time snapshot on a pre-rendered page: it is in the static
@@ -75,7 +76,7 @@ export function ProductDetail({ slug, initial, path }: { slug: string; initial?:
               [t('shop.origin'), p.origin],
               [t('shop.weight'), weight(p.weightGrams)],
               [t('shop.ingredients'), p.ingredients],
-              [info ? `${t('shop.estimatedShipping')} (${info.name})` : t('shop.estimatedShipping'), !info ? t('common.selectCountryPlaceholder') : shipping === undefined ? '…' : shipping ? `${inr(shipping.amountInr)} · ${shipping.carrierName}` : t('shipments.noEstimate')],
+              [info ? `${t('shop.estimatedShipping')} (${info.name})` : t('shop.estimatedShipping'), !info ? t('common.selectCountryPlaceholder') : shipping === undefined ? '…' : shipping ? `${inr(shipping.shippingChargeInr ?? shipping.amountInr)} · ${shipping.carrierName}` : t('shipments.noEstimate')],
             ]}
           />
         </div>

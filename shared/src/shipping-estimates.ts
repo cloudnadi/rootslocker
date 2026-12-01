@@ -228,6 +228,12 @@ export function isCarrierUsable(c: Pick<CarrierConfig, 'enabled' | 'validUntil'>
   return !c.validUntil || new Date(`${c.validUntil}T23:59:59Z`) >= today;
 }
 
+/** The handling fee rule for one carrier: its own % from the provider list when set, else the context's rule. */
+export function carrierHandlingRule(ctx: Pick<EstimateContext, 'handlingFee' | 'carriers'>, carrierCode?: string): HandlingFeeRule {
+  const own = carrierCode ? ctx.carriers?.find((c) => c.code === carrierCode)?.shippingHandlingFeePct : undefined;
+  return own !== undefined && own >= 0 ? { ...ctx.handlingFee, pct: own } : ctx.handlingFee;
+}
+
 const BASE_EXCLUDED = ['dutiesTaxes', 'domesticDelivery', 'insurance', 'consolidation', 'packaging'];
 
 function priced(
@@ -241,7 +247,9 @@ function priced(
   // Every amount in an estimate is whole rupees (paise are kept as a multiple of 100), so the same price
   // reads the same everywhere and a total is exactly the sum of the lines above it.
   carrierAmountInr = wholeRupees(carrierAmountInr);
-  const handlingFeeInr = wholeRupees(shippingHandlingFee(carrierAmountInr, ctx.handlingFee));
+  // A carrier can have its own handling % (e.g. India Post 12.5%); the platform minimum always applies.
+  const handlingRule = carrierHandlingRule(ctx, extra.carrierCode);
+  const handlingFeeInr = wholeRupees(shippingHandlingFee(carrierAmountInr, handlingRule));
   const fuelOf = (amount: number) => (opts.fuel ? wholeRupees((wholeRupees(amount) * opts.fuel.pct) / 100) : 0);
   if (opts.fuel && !(opts.fuel.pct > 0)) opts = { ...opts, fuel: undefined }; // a 0% or missing surcharge is hidden, never shown as "0%"
   const fuelInr = fuelOf(carrierAmountInr);
@@ -262,7 +270,7 @@ function priced(
   if (opts.fuel) out.fuelSurcharge = { pct: opts.fuel.pct, asOf: opts.fuel.asOf, amountInr: fuelInr };
   if (opts.maxCarrierAmountInr !== undefined) {
     const max = wholeRupees(opts.maxCarrierAmountInr);
-    const handlingMax = wholeRupees(shippingHandlingFee(max, ctx.handlingFee));
+    const handlingMax = wholeRupees(shippingHandlingFee(max, handlingRule));
     const fuelMax = fuelOf(max);
     out.carrierAmountMaxInr = max;
     out.handlingFeeMaxInr = handlingMax;
@@ -335,7 +343,7 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
       const lo = [...steps].reverse().find((w) => w < cw);
       const hi = steps.find((w) => w > cw);
       if (lo === undefined || hi === undefined) {
-        notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { ...weights, carrierName: d.carrierName, serviceName: d.serviceName });
+        notCovered ??= quoteRequired(type, 'WEIGHT_NOT_COVERED', { ...weights, carrierName: d.carrierName, carrierCode: d.carrierCode, serviceName: d.serviceName, ...(d.displayName ? { displayName: d.displayName } : {}) });
         return undefined;
       }
       const loAmount = lane.byWeightKg[lo]!;
@@ -365,6 +373,8 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
         volumetricDivisor: c.volumetricDivisor,
         weightStepKg: c.weightStepKg ?? 0.5,
         carrierName: c.name,
+        carrierCode: c.code,
+        serviceName: c.serviceLevels[0]?.name,
       });
       continue;
     }
@@ -402,12 +412,12 @@ function estimateService(type: ShippingServiceType, input: ShipmentEstimateInput
  * The lowest exact carrier charge for a service to one destination, across every 0.5 kg step up to
  * `maxKg`, or undefined when no weight band has a price. Ranges between two rows are not "from" prices.
  */
-export function fromPrice(service: ShippingServiceType, destinationCountry: string, ctx: EstimateContext, maxKg = 30): { carrierAmountInr: number; weightKg: number } | undefined {
-  let best: { carrierAmountInr: number; weightKg: number } | undefined;
+export function fromPrice(service: ShippingServiceType, destinationCountry: string, ctx: EstimateContext, maxKg = 30): { carrierAmountInr: number; weightKg: number; carrierCode?: string } | undefined {
+  let best: { carrierAmountInr: number; weightKg: number; carrierCode?: string } | undefined;
   for (let kg = 0.5; kg <= maxKg + 1e-9; kg += 0.5) {
     const s = estimateService(service, { destinationCountry, actualWeightKg: kg, contents: 'GENERAL', service }, ctx);
     if (s.estimateType === 'quote_required' || s.estimateType === 'estimated_range' || s.carrierAmountInr === undefined) continue;
-    if (!best || s.carrierAmountInr < best.carrierAmountInr) best = { carrierAmountInr: s.carrierAmountInr, weightKg: s.chargeableWeightKg ?? kg }; // the billed weight, e.g. 4.5 kg is billed as 5
+    if (!best || s.carrierAmountInr < best.carrierAmountInr) best = { carrierAmountInr: s.carrierAmountInr, weightKg: s.chargeableWeightKg ?? kg, carrierCode: s.carrierCode }; // the billed weight, e.g. 4.5 kg is billed as 5
   }
   return best;
 }

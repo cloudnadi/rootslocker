@@ -1,4 +1,4 @@
-import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, type PlatformConfig } from '@rootslocker/shared';
+import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, shippingHandlingPctText, type PlatformConfig } from '@rootslocker/shared';
 
 /**
  * Built-in legal pages, served until an administrator saves their own version under
@@ -480,7 +480,7 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
     giftPreparationFee: inr(config.giftPackagingFromInr),
     freeStorageDays: String(config.freeStorageDays),
     storageFeePerDay: inr(config.storageFeePerDayInr),
-    shippingHandlingFee: `${config.shippingHandlingFeePct}% of the international shipping cost (minimum ${inr(config.shippingHandlingFeeMinInr)})`,
+    shippingHandlingFee: `${shippingHandlingPctText(config)} of the international shipping cost (minimum ${inr(config.shippingHandlingFeeMinInr)})`,
     // No free-storage promise until the storage policy is confirmed in configuration.
     storageTerms: config.storagePolicyConfirmed
       ? `- Each item is stored free for **${config.freeStorageDays} days** from the day it is received.\n- After that, storage is charged at ${inr(config.storageFeePerDayInr)} per day for the whole locker, however many items it holds. The charge runs from the day the longest-stored item's free period ends.\n- We email you before the storage allowance ends.`

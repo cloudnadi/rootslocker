@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CarrierConfig } from '../config';
-import { estimateInternationalShipping } from '../pricing';
+import { estimateInternationalShipping, calculateQuotation } from '../pricing';
+import { shippingHandlingFor, shippingHandlingPctText } from '../config';
 import { TRANSIT_ESTIMATES } from '../site';
 import { RATE_DATASETS, isDatasetUsable, type RateDataset } from '../shipping-rates';
 import {
@@ -9,6 +10,7 @@ import {
   feeGstInr,
   estimateShipment,
   fromPrice,
+  estimateLabel,
   serviceFeeInr,
   shippingHandlingFee,
   validateShipmentInput,
@@ -370,7 +372,7 @@ describe('contracted rates first, public benchmark as the fallback', () => {
     const benchmark = estimateShipment(two, dev).services[0]!;
     expect(contracted.transit).toEqual(TRANSIT_ESTIMATES.EXPRESS);
     expect(benchmark.transit).toEqual(TRANSIT_ESTIMATES.EXPRESS);
-    expect(TRANSIT_ESTIMATES).toMatchObject({ EXPRESS: { min: 3, max: 7, unit: 'businessDays' }, ECONOMY: { min: 7, max: 10, unit: 'businessDays' } });
+    expect(TRANSIT_ESTIMATES).toMatchObject({ EXPRESS: { min: 3, max: 7, unit: 'businessDays' }, ECONOMY: { min: 5, max: 10, unit: 'businessDays' } });
   });
 });
 
@@ -453,30 +455,37 @@ describe('the shipped FedEx and India Post data', () => {
     const bulky = estimateShipment(parcel({ actualWeightKg: 3, dimensionsCm: { lengthCm: 40, widthCm: 30, heightCm: 20 }, service: 'EXPRESS' }), real).services[0]!;
     expect(bulky.chargeableWeightKg).toBe(5); // 4.8 kg volumetric, rounded up to 5
   });
-  it('Economy uses the India Post parcel card (excl. GST, 5.8% buffer) from 1 kg, billed in whole kilos', () => {
+  it('Economy uses the India Post parcel card (official tariff incl. GST, no buffer) from 1 kg, billed in whole kilos', () => {
     const us = one({ destinationCountry: 'US', actualWeightKg: 7.3, service: 'ECONOMY' });
-    expect(us).toMatchObject({ estimateType: 'verified_quote', carrierName: 'India Post', serviceName: 'RootsLocker Economy', chargeableWeightKg: 8, carrierAmountInr: 675100 });
-    expect(one({ destinationCountry: 'JP', actualWeightKg: 5, service: 'ECONOMY' }).carrierAmountInr).toBe(286800); // 2,710 x 1.058, rounded up
-    expect(one({ destinationCountry: 'JP', actualWeightKg: 0.4, service: 'ECONOMY' }).carrierAmountInr).toBe(126000); // 1 kg minimum
-    expect(one({ destinationCountry: 'NZ', actualWeightKg: 20, service: 'ECONOMY' }).carrierAmountInr).toBe(1749500);
+    expect(us).toMatchObject({ estimateType: 'verified_quote', carrierName: 'India Post', serviceName: 'RootsLocker Economy', chargeableWeightKg: 8, carrierAmountInr: 752800 });
+    expect(one({ destinationCountry: 'JP', actualWeightKg: 5, service: 'ECONOMY' }).carrierAmountInr).toBe(319800); // 2,710 + 18% GST (the India Post calculator's 5 kg price)
+    expect(one({ destinationCountry: 'JP', actualWeightKg: 0.4, service: 'ECONOMY' }).carrierAmountInr).toBe(140400); // 1 kg minimum
+    expect(one({ destinationCountry: 'NZ', actualWeightKg: 20, service: 'ECONOMY' }).carrierAmountInr).toBe(1951100);
   });
   it('above 20 kg India Post has no rate: quote required', () => {
     expect(one({ destinationCountry: 'US', actualWeightKg: 21, service: 'ECONOMY' }).estimateType).toBe('quote_required');
   });
   it('"from" Economy prices exist for every destination, starting at 1 kg (Japan included)', () => {
     for (const c of LAUNCH) expect(fromPrice('ECONOMY', c, real), c).toMatchObject({ weightKg: 1 });
-    expect(fromPrice('ECONOMY', 'JP', real)).toEqual({ carrierAmountInr: 126000, weightKg: 1 });
-    expect(fromPrice('ECONOMY', 'AE', real)).toEqual({ carrierAmountInr: 85700, weightKg: 1 });
+    expect(fromPrice('ECONOMY', 'JP', real)).toEqual({ carrierAmountInr: 140400, weightKg: 1, carrierCode: 'INDIA_POST' });
+    expect(fromPrice('ECONOMY', 'AE', real)).toEqual({ carrierAmountInr: 95600, weightKg: 1, carrierCode: 'INDIA_POST' });
   });
   it('FedEx and the India Post card are both validated, so production uses them', () => {
     const prodReal: EstimateContext = { stage: 'production', handlingFee: HANDLING, carriers, today: new Date('2026-12-01T10:00:00Z') };
     expect(one({ actualWeightKg: 5 }, prodReal)).toMatchObject({ estimateType: 'verified_quote', carrierName: 'FedEx' });
     expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, prodReal)).toMatchObject({ estimateType: 'verified_quote', carrierName: 'India Post', serviceName: 'RootsLocker Economy' });
   });
-  it('the FedEx and India Post cards stop being used after 31 December 2026 (expired rates are never quoted)', () => {
-    const after: EstimateContext = { ...real, today: new Date('2027-01-02T10:00:00Z') };
-    expect(one({ actualWeightKg: 5 }, after).estimateType).toBe('quote_required');
-    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, after).estimateType).toBe('quote_required');
+  it('FedEx stops after 31 December 2026; India Post runs to 15 January 2027 (expired rates are never quoted)', () => {
+    const jan2: EstimateContext = { ...real, today: new Date('2027-01-02T10:00:00Z') };
+    expect(one({ actualWeightKg: 5 }, jan2).estimateType).toBe('quote_required');
+    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, jan2).estimateType).toBe('verified_quote');
+    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, { ...real, today: new Date('2027-01-15T20:00:00Z') }).estimateType).toBe('verified_quote');
+    expect(one({ actualWeightKg: 5, service: 'ECONOMY' }, { ...real, today: new Date('2027-01-16T10:00:00Z') }).estimateType).toBe('quote_required');
+  });
+  it('above 20 kg the quote card names the offer as the price cards do ("RootsLocker Economy")', () => {
+    const s = one({ destinationCountry: 'GB', actualWeightKg: 20.5, service: 'ECONOMY' });
+    expect(s).toMatchObject({ estimateType: 'quote_required', quoteRequiredReason: 'WEIGHT_NOT_COVERED', displayName: 'RootsLocker Economy', carrierCode: 'INDIA_POST' });
+    expect(estimateLabel(s)).toBe('RootsLocker Economy');
   });
 });
 
@@ -504,7 +513,7 @@ describe('what Compare shows', () => {
   });
   it('shows the transit window from the rate card, not a site-wide constant', () => {
     const s = estimateShipment({ ...jp('COMPARE'), service: 'ECONOMY' }, { ...ctx, carriers: [on('INDIA_POST', true)] }).services[0]!;
-    expect(s.transit).toMatchObject({ min: 7, max: 10, unit: 'businessDays', mayBeLonger: true });
+    expect(s.transit).toMatchObject({ min: 5, max: 10, unit: 'businessDays', mayBeLonger: true });
   });
 });
 
@@ -532,5 +541,42 @@ describe('per-carrier forwarding & consolidation fee', () => {
     expect(s).toMatchObject({ carrierCode: 'INDIA_POST', displayName: 'RootsLocker Economy' });
     expect(s.excludedText).toContain('Customs duties and destination taxes');
     expect(s.excludedText).toEqual(RATE_DATASETS.find((d) => d.carrierCode === 'INDIA_POST')!.excludes); // exactly what the rate card says
+  });
+});
+
+describe('per-carrier shipping handling fee (India Post 12.5%)', () => {
+  const zone = { zone: 'JP', countries: ['JP'], estimatedDays: { min: 5, max: 10 }, steps: [{ fromKg: 1, upToKg: 1, amountInr: 140400 }, { upToKg: 5, amountInr: 319800 }] };
+  const india: CarrierConfig = { code: 'INDIA_POST', name: 'India Post', enabled: true, serviceType: 'ECONOMY', shippingHandlingFeePct: 12.5, weightStepKg: 1, serviceLevels: [{ code: 'ECONOMY', name: 'RootsLocker Economy' }], volumetricDivisor: 5000, rateCard: [zone] };
+  const fedex: CarrierConfig = { code: 'FEDEX', name: 'FedEx', enabled: true, serviceLevels: [{ code: 'IP', name: 'International Priority' }], volumetricDivisor: 5000, rateCard: [] };
+  const today = new Date('2026-12-01T10:00:00Z');
+
+  it('the calculator uses the carrier\'s own % (platform minimum still applies)', () => {
+    const ctx: EstimateContext = { stage: 'production', handlingFee: HANDLING, carriers: [india], today };
+    const jp5 = estimateShipment({ destinationCountry: 'JP', actualWeightKg: 5, contents: 'GENERAL', service: 'ECONOMY' }, ctx).services[0]!;
+    expect(jp5).toMatchObject({ carrierAmountInr: 319800, handlingFeeInr: 40000, totalBeforeTaxesInr: 359800 }); // 12.5% of 3,198 = 399.75 → ₹400
+    const jp1 = estimateShipment({ destinationCountry: 'JP', actualWeightKg: 1, contents: 'GENERAL', service: 'ECONOMY' }, ctx).services[0]!;
+    expect(jp1).toMatchObject({ carrierAmountInr: 140400, handlingFeeInr: 35000 }); // 12.5% = ₹176 < ₹350 minimum
+  });
+
+  it('a carrier without its own % uses the platform %', () => {
+    expect(shippingHandlingFor({ shippingHandlingFeePct: 10, shippingHandlingFeeMinInr: 35000, carriers: [india, fedex] }, 'FEDEX')).toEqual({ pct: 10, minInr: 35000 });
+    expect(shippingHandlingFor({ shippingHandlingFeePct: 10, shippingHandlingFeeMinInr: 35000, carriers: [india, fedex] }, 'INDIA_POST')).toEqual({ pct: 12.5, minInr: 35000 });
+  });
+
+  it('locker / product shipping estimates include the handling fee when a rule is given', () => {
+    const [o] = estimateInternationalShipping({ weightGrams: 5000, country: 'JP' }, [india], HANDLING);
+    expect(o).toMatchObject({ amountInr: 319800, handlingFeeInr: 40000, shippingChargeInr: 359800, estimatedDays: { min: 5, max: 10 } });
+    expect(estimateInternationalShipping({ weightGrams: 5000, country: 'JP' }, [india])[0]!.shippingChargeInr).toBeUndefined();
+  });
+
+  it('quotations use the shipment carrier\'s %', () => {
+    const config = { personalShoppingFeePct: 7, minimumServiceFeeInr: 0, handlingFeeInr: 0, packagingFeeInr: 49900, repackFeeInr: 0, shippingHandlingFeePct: 10, shippingHandlingFeeMinInr: 35000, carriers: [india] };
+    const q = calculateQuotation({ internationalShippingInr: 319800, applyShippingHandlingFee: true, carrierCode: 'INDIA_POST' }, { config });
+    expect(q.lines.find((l) => l.code === 'HANDLING')!.amount).toBe(39975);
+  });
+
+  it('customer text names one % when every switched-on carrier shares it, else each carrier\'s', () => {
+    expect(shippingHandlingPctText({ shippingHandlingFeePct: 10, carriers: [india, { ...fedex, enabled: false }] })).toBe('12.5%');
+    expect(shippingHandlingPctText({ shippingHandlingFeePct: 10, carriers: [india, fedex] })).toBe('12.5% India Post, 10% FedEx');
   });
 });

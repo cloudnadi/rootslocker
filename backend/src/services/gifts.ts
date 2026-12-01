@@ -185,11 +185,11 @@ export async function previewGift(deps: Deps, input: unknown) {
   if (p.internationalDelivery === false) throw badRequest('This hamper cannot be shipped internationally');
   const country = data.country?.toUpperCase();
   const restrictions = checkRestrictions({ flags: p.restrictionFlags, eligibility: p.shippingEligibility, destinationCountry: country, allowedCountries: p.allowedCountries, countryRestrictions: config.countryRestrictions });
-  const estimate = country && p.weightGrams ? estimateInternationalShipping({ weightGrams: p.weightGrams * data.quantity, country }, config.carriers)[0] : undefined;
+  const estimate = country && p.weightGrams ? estimateInternationalShipping({ weightGrams: p.weightGrams * data.quantity, country }, config.carriers, { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr })[0] : undefined;
   return {
     mode: 'INTERNATIONAL' as const,
     hamperTotalInr: p.priceInr * data.quantity,
-    shippingEstimateInr: estimate?.amountInr,
+    shippingEstimateInr: estimate ? (estimate.shippingChargeInr ?? estimate.amountInr) : undefined, // carrier + shipping handling fee, as the calculator shows it
     estimatedDays: estimate?.estimatedDays,
     restrictions,
     quoteRequired: true,

@@ -7,6 +7,8 @@ import {
   estimateShipment,
   estimateLabel,
   fromPrice,
+  shippingHandlingPctText,
+  carrierHandlingRule,
   FEATURED_DESTINATIONS,
   feeGstInr,
   getCountry,
@@ -169,7 +171,7 @@ function FeeTable({ c }: { c: PublicConfig }) {
   const half = c.feeGstPct / 2;
   const rows: { key: string; amount: ReactNode; vars?: Record<string, string | number> }[] = [
     { key: 'forwarding', amount: <>{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></> },
-    { key: 'handling', amount: t('site.plans.fees.handling.amount', { pct: c.shippingHandlingFeePct, min: inrShort(c.shippingHandlingFeeMinInr) }) },
+    { key: 'handling', amount: t('site.plans.fees.handling.amount', { pct: shippingHandlingPctText(c), min: inrShort(c.shippingHandlingFeeMinInr) }) },
     { key: 'shopper', amount: t('site.plans.fees.shopper.amount', { pct: c.personalShoppingFeePct, min: inrShort(c.minimumServiceFeeInr) }) },
     { key: 'concierge', amount: t('site.plans.fees.concierge.amount', { price: inrShort(c.conciergeFeeFromInr) }) },
     { key: 'repack', amount: t('site.plans.fees.repack.amount', { price: inrShort(c.repackFeeInr) }) },
@@ -238,7 +240,7 @@ function SpeedComparison() {
 /** Shipping charge for a carrier amount: carrier + our handling, whole rupees (the carrier rate is never shown on its own). */
 const shippingChargeOf = (carrierInr: number, h: { pct: number; minInr: number }) => wholeRupees(carrierInr) + wholeRupees(shippingHandlingFee(wholeRupees(carrierInr), h));
 
-function RateCell({ s, country, kg, from, handling }: { s: ServiceEstimate; country: string; kg: number; from?: { carrierAmountInr: number; weightKg: number }; handling: { pct: number; minInr: number } }) {
+function RateCell({ s, country, kg, from, ctx }: { s: ServiceEstimate; country: string; kg: number; from?: { carrierAmountInr: number; weightKg: number; carrierCode?: string }; ctx: Parameters<typeof carrierHandlingRule>[0] }) {
   if (s.estimateType === 'quote_required' || s.carrierAmountInr === undefined) {
     // The quote form opens with this destination, weight and service already filled in, never at the start of the calculator.
     const href = `/shipping-calculator/?country=${country}&weight=${kg}&service=${s.serviceType}#quote`;
@@ -247,7 +249,7 @@ function RateCell({ s, country, kg, from, handling }: { s: ServiceEstimate; coun
         <Link href={href} className="text-sm font-semibold text-navy-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
           {t('site.plans.rateRequest')}
         </Link>
-        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(shippingChargeOf(from.carrierAmountInr, handling)), kg: from.weightKg })}</span>}
+        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(shippingChargeOf(from.carrierAmountInr, carrierHandlingRule(ctx, from.carrierCode))), kg: from.weightKg })}</span>}
       </span>
     );
   }
@@ -271,8 +273,9 @@ function RateTable({ c }: { c: PublicConfig }) {
     code,
     services: estimateShipment({ destinationCountry: code, actualWeightKg: kg, contents: 'GENERAL', service: 'COMPARE' }, ctx).services,
     // "from ₹…": the lowest priced weight band for the destination, when at least one band has data.
-    from: { ECONOMY: fromPrice('ECONOMY', code, ctx) } as Record<string, { carrierAmountInr: number; weightKg: number } | undefined>,
+    from: { ECONOMY: fromPrice('ECONOMY', code, ctx) } as Record<string, ReturnType<typeof fromPrice>>,
   }));
+  const columns = rows[0]?.services.map((s) => s.serviceType) ?? [];
   const sources = new Map<string, { date: string; fuelIncluded: boolean }>();
   // Customer-facing label only (carrier and service), never the internal source title of the rate card.
   rows.forEach((r) => r.services.forEach((s) => s.rateSource && s.lastUpdated && s.carrierName && sources.set(estimateLabel(s, ' '), { date: s.lastUpdated, fuelIncluded: !!s.fuelIncluded })));
@@ -296,8 +299,8 @@ function RateTable({ c }: { c: PublicConfig }) {
           <thead className="bg-mist-100 text-xs uppercase tracking-wider text-muted">
             <tr>
               <th scope="col" className="px-5 py-3">{t('site.plans.rateDestination')}</th>
-              <th scope="col" className="px-5 py-3">{t('site.plans.rateEconomy')}</th>
-              <th scope="col" className="px-5 py-3">{t('site.plans.rateExpress')}</th>
+              {/* One column per service on offer (a service no switched-on provider offers is left out). */}
+              {columns.map((type) => <th key={type} scope="col" className="px-5 py-3">{t(type === 'EXPRESS' ? 'site.plans.rateExpress' : 'site.plans.rateEconomy')}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -305,7 +308,7 @@ function RateTable({ c }: { c: PublicConfig }) {
               <tr key={r.code}>
                 <th scope="row" className="px-5 py-4 font-semibold text-charcoal-900">{getCountry(r.code)?.name}</th>
                 {r.services.map((s) => (
-                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} country={r.code} kg={kg} from={r.from[s.serviceType]} handling={ctx.handlingFee} /></td>
+                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} country={r.code} kg={kg} from={r.from[s.serviceType]} ctx={ctx} /></td>
                 ))}
               </tr>
             ))}
@@ -315,7 +318,7 @@ function RateTable({ c }: { c: PublicConfig }) {
       </div>
       <div className="mt-4 space-y-2 text-xs text-muted">
         {[...sources].map(([title, d]) => <p key={title}>{t(d.fuelIncluded ? 'site.plans.rateSourceFuelIncluded' : 'site.plans.rateSource', { source: title, date: date(d.date) })}</p>)}
-        <p>{t('site.plans.rateHandling', { pct: c.shippingHandlingFeePct, min: inrShort(c.shippingHandlingFeeMinInr) })}</p>
+        <p>{t('site.plans.rateHandling', { pct: shippingHandlingPctText(c), min: inrShort(c.shippingHandlingFeeMinInr) })}</p>
         <CurrencyNote />
         <p className="font-medium text-charcoal-800">{t('site.plans.rateNote')}</p>
       </div>

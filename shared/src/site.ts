@@ -51,8 +51,9 @@ export type ShippingServiceType = (typeof SHIPPING_SERVICE_TYPES)[number];
  * at quotation time; customs clearance and local delivery can add delays.
  */
 export const TRANSIT_ESTIMATES: Record<ShippingServiceType, { min: number; max: number; unit: 'weeks' | 'businessDays'; mayBeLonger: boolean }> = {
-  // Confirmed by the business on 22 Nov 2026: economy 7–10 business days, express 3–7 business days.
-  ECONOMY: { min: 7, max: 10, unit: 'businessDays', mayBeLonger: true },
+  // Planning defaults (economy changed to 5–10 business days on 1 Dec 2026; express 3–7). A carrier's own window
+  // (rate card `transit`, admin zone `estimatedDays`) replaces these, so the time can differ by carrier.
+  ECONOMY: { min: 5, max: 10, unit: 'businessDays', mayBeLonger: true },
   EXPRESS: { min: 3, max: 7, unit: 'businessDays', mayBeLonger: false },
 };
 

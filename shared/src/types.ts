@@ -324,7 +324,8 @@ export interface Shipment extends BaseEntity {
   totalWeightGrams: number;
   packedWeightGrams?: number;
   packedDimensions?: Dimensions;
-  estimate?: { amountInr: number; carrierCode?: string; note?: string };
+  /** Estimate made when the shipment was requested: `amountInr` is the carrier charge; `handlingFeeInr` is our shipping handling fee on it. */
+  estimate?: { amountInr: number; carrierCode?: string; handlingFeeInr?: number; note?: string };
   carrierCode?: string;
   serviceLevel?: string;
   estimatedDeliveryDays?: { min: number; max: number };

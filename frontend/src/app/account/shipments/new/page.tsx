@@ -22,7 +22,7 @@ interface Estimate {
   packagingFeeInr: number;
   repackFeeInr: number;
   repack: RepackPreview;
-  shippingOptions: { carrierName: string; amountInr: number; estimatedDays: { min: number; max: number } }[];
+  shippingOptions: { carrierName: string; amountInr: number; shippingChargeInr?: number; estimatedDays: { min: number; max: number } }[];
   restrictions: (RestrictionInfo & { itemId: string; productName: string })[];
 }
 
@@ -160,7 +160,7 @@ function NewShipment() {
                     </span>
                   )]] as Array<[string, React.ReactNode]>)
                 : []),
-              [t('shipments.estimatedShipping'), cheapest ? `${inr(cheapest.amountInr)} · ${cheapest.carrierName}` : t('shipments.noEstimate')],
+              [t('shipments.estimatedShipping'), cheapest ? `${inr(cheapest.shippingChargeInr ?? cheapest.amountInr)} · ${cheapest.carrierName}` : t('shipments.noEstimate')],
               ...(chosen && sel.shippingAmountInr ? ([[t('shipments.repackOptions.summaryShipping'), (
                 <span key="ship" className="block" data-testid="repack-shipping-summary">
                   {sel.shippingAmountInr.min === sel.shippingAmountInr.max ? inr(sel.shippingAmountInr.min) : `${inr(sel.shippingAmountInr.min)} – ${inr(sel.shippingAmountInr.max)}`}

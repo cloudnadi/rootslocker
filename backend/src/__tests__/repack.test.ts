@@ -131,3 +131,18 @@ describe('repacking settings validation', () => {
     expect(ok.repackEffects.removeBoxesWeightPct).toEqual({ minPct: -10, maxPct: -5 });
   });
 });
+
+describe('the ship-selected estimate includes the shipping handling fee', () => {
+  it('shows carrier + handling (the carrier\'s own %, platform minimum), and the shipment keeps both', async () => {
+    const { deps, ids, addr } = await setup();
+    const cfg = await deps.repos.config.get();
+    await updateConfig(deps, { expectedVersion: cfg.version, carriers: [{ ...CARRIER, shippingHandlingFeePct: 12.5 }] }, ADMIN);
+    const est = await estimateSelection(deps, 'u1', { itemIds: ids, country: 'JP' });
+    // DHL test card: ₹1,000 + ₹800/kg × 2 kg = ₹2,600 carrier; 12.5% = ₹325 < ₹350 minimum.
+    expect(est.shippingOptions[0]).toMatchObject({ amountInr: 260_000, handlingFeeInr: 35_000, shippingChargeInr: 295_000 });
+    expect(est.packagingFeeInr).toBe(49_900); // platform-wide forwarding fee
+    const { shipment } = (await requestConsolidation(deps, 'u1', { itemIds: ids, addressId: addr.id, acknowledgeWarnings: true }, actor('u1'))) as { shipment: { id: string } };
+    const saved = await deps.repos.shipments.get(shipment.id);
+    expect(saved!.estimate).toMatchObject({ amountInr: 260_000, handlingFeeInr: 35_000, carrierCode: 'DHL' });
+  });
+});

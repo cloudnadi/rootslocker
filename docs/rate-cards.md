@@ -71,3 +71,7 @@ To refresh a card: edit the CSV, then `npm run rates:import -- --csv docs/rate-d
 - **`shared/src/data/rate-card.json`, per service:** `display_name` (customer-facing offer name, e.g. "RootsLocker Economy"; replaces "carrier · service"), `transit` (planning window), `fuel_included` / `fuel_surcharge`, and `excludes` (the "Not included" lines on the result card). Edit these, not the website code.
 - **Admin → Configuration → Shipping providers:** switch each provider on or off, and set its own **forwarding & consolidation fee** (blank = the platform-wide fee). The fee applies in quotations (the carrier chosen for the shipment), the calculator's all-in total and the locker "ship" estimate. The marketing pages (Plans & Pricing) still quote the platform-wide fee.
 - A service type that no switched-on provider offers (for example Express when DHL and FedEx are off) is left out of Compare and of quote requests.
+
+## Carriers JSON for the admin screen (`docs/rate-data/carriers-config.json`)
+
+The ready-to-paste "Carriers" JSON for Admin → Configuration, in the site's default format, built from `shared/src/data/rate-card.json`: India Post on (₹799 forwarding fee, RootsLocker Economy, 1 kg steps, 1–20 kg, valid to 31 Dec 2026), DHL, FedEx and UPS off (₹499), every price in paise. `backend/src/__tests__/carriers-config-file.test.ts` checks it passes the admin validation and matches the rate card price for price. Where the rate card has a validated rate it is used first; this JSON is the admin copy and also carries each provider's switch and forwarding fee.

@@ -1,6 +1,6 @@
 'use client';
 
-import { COUNTRIES, GST_STATES, type PlatformConfig } from '@rootslocker/shared';
+import { COUNTRIES, GST_CATEGORIES, GST_STATES, gstApplyTo, type GstApplyTo, type GstCategory, type PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
@@ -99,6 +99,14 @@ function FxRefresh({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** The admin's names for the GST switches (Admin → GST on). */
+const GST_CATEGORY_LABELS: Record<GstCategory, string> = {
+  serviceCharges: 'Service charges — our fees: personal shopping, receiving, shipping handling, forwarding & consolidation, repacking, storage, other charges',
+  carrierCharges: 'Carrier charges — the international carrier’s charge (India Post, FedEx…), fuel included',
+  domesticShipping: 'Domestic shipping — courier charges within India (seller to our address)',
+  productPrice: 'Product price — goods bought for the customer (Personal Shopper)',
+};
+
 export default function ConfigPage() {
   const { can } = useAdmin();
   const { data, error, loading, reload } = useAdminApi<Config>('/admin/config');
@@ -145,6 +153,7 @@ export default function ConfigPage() {
         exportZeroRated: f.get('gstExportZeroRated') === 'on',
         lutNumber: String(f.get('lutNumber')).trim() || undefined,
         invoiceNotes: String(f.get('invoiceNotes')).trim() || undefined,
+        applyTo: Object.fromEntries(GST_CATEGORIES.map((k) => [k, f.get(`gstOn:${k}`) === 'on'])) as unknown as GstApplyTo,
       };
       for (const [k, label] of JSON_FIELDS) {
         try {
@@ -237,6 +246,15 @@ export default function ConfigPage() {
               <div className="md:col-span-1 self-end">
                 <Checkbox name="gstExportZeroRated" defaultChecked={data.gst.exportZeroRated} label="Show services to customers outside India as zero-rated exports" />
               </div>
+              <fieldset className="md:col-span-3 rounded-xl border border-line p-4">
+                <legend className="px-1 text-sm font-semibold text-charcoal-900">GST on</legend>
+                <p className="mb-3 text-xs text-charcoal-600">Tick each kind of charge GST is charged on. This applies to the shipping calculator and Plans &amp; Pricing, to the tax line on quotations and to tax invoices (a line that is not ticked carries no GST). Confirm with your tax adviser.</p>
+                <div className="grid gap-2 md:grid-cols-2">
+                  {GST_CATEGORIES.map((k) => (
+                    <Checkbox key={k} name={`gstOn:${k}`} defaultChecked={gstApplyTo(data.gst)[k]} label={GST_CATEGORY_LABELS[k]} />
+                  ))}
+                </div>
+              </fieldset>
               <div className="md:col-span-3"><Textarea name="invoiceNotes" label="Text at the bottom of every invoice" defaultValue={data.gst.invoiceNotes ?? ''} optional rows={3} hint="For example bank details or a declaration." /></div>
               <div className="md:col-span-3 grid gap-4 md:grid-cols-2">
                 <Textarea name="gstSacByCode" label="SAC / HSN code by line type (JSON)" defaultValue={JSON.stringify(data.gst.sacByCode, null, 2)} rows={6} className="font-mono" hint="Keys: DEFAULT, SERVICE_FEE, HANDLING, PACKAGING, STORAGE, DOMESTIC_SHIPPING, INTERNATIONAL_SHIPPING, PRODUCT, OTHER." />

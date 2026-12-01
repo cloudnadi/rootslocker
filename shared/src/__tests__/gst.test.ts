@@ -94,9 +94,29 @@ describe('tax split', () => {
     expect(r.totals.taxable).toBe(1_570_000);
     expect(r.totals.igst).toBe(282_600);
     expect(r.totals.total).toBe(1_852_600);
-    expect(r.lines.every((l) => l.ratePct === 18)).toBe(true);
+    // Default switches: no GST on the product price, so the quoted tax sits on the fee and the shipping.
+    expect(r.lines[0]).toMatchObject({ ratePct: 0, igst: 0 });
+    expect(r.lines[1]!.igst + r.lines[2]!.igst).toBe(282_600);
+    // With GST on the product price as well, it is shared across every line.
+    const all = computeInvoiceTax(quoted, { ...g, applyTo: { serviceCharges: true, carrierCharges: true, domesticShipping: true, productPrice: true } }, 'INTER_STATE');
+    expect(all.lines.every((l) => l.ratePct === 18)).toBe(true);
     // ...even for an export, because the customer was charged that tax
     expect(computeInvoiceTax(quoted, g, 'EXPORT').basis).toBe('QUOTATION_TAX_LINES');
+  });
+  it('GST switched off for carrier charges: no GST taken out of, or shared onto, the carrier line', () => {
+    const noCarrier = { ...g, exportZeroRated: false, applyTo: { serviceCharges: true, carrierCharges: false, domesticShipping: true, productPrice: false } };
+    const inclusive = computeInvoiceTax(lines, noCarrier, 'INTER_STATE');
+    expect(inclusive.lines[2]).toMatchObject({ ratePct: 0, igst: 0, taxableValue: 500_000 });
+    expect(inclusive.lines[1]).toMatchObject({ ratePct: 18, igst: 10_678 });
+    expect(sum(inclusive)).toBe(1_570_000);
+    const quoted = computeInvoiceTax([...lines, { code: 'TAX', description: 'GST 18%', amount: 12_600 }], noCarrier, 'INTER_STATE');
+    expect(quoted.lines.map((l) => l.igst)).toEqual([0, 12_600, 0]);
+    expect(quoted.totals.total).toBe(1_570_000 + 12_600);
+  });
+  it('an old quotation whose tax sits only on lines now switched off still adds up to what was paid', () => {
+    const r = computeInvoiceTax([{ code: 'PRODUCT', description: 'Saree', amount: 100_000 }, { code: 'TAX', description: 'GST', amount: 18_000 }], g, 'INTER_STATE');
+    expect(r.totals.total).toBe(118_000);
+    expect(r.totals.igst).toBe(18_000);
   });
   it('shares quoted tax exactly, even when rounding leaves a paisa over', () => {
     const quoted: TaxInputLine[] = [{ code: 'SERVICE_FEE', description: 'A', amount: 3333 }, { code: 'HANDLING', description: 'B', amount: 3333 }, { code: 'OTHER', description: 'C', amount: 3334 }, { code: 'TAX', description: 'GST', amount: 1801 }];

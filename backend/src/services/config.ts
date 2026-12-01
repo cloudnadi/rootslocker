@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstReady, isValidGstin } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { parse, text } from '../lib/validation';
@@ -91,6 +91,7 @@ const gstSchema = z
     exportZeroRated: z.boolean(),
     lutNumber: text(60).optional(),
     invoiceNotes: text(600).optional(),
+    applyTo: z.object({ serviceCharges: z.boolean(), carrierCharges: z.boolean(), domesticShipping: z.boolean(), productPrice: z.boolean() }).optional(),
   })
   .refine((g) => g.gstin === '' || g.stateCode === '' || g.gstin.slice(0, 2) === g.stateCode, { message: 'The first two digits of the GSTIN must match the state code', path: ['stateCode'] });
 
@@ -247,6 +248,8 @@ export async function getPublicConfig(deps: Deps) {
     invoicesEnabled: gstReady(c.gst),
     // GST (%) on RootsLocker's own fees, shown on the website as CGST + SGST (half each).
     feeGstPct: c.gst.defaultRatePct,
+    // What GST is charged on (Admin → GST), so the calculator and pricing pages charge as quotations do.
+    gstApplyTo: gstApplyTo(c.gst),
     shipCheck: { whatsappNumber: c.shipCheck.whatsappNumber },
     // Public company details (also printed on the Terms page).
     business: { legalName: c.business.legalName, registeredAddress: c.business.registeredAddress, grievanceOfficerName: c.business.grievanceOfficerName, grievanceOfficerEmail: c.business.grievanceOfficerEmail },

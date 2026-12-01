@@ -1,4 +1,4 @@
-import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, shippingHandlingPctText, type PlatformConfig } from '@rootslocker/shared';
+import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, gstApplyTo, shippingHandlingPctText, type PlatformConfig } from '@rootslocker/shared';
 
 /**
  * Built-in legal pages, served until an administrator saves their own version under
@@ -486,9 +486,7 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
       ? `- Each item is stored free for **${config.freeStorageDays} days** from the day it is received.\n- After that, storage is charged at ${inr(config.storageFeePerDayInr)} per day for the whole locker, however many items it holds. The charge runs from the day the longest-stored item's free period ends.\n- We email you before the storage allowance ends.`
       : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
     // GST on the shipping charge and RootsLocker's fees, shown as CGST + SGST.
-    feeGstSentence: config.gst.defaultRatePct > 0
-      ? `GST at ${config.gst.defaultRatePct}% (CGST ${config.gst.defaultRatePct / 2}% + SGST ${config.gst.defaultRatePct / 2}%) is added to the shipping charge and our fees and shown on your quotation.`
-      : '',
+    feeGstSentence: gstSentence(config),
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),
     destinations: describeDestinations(SUPPORTED_DESTINATION_CODES),
@@ -500,4 +498,18 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
 /** Replaces known {{placeholders}}; unknown ones are left visible so mistakes are noticed. */
 export function fillPlaceholders(body: string, values: Record<string, string>): string {
   return body.replace(/\{\{(\w+)\}\}/g, (match, name: string) => values[name] ?? match);
+}
+
+/** The policy pages' GST sentence, following Admin → GST (rate and what it is charged on). */
+export function gstSentence(config: Pick<PlatformConfig, 'gst'>): string {
+  const pct = config.gst.defaultRatePct;
+  const on = gstApplyTo(config.gst);
+  const parts = [
+    on.carrierCharges && on.serviceCharges ? 'the shipping charge and our fees' : on.serviceCharges ? 'our fees (including the shipping handling fee)' : on.carrierCharges ? 'the carrier’s shipping charge' : '',
+    on.domesticShipping ? 'domestic shipping within India' : '',
+    on.productPrice ? 'the product price' : '',
+  ].filter(Boolean);
+  if (!(pct > 0) || !parts.length) return '';
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return `GST at ${pct}% (CGST ${pct / 2}% + SGST ${pct / 2}%) is added to ${list} and shown on your quotation.`;
 }

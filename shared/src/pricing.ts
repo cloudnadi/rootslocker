@@ -1,3 +1,4 @@
+import { gstApplies } from './gst';
 import { forwardingFeeFor, shippingHandlingFor, type CarrierConfig, type PlatformConfig } from './config';
 import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, shippingHandlingFee, wholeRupees, zoneRateInr, type HandlingFeeRule } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
@@ -49,7 +50,7 @@ export interface PricingContext {
     PlatformConfig,
     'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
   > &
-    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'carriers'>>;
+    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'carriers' | 'gst'>>;
 }
 
 export type PricingRule = (input: PricingInput, ctx: PricingContext, linesSoFar: QuotationLine[]) => QuotationLine[];
@@ -130,9 +131,13 @@ export const shippingHandlingRule: PricingRule = (input, ctx) => {
 export const otherChargesRule: PricingRule = (input) =>
   (input.otherCharges ?? []).map((c) => line('OTHER', c.label, nonNegative(c.amountInr)));
 
-/** Taxes apply to the sum of everything before them. */
-export const taxRule: PricingRule = (input, _ctx, linesSoFar) => {
-  const taxable = linesSoFar.reduce((s, l) => s + l.amount, 0);
+/**
+ * Taxes apply to the lines before them that GST is charged on (Admin → GST: service charges, carrier charges,
+ * domestic shipping, product price). With no GST settings in the context, every line before them counts.
+ */
+export const taxRule: PricingRule = (input, ctx, linesSoFar) => {
+  const g = ctx.config.gst;
+  const taxable = linesSoFar.filter((l) => !g || gstApplies(g, l.code)).reduce((s, l) => s + l.amount, 0);
   return (input.taxes ?? []).map((t) =>
     line('TAX', t.label, t.amountInr !== undefined ? nonNegative(t.amountInr) : (taxable * nonNegative(t.ratePct)) / 100),
   );

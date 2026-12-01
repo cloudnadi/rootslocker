@@ -1,4 +1,5 @@
 import type { CarrierConfig, RateCardZone } from './config';
+import { gstShippingScope } from './gst';
 import { getCountry } from './countries';
 import { isDatasetUsable, RATE_DATASETS, type RateDataset } from './shipping-rates';
 import {
@@ -472,10 +473,14 @@ export interface ServiceFeeRules {
   personalShoppingFeePct: number;
   minimumServiceFeeInr: number;
   /**
-   * GST (%) on the whole shipment total: the shipping charge (carrier + handling + fuel) plus the service and
-   * forwarding fees. Shown as CGST + SGST, half each. 0 or absent = no GST line.
+   * GST (%) charged on the parts switched on in `gstOn`. Shown as CGST + SGST, half each. 0 or absent = no GST line.
    */
   feeGstPct?: number;
+  /**
+   * Which parts GST is charged on (Admin → GST). Service charges = our handling fee and the service and forwarding
+   * fees; carrier charges = the carrier's charge incl. fuel. Absent = both (the behaviour before the switches).
+   */
+  gstOn?: { serviceCharges: boolean; carrierCharges: boolean };
 }
 
 export interface AllInTotal {
@@ -487,12 +492,14 @@ export interface AllInTotal {
    * shopper fee because bought items are received into the customer's locker (Personal Shopping Terms).
    */
   forwardingFeeInr?: number;
-  /** GST on the whole total (shipping charge + service + forwarding fees), INR paise. Absent when no GST rate is set. */
+  /** GST on the parts it applies to (see ServiceFeeRules.gstOn), INR paise. Absent when no GST rate is set or nothing is taxed. */
   gstInr?: number;
   /** Ranges only: GST at the upper bound. */
   gstMaxInr?: number;
   /** The GST rate used (%), split equally into CGST and SGST. */
   gstPct?: number;
+  /** What the GST was charged on: our fees and the shipping charge, our fees and handling only, or the carrier's charge only. */
+  gstScope?: 'all' | 'serviceOnly' | 'carrierOnly';
   /** Shipping charge + service fee (+ forwarding fee for Personal Shopper) + GST. Undefined when the shipping part has no price or the fee is unknown. */
   totalInr?: number;
   /** Ranges only: the upper bound. */
@@ -513,12 +520,13 @@ export function serviceFeeInr(mode: CalculatorServiceMode, rules: ServiceFeeRule
 }
 
 /**
- * "Estimated all-in total" = shipping charge (carrier + handling + fuel) + service fee + GST on all of it.
+ * "Estimated all-in total" = shipping charge (carrier + handling + fuel) + service fee + GST.
  * Personal Shopper orders also pay the forwarding & consolidation fee when they are shipped, so it is added for
- * that mode too. GST is charged on the whole shipment total, the carrier part included (decided 24 Nov 2026).
+ * that mode too. GST is charged on the parts the admin switched on (`rules.gstOn`): our fees and handling
+ * (service charges) and/or the carrier's charge incl. fuel (carrier charges). Absent = both.
  */
 export function allInTotal(
-  estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr'> & { carrierCode?: string },
+  estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr' | 'handlingFeeInr' | 'handlingFeeMaxInr'> & { carrierCode?: string },
   mode: CalculatorServiceMode,
   allRules: ServiceFeeRules,
   productValueInr?: number,
@@ -530,14 +538,18 @@ export function allInTotal(
   const forwardingFeeInr = mode === 'PERSONAL_SHOPPER' ? wholeRupees(rules.forwardingFeeInr) : undefined;
   const extra = fee === undefined ? undefined : fee + (forwardingFeeInr ?? 0);
   if (estimate.estimateType === 'quote_required' || estimate.totalBeforeTaxesInr === undefined || extra === undefined) return { mode, serviceFeeInr: fee, forwardingFeeInr };
-  const gstPct = rules.feeGstPct && rules.feeGstPct > 0 ? rules.feeGstPct : undefined;
-  const gstInr = feeGstInr(estimate.totalBeforeTaxesInr + extra, gstPct);
-  const gstMaxInr = estimate.totalBeforeTaxesMaxInr !== undefined ? feeGstInr(estimate.totalBeforeTaxesMaxInr + extra, gstPct) : undefined;
+  const on = rules.gstOn ?? { serviceCharges: true, carrierCharges: true };
+  const gstPct = rules.feeGstPct && rules.feeGstPct > 0 && (on.serviceCharges || on.carrierCharges) ? rules.feeGstPct : undefined;
+  // The shipping charge is carrier (incl. fuel) + our handling fee; GST is worked out on the parts switched on.
+  const taxable = (shipping: number, handling: number) => (on.carrierCharges ? shipping - handling : 0) + (on.serviceCharges ? handling + extra : 0);
+  const handling = estimate.handlingFeeInr ?? 0;
+  const gstInr = feeGstInr(taxable(estimate.totalBeforeTaxesInr, handling), gstPct);
+  const gstMaxInr = estimate.totalBeforeTaxesMaxInr !== undefined ? feeGstInr(taxable(estimate.totalBeforeTaxesMaxInr, estimate.handlingFeeMaxInr ?? handling), gstPct) : undefined;
   return {
     mode,
     serviceFeeInr: fee,
     forwardingFeeInr,
-    ...(gstPct ? { gstPct, gstInr, ...(gstMaxInr !== undefined ? { gstMaxInr } : {}) } : {}),
+    ...(gstPct ? { gstPct, gstScope: gstShippingScope(on) as 'all' | 'serviceOnly' | 'carrierOnly', gstInr, ...(gstMaxInr !== undefined ? { gstMaxInr } : {}) } : {}),
     totalInr: estimate.totalBeforeTaxesInr + extra + gstInr,
     totalMaxInr: estimate.totalBeforeTaxesMaxInr !== undefined ? estimate.totalBeforeTaxesMaxInr + extra + (gstMaxInr ?? 0) : undefined,
   };

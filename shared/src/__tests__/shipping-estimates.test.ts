@@ -580,3 +580,24 @@ describe('per-carrier shipping handling fee (India Post 12.5%)', () => {
     expect(shippingHandlingPctText({ shippingHandlingFeePct: 10, carriers: [india, fedex] })).toBe('12.5% India Post, 10% FedEx');
   });
 });
+
+describe('GST in the all-in total follows Admin → GST on', () => {
+  // Japan 5 kg on India Post: carrier ₹3,198 + 12.5% handling ₹400 = ₹3,598; own purchases: forwarding fee ₹499.
+  const est = { estimateType: 'verified_quote' as const, totalBeforeTaxesInr: 359800, handlingFeeInr: 40000, carrierCode: 'INDIA_POST' };
+  const rules = { forwardingFeeInr: 49900, personalShoppingFeePct: 7, minimumServiceFeeInr: 29900, feeGstPct: 18 };
+  it('service + carrier charges (the default): GST on everything', () => {
+    expect(allInTotal(est, 'OWN_PURCHASES', rules)).toMatchObject({ gstInr: 73700, gstScope: 'all', totalInr: 483400 }); // 18% of 4,097 = 737.46
+  });
+  it('service charges only: GST on handling and our fees, not on the carrier charge', () => {
+    expect(allInTotal(est, 'OWN_PURCHASES', { ...rules, gstOn: { serviceCharges: true, carrierCharges: false } })).toMatchObject({ gstInr: 16200, gstScope: 'serviceOnly', totalInr: 425900 }); // 18% of (400 + 499) = 161.82
+  });
+  it('carrier charges only', () => {
+    expect(allInTotal(est, 'OWN_PURCHASES', { ...rules, gstOn: { serviceCharges: false, carrierCharges: true } })).toMatchObject({ gstInr: 57600, gstScope: 'carrierOnly' }); // 18% of 3,198 = 575.64
+  });
+  it('neither: no GST line at all', () => {
+    const r = allInTotal(est, 'OWN_PURCHASES', { ...rules, gstOn: { serviceCharges: false, carrierCharges: false } });
+    expect(r.gstInr).toBeUndefined();
+    expect(r.gstPct).toBeUndefined();
+    expect(r.totalInr).toBe(359800 + 49900);
+  });
+});

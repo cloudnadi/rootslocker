@@ -27,6 +27,67 @@ export interface GstSettings {
   lutNumber?: string;
   /** Free text printed at the bottom of every invoice (bank details, declaration, terms). */
   invoiceNotes?: string;
+  /**
+   * Which kinds of charge GST is charged on (admin switches). Absent (older saved settings) = DEFAULT_GST_APPLY_TO.
+   * Used by the shipping calculator, quotation tax lines and tax invoices alike.
+   */
+  applyTo?: GstApplyTo;
+}
+
+/** The kinds of charge an admin can switch GST on or off for. */
+export interface GstApplyTo {
+  /** RootsLocker's own fees: personal shopping fee, receiving and shipping handling fees, forwarding, repacking, storage, other charges. */
+  serviceCharges: boolean;
+  /** The international carrier's charge (e.g. India Post, FedEx), fuel surcharge included. */
+  carrierCharges: boolean;
+  /** Domestic courier charges within India (seller to our address). */
+  domesticShipping: boolean;
+  /** The price of products bought for the customer (Personal Shopper). */
+  productPrice: boolean;
+}
+
+export type GstCategory = keyof GstApplyTo;
+
+export const GST_CATEGORIES: readonly GstCategory[] = ['serviceCharges', 'carrierCharges', 'domesticShipping', 'productPrice'];
+
+/** Which switch each quotation line type follows. A discount reduces our fees, so it follows the service charges. */
+export const GST_CATEGORY_OF: Record<Exclude<QuotationLineCode, 'TAX'>, GstCategory> = {
+  SERVICE_FEE: 'serviceCharges',
+  HANDLING: 'serviceCharges',
+  PACKAGING: 'serviceCharges',
+  STORAGE: 'serviceCharges',
+  OTHER: 'serviceCharges',
+  DISCOUNT: 'serviceCharges',
+  INTERNATIONAL_SHIPPING: 'carrierCharges',
+  DOMESTIC_SHIPPING: 'domesticShipping',
+  PRODUCT: 'productPrice',
+};
+
+/** Defaults: GST on our fees and on shipping (as charged until Dec 2026), not on the product price (as the website says). */
+export const DEFAULT_GST_APPLY_TO: GstApplyTo = { serviceCharges: true, carrierCharges: true, domesticShipping: true, productPrice: false };
+
+/** The GST switches in effect (older saved settings without them use the defaults). */
+export function gstApplyTo(g?: Pick<GstSettings, 'applyTo'>): GstApplyTo {
+  return { ...DEFAULT_GST_APPLY_TO, ...(g?.applyTo ?? {}) };
+}
+
+/** What the shipping calculator taxes, as a key for customer text: our fees and the shipping charge, only one of them, or nothing. */
+export function gstShippingScope(a: Pick<GstApplyTo, 'serviceCharges' | 'carrierCharges'>): 'all' | 'serviceOnly' | 'carrierOnly' | 'none' {
+  if (a.serviceCharges && a.carrierCharges) return 'all';
+  if (a.serviceCharges) return 'serviceOnly';
+  if (a.carrierCharges) return 'carrierOnly';
+  return 'none';
+}
+
+/** Whether GST is charged on a line of this type. */
+export function gstApplies(g: Pick<GstSettings, 'applyTo'> | undefined, code: QuotationLineCode): boolean {
+  if (code === 'TAX') return false;
+  return gstApplyTo(g)[GST_CATEGORY_OF[code]];
+}
+
+/** The GST rate (%) for a line type: 0 when its kind of charge is switched off, else its own rate or the default. */
+export function gstRateFor(g: Pick<GstSettings, 'applyTo' | 'rateByCode' | 'defaultRatePct'>, code: QuotationLineCode): number {
+  return gstApplies(g, code) ? (g.rateByCode[code] ?? g.defaultRatePct) : 0;
 }
 
 /** Suggested starting values; confirm the SAC codes, rates and export treatment with your tax adviser. */
@@ -38,6 +99,7 @@ export const DEFAULT_GST: GstSettings = {
   rateByCode: {},
   sacByCode: { DEFAULT: '998599', DOMESTIC_SHIPPING: '996812', INTERNATIONAL_SHIPPING: '996812' },
   exportZeroRated: true,
+  applyTo: DEFAULT_GST_APPLY_TO,
 };
 
 export const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
@@ -160,6 +222,7 @@ const sacFor = (g: GstSettings, code: QuotationLineCode) => g.sacByCode[code] ??
  *   across them in proportion and split into CGST + SGST or IGST.
  * - Otherwise the amounts were not quoted with tax, so each line is treated as tax-inclusive and the GST is
  *   taken out of it at the configured rate (a zero-rated export has none).
+ * Lines whose kind of charge GST is switched off for (settings `applyTo`) carry no GST either way.
  */
 export function computeInvoiceTax(input: TaxInputLine[], g: GstSettings, supply: SupplyType): TaxResult {
   const body = input.filter((l) => l.code !== 'TAX' && l.amount !== 0);
@@ -174,10 +237,19 @@ export function computeInvoiceTax(input: TaxInputLine[], g: GstSettings, supply:
   if (quotedTax > 0 && base > 0) {
     basis = 'QUOTATION_TAX_LINES';
     taxables = body.map((l) => l.amount);
-    const shares = body.map((l) => Math.round((quotedTax * l.amount) / base));
-    // Rounding can leave the shares a paisa or two off: put the difference on the largest line.
+    // The quoted tax belongs to the lines GST applies to (the admin's switches). If none of them is on the
+    // invoice (an old quotation), it is shared across every line so the invoice still adds up to what was paid.
+    const taxed = body.map((l) => gstApplies(g, l.code));
+    const taxedBase = body.reduce((s, l, i) => s + (taxed[i] ? l.amount : 0), 0);
+    const inShare = (i: number) => (taxedBase > 0 ? taxed[i]! : true);
+    const shareBase = taxedBase > 0 ? taxedBase : base;
+    const shares = body.map((l, i) => (inShare(i) ? Math.round((quotedTax * l.amount) / shareBase) : 0));
+    // Rounding can leave the shares a paisa or two off: put the difference on the largest line that carries tax.
     const diff = quotedTax - shares.reduce((s, x) => s + x, 0);
-    if (diff) shares[taxables.indexOf(Math.max(...taxables))]! += diff;
+    if (diff) {
+      const largest = body.reduce((best, l, i) => (inShare(i) && (best < 0 || l.amount > body[best]!.amount) ? i : best), -1);
+      shares[largest]! += diff;
+    }
     taxes = shares;
     rates = body.map((l, i) => (l.amount > 0 ? Math.round((taxes[i]! / l.amount) * 10_000) / 100 : 0));
   } else if (supply === 'EXPORT' && g.exportZeroRated) {
@@ -187,7 +259,7 @@ export function computeInvoiceTax(input: TaxInputLine[], g: GstSettings, supply:
     rates = body.map(() => 0);
   } else {
     basis = 'INCLUSIVE_RATES';
-    rates = body.map((l) => g.rateByCode[l.code] ?? g.defaultRatePct);
+    rates = body.map((l) => gstRateFor(g, l.code)); // 0 for a kind of charge GST is switched off for
     taxes = body.map((l, i) => Math.round((l.amount * rates[i]!) / (100 + rates[i]!)));
     taxables = body.map((l, i) => l.amount - taxes[i]!);
   }

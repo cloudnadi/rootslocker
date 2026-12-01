@@ -111,7 +111,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
         {subjectType === 'SHOPPING_REQUEST' && num('domestic', 'India domestic shipping (₹)')}
         {num('intl', 'International shipping (₹)')}
         {num('storage', 'Storage fees (₹)')}
-        {num('taxPct', 'Tax rate (%)')}
+        {num('taxPct', 'Tax rate (%) — charged on the lines ticked under Configuration → GST on')}
         {num('other', 'Other charges (₹)')}
         <Input label="Other charges label" value={v.otherLabel} onChange={(e) => setV((s) => ({ ...s, otherLabel: e.target.value }))} optional />
         {num('discount', 'Discount (₹)')}

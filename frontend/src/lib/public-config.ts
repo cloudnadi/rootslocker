@@ -1,6 +1,6 @@
 'use client';
 
-import { DEFAULT_CONFIG, type CarrierConfig, type PlatformConfig } from '@rootslocker/shared';
+import { DEFAULT_CONFIG, DEFAULT_GST_APPLY_TO, type CarrierConfig, type GstApplyTo, type PlatformConfig } from '@rootslocker/shared';
 import { useEffect, useState } from 'react';
 import { api } from './api';
 
@@ -8,6 +8,7 @@ import { api } from './api';
 export type PublicConfig = Pick<
   PlatformConfig,
   | 'personalShoppingFeePct'
+  | 'personalShopperPriceTolerancePct'
   | 'minimumServiceFeeInr'
   | 'handlingFeeInr'
   | 'packagingFeeInr'
@@ -26,10 +27,10 @@ export type PublicConfig = Pick<
   | 'exchangeRatesUpdatedAt'
   | 'giftMinLeadDays'
   | 'couriers'
-> & { invoicesEnabled: boolean; /** GST (%) on RootsLocker's fees, split equally into CGST and SGST. */ feeGstPct: number; carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'>; business: Pick<PlatformConfig['business'], 'legalName' | 'registeredAddress' | 'grievanceOfficerName' | 'grievanceOfficerEmail'> };
+> & { invoicesEnabled: boolean; /** GST (%) on RootsLocker's fees, split equally into CGST and SGST. */ feeGstPct: number; /** What GST is charged on (Admin → GST). */ gstApplyTo: GstApplyTo; carriers: CarrierConfig[]; shipCheck: Pick<PlatformConfig['shipCheck'], 'whatsappNumber'>; business: Pick<PlatformConfig['business'], 'legalName' | 'registeredAddress' | 'grievanceOfficerName' | 'grievanceOfficerEmail'> };
 
 /** Launch defaults, used only until the live configuration has loaded (static export). */
-export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, invoicesEnabled: false, feeGstPct: DEFAULT_CONFIG.gst.defaultRatePct, carriers: [], business: { legalName: DEFAULT_CONFIG.business.legalName, registeredAddress: DEFAULT_CONFIG.business.registeredAddress, grievanceOfficerName: DEFAULT_CONFIG.business.grievanceOfficerName, grievanceOfficerEmail: DEFAULT_CONFIG.business.grievanceOfficerEmail } };
+export const FALLBACK_CONFIG: PublicConfig = { ...DEFAULT_CONFIG, invoicesEnabled: false, feeGstPct: DEFAULT_CONFIG.gst.defaultRatePct, gstApplyTo: DEFAULT_GST_APPLY_TO, carriers: [], business: { legalName: DEFAULT_CONFIG.business.legalName, registeredAddress: DEFAULT_CONFIG.business.registeredAddress, grievanceOfficerName: DEFAULT_CONFIG.business.grievanceOfficerName, grievanceOfficerEmail: DEFAULT_CONFIG.business.grievanceOfficerEmail } };
 
 let cache: Promise<PublicConfig> | undefined;
 

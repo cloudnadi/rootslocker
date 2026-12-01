@@ -87,6 +87,12 @@ export interface PlatformConfig {
   updatedBy: string;
   /** Personal Shopper fee: % of product value, with a minimum per order. */
   personalShoppingFeePct: number;
+  /**
+   * Personal Shopper: how far (±%) the shop's final bill may differ from the quoted product price. Within it we buy
+   * without asking and the difference is added to or deducted from the customer's final bill (the shipping
+   * quotation); above it we ask the customer before buying.
+   */
+  personalShopperPriceTolerancePct: number;
   minimumServiceFeeInr: number;
   /** Per item received into a locker. 0 = included in the forwarding & consolidation fee. */
   handlingFeeInr: number;
@@ -187,6 +193,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   updatedBy: 'system',
   // Proposed launch prices — change in Admin → Configuration; every page and quotation follows.
   personalShoppingFeePct: 7,
+  personalShopperPriceTolerancePct: 5,
   minimumServiceFeeInr: 29900,
   handlingFeeInr: 0,
   packagingFeeInr: 49900,

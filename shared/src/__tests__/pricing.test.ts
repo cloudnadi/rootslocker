@@ -29,9 +29,22 @@ describe('quotation engine', () => {
     expect(byCode.SERVICE_FEE).toBe(85000); // 10%
     expect(byCode.DOMESTIC_SHIPPING).toBe(10000);
     expect(byCode.HANDLING).toBe(20000);
-    const pre = 850000 + 85000 + 10000 + 20000;
-    expect(byCode.TAX).toBe(Math.round(pre * 0.18));
-    expect(r.totalInr).toBe(pre + Math.round(pre * 0.18));
+    // Default GST switches: not on the product price, so the tax is on the fee, domestic shipping and handling.
+    const taxed = 85000 + 10000 + 20000;
+    expect(byCode.TAX).toBe(Math.round(taxed * 0.18));
+    expect(r.totalInr).toBe(850000 + taxed + Math.round(taxed * 0.18));
+  });
+
+  it('the tax line follows Admin → GST on: each kind of charge can be switched on or off', () => {
+    const input = { productValueInr: 850000, applyServiceFee: true, domesticShippingInr: 10000, internationalShippingInr: 300000, applyShippingHandlingFee: true, taxes: [{ label: 'GST', ratePct: 18 }] };
+    const base = { ...DEFAULT_CONFIG, personalShoppingFeePct: 10, shippingHandlingFeePct: 12.5, shippingHandlingFeeMinInr: 35000 };
+    const tax = (applyTo: typeof DEFAULT_CONFIG.gst.applyTo) => calculateQuotation(input, { config: { ...base, gst: { ...base.gst, applyTo } } }).lines.find((l) => l.code === 'TAX')!.amount;
+    // fee 85,000 · domestic 10,000 · carrier 300,000 · shipping handling 37,500 · product 850,000
+    expect(tax({ serviceCharges: true, carrierCharges: false, domesticShipping: false, productPrice: false })).toBe(Math.round((85000 + 37500) * 0.18));
+    expect(tax({ serviceCharges: true, carrierCharges: true, domesticShipping: false, productPrice: false })).toBe(Math.round((85000 + 37500 + 300000) * 0.18));
+    expect(tax({ serviceCharges: false, carrierCharges: false, domesticShipping: true, productPrice: true })).toBe(Math.round((10000 + 850000) * 0.18));
+    // Older saved settings without the switches: the defaults (everything but the product price).
+    expect(calculateQuotation(input, { config: { ...base, gst: { ...base.gst, applyTo: undefined } } }).lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round((85000 + 10000 + 300000 + 37500) * 0.18));
   });
 
   it('uses the launch Personal Shopper fee: 7%, minimum ₹299 (₹5,000 → ₹350)', () => {

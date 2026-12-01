@@ -1,4 +1,4 @@
-import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, shippingHandlingPctText, type PlatformConfig } from '@rootslocker/shared';
+import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, gstApplyTo, shippingHandlingPctText, type PlatformConfig } from '@rootslocker/shared';
 
 /**
  * Built-in legal pages, served until an administrator saves their own version under
@@ -387,14 +387,15 @@ For international gift orders we tell you before payment whether duties are expe
     title: 'Personal Shopping Terms',
     body: `## How it works
 - You submit a request with product links or descriptions, quantities and any preferences (size, colour, alternatives).
-- We check availability, price and whether the items can be shipped to your country, then send a quotation.
-- You approve and pay the quotation. We then buy the items as your agent and have them delivered to your locker.
+- We find the items, check the price and whether they can be shipped to your country, then send you one quotation for the whole request. Product prices on it are the shop prices **including GST**, as we expect them.
+- You approve and pay the quoted amount. We then buy the items as your agent; the shops bill RootsLocker, GST included, and deliver to your locker.
+- We add the shop invoices and photos of what we bought to your request in your account.
 
 ## Fees
 Our service fee is **{{personalShoppingFeePct}}%** of the product value, with a minimum of {{minimumServiceFee}} per request. Receiving items into your locker is covered by the forwarding & consolidation fee ({{packagingFee}} per outbound shipment). {{feeGstSentence}} All charges are shown on the quotation.
 
-## Price changes
-Seller prices, stock and delivery charges can change. If the price we would pay is higher than the quoted price, we send a revised quotation and will not buy without your approval. If it is lower, we refund the difference.
+## Price differences (±{{priceTolerancePct}}%)
+Seller prices, GST and stock can change between the quotation and the purchase, so the shop's final bill may differ from the quoted product price by up to **±{{priceTolerancePct}}%**. You pay the quoted amount; once we have bought your items, the difference between the shop bills (GST included) and the quoted product price is **added to or deducted from your final bill** (the shipping quotation for those items), shown as a separate line with the shop bill and the quoted price. If a shop asks more than {{priceTolerancePct}}% above the quoted product price, we will not buy without your approval. If an item cannot be bought, we refund it as set out in the [Refund Policy](/legal/refund-policy/).
 
 ## Buying on your behalf
 We buy as your agent from sellers you choose or approve, in shops or online anywhere in India. The contract of sale is with the seller, and the seller's warranty, return and quality terms apply. We choose reputable sellers where you leave the choice to us, but we cannot guarantee the quality, authenticity, fit or performance of third-party products, or a seller's delivery times. If we cannot complete a purchase for any reason, we refund you as set out in the [Refund Policy](/legal/refund-policy/).
@@ -405,8 +406,8 @@ We will not buy items that cannot legally be exported from India, cannot be ship
 ## Returns and exchanges
 If an item arrives wrong or damaged, we contact the seller on your behalf. Returns depend on the seller's policy and time limits; return postage within India is charged at cost. See the [Refund Policy](/legal/refund-policy/).
 
-## Invoices
-Seller invoices are stored in your account and used for customs declarations.`,
+## Invoices and photos
+The shop invoices (issued to RootsLocker, GST included) and photos of your purchased items are shown on your request in your account. The invoices are also kept with your locker items and used for customs declarations.`,
   },
 
   'locker-terms': {
@@ -472,6 +473,7 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
   return {
     ...config.business,
     personalShoppingFeePct: String(config.personalShoppingFeePct),
+    priceTolerancePct: String(config.personalShopperPriceTolerancePct ?? 5),
     minimumServiceFee: inr(config.minimumServiceFeeInr),
     handlingFee: inr(config.handlingFeeInr),
     packagingFee: inr(config.packagingFeeInr),
@@ -486,9 +488,7 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
       ? `- Each item is stored free for **${config.freeStorageDays} days** from the day it is received.\n- After that, storage is charged at ${inr(config.storageFeePerDayInr)} per day for the whole locker, however many items it holds. The charge runs from the day the longest-stored item's free period ends.\n- We email you before the storage allowance ends.`
       : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
     // GST on the shipping charge and RootsLocker's fees, shown as CGST + SGST.
-    feeGstSentence: config.gst.defaultRatePct > 0
-      ? `GST at ${config.gst.defaultRatePct}% (CGST ${config.gst.defaultRatePct / 2}% + SGST ${config.gst.defaultRatePct / 2}%) is added to the shipping charge and our fees and shown on your quotation.`
-      : '',
+    feeGstSentence: gstSentence(config),
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),
     destinations: describeDestinations(SUPPORTED_DESTINATION_CODES),
@@ -500,4 +500,18 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
 /** Replaces known {{placeholders}}; unknown ones are left visible so mistakes are noticed. */
 export function fillPlaceholders(body: string, values: Record<string, string>): string {
   return body.replace(/\{\{(\w+)\}\}/g, (match, name: string) => values[name] ?? match);
+}
+
+/** The policy pages' GST sentence, following Admin → GST (rate and what it is charged on). */
+export function gstSentence(config: Pick<PlatformConfig, 'gst'>): string {
+  const pct = config.gst.defaultRatePct;
+  const on = gstApplyTo(config.gst);
+  const parts = [
+    on.carrierCharges && on.serviceCharges ? 'the shipping charge and our fees' : on.serviceCharges ? 'our fees (including the shipping handling fee)' : on.carrierCharges ? 'the carrier’s shipping charge' : '',
+    on.domesticShipping ? 'domestic shipping within India' : '',
+    on.productPrice ? 'the product price' : '',
+  ].filter(Boolean);
+  if (!(pct > 0) || !parts.length) return '';
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return `GST at ${pct}% (CGST ${pct / 2}% + SGST ${pct / 2}%) is added to ${list} and shown on your quotation.`;
 }

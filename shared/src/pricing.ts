@@ -1,3 +1,4 @@
+import { gstApplies } from './gst';
 import { forwardingFeeFor, shippingHandlingFor, type CarrierConfig, type PlatformConfig } from './config';
 import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, shippingHandlingFee, wholeRupees, zoneRateInr, type HandlingFeeRule } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
@@ -28,6 +29,13 @@ export interface PricingInput {
   applyPackagingFee?: boolean;
   /** The carrier the shipment goes with: its own forwarding & consolidation fee (if set) replaces the platform default. */
   carrierCode?: string;
+  /**
+   * Personal Shopper price differences carried to this (shipping) quotation: the shop's actual bill minus the quoted
+   * product price, one line per request, signed (+ added, − deducted). Set by the server from the shipment's items.
+   */
+  priceAdjustments?: { label: string; amountInr: number }[];
+  /** Label of the product line (Personal Shopper: "Product price (incl. GST, as expected)"). Set by the server. */
+  productLabel?: string;
   /** Repacking: remove the seller boxes (the configured repacking fee, once). */
   repack?: boolean;
   /** Repacking: how many items get extra protection (the configured fee per item). */
@@ -49,7 +57,7 @@ export interface PricingContext {
     PlatformConfig,
     'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
   > &
-    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'carriers'>>;
+    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'carriers' | 'gst'>>;
 }
 
 export type PricingRule = (input: PricingInput, ctx: PricingContext, linesSoFar: QuotationLine[]) => QuotationLine[];
@@ -68,7 +76,7 @@ const nonNegative = (n: number | undefined) => {
 };
 
 export const productValueRule: PricingRule = (input) =>
-  input.productValueInr ? [line('PRODUCT', 'Product price', nonNegative(input.productValueInr))] : [];
+  input.productValueInr ? [line('PRODUCT', input.productLabel ?? 'Product price', nonNegative(input.productValueInr))] : [];
 
 export const serviceFeeRule: PricingRule = (input, ctx) => {
   if (!input.applyServiceFee) return [];
@@ -127,12 +135,20 @@ export const shippingHandlingRule: PricingRule = (input, ctx) => {
   return [line('HANDLING', 'Shipping handling fee', fee, !!input.internationalShippingEstimated)];
 };
 
+/** Personal Shopper price differences (signed): the shop bill was higher (+) or lower (−) than the quoted product price. */
+export const priceAdjustmentRule: PricingRule = (input) =>
+  (input.priceAdjustments ?? []).filter((a) => a.amountInr !== 0).map((a) => line('PRICE_ADJUSTMENT', a.label, Math.round(a.amountInr)));
+
 export const otherChargesRule: PricingRule = (input) =>
   (input.otherCharges ?? []).map((c) => line('OTHER', c.label, nonNegative(c.amountInr)));
 
-/** Taxes apply to the sum of everything before them. */
-export const taxRule: PricingRule = (input, _ctx, linesSoFar) => {
-  const taxable = linesSoFar.reduce((s, l) => s + l.amount, 0);
+/**
+ * Taxes apply to the lines before them that GST is charged on (Admin → GST: service charges, carrier charges,
+ * domestic shipping, product price). With no GST settings in the context, every line before them counts.
+ */
+export const taxRule: PricingRule = (input, ctx, linesSoFar) => {
+  const g = ctx.config.gst;
+  const taxable = linesSoFar.filter((l) => !g || gstApplies(g, l.code)).reduce((s, l) => s + l.amount, 0);
   return (input.taxes ?? []).map((t) =>
     line('TAX', t.label, t.amountInr !== undefined ? nonNegative(t.amountInr) : (taxable * nonNegative(t.ratePct)) / 100),
   );
@@ -143,6 +159,7 @@ export const discountRule: PricingRule = (input) =>
 
 export const DEFAULT_RULES: PricingRule[] = [
   productValueRule,
+  priceAdjustmentRule,
   serviceFeeRule,
   domesticShippingRule,
   handlingRule,

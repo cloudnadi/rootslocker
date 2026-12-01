@@ -87,6 +87,11 @@ export function adminRouter(deps: () => Deps) {
   ));
   r.get('/admin/shopping-requests/{id}', can('shopping:read', (req) => shopping.adminGetRequest(deps(), req.params.id!)));
   r.patch('/admin/shopping-requests/{id}', can('shopping:write', (req) => shopping.adminUpdateRequest(deps(), req.params.id!, req.body, actor(req))));
+  // After purchase: the shop's invoices and photos for the customer, and the shop bill against the quote.
+  r.post('/admin/shopping-requests/{id}/purchase-documents/presign', can('shopping:write', (req) => shopping.presignPurchaseDocument(deps(), req.params.id!, req.body)));
+  r.post('/admin/shopping-requests/{id}/purchase-documents', can('shopping:write', (req) => shopping.confirmPurchaseDocument(deps(), req.params.id!, req.body, actor(req))));
+  r.delete('/admin/shopping-requests/{id}/purchase-documents/{docId}', can('shopping:write', (req) => shopping.removePurchaseDocument(deps(), req.params.id!, req.params.docId!, actor(req))));
+  r.put('/admin/shopping-requests/{id}/actual-price', can('shopping:write', (req) => shopping.recordActualPrice(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/shopping-requests/{id}/items/{itemId}/ship-check', can('shopping:write', (req) => shopping.adminRecheckItem(deps(), req.params.id!, req.params.itemId!, actor(req))));
   r.post('/admin/shopping-requests/{id}/items/{itemId}/ship-check/review', can('shopping:write', (req) => shopping.adminReviewItemCheck(deps(), req.params.id!, req.params.itemId!, req.body, actor(req))));
 

@@ -115,7 +115,7 @@ export function ShippingResultCard({
                 {allIn.gstInr !== undefined && allIn.gstPct !== undefined && (
                   <Row
                     label={t('site.calc.gstLine', { pct: allIn.gstPct })}
-                    sub={t('site.calc.gstSplit', { half: allIn.gstPct / 2 })}
+                    sub={t('site.calc.gstSplit', { half: allIn.gstPct / 2, scope: t(`site.calc.gstScope.${allIn.gstScope ?? 'all'}`) })}
                     value={isRange ? range(allIn.gstInr, allIn.gstMaxInr) : inrWhole(allIn.gstInr)}
                   />
                 )}

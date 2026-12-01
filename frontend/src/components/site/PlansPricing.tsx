@@ -7,6 +7,7 @@ import {
   estimateShipment,
   estimateLabel,
   fromPrice,
+  gstShippingScope,
   shippingHandlingPctText,
   carrierHandlingRule,
   FEATURED_DESTINATIONS,
@@ -66,7 +67,8 @@ function Plans({ c }: { c: PublicConfig }) {
   const exampleProducts = 500000;
   const example = calculateQuotation({ productValueInr: exampleProducts, applyServiceFee: true }, { config: c });
   const exampleFee = example.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
-  const exampleGst = feeGstInr(exampleFee + c.packagingFeeInr, c.feeGstPct);
+  // GST on the example follows Admin → GST: our fees (service charges) and, if switched on, the product price.
+  const exampleGst = feeGstInr((c.gstApplyTo.serviceCharges ? exampleFee + c.packagingFeeInr : 0) + (c.gstApplyTo.productPrice ? exampleProducts : 0), c.feeGstPct);
   const exampleTotal = exampleProducts + exampleFee + c.packagingFeeInr + exampleGst;
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -169,6 +171,7 @@ function Included({ c }: { c: PublicConfig }) {
 /** Every fee RootsLocker charges, in one place, from the same configuration the quotation engine uses. */
 function FeeTable({ c }: { c: PublicConfig }) {
   const half = c.feeGstPct / 2;
+  const gstScope = gstShippingScope(c.gstApplyTo);
   const rows: { key: string; amount: ReactNode; vars?: Record<string, string | number> }[] = [
     { key: 'forwarding', amount: <>{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></> },
     { key: 'handling', amount: t('site.plans.fees.handling.amount', { pct: shippingHandlingPctText(c), min: inrShort(c.shippingHandlingFeeMinInr) }) },
@@ -180,7 +183,9 @@ function FeeTable({ c }: { c: PublicConfig }) {
     c.storagePolicyConfirmed
       ? { key: 'storage', amount: t('site.plans.fees.storage.amount', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr) }) }
       : { key: 'storagePending', amount: t('site.plans.fees.storagePending.amount') },
-    ...(c.feeGstPct > 0 ? [{ key: 'gst', amount: t('site.plans.fees.gst.amount', { pct: c.feeGstPct, half }) }] : []),
+    ...(c.feeGstPct > 0 && gstScope !== 'none'
+      ? [{ key: 'gst', amount: t('site.plans.fees.gst.amount', { pct: c.feeGstPct, half }), vars: { scope: t(`site.plans.gstWhen.${gstScope}`), product: t(c.gstApplyTo.productPrice ? 'site.plans.gstWhen.productYes' : 'site.plans.gstWhen.productNo') } }]
+      : []),
     { key: 'carrier', amount: t('site.plans.fees.carrier.amount') },
     { key: 'duties', amount: t('site.plans.fees.duties.amount') },
   ];
@@ -202,7 +207,7 @@ function FeeTable({ c }: { c: PublicConfig }) {
               <tr key={r.key}>
                 <th scope="row" className="px-5 py-4 align-top font-semibold text-charcoal-900">{t(`site.plans.fees.${r.key}.name`)}</th>
                 <td className="px-5 py-4 align-top text-charcoal-900">{r.amount}</td>
-                <td className="px-5 py-4 align-top text-muted">{t(`site.plans.fees.${r.key}.when`)}</td>
+                <td className="px-5 py-4 align-top text-muted">{t(`site.plans.fees.${r.key}.when`, r.vars)}</td>
               </tr>
             ))}
           </tbody>

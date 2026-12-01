@@ -63,7 +63,8 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
     otherCharges: v.other ? [{ label: v.otherLabel || 'Other charges', amountInr: paise(v.other)! }] : undefined,
     discountInr: paise(v.discount),
   };
-  const pricingKey = JSON.stringify(pricing);
+  // The subject lets the server add what it decides (Personal Shopper wording, price differences on a shipping quotation).
+  const pricingKey = JSON.stringify({ ...pricing, subjectType, subjectId });
 
   useEffect(() => {
     const h = setTimeout(() => {
@@ -111,7 +112,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
         {subjectType === 'SHOPPING_REQUEST' && num('domestic', 'India domestic shipping (₹)')}
         {num('intl', 'International shipping (₹)')}
         {num('storage', 'Storage fees (₹)')}
-        {num('taxPct', 'Tax rate (%)')}
+        {num('taxPct', 'Tax rate (%) — charged on the lines ticked under Configuration → GST on')}
         {num('other', 'Other charges (₹)')}
         <Input label="Other charges label" value={v.otherLabel} onChange={(e) => setV((s) => ({ ...s, otherLabel: e.target.value }))} optional />
         {num('discount', 'Discount (₹)')}

@@ -12,6 +12,7 @@ import { passwordMeetsPolicy } from '@/lib/password';
 import { t } from '@/i18n';
 import { PHONE_INPUT } from '@/lib/phone';
 import { api } from '@/lib/api';
+import { trackSignupConversion } from '@/lib/analytics';
 import { authClient } from '@/lib/auth/client';
 import { isLocalDevAuth } from '@/lib/env';
 import { codeErrorMessage, resendCodeNeutral, signUpNeutral } from '@/lib/auth/neutral-signup';
@@ -70,6 +71,7 @@ export function RegisterFlow() {
       } catch (err) {
         return setError(codeErrorMessage(err));
       }
+      trackSignupConversion();
       // The account was just created with this password; if signing in still fails, the login page takes over.
       const result = await client.signIn(form.email, form.password).catch(() => undefined);
       if (result?.status !== 'SIGNED_IN') return router.replace('/login/');

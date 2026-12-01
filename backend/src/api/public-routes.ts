@@ -68,7 +68,7 @@ export function publicRouter(deps: () => Deps) {
   r.post('/public/shipping-estimate', async (req) => {
     const data = parse(z.object({ weightGrams: z.number().int().positive().max(100_000), country: z.string().length(2) }), req.body);
     const config = await deps().repos.config.get();
-    return { options: estimateInternationalShipping(data, config.carriers), disclaimerKey: 'shipping.estimate.disclaimer' };
+    return { options: estimateInternationalShipping(data, config.carriers, { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr }), disclaimerKey: 'shipping.estimate.disclaimer' };
   });
   return r;
 }

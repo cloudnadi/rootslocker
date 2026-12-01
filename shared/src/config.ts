@@ -58,6 +58,11 @@ export interface CarrierConfig {
    * `packagingFeeInr`. Lets each carrier carry its own fee (e.g. cheaper for postal economy, higher for express).
    */
   forwardingFeeInr?: number;
+  /**
+   * Shipping handling fee for this carrier, % of its shipping charge. Absent = the platform-wide
+   * `shippingHandlingFeePct`. The platform minimum (`shippingHandlingFeeMinInr`) still applies.
+   */
+  shippingHandlingFeePct?: number;
   serviceLevels: { code: string; name: string }[];
   /** Admin-maintained rate card used for *estimates only*. Final price is always quoted. */
   rateCard: RateCardZone[];
@@ -257,6 +262,30 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     phone: '+91 00000 00000',
   },
 };
+
+/**
+ * The shipping handling fee rule for a carrier: its own % when set, else the platform-wide %, always with the
+ * platform minimum. Same shape as the calculator's HandlingFeeRule.
+ */
+export function shippingHandlingFor(
+  config: { shippingHandlingFeePct?: number; shippingHandlingFeeMinInr?: number; carriers?: Pick<CarrierConfig, 'code' | 'shippingHandlingFeePct'>[] },
+  carrierCode?: string,
+): { pct: number; minInr: number } {
+  const own = carrierCode ? config.carriers?.find((c) => c.code === carrierCode)?.shippingHandlingFeePct : undefined;
+  return { pct: own !== undefined && own >= 0 ? own : (config.shippingHandlingFeePct ?? 0), minInr: config.shippingHandlingFeeMinInr ?? 0 };
+}
+
+/**
+ * The shipping handling % as customers read it: one figure ("12.5%") when every switched-on carrier uses the
+ * same %, else each carrier's own ("12.5% India Post, 10% FedEx").
+ */
+export function shippingHandlingPctText(config: { shippingHandlingFeePct: number; carriers?: Pick<CarrierConfig, 'name' | 'enabled' | 'shippingHandlingFeePct'>[] }): string {
+  const on = (config.carriers ?? []).filter((c) => c.enabled !== false);
+  const pctOf = (c: Pick<CarrierConfig, 'shippingHandlingFeePct'>) => c.shippingHandlingFeePct ?? config.shippingHandlingFeePct;
+  const distinct = [...new Set(on.map(pctOf))];
+  if (distinct.length <= 1) return `${distinct[0] ?? config.shippingHandlingFeePct}%`;
+  return on.map((c) => `${pctOf(c)}% ${c.name}`).join(', ');
+}
 
 /** The forwarding & consolidation fee (INR paise) for a carrier: its own fee when set, else the platform-wide default. */
 export function forwardingFeeFor(config: { packagingFeeInr: number; carriers?: Pick<CarrierConfig, 'code' | 'forwardingFeeInr'>[] }, carrierCode?: string): number {

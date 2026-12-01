@@ -1,5 +1,5 @@
-import { forwardingFeeFor, type CarrierConfig, type PlatformConfig } from './config';
-import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, zoneRateInr } from './shipping-estimates';
+import { forwardingFeeFor, shippingHandlingFor, type CarrierConfig, type PlatformConfig } from './config';
+import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, shippingHandlingFee, wholeRupees, zoneRateInr, type HandlingFeeRule } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
 import type { Dimensions, QuotationLine, QuotationLineCode } from './types';
 
@@ -121,8 +121,8 @@ export const internationalShippingRule: PricingRule = (input) =>
 /** Same formula as the public shipping calculator (shippingHandlingFee). */
 export const shippingHandlingRule: PricingRule = (input, ctx) => {
   if (!input.applyShippingHandlingFee || !input.internationalShippingInr) return [];
-  const pct = ctx.config.shippingHandlingFeePct ?? 0;
-  const min = ctx.config.shippingHandlingFeeMinInr ?? 0;
+  // The carrier's own handling % when it has one (e.g. India Post 12.5%), else the platform %; platform minimum.
+  const { pct, minInr: min } = shippingHandlingFor(ctx.config, input.carrierCode);
   const fee = Math.max(Math.round((nonNegative(input.internationalShippingInr) * pct) / 100), min);
   return [line('HANDLING', 'Shipping handling fee', fee, !!input.internationalShippingEstimated)];
 };
@@ -196,7 +196,12 @@ export interface ShippingEstimate {
   carrierName: string;
   serviceLevel: string;
   chargeableWeightGrams: number;
+  /** The carrier's charge (INR paise), before RootsLocker's shipping handling fee. */
   amountInr: number;
+  /** Shipping handling fee (INR paise, whole rupees): present when a handling rule was given. */
+  handlingFeeInr?: number;
+  /** What the customer pays for shipping: carrier charge + handling fee (INR paise, whole rupees), as the calculator shows it. */
+  shippingChargeInr?: number;
   estimatedDays: { min: number; max: number };
 }
 
@@ -207,6 +212,8 @@ export interface ShippingEstimate {
 export function estimateInternationalShipping(
   params: { weightGrams: number; dimensions?: Dimensions; country: string },
   carriers: CarrierConfig[],
+  /** Platform handling rule (% and minimum). When given, each option also carries the handling fee and the shipping charge. */
+  handling?: HandlingFeeRule,
 ): ShippingEstimate[] {
   const out: ShippingEstimate[] = [];
   if (!(params.weightGrams > 0)) return out;
@@ -223,10 +230,18 @@ export function estimateInternationalShipping(
       serviceLevel: c.serviceLevels[0]?.code ?? 'STANDARD',
       chargeableWeightGrams: Math.round(cwKg * 1000),
       amountInr,
+      ...(handling ? withHandling(amountInr, c.shippingHandlingFeePct !== undefined && c.shippingHandlingFeePct >= 0 ? { ...handling, pct: c.shippingHandlingFeePct } : handling) : {}),
       estimatedDays: zone.estimatedDays,
     });
   }
   return out.sort((a, b) => a.amountInr - b.amountInr);
+}
+
+/** Same rounding as the calculator: whole-rupee carrier charge, handling on that, both whole rupees. */
+function withHandling(amountInr: number, rule: HandlingFeeRule): Pick<ShippingEstimate, 'handlingFeeInr' | 'shippingChargeInr'> {
+  const carrier = wholeRupees(amountInr);
+  const handlingFeeInr = wholeRupees(shippingHandlingFee(carrier, rule));
+  return { handlingFeeInr, shippingChargeInr: carrier + handlingFeeInr };
 }
 
 /** Rough combined dimension estimate for a consolidated parcel (sum of volumes → cube-ish box). */

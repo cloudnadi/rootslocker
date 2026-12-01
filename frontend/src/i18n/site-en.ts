@@ -123,7 +123,7 @@ const siteEn = {
       { q: 'Can I ship purchases from multiple Indian sellers?', a: 'Yes. Eligible parcels from different sellers can be received and, where practical, consolidated into one outbound shipment. Consolidation does not always lower the cost, so we review it with you.' },
       { q: 'How is international shipping calculated?', a: 'Carriers charge on chargeable weight — the greater of the actual weight and the volumetric weight worked out from the box dimensions — together with the route, the service, the contents and any applicable surcharges. Our handling fee is shown separately from the carrier charge.' },
       { q: 'Do you offer economy and express shipping?', a: 'We aim to offer both where available for your route. Economy is usually cheaper but slower and less predictable; express is faster on supported routes. The options and prices are confirmed in your quote.' },
-      { q: 'How long does delivery take?', a: 'As a planning guide only, Economy takes 7–10 business days and Express 3–7 business days after dispatch. The transit time for your carrier and route is confirmed in your quote; customs clearance and local delivery can cause delays.' },
+      { q: 'How long does delivery take?', a: 'As a planning guide only, Economy takes 5–10 business days and Express 3–7 business days after dispatch; the time can vary by carrier. The transit time for your carrier and route is confirmed in your quote; customs clearance and local delivery can cause delays.' },
       { q: 'Are customs duties and destination taxes included?', a: 'No, unless a written quote explicitly says so. Import duties and taxes are set by the destination country and are usually paid by the recipient.' },
       { q: 'Can I ship food, spices, cosmetics or other restricted items?', a: 'Some can be shipped, depending on the item, the destination and the carrier. Food, liquids, batteries, cosmetics, medicines and fragile goods need a review before we can confirm. Some items cannot be shipped at all — see our restricted items policy.' },
       { q: 'When will my parcel be dispatched?', a: 'After you have approved the final quote and paid, and once the parcel is packed. We confirm the expected dispatch timing with your quote.' },
@@ -212,7 +212,7 @@ const siteEn = {
     feesHead: { fee: 'Fee', amount: 'Amount', when: 'When it applies' },
     fees: {
       forwarding: { name: 'Forwarding & consolidation fee', when: 'Once per outbound shipment, however many parcels are in it. Personal Shopper requests pay it too when they ship.' },
-      handling: { name: 'Shipping handling fee', amount: '{{pct}}% of the carrier charge, minimum {{min}}', when: 'On every international shipment. It is part of the shipping charge you see in the calculator.' },
+      handling: { name: 'Shipping handling fee', amount: '{{pct}} of the carrier charge, minimum {{min}}', when: 'On every international shipment. It is part of the shipping charge you see in the calculator.' },
       shopper: { name: 'Personal Shopper fee', amount: '{{pct}}% of product value, minimum {{min}} per request', when: 'Only when we buy for you.' },
       concierge: { name: 'Local sourcing & concierge', amount: 'From {{price}} per request', when: 'Only for hard-to-find items; complex requests are quoted.' },
       repack: { name: 'Seller-box removal', amount: '{{price}} per shipment', when: 'Only if you ask us to remove the sellers’ boxes.' },
@@ -251,7 +251,7 @@ const siteEn = {
     rateSource: 'Based on {{source}} rates, checked {{date}}. Base tariff only: fuel and other surcharges are extra.',
     rateSourceFuelIncluded: 'Based on {{source}} rates, checked {{date}}. The carrier’s fuel surcharge is included.',
     rateNote: 'Final prices depend on origin and destination postal codes, parcel dimensions, chargeable weight, contents, selected service, surcharges and applicable taxes.',
-    rateHandling: 'Prices are the shipping charge: the carrier rate and our handling ({{pct}}%, minimum {{min}}) in one price. The calculator adds GST and the forwarding fee.',
+    rateHandling: 'Prices are the shipping charge: the carrier rate and our handling ({{pct}}, minimum {{min}}) in one price. The calculator adds GST and the forwarding fee.',
     rateCta: 'Use the Shipping Calculator',
     policyTitle: 'Pricing policy',
     policy: [

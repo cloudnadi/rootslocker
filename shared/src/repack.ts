@@ -1,5 +1,6 @@
 import type { CarrierConfig, PlatformConfig } from './config';
 import { estimateInternationalShipping } from './pricing';
+import type { HandlingFeeRule } from './shipping-estimates';
 import type { Dimensions } from './types';
 
 /**
@@ -124,15 +125,19 @@ export interface PreviewItem {
   fragile?: boolean;
 }
 
-/** Cheapest estimated carrier price (INR paise) for a weight, or undefined when no carrier prices it. */
-function cheapest(grams: number, carriers: CarrierConfig[], country: string, dimensions?: Dimensions): number | undefined {
-  return estimateInternationalShipping({ weightGrams: grams, dimensions, country }, carriers)[0]?.amountInr;
+/**
+ * Cheapest estimated shipping price (INR paise) for a weight, or undefined when no carrier prices it. With a
+ * handling rule it is the shipping charge the customer pays (carrier + handling fee), as in the calculator.
+ */
+function cheapest(grams: number, carriers: CarrierConfig[], country: string, dimensions?: Dimensions, handling?: HandlingFeeRule): number | undefined {
+  const o = estimateInternationalShipping({ weightGrams: grams, dimensions, country }, carriers, handling)[0];
+  return o ? (o.shippingChargeInr ?? o.amountInr) : undefined;
 }
 
-function shippingDelta(total: number, delta: Range, carriers: CarrierConfig[], country: string, dimensions?: Dimensions) {
-  const base = cheapest(total, carriers, country, dimensions);
-  const lo = cheapest(total + delta.min, carriers, country, dimensions);
-  const hi = cheapest(total + delta.max, carriers, country, dimensions);
+function shippingDelta(total: number, delta: Range, carriers: CarrierConfig[], country: string, dimensions?: Dimensions, handling?: HandlingFeeRule) {
+  const base = cheapest(total, carriers, country, dimensions, handling);
+  const lo = cheapest(total + delta.min, carriers, country, dimensions, handling);
+  const hi = cheapest(total + delta.max, carriers, country, dimensions, handling);
   if (base === undefined || lo === undefined || hi === undefined) return undefined;
   return { min: Math.min(lo - base, hi - base), max: Math.max(lo - base, hi - base) };
 }
@@ -148,14 +153,16 @@ export function buildRepackPreview(p: {
   carriers: CarrierConfig[];
   country: string;
   dimensions?: Dimensions;
+  /** Platform shipping handling rule: when given, shipping amounts include the handling fee (what the customer pays). */
+  handling?: HandlingFeeRule;
 }): RepackPreview {
-  const { items, selection, config, carriers, country, dimensions } = p;
+  const { items, selection, config, carriers, country, dimensions, handling } = p;
   const ids = items.map((i) => i.id);
   const total = items.reduce((s, i) => s + (i.weightGrams ?? 0), 0);
   const fx = config.repackEffects;
   const alone = (sel: RepackSelection) => {
     const w = repackWeightDelta(sel, items, fx);
-    return { weightDeltaGrams: w, shippingDeltaInr: shippingDelta(total, w, carriers, country, dimensions) };
+    return { weightDeltaGrams: w, shippingDeltaInr: shippingDelta(total, w, carriers, country, dimensions, handling) };
   };
   const suggested = items.filter((i) => i.fragile).map((i) => i.id);
   const oneItem = suggested[0] ?? ids[0];
@@ -167,9 +174,9 @@ export function buildRepackPreview(p: {
   const lines = repackFeeLines(selection, ids, config);
   const delta = repackWeightDelta(selection, items, fx);
   const chosen = isRepackSelected(selection);
-  const base = cheapest(total, carriers, country, dimensions);
-  const lo = cheapest(total + delta.min, carriers, country, dimensions);
-  const hi = cheapest(total + delta.max, carriers, country, dimensions);
+  const base = cheapest(total, carriers, country, dimensions, handling);
+  const lo = cheapest(total + delta.min, carriers, country, dimensions, handling);
+  const hi = cheapest(total + delta.max, carriers, country, dimensions, handling);
   return {
     options,
     fragileSuggestedItemIds: suggested,

@@ -63,6 +63,9 @@ const consolidationInput = z.object({
 });
 
 /** Customer: preview weight/dimensions/estimate for a selection of locker items. */
+/** The platform shipping handling rule (% of the carrier charge, minimum); a carrier's own % replaces the platform %. */
+const handlingRuleOf = (config: { shippingHandlingFeePct: number; shippingHandlingFeeMinInr: number }) => ({ pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr });
+
 export async function estimateSelection(deps: Deps, userId: string, input: unknown) {
   const data = parse(consolidationInput.pick({ itemIds: true, repack: true, repackOptions: true }).extend({ country: z.string().length(2).optional() }), input);
   const profile = await deps.repos.users.getOrThrow(userId);
@@ -83,8 +86,10 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
     carriers: config.carriers,
     country,
     dimensions: dims,
+    handling: handlingRuleOf(config),
   });
-  const shippingOptions = estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country }, config.carriers);
+  // Each option carries the handling fee and the shipping charge (carrier + handling), as the calculator shows it.
+  const shippingOptions = estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country }, config.carriers, handlingRuleOf(config));
   return {
     country,
     itemCount: items.length,
@@ -135,7 +140,7 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
 
   const weight = items.reduce((s, i) => s + (i.weightGrams ?? 0), 0);
   const dims = estimateConsolidatedDimensions(items.flatMap((i) => (i.dimensions ? [i.dimensions] : [])));
-  const [cheapest] = estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country: address.country }, config.carriers);
+  const [cheapest] = estimateInternationalShipping({ weightGrams: weight, dimensions: dims, country: address.country }, config.carriers, handlingRuleOf(config));
   const now = deps.clock.now().toISOString();
   const shipment: Shipment = {
     id: newId(),
@@ -170,7 +175,7 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
     servicePreference: data.servicePreference,
     insuranceInterest: data.insuranceInterest,
     totalWeightGrams: weight,
-    estimate: cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode } : undefined,
+    estimate: cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode, ...(cheapest.handlingFeeInr !== undefined ? { handlingFeeInr: cheapest.handlingFeeInr } : {}) } : undefined,
     restrictionWarnings: [...flagged] as Shipment['restrictionWarnings'],
     createdAt: now,
     updatedAt: now,
@@ -265,7 +270,8 @@ export async function shipmentPrice(deps: Deps, shipment: Shipment): Promise<{ k
   }
   const quotation = shipment.activeQuotationId ? await deps.repos.quotations.get(shipment.activeQuotationId) : undefined;
   if (quotation) return { kind: 'QUOTED', amount: { amount: quotation.totalDisplay, currency: quotation.displayCurrency }, reference: quotation.quotationNumber };
-  if (shipment.estimate) return { kind: 'ESTIMATED', amount: { amount: shipment.estimate.amountInr, currency: 'INR' } };
+  // The estimated shipping charge: carrier charge plus our shipping handling fee, as the calculator shows it.
+  if (shipment.estimate) return { kind: 'ESTIMATED', amount: { amount: shipment.estimate.amountInr + (shipment.estimate.handlingFeeInr ?? 0), currency: 'INR' } };
   return undefined;
 }
 

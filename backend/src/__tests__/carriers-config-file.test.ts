@@ -32,8 +32,13 @@ describe('docs/rate-data/carriers-config.json', () => {
     const india = file.find((c) => c.code === 'INDIA_POST')!;
     const viaFile = estimateShipment({ destinationCountry: 'JP', actualWeightKg: 5, contents: 'GENERAL', service: 'ECONOMY' }, { stage: 'dev', handlingFee: { pct: 10, minInr: 35000 }, datasets: [], carriers: [india] }).services[0]!;
     const viaCard = estimateShipment({ destinationCountry: 'JP', actualWeightKg: 5, contents: 'GENERAL', service: 'ECONOMY' }, { stage: 'dev', handlingFee: { pct: 10, minInr: 35000 }, today: new Date('2026-12-01T10:00:00Z'), carriers: [india] }).services[0]!;
-    expect(viaFile.carrierAmountInr).toBe(286800);
-    expect(viaCard.carrierAmountInr).toBe(286800);
-    expect(india.forwardingFeeInr).toBe(79900);
+    expect(viaFile.carrierAmountInr).toBe(319800);
+    expect(viaCard.carrierAmountInr).toBe(319800);
+    // India Post: 12.5% shipping handling (12.5% of ₹3,198 = ₹400), the platform-wide forwarding fee (no own fee), valid to 15 Jan 2027, 5–10 days.
+    expect(viaFile.handlingFeeInr).toBe(40000);
+    expect(viaCard.handlingFeeInr).toBe(40000);
+    expect(india).toMatchObject({ shippingHandlingFeePct: 12.5, validUntil: '2027-01-15' });
+    expect(file.every((c) => c.forwardingFeeInr === undefined)).toBe(true);
+    expect(india.rateCard.every((z) => z.estimatedDays?.min === 5 && z.estimatedDays.max === 10)).toBe(true);
   });
 });

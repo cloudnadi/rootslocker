@@ -1,9 +1,10 @@
-hosted_zone_name = "stg.rootslocker.com"
-web_domain       = "stg.rootslocker.com"
-api_domain       = "api.stg.rootslocker.com"
-mail_domain      = "stg.rootslocker.com"
-email_from       = "no-reply@stg.rootslocker.com"
-alarm_emails     = ["ops@rootslocker.com"]
+hosted_zone_name         = "stg.rootslocker.com"
+web_domain               = "stg.rootslocker.com"
+api_domain               = "api.stg.rootslocker.com"
+mail_domain              = "stg.rootslocker.com"
+email_from               = "no-reply@stg.rootslocker.com"
+alarm_emails             = ["ops@rootslocker.com"]
+use_permissions_boundary = true
 # Admin API and admin portal (/admin/*) are reachable only from these IPv4 ranges (office/VPN); other clients get HTTP 403 from the WAF.
 # IPv6 clients are blocked too. CI deploys use the TF_VARS GitHub variable, not this file: keep the two in step.
 admin_allowed_cidrs = []

@@ -1,9 +1,10 @@
-hosted_zone_name = "rootslocker.com"
-web_domain       = "rootslocker.com"
-api_domain       = "api.rootslocker.com"
-mail_domain      = "rootslocker.com"
-email_from       = "no-reply@rootslocker.com"
-alarm_emails     = ["ops@rootslocker.com"]
+hosted_zone_name         = "rootslocker.com"
+web_domain               = "rootslocker.com"
+api_domain               = "api.rootslocker.com"
+mail_domain              = "rootslocker.com"
+email_from               = "no-reply@rootslocker.com"
+alarm_emails             = ["ops@rootslocker.com"]
+use_permissions_boundary = true
 # admin_allowed_cidrs = ["203.0.113.0/24"]
 
 # First apply: keep false. After SES shows the domain as verified, set true and apply again.

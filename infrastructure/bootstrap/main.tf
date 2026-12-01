@@ -186,7 +186,7 @@ locals {
 variable "enforce_permissions_boundary" {
   description = "Restrict the deploy role to roles that carry the workload permissions boundary. Turn on only after every environment has been deployed with use_permissions_boundary = true (see the rollout above)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 # The most any workload (Lambda) role may ever do: the services the functions use, nothing account-level. Each role's
@@ -227,9 +227,10 @@ resource "aws_iam_role_policy" "deploy_iam" {
   for_each = aws_iam_role.deploy
   name     = "manage-rootslocker-roles"
   role     = each.value.id
-  policy = jsonencode({
+  # Each branch is encoded separately: the two statement lists have different shapes, which a conditional can't unify.
+  policy = var.enforce_permissions_boundary ? jsonencode({
     Version = "2012-10-17"
-    Statement = var.enforce_permissions_boundary ? [
+    Statement = [
       {
         Sid      = "ReadRoles"
         Effect   = "Allow"
@@ -238,10 +239,10 @@ resource "aws_iam_role_policy" "deploy_iam" {
       },
       {
         # Creating a role, or changing what it may do, is allowed only when the role has the workload boundary.
-        Sid      = "ChangeBoundedRolesOnly"
-        Effect   = "Allow"
-        Action   = ["iam:CreateRole", "iam:PutRolePermissionsBoundary", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy"]
-        Resource = local.rootslocker_roles
+        Sid       = "ChangeBoundedRolesOnly"
+        Effect    = "Allow"
+        Action    = ["iam:CreateRole", "iam:PutRolePermissionsBoundary", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy"]
+        Resource  = local.rootslocker_roles
         Condition = { StringEquals = { "iam:PermissionsBoundary" = local.workload_boundary_arn } }
       },
       {
@@ -270,7 +271,10 @@ resource "aws_iam_role_policy" "deploy_iam" {
         NotAction = ["iam:Get*", "iam:List*"]
         Resource  = local.protected_roles
       },
-      ] : [
+    ]
+    }) : jsonencode({
+    Version = "2012-10-17"
+    Statement = [
       # Before the rollout (and until step 3): unchanged.
       {
         Effect   = "Allow"

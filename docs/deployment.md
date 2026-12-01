@@ -14,7 +14,7 @@ export AWS_PROFILE=cn
 cd infrastructure/bootstrap
 rm -rf .terraform .terraform.lock.hcl
 terraform init -backend-config=backend.preprod.hcl --migrate-state
-terraform apply -var 'environments=["staging"]' -var 'hosted_zone_names=["stg.rootslocker.com"]' -var enable_security_baseline=false -var 'security_alert_emails=["rootslocker@gmail.com"]'
+terraform apply -var 'environments=["staging"]' -var 'hosted_zone_names=["stg.rootslocker.com"]' -var enable_security_baseline=true -var 'security_alert_emails=["rootslocker@gmail.com"]'
 cd ../..
 
 # production account

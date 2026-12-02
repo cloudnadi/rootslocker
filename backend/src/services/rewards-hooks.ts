@@ -1,10 +1,11 @@
 import type { Order } from '@rootslocker/shared';
-import { onOrderCompleted } from '../benefits';
+import { benefitsCompleted } from '../benefits';
 import { logger } from '../lib/logger';
 import type { Actor, Deps } from './context';
 
 /**
- * Tells the benefits module when an order is complete, so credit earned on it becomes available:
+ * Tells the benefits module when an order is complete, so credit earned on it becomes available (and a referral
+ * whose qualifying order it is can be rewarded):
  * - international shipping: the shipment is delivered;
  * - personal shopping: the purchased items are received in the locker;
  * - gift delivered within India: the gift is delivered;
@@ -28,7 +29,7 @@ export async function isOrderComplete(deps: Deps, order: Order): Promise<boolean
 export async function subjectCompleted(deps: Deps, orderId: string | undefined) {
   if (!orderId) return;
   try {
-    await onOrderCompleted(deps, orderId, SYSTEM);
+    await benefitsCompleted(deps, orderId, SYSTEM);
   } catch (err) {
     logger.error('rewards: completion not recorded', { orderId, err });
   }
@@ -38,23 +39,25 @@ export async function subjectCompleted(deps: Deps, orderId: string | undefined) 
 export async function completeIfDone(deps: Deps, orderId: string) {
   try {
     const order = await deps.repos.orders.get(orderId);
-    if (order?.earning?.status === 'PENDING' && (await isOrderComplete(deps, order))) await onOrderCompleted(deps, orderId, SYSTEM);
+    if (order && (await isOrderComplete(deps, order))) await benefitsCompleted(deps, orderId, SYSTEM);
   } catch (err) {
     logger.error('rewards: completion check failed', { orderId, err });
   }
 }
 
-/** Daily: paid orders whose earned credit is still pending although the order is complete. */
+/** Daily: paid orders whose earned credit (or a referral reward) is still waiting although the order is complete. */
 export async function catchUpEarnings(deps: Deps) {
   const result = { checked: 0, completed: 0 };
   let cursor: string | undefined;
   do {
     const page = await deps.repos.orders.listByStatus('PAID', { limit: 200, cursor, descending: false });
     for (const o of page.items) {
-      if (o.earning?.status !== 'PENDING') continue;
+      const referral = await deps.repos.referrals.referralOf(o.userId);
+      const waiting = o.earning?.status === 'PENDING' || (referral?.status === 'QUALIFIED' && referral.orderId === o.id);
+      if (!waiting) continue;
       result.checked++;
       if (await isOrderComplete(deps, o)) {
-        await onOrderCompleted(deps, o.id, SYSTEM);
+        await benefitsCompleted(deps, o.id, SYSTEM);
         result.completed++;
       }
     }

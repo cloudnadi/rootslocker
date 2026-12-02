@@ -6,6 +6,7 @@ import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, Checkbox, DataTable, ErrorState, Input, Loading, PageHeader, Td } from '@/components/ui';
 import { inr } from '@/lib/format';
+import { ReferralList, ReferralSettingsForm } from '@/components/admin/AdminReferrals';
 
 const LINE_LABELS: Record<(typeof OFFER_LINE_CODES)[number], string> = {
   SERVICE_FEE: 'Service fee', HANDLING: 'Handling', PACKAGING: 'Packaging', STORAGE: 'Storage', OTHER: 'Other charges',
@@ -126,6 +127,8 @@ export default function AdminRewards() {
       <div className="space-y-6">
         {!data && loading ? <Loading /> : !data ? <ErrorState error={error} onRetry={reload} /> : <Settings config={data} onSaved={reload} />}
         <CreditReport />
+        {data && <ReferralSettingsForm config={data} onSaved={reload} />}
+        <ReferralList />
       </div>
     </RequirePermission>
   );

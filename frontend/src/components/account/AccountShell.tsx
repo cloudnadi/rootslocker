@@ -7,7 +7,8 @@ import type { UserProfile } from '@rootslocker/shared';
 import { LogoFull } from '@/components/brand/Logo';
 import { Alert, cx } from '@/components/ui';
 import { t } from '@/i18n';
-import { prefetchApi, useApi } from '@/lib/api';
+import { api, ApiError, prefetchApi, useApi } from '@/lib/api';
+import { forgetReferral, rememberedReferral } from '@/lib/referral';
 import { ACCOUNT_TITLES, SITE_NAME } from '@/lib/page-title';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
 import { AccountBottomNav } from './AccountBottomNav';
@@ -64,6 +65,20 @@ function Guarded({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (session && pathname === '/account/') prefetchApi('/me/dashboard');
   }, [session, pathname]);
+
+  // A referral code from a friend's link (remembered on this device) is applied once the customer has a profile. It is
+  // forgotten once applied or refused; the customer can still type a code on their Rewards page.
+  const profileReady = !!me.data?.profile && !!me.data.rewardsEnabled;
+  useEffect(() => {
+    if (!profileReady) return;
+    const code = rememberedReferral();
+    if (!code) return;
+    api('/me/referrals', { body: { code } })
+      .then(forgetReferral)
+      .catch((err: unknown) => {
+        if (err instanceof ApiError && err.status < 500) forgetReferral();
+      });
+  }, [profileReady]);
 
   useEffect(() => {
     if (!loading && !session) router.replace(`/login/?next=${encodeURIComponent(pathname)}`);

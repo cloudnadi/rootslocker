@@ -62,6 +62,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/payments/{id}/razorpay/confirm` | `{razorpay_order_id, razorpay_payment_id, razorpay_signature}` from Razorpay Checkout → verified server-side, marks the payment paid |
 | GET | `/me/orders` | Orders |
 | POST | `/me/store-orders` | Store checkout `{items:[{productId,quantity}], acknowledgeWarnings, confirm:true, offerCode?, expectedDiscountInr?}` (offers as for quotation approval) |
+| GET | `/me/referrals` | The customer's referral code and link path, the amounts, counts of friends invited / rewarded / waiting, who referred them, and whether they can still enter a code (`enabled` false while referrals are off) |
+| POST | `/me/referrals` | `{code}`: records who referred the customer. 400 when referrals are off, the code is unknown or their own, they were already referred, or they already have a paid order |
 | GET | `/me/rewards` | RootsLocker Credit: available, pending, reserved, expiring soon, lots, history and rules (`enabled` false while credit is switched off) |
 | POST | `/me/orders/{id}/change-offer` | Cancels the customer's unpaid order and reopens its quotation, so they can approve again with a different discount code → `{quotationId}`. Only for orders from a quotation; 400 once anything is paid or a payment is being processed. Any open payment on the order is closed (FAILED) and the offer use released |
 | POST | `/me/checkout/preview` | `{context:{type:'QUOTATION',quotationId} \| {type:'STORE_ORDER',items} \| {type:'GIFT',productId,quantity}, code?}` → `{totalInr, discountInr, payableInr, applied?, codeStatus?}`: the offer that would apply (code or automatic). Nothing is reserved |
@@ -111,6 +113,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST · PUT | `/admin/offers` · `/admin/offers/{id}` | `offers:manage` (create · replace the editable fields, with `expectedVersion`; 409 when the code is already used). Fields include `personalCodes` (single-use codes can be generated) and `returnOnRefund` (default true) |
 | GET | `/admin/customers/{id}/rewards` | `rewards:read` (account totals, lots, ledger) |
 | POST | `/admin/customers/{id}/rewards/adjustments` | `rewards:adjust` (`{direction: ADD\|REMOVE, amountInr (paise, whole rupees), category: SERVICE_RECOVERY\|PROMOTIONAL, reason, expiryDays?}`; above the limit needs `rewards:adjust_large`) |
+| GET | `/admin/referrals` | `rewards:read` (all referrals, newest first, with both customers' names and counts by status) |
+| POST | `/admin/referrals/{referredUserId}/review` | `rewards:adjust` (`{decision: APPROVE\|REJECT, note?}` for a referral in review) |
 | GET | `/admin/rewards/report?from=&to=` | `rewards:read` (outstanding credit by expiry month, pending, reserved, monthly movements) |
 | GET | `/admin/offers/{id}/codes` | `offers:read` (the offer's personal single-use codes with status AVAILABLE · RESERVED · REDEEMED) |
 | POST | `/admin/offers/{id}/codes` | `offers:manage` (generate a batch `{count: 1-1000, prefix: 2-10 letters/digits}` → `{batchId, items}`; the offer must have `personalCodes` on) |

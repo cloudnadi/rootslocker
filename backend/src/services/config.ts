@@ -92,6 +92,15 @@ const rewardsSchema = z.object({
   monthlyIssueAlertInr: z.number().int().min(0).max(1_000_000_000),
 });
 
+const referralsSchema = z.object({
+  enabled: z.boolean(),
+  refereeDiscountInr: z.number().int().min(0).max(10_000_000),
+  referrerCreditInr: z.number().int().min(0).max(10_000_000),
+  minQualifyingInr: z.number().int().min(0).max(100_000_000),
+  maxPerYear: z.number().int().min(1).max(1000),
+  linkDays: z.number().int().min(1).max(365),
+});
+
 const gstSchema = z
   .object({
     gstin: z.string().trim().toUpperCase().refine((g) => g === '' || isValidGstin(g), 'Not a valid GSTIN (15 characters, with its check digit)'),
@@ -165,6 +174,7 @@ export const configUpdateInput = z
       .refine((l) => new Set(l.map((c) => c.name.toLowerCase())).size === l.length, 'Courier names must be unique'),
     gst: gstSchema,
     rewards: rewardsSchema,
+    referrals: referralsSchema,
     countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
     notificationTemplates: z.partialRecord(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
     business: z.object({

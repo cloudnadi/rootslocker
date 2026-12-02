@@ -19,7 +19,7 @@ import * as gifts from '../services/gifts';
 import * as uploads from '../services/uploads';
 import { checkoutPreview } from '../services/checkout-preview';
 import { changeOrderOffer } from '../services/offer-holds';
-import { myRewards } from '../benefits';
+import { attachReferral, myReferrals, myRewards } from '../benefits';
 import { rewardsSettings } from '@rootslocker/shared';
 
 type Req = Request<CustomerAuth>;
@@ -48,6 +48,8 @@ export function customerRouter(deps: () => Deps) {
   });
   r.patch('/me', (req) => profile.updateProfile(deps(), uid(req), req.body, actor(req)));
   r.get('/me/rewards', (req) => myRewards(deps(), uid(req)));
+  r.get('/me/referrals', (req) => myReferrals(deps(), uid(req)));
+  r.post('/me/referrals', active((req) => attachReferral(deps(), uid(req), req.body, actor(req))), 201);
   r.get('/me/dashboard', (req) => customerDashboard(deps(), uid(req)));
 
   r.get('/me/addresses', async (req) => ({ items: await profile.listAddresses(deps(), uid(req)) }));

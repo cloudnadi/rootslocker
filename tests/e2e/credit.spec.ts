@@ -2,8 +2,8 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /**
  * RootsLocker Credit end to end: an admin switches credit on and adds some to a customer, who sees it in Account →
- * Rewards and uses it when approving a quotation. Credit is switched off again afterwards (even if a step fails), so the
- * other specs run with the default settings.
+ * Rewards and uses it when approving a quotation. The customer is newly registered, so the sample customers' data stays
+ * as the other specs expect, and credit is switched off again afterwards (even if a step fails).
  */
 
 async function adminPage(browser: Browser) {
@@ -24,6 +24,31 @@ async function setCredit(admin: Page, on: boolean) {
   await expect(admin.getByText('Settings saved.')).toBeVisible();
 }
 
+/** Registers and onboards a new customer in Japan; returns their page, signed in on the dashboard. */
+async function newCustomer(browser: Browser, name: string, email: string) {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/register/');
+  await page.getByLabel('Full name').fill(name);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Country you live in').selectOption('JP');
+  await page.getByLabel('Password', { exact: true }).fill('Credit-Test-1!');
+  await page.getByLabel('Confirm password').fill('Credit-Test-1!');
+  await page.getByLabel(/I agree to the Terms/).check();
+  await page.getByRole('button', { name: 'Get my free India address' }).click();
+  await page.getByLabel('Verification code').fill('123456');
+  await page.getByRole('button', { name: 'Verify email' }).click();
+  await page.getByLabel('Recipient name').fill(name);
+  await page.getByLabel('Postal code').fill('150-0003');
+  await page.getByLabel('Address line 1').fill('3-3-3 Ebisu');
+  await page.getByLabel('City').fill('Shibuya-ku');
+  await page.getByLabel('Prefecture').fill('Tokyo');
+  await page.getByLabel('Phone').fill('+81 90 1111 2222');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Go to my dashboard' }).click();
+  await expect(page.getByRole('heading', { name: new RegExp(`Namaste, ${name.split(' ')[0]}`) })).toBeVisible();
+  return page;
+}
+
 test.afterEach(async ({ browser }) => {
   const admin = await adminPage(browser);
   await setCredit(admin, false);
@@ -31,25 +56,25 @@ test.afterEach(async ({ browser }) => {
 });
 
 test('an admin adds credit; the customer sees it and uses it when approving a quotation', async ({ browser }) => {
-  const stamp = Date.now().toString(36).slice(-5).toUpperCase();
+  const stamp = Date.now().toString(36);
+  const email = `kavya.${stamp}@example.com`;
   const admin = await adminPage(browser);
   await setCredit(admin, true);
+  const customer = await newCustomer(browser, 'Kavya Credit', email);
 
-  await admin.goto('/admin/customers/view/?id=local-customer-2');
+  await admin.goto('/admin/customers/');
+  await admin.getByRole('search').getByLabel('Search').fill(email);
+  await admin.getByRole('search').getByRole('button', { name: 'Search' }).click();
+  await admin.getByRole('link', { name: 'Kavya Credit' }).click();
   const adjust = admin.getByTestId('credit-adjust');
   await adjust.getByLabel('Amount (₹)').fill('500');
   await adjust.getByLabel(/Reason/).fill(`Sorry about the delay ${stamp}`);
   await adjust.getByRole('button', { name: 'Save adjustment' }).click();
   await expect(admin.getByText('Credit added. The customer has been told.')).toBeVisible();
 
-  const customer = await (await browser.newContext()).newPage();
-  await customer.goto('/dev-login/?realm=customer');
-  await customer.getByRole('button', { name: /Rahul/ }).click();
-  await customer.waitForURL(/\/account\//);
   await customer.goto('/account/rewards/');
   await expect(customer.getByTestId('credit-history')).toContainText(`Sorry about the delay ${stamp}`);
-  const before = Number((await customer.getByTestId('credit-available').textContent())!.replace(/[^\d.]/g, ''));
-  expect(before).toBeGreaterThanOrEqual(500);
+  await expect(customer.getByTestId('credit-available')).toHaveText('₹500.00');
 
   // A personal-shopping quotation: its fee is eligible, so up to 20% of it (after any offer) can be paid with credit.
   await customer.goto('/account/shopping-requests/new/');
@@ -81,8 +106,7 @@ test('an admin adds credit; the customer sees it and uses it when approving a qu
   await expect(customer.getByTestId('quotation-credit')).toContainText(used.toFixed(2));
 
   await customer.goto('/account/rewards/');
-  await expect(customer.getByTestId('credit-available')).toBeVisible();
-  const after = Number((await customer.getByTestId('credit-available').textContent())!.replace(/[^\d.]/g, ''));
-  expect(after).toBeCloseTo(before - used, 2);
+  await expect(customer.getByTestId('credit-available')).toHaveText(`₹${(500 - used).toFixed(2)}`);
+  await customer.context().close();
   await admin.context().close();
 });

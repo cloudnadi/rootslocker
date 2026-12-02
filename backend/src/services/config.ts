@@ -132,6 +132,7 @@ export const configUpdateInput = z
     storageReminderDaysBefore: z.number().int().min(0).max(60),
     minimumShipmentValueInr: inr,
     quotationValidityDays: z.number().int().min(1).max(60),
+    offerHoldHours: z.number().int().min(1).max(720),
     giftLocalDeliveryFeeInr: inr,
     giftMinLeadDays: z.number().int().min(0).max(60),
     giftLocalDeliveryDays: z.object({ min: z.number().int().min(0), max: z.number().int().min(0) }),

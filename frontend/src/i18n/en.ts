@@ -812,6 +812,13 @@ const en = {
     discount: 'Discount',
     payable: 'You pay',
     unavailable: 'We could not check offers right now. Any offer you qualify for is still applied when you confirm.',
+    holdNotice: 'Your discount is held until {{until}}. If the order is not paid by then, it is cancelled and the quotation opens again for you to approve.',
+    holdNoticeBankTransfer: 'You are paying by bank transfer, so your discount stays on this order while we wait for your payment.',
+    change: 'Change discount code',
+    changeHint: 'Cancels this unpaid order so you can approve the quotation again with a different code, or add one you forgot.',
+    changeBankTransfer: 'If you have already sent a bank transfer for this order, do not change it: contact us instead.',
+    changeConfirm: 'Cancel this unpaid order and go back to approval?',
+    changeCancel: 'Keep this order',
   },
   payments: {
     title: 'Payments',

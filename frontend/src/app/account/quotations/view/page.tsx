@@ -32,7 +32,53 @@ type PaymentState = {
   payableInr?: number;
   offer?: { label: string; discountInr: number };
   latest?: { id: string; paymentId: string; status: string; failureReason?: string };
+  holdUntil?: string;
+  bankTransfer?: boolean;
+  canChangeOffer?: boolean;
 };
+
+/**
+ * "Change discount code": cancels the unpaid order and reopens the quotation, so the customer approves again with a
+ * different code (or one they forgot). Asks for confirmation first; warns customers paying by bank transfer.
+ */
+function ChangeOffer({ state, onDone }: { state: PaymentState; onDone: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function change() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api(`/me/orders/${state.orderId}/change-offer`, { method: 'POST', body: {} });
+      onDone();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t('common.errorGeneric'));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 border-t border-charcoal-100 pt-4" data-testid="change-offer">
+      {!confirming ? (
+        <>
+          <Button variant="secondary" className="w-full" onClick={() => setConfirming(true)}>{t('offers.change')}</Button>
+          <p className="mt-2 text-xs text-charcoal-600">{t('offers.changeHint')}</p>
+        </>
+      ) : (
+        <>
+          <p className="text-sm font-semibold">{t('offers.changeConfirm')}</p>
+          {state.bankTransfer && <div className="mt-2"><Alert tone="warning">{t('offers.changeBankTransfer')}</Alert></div>}
+          {error && <div className="mt-2"><Alert tone="error">{error}</Alert></div>}
+          <div className="mt-3 flex gap-2">
+            <Button variant="accent" loading={busy} onClick={() => void change()} data-testid="change-offer-confirm">{t('offers.change')}</Button>
+            <Button variant="ghost" onClick={() => setConfirming(false)}>{t('offers.changeCancel')}</Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 /**
  * Where payment stands once a quotation is approved, so "Approved" is never read as "Paid". A failed payment, or one
@@ -84,6 +130,8 @@ function PaymentStatus({ state, onChange }: { state: PaymentState; onChange: () 
           {latest && <LinkButton href={`/account/payments/#payment-${latest.id}`} variant="accent" className="mt-4 w-full">{t('payments.state.goToPayment')}</LinkButton>}
         </>
       )}
+      {!paid && state.orderStatus === 'PENDING_PAYMENT' && (state.bankTransfer ? state.offer && <p className="mt-3 text-xs text-charcoal-700">{t('offers.holdNoticeBankTransfer')}</p> : state.holdUntil && <p className="mt-3 text-xs text-charcoal-700" data-testid="offer-hold">{t('offers.holdNotice', { until: date(state.holdUntil, true) })}</p>)}
+      {!paid && state.canChangeOffer && <ChangeOffer state={state} onDone={onChange} />}
       <p className="mt-3 text-xs text-charcoal-600">{t('payments.order')} {state.orderNumber}{latest ? ` · ${latest.paymentId}` : ''}</p>
     </Card>
   );

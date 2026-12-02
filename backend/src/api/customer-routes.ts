@@ -18,6 +18,7 @@ import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 import * as uploads from '../services/uploads';
 import { checkoutPreview } from '../services/checkout-preview';
+import { changeOrderOffer } from '../services/offer-holds';
 
 type Req = Request<CustomerAuth>;
 
@@ -97,6 +98,7 @@ export function customerRouter(deps: () => Deps) {
   r.get('/me/payments/{id}/invoice', (req) => invoices.customerInvoice(deps(), uid(req), req.params.id!));
   r.get('/me/payments/{id}/receipt', (req) => receipts.customerReceipt(deps(), uid(req), req.params.id!));
   r.post('/me/payments', active((req) => payments.retryPayment(deps(), uid(req), req.body)), 201);
+  r.post('/me/orders/{id}/change-offer', active((req) => changeOrderOffer(deps(), uid(req), req.params.id!, actor(req))));
   r.post('/me/payments/{id}/pay-online', active((req) => payments.switchToOnlinePayment(deps(), uid(req), req.params.id!)));
   r.post('/me/payments/{id}/razorpay/confirm', (req) => payments.confirmRazorpayPayment(deps(), uid(req), req.params.id!, req.body));
   r.get('/me/orders', async (req) => ({ items: await deps().repos.orders.listAllByOwner(uid(req)) }));

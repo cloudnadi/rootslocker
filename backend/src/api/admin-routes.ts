@@ -49,6 +49,8 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/offers/{id}', can('offers:read', (req) => benefits.getOffer(deps(), req.params.id!)));
   r.post('/admin/offers', can('offers:manage', (req) => benefits.createOffer(deps(), req.body, actor(req))), 201);
   r.put('/admin/offers/{id}', can('offers:manage', (req) => benefits.updateOffer(deps(), req.params.id!, req.body, actor(req))));
+  r.get('/admin/offers/{id}/codes', can('offers:read', (req) => benefits.listPersonalCodes(deps(), req.params.id!)));
+  r.post('/admin/offers/{id}/codes', can('offers:manage', (req) => benefits.generatePersonalCodes(deps(), req.params.id!, req.body, actor(req))), 201);
 
   // Customers
   r.get('/admin/customers', can('customers:read', (req) => customers.searchCustomers(deps(), { q: req.query.q, ...pageParams(req.query) })));

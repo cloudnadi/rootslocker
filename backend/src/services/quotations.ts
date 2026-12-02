@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   CURRENCIES,
+  offerHoldEndsAt,
   QUOTATION_TRANSITIONS,
   SHOPPING_REQUEST_TRANSITIONS,
   assertTransition,
@@ -224,6 +225,12 @@ export interface QuotationPaymentState {
   /** The offer applied at approval, shown as a discount line under the quotation's own lines (BUG-020). */
   offer?: { label: string; discountInr: number };
   latest?: Pick<Payment, 'id' | 'paymentId' | 'status' | 'failureReason' | 'amount'>;
+  /** When the discount held by this unpaid order is released and the order cancelled, if it is not paid by then. */
+  holdUntil?: string;
+  /** Paying by bank transfer: the hold does not end the order while the transfer is awaited. */
+  bankTransfer?: boolean;
+  /** The customer can cancel this unpaid order to approve again with a different code (nothing paid or being processed). */
+  canChangeOffer: boolean;
 }
 
 /**
@@ -235,7 +242,13 @@ export async function getCustomerQuotationDetail(deps: Deps, userId: string, id:
   if (q.status !== 'APPROVED') return q;
   const order = (await deps.repos.orders.listAllByOwner(userId)).filter((o) => o.quotationId === q.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   if (!order) return q;
-  const latest = (await deps.repos.payments.listAllByOwner(userId)).filter((p) => p.orderId === order.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const payments = (await deps.repos.payments.listAllByOwner(userId)).filter((p) => p.orderId === order.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const latest = payments[0];
+  const config = await deps.repos.config.get();
+  const holdUntil = offerHoldEndsAt(order, config.offerHoldHours);
+  const canChangeOffer =
+    order.status === 'PENDING_PAYMENT' &&
+    !payments.some((p) => ['PAID', 'AUTHORIZED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(p.status));
   const payment: QuotationPaymentState = {
     orderId: order.id,
     orderNumber: order.orderNumber,
@@ -243,6 +256,9 @@ export async function getCustomerQuotationDetail(deps: Deps, userId: string, id:
     payableInr: order.baseAmountInr,
     ...(order.offer && order.offer.status !== 'RELEASED' && order.offer.discountInr > 0 ? { offer: { label: order.offer.label, discountInr: order.offer.discountInr } } : {}),
     ...(latest ? { latest: { id: latest.id, paymentId: latest.paymentId, status: latest.status, failureReason: latest.failureReason, amount: latest.amount } } : {}),
+    ...(holdUntil && order.status === 'PENDING_PAYMENT' ? { holdUntil } : {}),
+    ...(latest?.provider === 'MANUAL' && latest.status === 'PENDING' ? { bankTransfer: true } : {}),
+    canChangeOffer,
   };
   return { ...q, payment };
 }
@@ -285,7 +301,7 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
   // Approval, the order and any offer use are written together: all or nothing.
   const { order, quotation: saved } = await placeOrderWithOffer(
     deps,
-    { userId, orderType: transactionType, lines: q.lines, destination: customer.country },
+    { userId, orderType: transactionType, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil },
     { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr },
     (offer) => {
       const approved = deps.repos.quotations.saveOp({ ...q, status: 'APPROVED', approvedAt }, approvedAt);

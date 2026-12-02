@@ -3,11 +3,30 @@ import { logger } from '../lib/logger';
 import { updateExchangeRates } from '../services/exchange-rates';
 import { retryPendingInvoices } from '../services/invoices';
 import { alertMissingPhotos, sendStorageReminders } from '../services/jobs';
+import { releaseExpiredOfferHolds } from '../services/offer-holds';
 
-/** Invoked daily by an EventBridge schedule (09:00 IST). Each job runs even if another fails. */
-export const handler = async () => {
+async function offerHolds(deps: ReturnType<typeof getDeps>, results: Record<string, unknown>) {
+  try {
+    results.offerHolds = await releaseExpiredOfferHolds(deps);
+    logger.info('offer holds', results.offerHolds as Record<string, unknown>);
+  } catch (err) {
+    logger.error('offer holds failed', { err });
+    results.offerHolds = { error: true };
+  }
+}
+
+/**
+ * Invoked daily by an EventBridge schedule (09:00 IST), and hourly with `{ "jobs": ["offerHolds"] }` so a discount
+ * held by an unpaid order is released within an hour of its hold ending. Each job runs even if another fails.
+ */
+export const handler = async (event?: { jobs?: string[] }) => {
   const deps = getDeps();
   const results: Record<string, unknown> = {};
+  if (event?.jobs?.length) {
+    if (event.jobs.includes('offerHolds')) await offerHolds(deps, results);
+    return results;
+  }
+  await offerHolds(deps, results);
   try {
     results.storageReminders = await sendStorageReminders(deps);
     logger.info('storage reminders sent', results.storageReminders as Record<string, unknown>);

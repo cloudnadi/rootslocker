@@ -130,6 +130,12 @@ export interface PlatformConfig {
   storageReminderDaysBefore: number;
   minimumShipmentValueInr: number;
   quotationValidityDays: number;
+  /**
+   * How long an unpaid order keeps the discount code or automatic offer it was placed with (hours). After that, or when
+   * the quotation's validity ends if that is sooner, the order is cancelled and the offer use released; a quotation
+   * opens again for the customer to approve. Bank-transfer payments awaiting confirmation are not affected.
+   */
+  offerHoldHours: number;
   /** Gift hampers: flat delivery fee within India (INR paise), lead time and delivery window. */
   giftLocalDeliveryFeeInr: number;
   giftMinLeadDays: number;
@@ -233,6 +239,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   storageReminderDaysBefore: 7,
   minimumShipmentValueInr: 0,
   quotationValidityDays: 7,
+  offerHoldHours: 48,
   giftLocalDeliveryFeeInr: 15000,
   giftMinLeadDays: 3,
   giftLocalDeliveryDays: { min: 3, max: 7 },

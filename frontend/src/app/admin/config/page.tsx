@@ -29,6 +29,7 @@ const NUMBER_FIELDS: [keyof PlatformConfig, string][] = [
   ['freeStorageDays', 'Free storage days'],
   ['storageReminderDaysBefore', 'Storage reminder (days before deadline)'],
   ['quotationValidityDays', 'Quotation validity (days)'],
+  ['offerHoldHours', 'Discount hold on unpaid orders (hours)'],
   ['giftMinLeadDays', 'Gift hampers: minimum days before delivery'],
   ['giftMessageMaxLength', 'Gift message max length (characters)'],
 ];

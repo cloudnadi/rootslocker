@@ -240,6 +240,10 @@ Refunds and credit notes are not generated yet.
 - One offer applies per order; when a customer's code and an automatic offer both qualify, they get the larger discount.
 - By default an offer covers RootsLocker's own fees only. Tick *Product price* or *International shipping* only for a campaign meant to cover them (for a Shop campaign, tick *Product price* and *Shop orders*).
 - Changes apply to new orders only; pause an offer to stop it.
+- **Personal codes:** tick *Personal single-use codes*, save, then press **Codes** on the offer's row. Generate a batch (how many, and a prefix such as COMEBACK → `COMEBACK-7KQ2M9XA`) and download it as a CSV to send one code per customer (win-back, apology, partner gifts). Each code works once; the panel shows how many are unused, on unpaid orders, and used. The offer's other rules (dates, charges, limits, budget) still apply.
+- **Refunds:** when a paid order is fully refunded, its use is given back (counts, budget, and a personal code becomes usable again). Untick *Give the use back when a paid order is fully refunded* for codes that must stay spent. A partial refund changes nothing.
+- **Unpaid orders:** an order keeps its discount for 48 hours (Admin → Configuration → *Discount hold on unpaid orders*), or until its quotation's validity ends if sooner. Then the order is cancelled, the use released, and the quotation opens again for the customer (who is told). Orders awaiting a bank transfer are left alone. Until they pay, customers can also press *Change discount code* on the quotation to approve again with another code.
+- **Late payments:** an online payment that completes on an order already cancelled is refunded automatically and the customer told. A bank transfer recorded on a cancelled order stays as paid and the alert e-mail addresses are told, so finance can refund it or contact the customer.
 - The discount is a line on the customer's receipt and GST invoice.
 
 See [benefits.md](benefits.md) for the full rules.

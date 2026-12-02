@@ -7,12 +7,13 @@ import {
   formatMoney,
   type Order,
   type Payment,
+  type Quotation,
 } from '@rootslocker/shared';
 import { addDays } from '../lib/clock';
 import { badRequest } from '../lib/errors';
 import { parse, requiredText } from '../lib/validation';
 import { audit } from './audit';
-import type { AdminActor, Deps } from './context';
+import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { startPayment } from './payments';
 import { transitionShipment } from './shipments';
@@ -78,7 +79,7 @@ export async function listPaymentIssues(deps: Deps): Promise<{ items: PaymentIss
  * Why a quotation cannot be reopened, if it cannot: the shipment, shopping request or gift it is for has moved on past
  * "awaiting payment" (for example staff marked the shipment delivered), so there is no approval to go back to.
  */
-async function reopenBlocker(deps: Deps, q: { subjectType: string; subjectId: string; status: string }): Promise<string | undefined> {
+export async function reopenBlocker(deps: Deps, q: { subjectType: string; subjectId: string; status: string }): Promise<string | undefined> {
   if (q.status !== 'APPROVED') return `The quotation is ${q.status.toLowerCase()}, not approved`;
   const moved = (what: string, ref: string, status: string) =>
     `${what} ${ref} is already ${status.toLowerCase().replace(/_/g, ' ')}, so there is no approval to go back to. Start a payment so the customer pays, or a bank-transfer payment to record when they have paid.`;
@@ -145,6 +146,20 @@ export async function adminReopenQuotation(deps: Deps, orderId: string, input: u
   // Checked before anything is written, so a refusal changes nothing.
   const blocked = await reopenBlocker(deps, q);
   if (blocked) throw badRequest(blocked);
+  return reopenQuotationForOrder(deps, order, q, actor, {
+    reason,
+    message: `Your payment for quotation ${q.quotationNumber} did not go through. The quotation is open again: please review and approve it to pay.`,
+  });
+}
+
+/**
+ * Cancels an unpaid order that came from a quotation and puts the quotation back to "Awaiting approval": the shipment,
+ * shopping request or gift goes back to where it was when the quotation was sent, any offer use is given back, and an
+ * expired validity is renewed (unless `renewValidity` is false). The caller checks first that nothing can still be paid on the order and that
+ * `reopenBlocker` has no objection.
+ */
+export async function reopenQuotationForOrder(deps: Deps, order: Order, q: Quotation, actor: Actor, opts: { reason: string; message?: string; renewValidity?: boolean }) {
+  const { reason, message, renewValidity = true } = opts;
   assertTransition('Quotation', QUOTATION_TRANSITIONS, q.status, 'SENT');
   const config = await deps.repos.config.get();
   const now = deps.clock.now();
@@ -166,17 +181,12 @@ export async function adminReopenQuotation(deps: Deps, orderId: string, input: u
   const cancelled = await deps.repos.orders.save({ ...order, status: 'CANCELLED' });
   // Any discount code the cancelled order held is given back, so the customer can use it when approving again.
   await releaseOffer(deps, order.id, actor);
-  // An expired validity would make the reopened quotation unusable: give the customer the usual time again.
-  const validUntil = q.validUntil && q.validUntil < now.toISOString() ? addDays(now, config.quotationValidityDays).toISOString() : q.validUntil;
+  // An expired validity would make the reopened quotation unusable: staff give the customer the usual time again.
+  // When the customer's own hold ran out, the validity is kept: an expired quotation then asks for a new one.
+  const validUntil = renewValidity && q.validUntil && q.validUntil < now.toISOString() ? addDays(now, config.quotationValidityDays).toISOString() : q.validUntil;
   const reopened = await deps.repos.quotations.save({ ...q, status: 'SENT', approvedAt: undefined, validUntil });
   await audit(deps, actor, 'quotation.reopened', { type: 'QUOTATION', id: q.id, userId: q.userId }, q, { ...reopened, reason, cancelledOrder: order.orderNumber });
   await audit(deps, actor, 'order.cancelled', { type: 'ORDER', id: order.id, userId: order.userId }, order, { ...cancelled, reason });
-  await notify(
-    deps,
-    q.userId,
-    'CUSTOMER_ACTION_REQUIRED',
-    { message: `Your payment for quotation ${q.quotationNumber} did not go through. The quotation is open again: please review and approve it to pay.` },
-    `/account/quotations/view/?id=${q.id}`,
-  );
+  if (message) await notify(deps, q.userId, 'CUSTOMER_ACTION_REQUIRED', { message }, `/account/quotations/view/?id=${q.id}`);
   return { quotation: reopened, order: cancelled };
 }

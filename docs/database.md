@@ -46,6 +46,7 @@ Child collections live in the parent's partition: `PK=<PARENT>#<id>`, `SK=<CHILD
 | Offer | `OFFER#<id>` / `META` | — | `OFFER#STATUS#ACTIVE|PAUSED` | discount code or automatic offer, with usage counters (benefits module, see [benefits.md](benefits.md)) |
 | Offer claim | `OFFER#<id>` / `CLAIM#<userId>#<slot>` | — | — | one per use by a customer; keeps per-customer limits under races |
 | Offer code lookup | `OFFERCODE#<CODE>` / `LOOKUP` | — | — | unique codes, created in the same transaction as the offer |
+| Personal offer code | `OFFERCODE#<CODE>` / `LOOKUP` (`kind: PERSONAL`) | — | GSI3 `OFFERCODES#<offerId>` / `<createdAt>#<CODE>` | single-use code with its own status (AVAILABLE · RESERVED · REDEEMED) and version; taken in the checkout transaction |
 | AuditLog | `AUDIT#<entityType>#<entityId>` / `<ts>#<id>` | subject user | — | GSI3 `TYPE#AUDIT` for global feed |
 | Configuration | `CONFIG` / `CURRENT` and `VERSION#<n>` | — | — | versioned, immutable history |
 | AdminUser | Cognito admin pool (groups = roles) | — | — | identities are not duplicated in DynamoDB |

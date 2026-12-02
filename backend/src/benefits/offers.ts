@@ -13,6 +13,7 @@ import {
   type OfferUsage,
   type Order,
   type OrderOffer,
+  type PersonalOfferCode,
   type QuotationLine,
   type TransactionType,
 } from '@rootslocker/shared';
@@ -30,6 +31,8 @@ export interface OfferCheckout {
   lines: Pick<QuotationLine, 'code' | 'amount'>[];
   /** Customer's country (ISO code). */
   destination?: string;
+  /** The latest the offer may be held for an unpaid order (e.g. the quotation's validity). */
+  holdEndsBy?: string;
 }
 
 const PAID_ORDER_STATUSES = new Set(['PAID', 'FULFILLING', 'COMPLETED', 'REFUNDED']);
@@ -44,6 +47,8 @@ interface Resolution {
   best?: OfferCandidate;
   codeStatus?: OfferCodeStatus;
   claims: Map<string, OfferClaim[]>;
+  /** The personal code the customer entered, when it is one (and still unused). */
+  personal?: PersonalOfferCode;
 }
 
 /** Evaluates the customer's code (if any) and every active automatic offer, and picks the one that applies. */
@@ -59,10 +64,18 @@ async function resolve(deps: Deps, ctx: OfferCheckout, code?: string): Promise<R
 
   let entered: string | undefined;
   let codeCandidate: OfferCandidate | undefined;
+  let personal: PersonalOfferCode | undefined;
   if (code?.trim()) {
     entered = normalizeOfferCode(code);
-    const offer = OFFER_CODE_PATTERN.test(entered) ? await deps.repos.offers.findByCode(entered) : undefined;
-    if (offer) codeCandidate = await evaluate(offer);
+    const found = OFFER_CODE_PATTERN.test(entered) ? await deps.repos.offers.lookupCode(entered) : undefined;
+    if (found) {
+      codeCandidate = await evaluate(found.offer);
+      if (found.personal) {
+        // A personal code works once: held by an unpaid order or spent on a paid one, it no longer applies.
+        if (found.personal.status !== 'AVAILABLE' || !found.offer.personalCodes) codeCandidate = { offer: found.offer, evaluation: { ok: false, reason: found.personal.status !== 'AVAILABLE' ? 'CODE_USED' : 'NOT_ACTIVE' } };
+        else personal = found.personal;
+      }
+    }
   }
   const autos = (await deps.repos.offers.listByStatus('ACTIVE', { limit: 500 })).items.filter((o) => o.automatic && o.id !== codeCandidate?.offer.id);
   const automatic = await Promise.all(autos.map(evaluate));
@@ -74,21 +87,22 @@ async function resolve(deps: Deps, ctx: OfferCheckout, code?: string): Promise<R
     else if (!codeCandidate.evaluation.ok) codeStatus = { code: entered, ok: false, reason: codeCandidate.evaluation.reason, message: offerRejectionMessage(codeCandidate.evaluation.reason, codeCandidate.offer) };
     else codeStatus = { code: entered, ok: true, betterOfferApplied: best?.offer.id !== codeCandidate.offer.id };
   }
-  return { best, codeStatus, claims };
+  return { best, codeStatus, claims, personal: personal && best?.offer.id === personal.offerId && codeCandidate?.offer.id === best.offer.id ? personal : undefined };
 }
 
 const discountOf = (c?: OfferCandidate) => (c?.evaluation.ok ? c.evaluation.discountInr : 0);
 
 /** What the customer will pay: shown on the quotation and checkout screens before they confirm. */
 export async function previewOffer(deps: Deps, ctx: OfferCheckout, code?: string): Promise<OfferPreview> {
-  const { best, codeStatus } = await resolve(deps, ctx, code);
+  const { best, codeStatus, personal } = await resolve(deps, ctx, code);
   const totalInr = orderTotalInr(ctx.lines);
   const discountInr = discountOf(best);
+  const shownCode = personal ? personal.code : best?.offer.code;
   return {
     totalInr,
     discountInr,
     payableInr: totalInr - discountInr,
-    ...(best ? { applied: { offerId: best.offer.id, code: best.offer.code, name: best.offer.name, description: best.offer.description, label: labelFor(best.offer), automatic: codeStatus?.code !== best.offer.code, discountInr } } : {}),
+    ...(best ? { applied: { offerId: best.offer.id, code: shownCode, name: best.offer.name, description: best.offer.description, label: personal ? `Offer ${personal.code}` : labelFor(best.offer), automatic: !personal && codeStatus?.code !== best.offer.code, discountInr } } : {}),
     ...(codeStatus ? { codeStatus } : {}),
   };
 }
@@ -127,15 +141,20 @@ export async function placeOrderWithOffer<R extends { order: Order }>(
   opts: { code?: string; expectedDiscountInr?: number },
   build: (offer: OfferDraft | undefined) => { result: R; ops: WriteOp[] },
 ): Promise<R> {
+  const config = await deps.repos.config.get();
   for (let attempt = 1; ; attempt++) {
-    const { best, codeStatus, claims } = await resolve(deps, ctx, opts.code);
+    const { best, codeStatus, claims, personal } = await resolve(deps, ctx, opts.code);
     if (codeStatus && !codeStatus.ok) throw new AppError(400, 'OFFER_NOT_APPLICABLE', codeStatus.message, { reason: codeStatus.reason });
     const discountInr = discountOf(best);
     if (opts.expectedDiscountInr !== undefined && opts.expectedDiscountInr !== discountInr) {
       throw new AppError(409, 'OFFER_CHANGED', 'The discount on this order changed. Please review the total again.');
     }
+    const nowDate = deps.clock.now();
+    const holdUntil = [new Date(nowDate.getTime() + config.offerHoldHours * 3_600_000).toISOString(), ...(ctx.holdEndsBy && ctx.holdEndsBy > nowDate.toISOString() ? [ctx.holdEndsBy] : [])].sort()[0]!;
     const draft: OfferDraft | undefined = best
-      ? { offerId: best.offer.id, code: best.offer.code, name: best.offer.name, label: labelFor(best.offer), automatic: codeStatus?.code !== best.offer.code, discountInr }
+      ? personal
+        ? { offerId: best.offer.id, code: personal.code, name: best.offer.name, label: `Offer ${personal.code}`, automatic: false, personalCode: true, discountInr, holdUntil }
+        : { offerId: best.offer.id, code: best.offer.code, name: best.offer.name, label: labelFor(best.offer), automatic: codeStatus?.code !== best.offer.code, discountInr, holdUntil }
       : undefined;
     const { result, ops } = build(draft);
     const offerOps: WriteOp[] = [];
@@ -147,6 +166,8 @@ export async function placeOrderWithOffer<R extends { order: Order }>(
       let slot = 0;
       while (taken.has(slot)) slot++;
       offerOps.push(deps.repos.offers.claimPutOp({ offerId: best.offer.id, userId: ctx.userId, slot, orderId: result.order.id, status: 'RESERVED', at: now }, { mustNotExist: true }));
+      // The personal code is taken in the same write: if another order took it first, the write fails and is re-checked.
+      if (personal) offerOps.push(deps.repos.offers.personalCodeSaveOp({ ...personal, status: 'RESERVED', orderId: result.order.id, userId: ctx.userId, usedAt: now }).op);
     }
     try {
       await deps.repos.offers.transact([...ops, ...offerOps]);
@@ -158,32 +179,53 @@ export async function placeOrderWithOffer<R extends { order: Order }>(
   }
 }
 
+type Settlement = 'REDEEMED' | 'RELEASED' | 'RETURNED';
+
+/** Which status an order's offer must have for a settlement to apply. */
+const SETTLES_FROM: Record<Settlement, OrderOffer['status']> = { REDEEMED: 'RESERVED', RELEASED: 'RESERVED', RETURNED: 'REDEEMED' };
+
+/** New usage counters after a settlement of a use worth `d` paise. */
+function settledUsage(u: OfferUsage, to: Settlement, d: number): OfferUsage {
+  const lessReserved = { reserved: Math.max(0, u.reserved - 1), reservedDiscountInr: Math.max(0, u.reservedDiscountInr - d) };
+  if (to === 'REDEEMED') return { ...lessReserved, redeemed: u.redeemed + 1, redeemedDiscountInr: u.redeemedDiscountInr + d };
+  if (to === 'RELEASED') return { ...u, ...lessReserved };
+  return { ...u, redeemed: Math.max(0, u.redeemed - 1), redeemedDiscountInr: Math.max(0, u.redeemedDiscountInr - d) };
+}
+
+const AUDIT_ACTION: Record<Settlement, string> = { REDEEMED: 'offer.redeemed', RELEASED: 'offer.released', RETURNED: 'offer.returned' };
+
 /**
- * Moves an order's offer use out of "reserved": spent when the order is paid, given back when it is cancelled. Safe to
- * call more than once (the browser confirmation and the payment webhook can both arrive); it never fails the caller.
+ * Moves an order's offer use on: spent when the order is paid, given back when it is cancelled unpaid, or given back
+ * after a full refund. Safe to call more than once (the browser confirmation and the payment webhook can both
+ * arrive); it never fails the caller.
  */
-async function settle(deps: Deps, orderId: string, to: 'REDEEMED' | 'RELEASED', actor: Actor): Promise<void> {
+async function settle(deps: Deps, orderId: string, to: Settlement, actor: Actor): Promise<void> {
   try {
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       const order = await deps.repos.orders.get(orderId);
-      if (!order?.offer || order.offer.status !== 'RESERVED') return;
+      if (!order?.offer || order.offer.status !== SETTLES_FROM[to]) return;
+      const offer = await deps.repos.offers.get(order.offer.offerId);
+      // A refund gives the use back only when the offer says so (single-use codes can be set to stay spent).
+      if (to === 'RETURNED' && offer?.returnOnRefund === false) return;
       const now = deps.clock.now().toISOString();
       const d = order.offer.discountInr;
-      const ops: WriteOp[] = [deps.repos.orders.saveOp({ ...order, offer: { ...order.offer, status: to } }, now).op];
-      const offer = await deps.repos.offers.get(order.offer.offerId);
+      const { holdUntil: _hold, ...rest } = order.offer;
+      const ops: WriteOp[] = [deps.repos.orders.saveOp({ ...order, offer: { ...rest, status: to } }, now).op];
       if (offer) {
-        const u = offer.usage;
-        const usage: OfferUsage =
-          to === 'REDEEMED'
-            ? { reserved: Math.max(0, u.reserved - 1), reservedDiscountInr: Math.max(0, u.reservedDiscountInr - d), redeemed: u.redeemed + 1, redeemedDiscountInr: u.redeemedDiscountInr + d }
-            : { ...u, reserved: Math.max(0, u.reserved - 1), reservedDiscountInr: Math.max(0, u.reservedDiscountInr - d) };
-        ops.push(deps.repos.offers.saveOp({ ...offer, usage }, now).op);
+        ops.push(deps.repos.offers.saveOp({ ...offer, usage: settledUsage(offer.usage, to, d) }, now).op);
         const claim = (await deps.repos.offers.claimsFor(offer.id, order.userId)).find((c) => c.orderId === order.id);
         if (claim) ops.push(to === 'REDEEMED' ? deps.repos.offers.claimPutOp({ ...claim, status: 'REDEEMED', at: now }, { mustNotExist: false }) : deps.repos.offers.claimDeleteOp(claim));
       }
+      if (order.offer.personalCode && order.offer.code) {
+        const pc = await deps.repos.offers.getPersonalCode(order.offer.code);
+        if (pc && pc.orderId === order.id) {
+          const next: PersonalOfferCode = to === 'REDEEMED' ? { ...pc, status: 'REDEEMED' } : { ...pc, status: 'AVAILABLE', orderId: undefined, userId: undefined, usedAt: undefined };
+          ops.push(deps.repos.offers.personalCodeSaveOp(next).op);
+        }
+      }
       try {
         await deps.repos.offers.transact(ops);
-        await audit(deps, actor, to === 'REDEEMED' ? 'offer.redeemed' : 'offer.released', { type: 'OFFER', id: order.offer.offerId, userId: order.userId }, undefined, { orderId, discountInr: d });
+        await audit(deps, actor, AUDIT_ACTION[to], { type: 'OFFER', id: order.offer.offerId, userId: order.userId }, undefined, { orderId, discountInr: d, ...(order.offer.personalCode ? { code: order.offer.code } : {}) });
         return;
       } catch (err) {
         if ((err as Error).name !== 'VersionConflictError') throw err;
@@ -200,3 +242,6 @@ export const commitOffer = (deps: Deps, orderId: string, actor: Actor) => settle
 
 /** The order was cancelled before payment: its offer use is given back. */
 export const releaseOffer = (deps: Deps, orderId: string, actor: Actor) => settle(deps, orderId, 'RELEASED', actor);
+
+/** The paid order was fully refunded: its offer use is given back, unless the offer keeps refunded uses spent. */
+export const returnOffer = (deps: Deps, orderId: string, actor: Actor) => settle(deps, orderId, 'RETURNED', actor);

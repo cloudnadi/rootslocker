@@ -6,9 +6,13 @@ import {
   OFFER_LINE_CODES,
   OFFER_ORDER_TYPES,
   OFFER_STATUSES,
+  PERSONAL_CODE_PREFIX_PATTERN,
   normalizeOfferCode,
+  personalCode,
   type Offer,
+  type PersonalOfferCode,
 } from '@rootslocker/shared';
+import { randomInt } from 'node:crypto';
 import { badRequest } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { countryCode, parse, requiredText, text } from '../lib/validation';
@@ -51,6 +55,8 @@ export const offerInput = z.object({
   firstOrderOnly: z.boolean().default(false),
   budgetInr: optional(paise),
   owner: optional(text(80)),
+  personalCodes: z.boolean().default(false),
+  returnOnRefund: z.boolean().default(true),
 });
 
 export const offerUpdateInput = offerInput.extend({ expectedVersion: z.number().int().min(1) });
@@ -58,7 +64,7 @@ export const offerUpdateInput = offerInput.extend({ expectedVersion: z.number().
 type OfferFields = z.infer<typeof offerInput>;
 
 function checkRules(o: OfferFields) {
-  if (!o.code && !o.automatic) throw badRequest('Give the offer a code, or make it apply automatically.');
+  if (!o.code && !o.automatic && !o.personalCodes) throw badRequest('Give the offer a code, make it apply automatically, or use personal codes.');
   if (o.startsAt && o.endsAt && o.endsAt <= o.startsAt) throw badRequest('The end date must be after the start date.');
 }
 
@@ -81,6 +87,8 @@ const editable = (o: OfferFields) => ({
   firstOrderOnly: o.firstOrderOnly,
   budgetInr: o.budgetInr,
   owner: o.owner,
+  personalCodes: o.personalCodes,
+  returnOnRefund: o.returnOnRefund,
 });
 
 export async function listOffers(deps: Deps) {
@@ -110,4 +118,43 @@ export async function updateOffer(deps: Deps, id: string, input: unknown, actor:
   const saved = await deps.repos.offers.saveWithCode(prev, { ...prev, ...editable(data) }, deps.clock.now().toISOString());
   await audit(deps, actor, 'offer.updated', { type: 'OFFER', id }, prev, saved);
   return saved;
+}
+
+export const personalCodesInput = z.object({
+  /** How many codes to generate in this batch. */
+  count: z.number().int().min(1).max(1000),
+  /** Start of every code in the batch, e.g. COMEBACK → COMEBACK-7KQ2M9XA. */
+  prefix: z.string().trim().toUpperCase().regex(PERSONAL_CODE_PREFIX_PATTERN, 'Use 2 to 10 letters or digits'),
+});
+
+/**
+ * Generates a batch of single-use personal codes for an offer. Each code is written on its own with a "must not exist"
+ * condition, so a code can never duplicate another code (public or personal); a clash just draws a new code.
+ */
+export async function generatePersonalCodes(deps: Deps, offerId: string, input: unknown, actor: AdminActor) {
+  const { count, prefix } = parse(personalCodesInput, input);
+  const offer = await deps.repos.offers.getOrThrow(offerId, 'Offer');
+  if (!offer.personalCodes) throw badRequest('Turn on personal codes for this offer first.');
+  const now = deps.clock.now().toISOString();
+  const batchId = newId();
+  const created: PersonalOfferCode[] = [];
+  let clashes = 0;
+  while (created.length < count) {
+    const code: PersonalOfferCode = { code: personalCode(prefix, (n) => randomInt(n)), offerId, status: 'AVAILABLE', batchId, createdAt: now, version: 1 };
+    try {
+      await deps.repos.offers.createPersonalCode(code);
+      created.push(code);
+    } catch (err) {
+      if ((err as Error).name !== 'VersionConflictError') throw err;
+      if (++clashes > 50) throw badRequest('Could not generate enough unique codes with this prefix. Try a different prefix.');
+    }
+  }
+  await audit(deps, actor, 'offer.codes_generated', { type: 'OFFER', id: offerId }, undefined, { batchId, prefix, count });
+  return { batchId, items: created };
+}
+
+/** Every personal code of an offer, with whether it is unused, held by an unpaid order, or used. */
+export async function listPersonalCodes(deps: Deps, offerId: string) {
+  await deps.repos.offers.getOrThrow(offerId, 'Offer');
+  return { items: await deps.repos.offers.listPersonalCodes(offerId) };
 }

@@ -399,6 +399,26 @@ resource "aws_lambda_permission" "daily" {
   source_arn    = aws_cloudwatch_event_rule.daily.arn
 }
 
+# Hourly: releases discounts held by unpaid orders once their hold ends (Customer Benefits, 48 hours by default).
+resource "aws_cloudwatch_event_rule" "hourly" {
+  name                = "${var.name_prefix}-hourly-jobs"
+  schedule_expression = "rate(1 hour)"
+}
+
+resource "aws_cloudwatch_event_target" "hourly" {
+  rule  = aws_cloudwatch_event_rule.hourly.name
+  arn   = aws_lambda_function.fn["scheduled-jobs"].arn
+  input = jsonencode({ jobs = ["offerHolds"] })
+}
+
+resource "aws_lambda_permission" "hourly" {
+  statement_id  = "AllowEventBridgeHourly"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.fn["scheduled-jobs"].function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.hourly.arn
+}
+
 variable "name_prefix" { type = string }
 variable "stage" { type = string }
 variable "dist_dir" { type = string }

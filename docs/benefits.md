@@ -28,13 +28,37 @@ If an offer brings the amount to **zero**, the order is marked paid at once with
 
 | Step | Order's offer | Offer usage |
 | --- | --- | --- |
-| Customer confirms (quotation approved, Shop or gift order placed) | `RESERVED` | `reserved +1`, discount added to `reservedDiscountInr` |
+| Customer confirms (quotation approved, Shop or gift order placed) | `RESERVED`, with `holdUntil` | `reserved +1`, discount added to `reservedDiscountInr` |
 | Payment succeeds (Razorpay confirmation or webhook, or finance records it) | `REDEEMED` | moved from reserved to `redeemed` |
-| Unpaid gift order cancelled | `RELEASED` | `reserved −1`; the customer can use the code again |
+| Unpaid order cancelled: hold ended, customer changed the code, gift cancelled, staff reopened the quotation | `RELEASED` | `reserved −1`; the customer can use the code again |
+| Paid order fully refunded (and the offer's *returnOnRefund* is on, the default) | `RETURNED` | `redeemed −1`; the per-customer claim is removed, so the customer can use the code again |
 
-Settling is idempotent: the browser confirmation and the webhook can both arrive, and the use is counted once.
+Settling is idempotent: the browser confirmation and the webhook can both arrive, and the use is counted once. A `RETURNED` offer still shows on the order's receipt and invoice: the order was paid at the discounted price.
 
-An unpaid order keeps its reserved use and its discount: the customer can pay it later at the price they were shown. Orders are not cancelled automatically when they are left unpaid.
+### Holds on unpaid orders
+
+An unpaid order keeps its offer for **48 hours** (`offerHoldHours`, Admin → Configuration), or until its quotation's validity ends if that is sooner. The customer sees the time on the quotation page. When the hold ends, an hourly job (`releaseExpiredOfferHolds`, scheduled-jobs Lambda) cancels the order and releases the use:
+
+- a quotation order reopens its quotation (shipment, shopping request or gift back to awaiting approval). Its validity is **not** renewed: an expired quotation asks the customer for a new one;
+- a gift order delivered within India, or a Shop order, is cancelled;
+- any payment still open at the gateway is closed (FAILED) first, and the customer is notified.
+
+Orders awaiting a **bank transfer** (MANUAL payment pending) are left alone: the money may be on its way, and finance records or fails the payment. An authorised or paid order is never touched.
+
+If a customer completes an online payment on an order that was already cancelled (the Razorpay window was still open), the payment is recorded and **refunded in full automatically**, and the customer told. A bank transfer recorded on a cancelled order stays PAID and the alert addresses are e-mailed, so finance can refund it or contact the customer.
+
+### Changing the code after approval
+
+Until anything is paid or a payment is being processed, the quotation page offers **Change discount code** (`POST /me/orders/{id}/change-offer`). It cancels the unpaid order, releases its offer use and reopens the quotation, so the customer approves again with another code, or one they forgot. Customers paying by bank transfer are warned not to use it if they have already sent the money. Gift orders delivered within India can already be cancelled and placed again; Shop orders are placed again from the cart.
+
+## Personal single-use codes
+
+An offer with *personal codes* on can have batches of single-use codes generated in Admin → Offers & codes → **Codes**: a prefix plus eight random characters that can't be mistaken for each other when typed (`COMEBACK-7KQ2M9XA`). Each code works once, for one customer, and can't leak onto coupon sites like a public code. They are for win-back, apology and partner campaigns; download a batch as CSV to send.
+
+- A code is `AVAILABLE`, then `RESERVED` by an unpaid order, then `REDEEMED` when it is paid. Releasing the order makes it `AVAILABLE` again; a full refund does too when the offer's *returnOnRefund* is on.
+- The code is taken in the same transaction as the order, with a version condition, so two customers can never both use it.
+- The offer's other rules still apply (dates, charges, order types, limits, budget, first order).
+- An offer can use personal codes only (no public code, not automatic). Turning personal codes off stops its codes working.
 
 ## Invoices and receipts
 
@@ -56,6 +80,8 @@ Create, edit and pause offers. Each offer has:
 | Total uses, uses per customer, campaign budget | Uses awaiting payment count towards the limits |
 | First paid order only | |
 | Influencer or partner | For reports |
+| Personal single-use codes | Codes are generated from the offer's **Codes** panel |
+| Give the use back on a full refund | On by default; turn off for codes that must stay spent |
 
 The list shows uses (paid, and awaiting payment) and the discount given. Changes apply to new orders only. Every change is in the audit log.
 
@@ -70,10 +96,11 @@ The benefits engine is a **module inside the backend**, behind one front door, n
 | Part | Location |
 | --- | --- |
 | Calculation core (pure, tested) | `shared/src/benefits/` — eligibility, eligible charges, discount, choosing the offer |
-| Front door | `backend/src/benefits/index.ts` — `previewOffer`, `placeOrderWithOffer`, `withOffer`, `commitOffer`, `releaseOffer`, admin functions |
+| Front door | `backend/src/benefits/index.ts` — `previewOffer`, `placeOrderWithOffer`, `withOffer`, `commitOffer`, `releaseOffer`, `returnOffer`, admin functions (incl. personal codes) |
 | Storage | `backend/src/benefits/repository.ts` — used only by the module |
 | Checkout | `quotations.ts` (approve), `payments.ts` (Shop orders, zero-amount payments, commit on paid), `gifts.ts` (local gifts, release on cancel) |
 | Preview endpoint | `services/checkout-preview.ts` → `POST /me/checkout/preview` |
+| Holds and changing the code | `services/offer-holds.ts` — `releaseExpiredOfferHolds` (hourly job), `changeOrderOffer`, `closeUnpaidOrder` |
 
 Storage (single table, see [database.md](database.md)):
 
@@ -81,13 +108,11 @@ Storage (single table, see [database.md](database.md)):
 | --- | --- | --- |
 | `OFFER#<id>` | `META` | The offer and its usage counters (optimistic version) |
 | `OFFER#<id>` | `CLAIM#<userId>#<slot>` | One per use by a customer, so per-customer limits hold under races |
-| `OFFERCODE#<CODE>` | `LOOKUP` | Finds an offer by code; keeps codes unique |
+| `OFFERCODE#<CODE>` | `LOOKUP` | Finds an offer by code; keeps codes unique. A personal code is the same item with `kind: PERSONAL`, its status and version (GSI3 `OFFERCODES#<offerId>` lists them) |
 
 `placeOrderWithOffer` evaluates the offer, then writes checkout's own items (the approved quotation, the order, a gift) together with the offer's new usage counters and the customer's claim in one transaction, retrying up to three times if a condition fails.
 
-## Not in Phase 1
+## Later phases
 
-- Changing the code on an order after it is confirmed (the customer can cancel a gift order and order again).
-- Releasing uses held by orders that are never paid (needs a decision on how long an unpaid order is held).
-- Giving a use back after a refund.
 - Free services that are not a price line (e.g. extra storage days), and credit to a wallet: these come with RootsLocker Credit and membership.
+- Whether GST is worked out after the discount (today the quotation's tax line is fixed when it is sent, and the invoice shares it across the lines GST applies to, the discount line included): waiting for the tax adviser.

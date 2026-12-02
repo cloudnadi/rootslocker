@@ -22,7 +22,7 @@ import { transitionShipment } from './shipments';
 import { onGiftPaid } from './gifts';
 import { invoiceStates, tryIssueInvoice } from './invoices';
 import { RECEIPT_STATUSES } from './receipts';
-import { commitOffer, placeOrderWithOffer, withOffer } from '../benefits';
+import { commitOffer, placeOrderWithOffer, returnOffer, withOffer } from '../benefits';
 
 /** Shown on a payment whose gateway call failed: the customer can try again from Payments. */
 export const PAYMENT_START_FAILED = 'We could not start the payment. Please try again in a moment.';
@@ -328,6 +328,10 @@ export async function markPaymentPaid(
   actor: Actor,
 ) {
   const now = deps.clock.now().toISOString();
+  const order = await deps.repos.orders.getOrThrow(payment.orderId, 'Order');
+  // The order was cancelled while this payment was still open (its discount hold ended, the customer changed the code,
+  // or cancelled the gift). The money is in, so the payment is recorded and refunded in full; the order stays cancelled.
+  if (order.status === 'CANCELLED') return refundPaymentOnCancelledOrder(deps, payment, order, refs, actor);
   const saved = await deps.repos.payments.save({
     ...payment,
     status: 'PAID',
@@ -339,7 +343,6 @@ export async function markPaymentPaid(
   });
   await audit(deps, actor, 'payment.paid', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
 
-  const order = await deps.repos.orders.getOrThrow(payment.orderId, 'Order');
   await deps.repos.orders.save({ ...order, status: 'PAID' });
   // The offer use held by this order is now spent (no-op when there is none, or it was already settled).
   await commitOffer(deps, order.id, actor);
@@ -456,8 +459,88 @@ export async function createRefund(deps: Deps, input: unknown, actor: AdminActor
   const saved = await deps.repos.payments.save({ ...payment, refundedAmount, status: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED' });
   if (full) {
     const order = await deps.repos.orders.get(payment.orderId);
-    if (order) await deps.repos.orders.save({ ...order, status: 'REFUNDED' });
+    if (order) {
+      await deps.repos.orders.save({ ...order, status: 'REFUNDED' });
+      // A fully refunded order gives its discount use back (unless the offer keeps refunded uses spent).
+      await returnOffer(deps, order.id, actor);
+    }
   }
   await audit(deps, actor, 'payment.refunded', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
   return { refund, payment: saved };
+}
+
+/**
+ * A payment completed on an order that had already been cancelled. Records the payment as paid (the money did arrive),
+ * refunds an online payment in full through the provider, and tells the customer. A bank transfer, or a refund the
+ * provider refuses, is left PAID and finance is alerted to deal with it by hand.
+ */
+async function refundPaymentOnCancelledOrder(deps: Deps, payment: Payment, order: Order, refs: { providerReference?: string; providerPaymentId?: string }, actor: Actor) {
+  const now = deps.clock.now().toISOString();
+  const paid = await deps.repos.payments.save({
+    ...payment,
+    status: 'PAID',
+    providerReference: refs.providerReference ?? payment.providerReference,
+    providerPaymentId: refs.providerPaymentId ?? payment.providerPaymentId,
+    failureReason: undefined,
+    paidAt: now,
+    nextAction: { type: 'NONE' },
+  });
+  await audit(deps, actor, 'payment.paid_on_cancelled_order', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, { ...paid, orderNumber: order.orderNumber });
+  // A bank transfer is refunded by finance by hand: the manual provider cannot send money back, so nothing is recorded
+  // as refunded. Finance decides whether to refund it or to reinstate the order.
+  if (paid.provider === 'MANUAL') {
+    await alertStaff(deps, `[RootsLocker] Payment recorded on a cancelled order: ${paid.paymentId}`, [
+      `Payment ${paid.paymentId} (${formatMoney(paid.amount)}) was recorded as paid on order ${order.orderNumber}, which had already been cancelled.`,
+      'Refund the customer, or contact them to place the order again. The payment stays as paid until a refund is recorded in Admin → Payments.',
+    ]);
+    return paid;
+  }
+  const remaining = paid.amount.amount - paid.refundedAmount;
+  let ok = false;
+  try {
+    const provider = deps.payments.get(paid.provider);
+    ok = (await provider.refund({ providerReference: paid.providerReference, providerPaymentId: paid.providerPaymentId, amount: { amount: remaining, currency: paid.amount.currency } })).ok;
+  } catch (err) {
+    logger.error('automatic refund failed', { paymentId: paid.id, err });
+  }
+  const refund: Refund = {
+    id: newId(),
+    paymentId: paid.id,
+    userId: paid.userId,
+    amount: { amount: remaining, currency: paid.amount.currency },
+    reason: `Automatic refund: order ${order.orderNumber} was cancelled before this payment completed`,
+    status: ok ? 'PROCESSED' : 'FAILED',
+    processedBy: actor.id,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  };
+  await deps.repos.refunds.create(refund);
+  if (!ok) {
+    await alertStaff(deps, `[RootsLocker] Refund needed: payment ${paid.paymentId}`, [
+      `Payment ${paid.paymentId} (${formatMoney(paid.amount)}) completed on order ${order.orderNumber}, which had already been cancelled.`,
+      'The automatic refund did not go through. Please refund it in Admin → Payments.',
+    ]);
+    return paid;
+  }
+  const refunded = await deps.repos.payments.save({ ...paid, refundedAmount: paid.refundedAmount + remaining, status: 'REFUNDED' });
+  await audit(deps, actor, 'payment.refunded', { type: 'PAYMENT', id: paid.id, userId: paid.userId }, paid, refunded);
+  await notify(deps, paid.userId, 'CUSTOMER_ACTION_REQUIRED', { message: `Your payment of ${formatMoney(paid.amount)} arrived after order ${order.orderNumber} was cancelled, so we have refunded it in full. It can take 5 to 7 working days to reach you.` }, '/account/payments/');
+  return refunded;
+}
+
+/** E-mails the team's alert addresses (Admin → Configuration). Never fails the caller. */
+async function alertStaff(deps: Deps, subject: string, lines: string[]) {
+  try {
+    const config = await deps.repos.config.get();
+    for (const to of config.enquiryAlertEmails) {
+      try {
+        await deps.email.send({ to, subject, text: lines.join('\n') });
+      } catch {
+        /* one bad address must not stop the others */
+      }
+    }
+  } catch (err) {
+    logger.error('staff alert failed', { subject, err });
+  }
 }

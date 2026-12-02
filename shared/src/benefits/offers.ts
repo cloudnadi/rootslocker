@@ -1,5 +1,5 @@
 import type { TransactionType } from '../statuses';
-import type { BaseEntity, QuotationLine, QuotationLineCode } from '../types';
+import type { BaseEntity, Order, QuotationLine, QuotationLineCode } from '../types';
 
 /**
  * Offers: discount codes and automatic offers (Customer Benefits Platform, Phase 1).
@@ -74,6 +74,13 @@ export interface Offer extends BaseEntity {
   budgetInr?: number;
   /** Influencer or partner the code belongs to, for reports. */
   owner?: string;
+  /** Single-use personal codes can be generated for this offer (one per customer: win-back, apology, partner gifts). */
+  personalCodes?: boolean;
+  /**
+   * When a paid order is fully refunded, its use is given back (counts, budget, and a personal code becomes usable
+   * again). Missing = true. Turn off for single-use codes that must stay spent.
+   */
+  returnOnRefund?: boolean;
   usage: OfferUsage;
   createdBy: string;
 }
@@ -90,7 +97,44 @@ export interface OrderOffer {
   discountInr: number;
   /** The same discount in the order's currency (minor units). */
   discountAmount: number;
-  status: 'RESERVED' | 'REDEEMED' | 'RELEASED';
+  /** Applied with a single-use personal code (`code` is that code). */
+  personalCode?: boolean;
+  /**
+   * RESERVED: held by an unpaid order. REDEEMED: spent on a paid order. RELEASED: given back because the order was
+   * cancelled before payment (the order no longer carries the discount). RETURNED: the order was paid with the
+   * discount and later fully refunded, so the use was given back (the discount still shows on its receipt and invoice).
+   */
+  status: 'RESERVED' | 'REDEEMED' | 'RELEASED' | 'RETURNED';
+  /** When an unpaid order's hold on this offer ends (RESERVED only): the order is then cancelled and the use released. */
+  holdUntil?: string;
+}
+
+/** A single-use personal code generated for an offer. */
+export interface PersonalOfferCode {
+  code: string;
+  offerId: string;
+  /** AVAILABLE: not used yet. RESERVED: on an unpaid order. REDEEMED: used on a paid order. */
+  status: 'AVAILABLE' | 'RESERVED' | 'REDEEMED';
+  /** Generation batch, so a batch can be exported again. */
+  batchId: string;
+  orderId?: string;
+  userId?: string;
+  usedAt?: string;
+  createdAt: string;
+  version: number;
+}
+
+/** Letters and digits that can't be mistaken for each other when typed from a message (no 0/O, 1/I/L). */
+export const PERSONAL_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const PERSONAL_CODE_PREFIX_PATTERN = /^[A-Z0-9]{2,10}$/;
+/** Random part of a personal code. With the prefix and hyphen a code stays within the 20-character limit. */
+export const PERSONAL_CODE_RANDOM_LENGTH = 8;
+
+/** "COMEBACK" + random digits → "COMEBACK-7KQ2M9XA". `random` returns integers in [0, alphabet length). */
+export function personalCode(prefix: string, random: (n: number) => number): string {
+  let tail = '';
+  for (let i = 0; i < PERSONAL_CODE_RANDOM_LENGTH; i++) tail += PERSONAL_CODE_ALPHABET[random(PERSONAL_CODE_ALPHABET.length)];
+  return `${prefix}-${tail}`;
 }
 
 export const OFFER_CODE_PATTERN = /^[A-Z0-9-]{4,20}$/;
@@ -110,7 +154,9 @@ export type OfferRejection =
   | 'NOT_ELIGIBLE'
   | 'CUSTOMER_LIMIT'
   | 'TOTAL_LIMIT'
-  | 'BUDGET';
+  | 'BUDGET'
+  /** A single-use personal code that has already been used (or is held by an unpaid order). */
+  | 'CODE_USED';
 
 export interface OfferCheckContext {
   lines: Pick<QuotationLine, 'code' | 'amount'>[];
@@ -224,6 +270,8 @@ export function offerRejectionMessage(reason: OfferRejection, offer?: Pick<Offer
     case 'TOTAL_LIMIT':
     case 'BUDGET':
       return 'This offer has been fully used.';
+    case 'CODE_USED':
+      return 'This code has already been used. Each personal code works once.';
   }
 }
 
@@ -247,4 +295,13 @@ export interface OfferPreview {
   applied?: { offerId: string; code?: string; name: string; description?: string; label: string; automatic: boolean; discountInr: number };
   /** Present when the customer entered a code. */
   codeStatus?: OfferCodeStatus;
+}
+
+/**
+ * When an unpaid order's hold on its offer ends (undefined when it holds none). Orders placed before holds were
+ * recorded count from when they were placed.
+ */
+export function offerHoldEndsAt(order: Pick<Order, 'offer' | 'createdAt'>, holdHours: number): string | undefined {
+  if (order.offer?.status !== 'RESERVED') return undefined;
+  return order.offer.holdUntil ?? new Date(new Date(order.createdAt).getTime() + holdHours * 3_600_000).toISOString();
 }

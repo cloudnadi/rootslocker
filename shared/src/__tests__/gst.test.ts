@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GST, computeInvoiceTax, financialYear, formatInvoiceNumber, gstReady, isValidGstin, rupeesInWords, stateCodeFromName, supplyType, type GstSettings, type TaxInputLine } from '../gst';
+import { DEFAULT_GST, computeInvoiceTax, financialYear, formatInvoiceNumber, gstReady, gstTreatmentOf, isValidGstin, rupeesInWords, stateCodeFromName, supplyType, withGstTreatment, type GstSettings, type TaxInputLine } from '../gst';
 
 const g: GstSettings = { ...DEFAULT_GST, gstin: '32AAAAA0000A1ZB', stateCode: '32', lutNumber: 'LUT-1' };
 const lines: TaxInputLine[] = [
@@ -143,4 +143,35 @@ describe('amount in words', () => {
     [101, 'Indian Rupees One and One Paise Only'],
     [-50_000, 'Minus Indian Rupees Five Hundred Only'],
   ])('%i paise', (paise, words) => expect(rupeesInWords(paise)).toBe(words));
+});
+
+describe('GST treatment (Services only / Total cost)', () => {
+  const base = { serviceCharges: true, carrierCharges: true, domesticShipping: true, productPrice: false };
+
+  it('sets the service, carrier and domestic switches and keeps the product-price switch', () => {
+    expect(withGstTreatment(base, 'SERVICES_ONLY')).toEqual({ serviceCharges: true, carrierCharges: false, domesticShipping: false, productPrice: false });
+    expect(withGstTreatment({ ...base, carrierCharges: false, productPrice: true }, 'TOTAL_COST')).toEqual({ serviceCharges: true, carrierCharges: true, domesticShipping: true, productPrice: true });
+  });
+
+  it('names the treatment the switches match, else CUSTOM (the product price does not matter)', () => {
+    expect(gstTreatmentOf(base)).toBe('TOTAL_COST'); // the defaults
+    expect(gstTreatmentOf({ ...base, productPrice: true })).toBe('TOTAL_COST');
+    expect(gstTreatmentOf(withGstTreatment(base, 'SERVICES_ONLY'))).toBe('SERVICES_ONLY');
+    expect(gstTreatmentOf({ ...base, domesticShipping: false })).toBe('CUSTOM');
+  });
+
+  it('Services only: the carrier line carries no GST on the invoice; the quoted tax sits on the fees and the discount', () => {
+    const g = { ...DEFAULT_GST, gstin: '32AAAAA0000A1ZB', stateCode: '32', exportZeroRated: false, applyTo: withGstTreatment(base, 'SERVICES_ONLY') };
+    const lines = [
+      { code: 'INTERNATIONAL_SHIPPING' as const, description: 'Carrier', amount: 600_000 },
+      { code: 'HANDLING' as const, description: 'Handling', amount: 90_000 },
+      { code: 'TAX' as const, description: 'GST 18%', amount: 16_200 },
+      { code: 'DISCOUNT' as const, description: 'Offer WELCOMEHOME', amount: -9_000 },
+    ];
+    const tax = computeInvoiceTax(lines, g, 'INTRA_STATE');
+    expect(tax.lines[0]).toMatchObject({ description: 'Carrier', ratePct: 0, cgst: 0, sgst: 0 });
+    expect(tax.lines[0]!.total).toBe(600_000);
+    expect(tax.totals.cgst + tax.totals.sgst).toBe(16_200);
+    expect(tax.totals.total).toBe(600_000 + 90_000 + 16_200 - 9_000); // adds up to what was paid
+  });
 });

@@ -221,6 +221,13 @@ How the tax is worked out, so the invoice always adds up to what the customer pa
 - If the quotation carried **tax lines**, that tax is the GST: it is shared across the other lines and shown as CGST + SGST (customer in your state) or IGST.
 - If it did not, the amounts are treated as **including GST** at the configured rate and the tax is taken out of them. Customers outside India get a zero-rated export invoice (no GST) when that option is on.
 
+**What GST is charged on.** Under **GST treatment**, pick one of two options while your tax adviser confirms which applies:
+
+- **Services only**: GST on RootsLocker's own fees only. The carrier's charge and domestic courier charges are passed on without GST.
+- **Total cost**: GST on the whole shipping cost: our fees, the carrier's charge (fuel included) and domestic courier charges. This was the setting until December 2026.
+
+The choice sets the **GST on** switches underneath, which the shipping calculator, Plans & Pricing, the policy pages, the tax line on new quotations and tax invoices all follow. Ticking a switch by hand shows **Custom**. The *Product price* switch is separate (shop prices already include GST) and neither option changes it. Offer discounts follow the service charges. Quotations already sent keep the tax line they were sent with.
+
 Payments made before GST was set up can also be issued from a terminal, with a dry run first:
 
 ```bash

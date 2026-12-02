@@ -67,6 +67,34 @@ export const GST_CATEGORY_OF: Record<Exclude<QuotationLineCode, 'TAX'>, GstCateg
 /** Defaults: GST on our fees and on shipping (as charged until Dec 2026), not on the product price (as the website says). */
 export const DEFAULT_GST_APPLY_TO: GstApplyTo = { serviceCharges: true, carrierCharges: true, domesticShipping: true, productPrice: false };
 
+/**
+ * The two GST treatments an admin can pick in one step (Admin → Configuration → GST), while the tax adviser confirms
+ * which applies. Each sets the service, carrier and domestic-shipping switches; the product-price switch is separate
+ * (shop prices already include GST) and neither treatment changes it.
+ * - SERVICES_ONLY: GST on RootsLocker's own fees only; carrier and domestic courier charges are passed on without GST.
+ * - TOTAL_COST: GST on the whole shipping cost: our fees, the carrier's charge and domestic courier charges.
+ */
+export const GST_TREATMENTS = ['SERVICES_ONLY', 'TOTAL_COST'] as const;
+export type GstTreatment = (typeof GST_TREATMENTS)[number];
+
+export const GST_TREATMENT_SWITCHES: Record<GstTreatment, Omit<GstApplyTo, 'productPrice'>> = {
+  SERVICES_ONLY: { serviceCharges: true, carrierCharges: false, domesticShipping: false },
+  TOTAL_COST: { serviceCharges: true, carrierCharges: true, domesticShipping: true },
+};
+
+/** Which treatment the switches match, or CUSTOM when they match neither. */
+export function gstTreatmentOf(a: GstApplyTo): GstTreatment | 'CUSTOM' {
+  return GST_TREATMENTS.find((t) => {
+    const w = GST_TREATMENT_SWITCHES[t];
+    return a.serviceCharges === w.serviceCharges && a.carrierCharges === w.carrierCharges && a.domesticShipping === w.domesticShipping;
+  }) ?? 'CUSTOM';
+}
+
+/** The switches with a treatment applied (the product-price switch is kept). */
+export function withGstTreatment(a: GstApplyTo, t: GstTreatment): GstApplyTo {
+  return { ...a, ...GST_TREATMENT_SWITCHES[t] };
+}
+
 /** The GST switches in effect (older saved settings without them use the defaults). */
 export function gstApplyTo(g?: Pick<GstSettings, 'applyTo'>): GstApplyTo {
   return { ...DEFAULT_GST_APPLY_TO, ...(g?.applyTo ?? {}) };

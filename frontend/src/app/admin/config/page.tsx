@@ -1,6 +1,6 @@
 'use client';
 
-import { COUNTRIES, GST_CATEGORIES, GST_STATES, gstApplyTo, type GstApplyTo, type GstCategory, type PlatformConfig } from '@rootslocker/shared';
+import { COUNTRIES, GST_CATEGORIES, GST_STATES, gstApplyTo, gstTreatmentOf, withGstTreatment, type GstApplyTo, type GstCategory, type GstTreatment, type PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
@@ -108,6 +108,41 @@ const GST_CATEGORY_LABELS: Record<GstCategory, string> = {
   domesticShipping: 'Domestic shipping — courier charges within India (seller to our address)',
   productPrice: 'Product price — goods bought for the customer (Personal Shopper)',
 };
+
+const GST_TREATMENT_LABELS: Record<GstTreatment | 'CUSTOM', { label: string; hint: string }> = {
+  SERVICES_ONLY: { label: 'Services only', hint: 'GST on RootsLocker’s own fees only. The carrier’s charge and domestic courier charges are passed on without GST.' },
+  TOTAL_COST: { label: 'Total cost', hint: 'GST on the whole shipping cost: our fees, the carrier’s charge (fuel included) and domestic courier charges.' },
+  CUSTOM: { label: 'Custom', hint: 'The switches below are set individually.' },
+};
+
+/**
+ * "GST treatment": Services only or Total cost in one step, while the tax adviser confirms which applies. It sets the
+ * "GST on" switches below (which every GST calculation uses); changing a switch by hand shows Custom. The product
+ * price switch is separate: neither treatment changes it.
+ */
+function GstSwitches({ initial }: { initial: GstApplyTo }) {
+  const [on, setOn] = useState<GstApplyTo>(initial);
+  const treatment = gstTreatmentOf(on);
+  return (
+    <fieldset className="md:col-span-3 rounded-xl border border-line p-4" data-testid="gst-treatment">
+      <legend className="px-1 text-sm font-semibold text-charcoal-900">GST treatment</legend>
+      <div className="grid gap-4 md:grid-cols-3">
+        <Select label="Charge GST on" value={treatment} onChange={(e) => e.target.value !== 'CUSTOM' && setOn(withGstTreatment(on, e.target.value as GstTreatment))}>
+          <option value="SERVICES_ONLY">{GST_TREATMENT_LABELS.SERVICES_ONLY.label}</option>
+          <option value="TOTAL_COST">{GST_TREATMENT_LABELS.TOTAL_COST.label}</option>
+          {treatment === 'CUSTOM' && <option value="CUSTOM">{GST_TREATMENT_LABELS.CUSTOM.label}</option>}
+        </Select>
+        <p className="md:col-span-2 self-end text-sm text-charcoal-700">{GST_TREATMENT_LABELS[treatment].hint}</p>
+      </div>
+      <p className="mb-3 mt-4 text-xs text-charcoal-600">GST on each kind of charge. This applies to the shipping calculator and Plans &amp; Pricing, to the tax line on new quotations and to tax invoices (a line that is not ticked carries no GST); quotations already sent keep their tax line. Discounts follow the service charges. Confirm with your tax adviser.</p>
+      <div className="grid gap-2 md:grid-cols-2">
+        {GST_CATEGORIES.map((k) => (
+          <Checkbox key={k} name={`gstOn:${k}`} checked={on[k]} onChange={(e) => setOn({ ...on, [k]: e.target.checked })} label={GST_CATEGORY_LABELS[k]} />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export default function ConfigPage() {
   const { can } = useAdmin();
@@ -248,15 +283,7 @@ export default function ConfigPage() {
               <div className="md:col-span-1 self-end">
                 <Checkbox name="gstExportZeroRated" defaultChecked={data.gst.exportZeroRated} label="Show services to customers outside India as zero-rated exports" />
               </div>
-              <fieldset className="md:col-span-3 rounded-xl border border-line p-4">
-                <legend className="px-1 text-sm font-semibold text-charcoal-900">GST on</legend>
-                <p className="mb-3 text-xs text-charcoal-600">Tick each kind of charge GST is charged on. This applies to the shipping calculator and Plans &amp; Pricing, to the tax line on quotations and to tax invoices (a line that is not ticked carries no GST). Confirm with your tax adviser.</p>
-                <div className="grid gap-2 md:grid-cols-2">
-                  {GST_CATEGORIES.map((k) => (
-                    <Checkbox key={k} name={`gstOn:${k}`} defaultChecked={gstApplyTo(data.gst)[k]} label={GST_CATEGORY_LABELS[k]} />
-                  ))}
-                </div>
-              </fieldset>
+              <GstSwitches key={data.version} initial={gstApplyTo(data.gst)} />
               <div className="md:col-span-3"><Textarea name="invoiceNotes" label="Text at the bottom of every invoice" defaultValue={data.gst.invoiceNotes ?? ''} optional rows={3} hint="For example bank details or a declaration." /></div>
               <div className="md:col-span-3 grid gap-4 md:grid-cols-2">
                 <Textarea name="gstSacByCode" label="SAC / HSN code by line type (JSON)" defaultValue={JSON.stringify(data.gst.sacByCode, null, 2)} rows={6} className="font-mono" hint="Keys: DEFAULT, SERVICE_FEE, HANDLING, PACKAGING, STORAGE, DOMESTIC_SHIPPING, INTERNATIONAL_SHIPPING, PRODUCT, OTHER." />

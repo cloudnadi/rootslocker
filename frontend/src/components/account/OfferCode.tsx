@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { OfferPreview } from '@rootslocker/shared';
-import { Alert, Button, Input } from '@/components/ui';
+import { Alert, Button, Checkbox, Input } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import { inr } from '@/lib/format';
@@ -14,7 +14,7 @@ export type OfferContext =
   | { type: 'GIFT'; productId: string; quantity: number };
 
 /** Errors from placing an order after which the offer box is reloaded without the code. */
-export const OFFER_RETRY_CODES = new Set(['OFFER_CHANGED', 'OFFER_NOT_APPLICABLE']);
+export const OFFER_RETRY_CODES = new Set(['OFFER_CHANGED', 'OFFER_NOT_APPLICABLE', 'CREDIT_CHANGED']);
 
 /** The customer's choice, sent with the order so the server can check it again. */
 export interface OfferSelection {
@@ -22,12 +22,22 @@ export interface OfferSelection {
   offerCode?: string;
   /** The discount shown to the customer; absent when the preview could not be loaded. */
   expectedDiscountInr?: number;
+  /** RootsLocker Credit the customer chose to use (paise). */
+  creditInr?: number;
+  /** The preview, with `payableInr` net of the credit chosen. */
   preview?: OfferPreview;
 }
 
+/** The selection to send to the parent: the credit chosen comes off what is payable. */
+function selection(p: OfferPreview, offerCode: string | undefined, useCredit: boolean): OfferSelection {
+  const creditInr = useCredit ? (p.credit?.usableInr ?? 0) : 0;
+  return { ...(offerCode ? { offerCode } : {}), expectedDiscountInr: p.discountInr, ...(creditInr ? { creditInr } : {}), preview: { ...p, payableInr: p.payableInr - creditInr } };
+}
+
 /**
- * Discount code entry for checkout. Shows any automatic offer the customer qualifies for, lets them apply a code, and
- * reports the resulting discount and amount to pay. The server works the amount out; this only displays it.
+ * Discount code entry for checkout. Shows any automatic offer the customer qualifies for, lets them apply a code and
+ * use their RootsLocker Credit, and reports the resulting discount and amount to pay. The server works the amounts
+ * out; this only displays them.
  */
 export function OfferCode({ context, onChange }: { context: OfferContext; onChange: (s: OfferSelection) => void }) {
   const [input, setInput] = useState('');
@@ -35,6 +45,7 @@ export function OfferCode({ context, onChange }: { context: OfferContext; onChan
   const [preview, setPreview] = useState<OfferPreview>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [useCredit, setUseCredit] = useState(false);
   const contextKey = JSON.stringify(context);
 
   const fetchPreview = (nextCode?: string) =>
@@ -47,13 +58,18 @@ export function OfferCode({ context, onChange }: { context: OfferContext; onChan
       setError(p.codeStatus.message);
       if (!code) {
         setPreview({ ...p, codeStatus: undefined });
-        onChange({ expectedDiscountInr: p.discountInr, preview: p });
+        onChange(selection(p, undefined, useCredit));
       }
       return;
     }
     setCode(nextCode);
     setPreview(p);
-    onChange({ offerCode: nextCode, expectedDiscountInr: p.discountInr, preview: p });
+    onChange(selection(p, nextCode, useCredit));
+  }
+
+  function toggleCredit(on: boolean) {
+    setUseCredit(on);
+    if (preview) onChange(selection(preview, code, on));
   }
 
   function fail(e: unknown) {
@@ -117,6 +133,23 @@ export function OfferCode({ context, onChange }: { context: OfferContext; onChan
           <p className="flex justify-between font-bold"><span>{t('offers.payable')}</span><span data-testid="offer-payable">{inr(preview.payableInr)}</span></p>
           {code && (
             <button type="button" className="mt-1 text-xs underline" onClick={() => { setInput(''); void load(undefined); }}>{t('offers.remove')}</button>
+          )}
+        </div>
+      )}
+      {preview?.credit && preview.credit.availableInr > 0 && (
+        <div className="rounded-xl border border-line px-4 py-3 text-sm" data-testid="credit-use">
+          {preview.credit.usableInr > 0 ? (
+            <>
+              <Checkbox
+                label={t('credit.use', { amount: inr(preview.credit.usableInr), balance: inr(preview.credit.availableInr) })}
+                checked={useCredit}
+                onChange={(e) => toggleCredit(e.target.checked)}
+              />
+              {useCredit && <p className="mt-2 flex justify-between font-bold"><span>{t('offers.payable')}</span><span data-testid="credit-payable">{inr(preview.payableInr - preview.credit.usableInr)}</span></p>}
+              <p className="mt-1 text-xs text-charcoal-600">{t('credit.limitHint', { pct: String(preview.credit.maxRedeemPct) })}</p>
+            </>
+          ) : (
+            <p className="text-charcoal-700">{t('credit.belowMinimum', { balance: inr(preview.credit.availableInr), min: inr(preview.credit.minRedeemInr) })}</p>
           )}
         </div>
       )}

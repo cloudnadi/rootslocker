@@ -31,6 +31,7 @@ type PaymentState = {
   orderStatus: string;
   payableInr?: number;
   offer?: { label: string; discountInr: number };
+  creditInr?: number;
   latest?: { id: string; paymentId: string; status: string; failureReason?: string };
   holdUntil?: string;
   bankTransfer?: boolean;
@@ -163,7 +164,7 @@ function QuotationDetail() {
       // The exact total/currency the customer saw is sent back and verified server-side.
       // So is the discount from any offer they saw applied (their code, or an automatic offer).
       await api(`/me/quotations/${q!.id}/approve`, {
-        body: { confirm: true, acceptTerms: true, expectedTotal: q!.totalDisplay, expectedCurrency: q!.displayCurrency, ...(offer.offerCode ? { offerCode: offer.offerCode } : {}), ...(offer.expectedDiscountInr !== undefined ? { expectedDiscountInr: offer.expectedDiscountInr } : {}) },
+        body: { confirm: true, acceptTerms: true, expectedTotal: q!.totalDisplay, expectedCurrency: q!.displayCurrency, ...(offer.offerCode ? { offerCode: offer.offerCode } : {}), ...(offer.expectedDiscountInr !== undefined ? { expectedDiscountInr: offer.expectedDiscountInr } : {}), ...(offer.creditInr ? { creditInr: offer.creditInr } : {}) },
       });
       setDone(t('quotations.approved'));
       router.push('/account/payments/');
@@ -193,7 +194,8 @@ function QuotationDetail() {
   }
 
   const offerApplied = q.status === 'APPROVED' ? q.payment?.offer : undefined;
-  const payable = offerApplied ? q.payment?.payableInr ?? q.totalBase - offerApplied.discountInr : q.totalBase;
+  const creditUsed = q.status === 'APPROVED' ? q.payment?.creditInr : undefined;
+  const payable = offerApplied || creditUsed ? q.payment?.payableInr ?? q.totalBase - (offerApplied?.discountInr ?? 0) - (creditUsed ?? 0) : q.totalBase;
 
   return (
     <>
@@ -224,10 +226,16 @@ function QuotationDetail() {
                   <td className="py-2 text-right">−{inr(offerApplied.discountInr)}</td>
                 </tr>
               )}
+              {creditUsed ? (
+                <tr data-testid="quotation-credit">
+                  <th scope="row" className="py-2 text-left font-normal">{t('credit.title')}</th>
+                  <td className="py-2 text-right">−{inr(creditUsed)}</td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
           <div className="mt-6 flex items-end justify-between rounded-xl bg-navy-800 px-5 py-4 text-mist-50">
-            <span className="text-sm">{t(offerApplied ? 'offers.payable' : 'quotations.total')}</span>
+            <span className="text-sm">{t(offerApplied || creditUsed ? 'offers.payable' : 'quotations.total')}</span>
             <span className="text-2xl font-bold" data-testid="quotation-total"><BilledMoney amount={{ amount: payable, currency: 'INR' }} /></span>
           </div>
           <p className="mt-2 text-xs text-charcoal-600">{t('quotations.billedNote')}</p>

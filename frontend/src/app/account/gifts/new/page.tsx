@@ -118,6 +118,7 @@ function GiftForm() {
           // Delivery within India is paid now, so a discount code applies here (abroad, it applies to the quotation).
           ...(mode === 'LOCAL' && offer.offerCode ? { offerCode: offer.offerCode } : {}),
           ...(mode === 'LOCAL' && offer.expectedDiscountInr !== undefined ? { expectedDiscountInr: offer.expectedDiscountInr } : {}),
+          ...(mode === 'LOCAL' && offer.creditInr ? { creditInr: offer.creditInr } : {}),
         },
       });
       if (res.giftOrder) router.push(`/account/gifts/view/?id=${res.giftOrder.id}&created=1`);

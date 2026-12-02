@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { priceLocalGift, type QuotationLine } from '@rootslocker/shared';
-import { previewOffer, type OfferCheckout } from '../benefits';
+import { previewCredit, previewOffer, type OfferCheckout } from '../benefits';
 import { badRequest } from '../lib/errors';
 import { parse } from '../lib/validation';
 import type { Deps } from './context';
@@ -19,7 +19,8 @@ export const checkoutPreviewInput = z.object({
 
 /**
  * What the customer would pay for a quotation, a Shop cart or a gift delivered in India, with the offer that applies
- * (their code, or an automatic offer). Nothing is reserved: the same check runs again when they confirm.
+ * (their code, or an automatic offer), and the RootsLocker Credit they can use. Nothing is reserved: the same check
+ * runs again when they confirm.
  */
 export async function checkoutPreview(deps: Deps, userId: string, input: unknown) {
   const { context, code } = parse(checkoutPreviewInput, input);
@@ -42,5 +43,8 @@ export async function checkoutPreview(deps: Deps, userId: string, input: unknown
     const lines: QuotationLine[] = priceLocalGift(p.priceInr, context.quantity, await deps.repos.config.get()).lines;
     checkout = { userId, orderType: 'GIFT_HAMPER', lines, destination: profile.country };
   }
-  return previewOffer(deps, checkout, code);
+  const offer = await previewOffer(deps, checkout, code);
+  // RootsLocker Credit the customer can use on top, after the offer (absent while credit is switched off).
+  const credit = await previewCredit(deps, checkout, offer.discountInr);
+  return credit.enabled ? { ...offer, credit } : offer;
 }

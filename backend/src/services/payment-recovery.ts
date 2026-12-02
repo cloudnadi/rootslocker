@@ -17,7 +17,7 @@ import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { startPayment } from './payments';
 import { transitionShipment } from './shipments';
-import { releaseOffer } from '../benefits';
+import { benefitsReleased } from '../benefits';
 
 /**
  * Payment recovery for staff (Admin → Payments → "Needs attention"): unpaid orders whose payment never started, or
@@ -180,7 +180,7 @@ export async function reopenQuotationForOrder(deps: Deps, order: Order, q: Quota
 
   const cancelled = await deps.repos.orders.save({ ...order, status: 'CANCELLED' });
   // Any discount code the cancelled order held is given back, so the customer can use it when approving again.
-  await releaseOffer(deps, order.id, actor);
+  await benefitsReleased(deps, order.id, actor);
   // An expired validity would make the reopened quotation unusable: staff give the customer the usual time again.
   // When the customer's own hold ran out, the validity is kept: an expired quotation then asks for a new one.
   const validUntil = renewValidity && q.validUntil && q.validUntil < now.toISOString() ? addDays(now, config.quotationValidityDays).toISOString() : q.validUntil;

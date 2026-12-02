@@ -6,5 +6,8 @@
  * docs/benefits.md for the design.
  */
 export { previewOffer, placeOrderWithOffer, withOffer, commitOffer, releaseOffer, returnOffer } from './offers';
-export type { OfferCheckout, OfferDraft } from './offers';
+export type { OfferCheckout, OfferDraft, CheckoutCredit } from './offers';
+export { benefitsPaid, benefitsReleased, benefitsRefunded } from './lifecycle';
+export { previewCredit, withCredit, onOrderCompleted, grantCredit, revokeGrant, adjustCredit, expireCredit, reconcileCredit, alertCreditIssued, myRewards, customerRewards, creditReport } from './credit';
+export type { CreditPreview } from './credit';
 export { listOffers, getOffer, createOffer, updateOffer, generatePersonalCodes, listPersonalCodes } from './admin';

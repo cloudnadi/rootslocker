@@ -251,6 +251,14 @@ Refunds and credit notes are not generated yet.
 - **Refunds:** when a paid order is fully refunded, its use is given back (counts, budget, and a personal code becomes usable again). Untick *Give the use back when a paid order is fully refunded* for codes that must stay spent. A partial refund changes nothing.
 - **Unpaid orders:** an order keeps its discount for 48 hours (Admin → Configuration → *Discount hold on unpaid orders*), or until its quotation's validity ends if sooner. Then the order is cancelled, the use released, and the quotation opens again for the customer (who is told). Orders awaiting a bank transfer are left alone. Until they pay, customers can also press *Change discount code* on the quotation to approve again with another code.
 - **Late payments:** an online payment that completes on an order already cancelled is refunded automatically and the customer told. A bank transfer recorded on a cancelled order stays as paid and the alert e-mail addresses are told, so finance can refund it or contact the customer.
+
+### RootsLocker Credit
+
+Admin → **RootsLocker Credit**. Customers earn credit on our fees (1 credit = ₹1; ₹20 of fees earns 1 credit by default) and use it on later orders, up to 20% of an order's fees once they have ₹100. Credit expires 12 months after it is added; customers are reminded 30 days before.
+
+- **Switch it on** with *Credit is switched on*. Keep it off in production until the accountant and RBI sign-off. While off, customers see nothing and earn nothing; credit already issued is kept.
+- **Outstanding credit** on the same page is the liability: what customers hold, by the month it expires, plus credit pending on orders not yet completed. The table below it shows what was issued, used, given back, expired and taken back each month.
+- **A customer's credit** is on their customer page: balance, each grant with its expiry, and the full history. To give credit instead of a cash refund (say, for a delay), choose *Add credit*, kind *From our team*, the amount and a reason the customer will see. Adjustments above ₹2,000 need a finance user.
 - The discount is a line on the customer's receipt and GST invoice.
 
 See [benefits.md](benefits.md) for the full rules.

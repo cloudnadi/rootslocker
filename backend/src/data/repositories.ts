@@ -27,6 +27,7 @@ import { conflict } from '../lib/errors';
 import { formatLockerId } from '../lib/ids';
 import { ChildCollection, EntityRepository, stripKeys } from './repository';
 import { OfferRepository } from '../benefits/repository';
+import { CreditRepository } from '../benefits/credit-repository';
 import { createShipCheckRepos, type ShipCheckRepos } from './ship-check-repos';
 import type { Store } from './store';
 
@@ -315,6 +316,7 @@ export interface Repositories extends ShipCheckRepos {
   config: ConfigRepository;
   /** Owned by the benefits module (backend/src/benefits); other code goes through its front door. */
   offers: OfferRepository;
+  credit: CreditRepository;
 }
 
 export function createRepositories(store: Store): Repositories {
@@ -340,6 +342,7 @@ export function createRepositories(store: Store): Repositories {
     audit: new AuditRepository(store),
     config: new ConfigRepository(store),
     offers: new OfferRepository(store),
+    credit: new CreditRepository(store),
     ...createShipCheckRepos(store),
   };
 }

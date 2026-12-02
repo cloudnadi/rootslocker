@@ -295,13 +295,17 @@ export interface OfferPreview {
   applied?: { offerId: string; code?: string; name: string; description?: string; label: string; automatic: boolean; discountInr: number };
   /** Present when the customer entered a code. */
   codeStatus?: OfferCodeStatus;
+  /** RootsLocker Credit the customer can use on top of the offer (absent while credit is switched off). */
+  credit?: { enabled: boolean; availableInr: number; usableInr: number; minRedeemInr: number; maxRedeemPct: number };
 }
 
 /**
- * When an unpaid order's hold on its offer ends (undefined when it holds none). Orders placed before holds were
+ * When an unpaid order's hold on its offer or RootsLocker Credit ends (undefined when it holds neither). Orders placed before holds were
  * recorded count from when they were placed.
  */
-export function offerHoldEndsAt(order: Pick<Order, 'offer' | 'createdAt'>, holdHours: number): string | undefined {
-  if (order.offer?.status !== 'RESERVED') return undefined;
-  return order.offer.holdUntil ?? new Date(new Date(order.createdAt).getTime() + holdHours * 3_600_000).toISOString();
+export function offerHoldEndsAt(order: Pick<Order, 'offer' | 'credit' | 'createdAt'>, holdHours: number): string | undefined {
+  const offerHeld = order.offer?.status === 'RESERVED';
+  const creditHeld = order.credit?.status === 'RESERVED';
+  if (!offerHeld && !creditHeld) return undefined;
+  return (offerHeld ? order.offer!.holdUntil : undefined) ?? (creditHeld ? order.credit!.holdUntil : undefined) ?? new Date(new Date(order.createdAt).getTime() + holdHours * 3_600_000).toISOString();
 }

@@ -21,6 +21,7 @@ import { REJECTED_MESSAGE, assertReferenceImagesVerified, safeDownload, verifySt
 import type { Actor, AdminActor, Deps } from './context';
 import { getActiveProfile } from './profile';
 import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
+import { subjectCompleted } from './rewards-hooks';
 
 const itemInput = z.object({
   productName: requiredText(200),
@@ -196,6 +197,7 @@ export async function adminUpdateRequest(deps: Deps, id: string, input: unknown,
   const saved = await deps.repos.shoppingRequests.save(next);
   await audit(deps, actor, 'shopping_request.updated', { type: 'SHOPPING_REQUEST', id, userId: r.userId }, r, saved);
   if (saved.status === 'PURCHASED' && r.status !== 'PURCHASED') await createExpectedLockerItems(deps, saved);
+  if (['RECEIVED', 'COMPLETED'].includes(saved.status) && !['RECEIVED', 'COMPLETED'].includes(r.status)) await subjectCompleted(deps, saved.orderId);
   return withNextAction(saved);
 }
 

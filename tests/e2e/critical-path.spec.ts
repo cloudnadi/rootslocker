@@ -268,7 +268,8 @@ test('operations packs, labels and ships; customer tracks to delivery', async ()
   // What was paid, the carrier's tracking page, and times that name their time zone.
   await expect(customer.getByTestId('shipment-price')).toContainText(/paid \d{1,2} \w{3} \d{4}, \d{2}:\d{2} \S+/);
   await expect(customer.getByText('Amount paid')).toBeVisible();
-  await expect(customer.getByTestId('shipment-tracking').getByRole('link', { name: 'JD014600003RU' })).toHaveAttribute('href', /tracking-id=JD014600003RU/);
+  // Shipped with India Post (chosen above): its public tracking page, which takes the number on the page itself.
+  await expect(customer.getByTestId('shipment-tracking').getByRole('link', { name: 'JD014600003RU' })).toHaveAttribute('href', /indiapost\.gov\.in/);
   await expect(customer.locator('time').first()).toHaveText(/\d{2}:\d{2} (IST|GMT([+-]\d+(:\d+)?)?|UTC)$/);
   // One timeline, latest first, each step once.
   const timeline = customer.getByTestId('shipment-timeline');

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { parse, text } from '../lib/validation';
@@ -80,6 +80,18 @@ const courierSchema = z.object({
     .optional(),
 });
 
+const rewardsSchema = z.object({
+  enabled: z.boolean(),
+  inrPerCredit: z.number().int().min(1).max(1000),
+  eligibleLineCodes: z.array(z.enum(OFFER_LINE_CODES)).min(1).max(OFFER_LINE_CODES.length),
+  minRedeemInr: z.number().int().min(0).max(10_000_000),
+  maxRedeemPct: z.number().min(1).max(100),
+  expiryDays: z.number().int().min(30).max(1825),
+  expiryReminderDays: z.number().int().min(1).max(90),
+  adjustLimitInr: z.number().int().min(0).max(100_000_000),
+  monthlyIssueAlertInr: z.number().int().min(0).max(1_000_000_000),
+});
+
 const gstSchema = z
   .object({
     gstin: z.string().trim().toUpperCase().refine((g) => g === '' || isValidGstin(g), 'Not a valid GSTIN (15 characters, with its check digit)'),
@@ -152,6 +164,7 @@ export const configUpdateInput = z
       .refine((l) => new Set(l.map((c) => c.code)).size === l.length, 'Courier codes must be unique')
       .refine((l) => new Set(l.map((c) => c.name.toLowerCase())).size === l.length, 'Courier names must be unique'),
     gst: gstSchema,
+    rewards: rewardsSchema,
     countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
     notificationTemplates: z.partialRecord(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
     business: z.object({

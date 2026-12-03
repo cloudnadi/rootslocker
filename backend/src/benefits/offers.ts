@@ -23,6 +23,7 @@ import { logger } from '../lib/logger';
 import { audit } from '../services/audit';
 import type { Actor, Deps } from '../services/context';
 import type { OfferClaim } from './repository';
+import { planCredit, type CreditDraft } from './credit';
 
 /** What checkout knows about the order being placed. */
 export interface OfferCheckout {
@@ -110,6 +111,12 @@ export async function previewOffer(deps: Deps, ctx: OfferCheckout, code?: string
 /** The offer as it will be written on the order, before the order's currency is known. */
 export type OfferDraft = Omit<OrderOffer, 'discountAmount' | 'status'>;
 
+/** Credit decided at checkout: what to take off (if any) and the eligible charges the order earns credit on. */
+export interface CheckoutCredit {
+  draft?: CreditDraft;
+  earnableInr: number;
+}
+
 /**
  * Takes an offer's discount off an order built at full price. The amount charged is converted at the order's own
  * locked exchange rate, so the discount never moves with the market.
@@ -138,8 +145,8 @@ const ATTEMPTS = 3;
 export async function placeOrderWithOffer<R extends { order: Order }>(
   deps: Deps,
   ctx: OfferCheckout,
-  opts: { code?: string; expectedDiscountInr?: number },
-  build: (offer: OfferDraft | undefined) => { result: R; ops: WriteOp[] },
+  opts: { code?: string; expectedDiscountInr?: number; creditInr?: number },
+  build: (offer: OfferDraft | undefined, credit: CheckoutCredit) => { result: R; ops: WriteOp[] },
 ): Promise<R> {
   const config = await deps.repos.config.get();
   for (let attempt = 1; ; attempt++) {
@@ -156,8 +163,10 @@ export async function placeOrderWithOffer<R extends { order: Order }>(
         ? { offerId: best.offer.id, code: personal.code, name: best.offer.name, label: `Offer ${personal.code}`, automatic: false, personalCode: true, discountInr, holdUntil }
         : { offerId: best.offer.id, code: best.offer.code, name: best.offer.name, label: labelFor(best.offer), automatic: codeStatus?.code !== best.offer.code, discountInr, holdUntil }
       : undefined;
-    const { result, ops } = build(draft);
-    const offerOps: WriteOp[] = [];
+    // RootsLocker Credit comes off after the offer, on what is left of the eligible charges.
+    const credit = await planCredit(deps, ctx, discountInr, opts.creditInr ?? 0, deps.clock.now().toISOString());
+    const { result, ops } = build(draft, { draft: credit.draft && { ...credit.draft, holdUntil }, earnableInr: credit.earnableInr });
+    const offerOps: WriteOp[] = [...credit.ops(result.order.id, result.order.orderNumber)];
     if (best) {
       const now = deps.clock.now().toISOString();
       const usage: OfferUsage = { ...best.offer.usage, reserved: best.offer.usage.reserved + 1, reservedDiscountInr: best.offer.usage.reservedDiscountInr + discountInr };

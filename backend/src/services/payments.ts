@@ -22,7 +22,8 @@ import { transitionShipment } from './shipments';
 import { onGiftPaid } from './gifts';
 import { invoiceStates, tryIssueInvoice } from './invoices';
 import { RECEIPT_STATUSES } from './receipts';
-import { commitOffer, placeOrderWithOffer, returnOffer, withOffer } from '../benefits';
+import { completeIfDone } from './rewards-hooks';
+import { benefitsPaid, benefitsRefunded, placeOrderWithOffer, withCredit, withOffer } from '../benefits';
 
 /** Shown on a payment whose gateway call failed: the customer can try again from Payments. */
 export const PAYMENT_START_FAILED = 'We could not start the payment. Please try again in a moment.';
@@ -228,6 +229,8 @@ export const storeOrderInput = z.object({
   /** Discount code the customer entered, and the discount they were shown (checked again here). */
   offerCode: z.string().trim().max(40).optional(),
   expectedDiscountInr: z.number().int().nonnegative().optional(),
+  /** RootsLocker Credit to use (paise, whole rupees). */
+  creditInr: z.number().int().nonnegative().max(100_000_000).optional(),
 });
 
 /** Shop order lines as charges, for offers: each product line is a PRODUCT charge. */
@@ -281,9 +284,9 @@ export async function createStoreOrder(deps: Deps, userId: string, input: unknow
   const { order } = await placeOrderWithOffer(
     deps,
     { userId, orderType: 'STORE_ORDER', lines: storeOrderLines(items), destination: profile.country },
-    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr },
-    (offer) => {
-      const o = withOffer(fullPrice, offer);
+    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr, creditInr: data.creditInr },
+    (offer, credit) => {
+      const o = withCredit(withOffer(fullPrice, offer), credit.draft, credit.earnableInr);
       return { result: { order: o }, ops: [deps.repos.orders.createOp(o)] };
     },
   );
@@ -345,7 +348,8 @@ export async function markPaymentPaid(
 
   await deps.repos.orders.save({ ...order, status: 'PAID' });
   // The offer use held by this order is now spent (no-op when there is none, or it was already settled).
-  await commitOffer(deps, order.id, actor);
+  await benefitsPaid(deps, order.id, actor);
+  await completeIfDone(deps, order.id);
   if (order.subjectType === 'SHIPMENT' && order.subjectId) {
     const s = await deps.repos.shipments.getOrThrow(order.subjectId);
     // Only a shipment still waiting for this payment moves to PAID. One the team already moved on (packed, shipped,
@@ -457,13 +461,12 @@ export async function createRefund(deps: Deps, input: unknown, actor: AdminActor
   const refundedAmount = payment.refundedAmount + data.amount;
   const full = refundedAmount >= payment.amount.amount;
   const saved = await deps.repos.payments.save({ ...payment, refundedAmount, status: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED' });
-  if (full) {
-    const order = await deps.repos.orders.get(payment.orderId);
-    if (order) {
-      await deps.repos.orders.save({ ...order, status: 'REFUNDED' });
-      // A fully refunded order gives its discount use back (unless the offer keeps refunded uses spent).
-      await returnOffer(deps, order.id, actor);
-    }
+  const order = await deps.repos.orders.get(payment.orderId);
+  if (order) {
+    if (full) await deps.repos.orders.save({ ...order, status: 'REFUNDED' });
+    // Credit used and earned move back in proportion to what has been refunded; a full refund also gives the discount
+    // use back (unless the offer keeps refunded uses spent).
+    await benefitsRefunded(deps, order.id, Math.min(1, refundedAmount / payment.amount.amount), actor);
   }
   await audit(deps, actor, 'payment.refunded', { type: 'PAYMENT', id: payment.id, userId: payment.userId }, payment, saved);
   return { refund, payment: saved };

@@ -26,6 +26,7 @@ import { audit } from './audit';
 import type { AdminActor, Actor, Deps } from './context';
 import { notify } from './notifications';
 import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
+import { subjectCompleted } from './rewards-hooks';
 
 /**
  * The customer's India address: their name with the locker ID, then the company name and the hub address.
@@ -374,7 +375,10 @@ export async function receivePackage(deps: Deps, input: unknown, actor: AdminAct
     if (sr.status === 'PURCHASED') {
       // The request is RECEIVED once every one of its expected packages has arrived.
       const stillExpected = (await deps.repos.items.listAllByOwner(sr.userId)).some((i) => i.shoppingRequestId === sr.id && i.status === 'EXPECTED');
-      if (!stillExpected) await deps.repos.shoppingRequests.save({ ...sr, status: 'RECEIVED' });
+      if (!stillExpected) {
+        await deps.repos.shoppingRequests.save({ ...sr, status: 'RECEIVED' });
+        await subjectCompleted(deps, sr.orderId);
+      }
     }
   }
 

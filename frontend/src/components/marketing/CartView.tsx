@@ -38,6 +38,7 @@ export function CartView() {
           confirm: true,
           ...(offer.offerCode ? { offerCode: offer.offerCode } : {}),
           ...(offer.expectedDiscountInr !== undefined ? { expectedDiscountInr: offer.expectedDiscountInr } : {}),
+          ...(offer.creditInr ? { creditInr: offer.creditInr } : {}),
         },
       });
       if (res.requiresAcknowledgement) setWarnings(res.warningKeys ?? []);

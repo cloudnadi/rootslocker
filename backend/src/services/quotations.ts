@@ -24,7 +24,7 @@ import { audit, buildAudit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { orderFromQuotation, startPaymentOrComplete } from './payments';
-import { placeOrderWithOffer, withOffer } from '../benefits';
+import { placeOrderWithOffer, withCredit, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
 import { transitionGift } from './gifts';
@@ -224,6 +224,8 @@ export interface QuotationPaymentState {
   payableInr: number;
   /** The offer applied at approval, shown as a discount line under the quotation's own lines (BUG-020). */
   offer?: { label: string; discountInr: number };
+  /** RootsLocker Credit used on the order. */
+  creditInr?: number;
   latest?: Pick<Payment, 'id' | 'paymentId' | 'status' | 'failureReason' | 'amount'>;
   /** When the discount held by this unpaid order is released and the order cancelled, if it is not paid by then. */
   holdUntil?: string;
@@ -255,6 +257,7 @@ export async function getCustomerQuotationDetail(deps: Deps, userId: string, id:
     orderStatus: order.status,
     payableInr: order.baseAmountInr,
     ...(order.offer && order.offer.status !== 'RELEASED' && order.offer.discountInr > 0 ? { offer: { label: order.offer.label, discountInr: order.offer.discountInr } } : {}),
+    ...(order.credit && order.credit.status !== 'RELEASED' ? { creditInr: order.credit.amountInr } : {}),
     ...(latest ? { latest: { id: latest.id, paymentId: latest.paymentId, status: latest.status, failureReason: latest.failureReason, amount: latest.amount } } : {}),
     ...(holdUntil && order.status === 'PENDING_PAYMENT' ? { holdUntil } : {}),
     ...(latest?.provider === 'MANUAL' && latest.status === 'PENDING' ? { bankTransfer: true } : {}),
@@ -280,6 +283,8 @@ export const approveInput = z.object({
   /** Discount code the customer entered, and the discount they were shown (checked again here). */
   offerCode: z.string().trim().max(40).optional(),
   expectedDiscountInr: z.number().int().nonnegative().optional(),
+  /** RootsLocker Credit to use (paise, whole rupees). */
+  creditInr: z.number().int().nonnegative().max(100_000_000).optional(),
 });
 
 /** The kind of order an approved quotation becomes. */
@@ -302,10 +307,10 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
   const { order, quotation: saved } = await placeOrderWithOffer(
     deps,
     { userId, orderType: transactionType, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil },
-    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr },
-    (offer) => {
+    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr, creditInr: data.creditInr },
+    (offer, credit) => {
       const approved = deps.repos.quotations.saveOp({ ...q, status: 'APPROVED', approvedAt }, approvedAt);
-      const o = withOffer(orderFromQuotation(deps, { userId, transactionType, quotation: approved.entity }), offer);
+      const o = withCredit(withOffer(orderFromQuotation(deps, { userId, transactionType, quotation: approved.entity }), offer), credit.draft, credit.earnableInr);
       return { result: { order: o, quotation: approved.entity }, ops: [approved.op, deps.repos.orders.createOp(o)] };
     },
   );

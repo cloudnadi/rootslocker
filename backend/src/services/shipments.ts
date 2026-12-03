@@ -34,6 +34,7 @@ import type { Actor, AdminActor, Deps } from './context';
 import { publicTrackingUrl } from '../integrations/carriers';
 import { notify } from './notifications';
 import { getActiveProfile } from './profile';
+import { subjectCompleted } from './rewards-hooks';
 
 const repackOptionsInput = z.object({
   removeSellerBoxes: z.boolean().optional(),
@@ -233,6 +234,7 @@ export async function addTrackingEvent(
 export async function transitionShipment(deps: Deps, shipment: Shipment, status: ShipmentStatus, changes: Partial<Shipment> = {}, description?: string) {
   if (shipment.status !== status) assertTransition('Shipment', SHIPMENT_TRANSITIONS, shipment.status, status);
   const saved = await deps.repos.shipments.save({ ...shipment, ...changes, status });
+  if (shipment.status !== status && status === 'DELIVERED') await subjectCompleted(deps, saved.orderId);
   if (shipment.status !== status) {
     await addTrackingEvent(deps, saved, status, description ?? `Status updated to ${status.replace(/_/g, ' ').toLowerCase()}`, 'SYSTEM');
   }
@@ -371,7 +373,10 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
     if (status === 'PACKED') await notify(deps, s.userId, 'CONSOLIDATION_COMPLETED', { shipmentNumber: s.shipmentNumber }, link);
     if (status === 'PICKED_UP') await notify(deps, s.userId, 'SHIPMENT_DISPATCHED', { shipmentNumber: s.shipmentNumber, carrier: carrierName, trackingNumber: saved.trackingNumber }, link);
     if (status === 'CUSTOMS') await notify(deps, s.userId, 'CUSTOMS_UPDATE', { shipmentNumber: s.shipmentNumber, message: (eventVisibleToCustomer && eventDescription) || 'Your shipment is being processed by customs.' }, link);
-    if (status === 'DELIVERED') await notify(deps, s.userId, 'SHIPMENT_DELIVERED', { shipmentNumber: s.shipmentNumber }, link);
+    if (status === 'DELIVERED') {
+      await notify(deps, s.userId, 'SHIPMENT_DELIVERED', { shipmentNumber: s.shipmentNumber }, link);
+      await subjectCompleted(deps, saved.orderId);
+    }
   }
   await audit(deps, actor, 'shipment.updated', { type: 'SHIPMENT', id, userId: s.userId }, s, saved);
   return saved;

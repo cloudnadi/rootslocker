@@ -39,6 +39,12 @@ export const PERMISSIONS = [
   'offers:read',
   /** Create, change and pause offers and discount codes. */
   'offers:manage',
+  /** RootsLocker Credit: balances, ledgers, referrals and reports. */
+  'rewards:read',
+  /** Add or remove a customer's credit by hand, up to the configured limit; review referrals. */
+  'rewards:adjust',
+  /** Adjustments above the limit (finance). */
+  'rewards:adjust_large',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -82,8 +88,11 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'config:read',
     'audit:read',
     'offers:read',
+    'rewards:read',
+    'rewards:adjust',
+    'rewards:adjust_large',
   ],
-  CONTENT_MANAGER: ['dashboard:read', 'catalog:write', 'content:write', 'config:read', 'shipcheck:manage', 'offers:read', 'offers:manage'],
+  CONTENT_MANAGER: ['dashboard:read', 'catalog:write', 'content:write', 'config:read', 'shipcheck:manage', 'offers:read', 'offers:manage', 'rewards:read'],
   SUPPORT: [
     'dashboard:read',
     'customers:read',
@@ -94,6 +103,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'support:read',
     'support:write',
     'offers:read',
+    'rewards:read',
+    'rewards:adjust',
   ],
 };
 

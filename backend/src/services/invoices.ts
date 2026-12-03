@@ -23,10 +23,14 @@ import { RECEIPT_STATUSES, plain } from './receipts';
 const inr = (paise: number) => `${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SYSTEM: Actor = { type: 'SYSTEM', id: 'system:invoices' };
 
-/** What the customer paid for: the quotation's lines, else the order's items, else one line for the order; then any offer. */
+/** What the customer paid for: the quotation's lines, else the order's items, else one line for the order; then any offer and credit. */
 export function invoiceInputLines(order: Order, quotation?: Quotation): TaxInputLine[] {
   // An offer applied at checkout is a discount line, so the invoice adds up to what was paid.
-  const offer: TaxInputLine[] = order.offer && order.offer.status !== 'RELEASED' ? [{ code: 'DISCOUNT', description: order.offer.label, amount: -order.offer.discountInr }] : [];
+  const offer: TaxInputLine[] = [
+    ...(order.offer && order.offer.status !== 'RELEASED' ? [{ code: 'DISCOUNT' as const, description: order.offer.label, amount: -order.offer.discountInr }] : []),
+    // RootsLocker Credit is shown like a discount; whether it lowers the taxable value is for the tax adviser to confirm.
+    ...(order.credit && order.credit.status !== 'RELEASED' ? [{ code: 'DISCOUNT' as const, description: 'RootsLocker Credit', amount: -order.credit.amountInr }] : []),
+  ];
   if (quotation) return [...quotation.lines.map((l) => ({ code: l.code, description: l.label, amount: l.amount })), ...offer];
   if (order.items?.length) return [...order.items.map((i) => ({ code: 'PRODUCT' as const, description: i.quantity > 1 ? `${i.description} x ${i.quantity}` : i.description, amount: i.unitPriceInr * i.quantity })), ...offer];
   return [{ code: 'OTHER', description: `Order ${order.orderNumber}`, amount: order.baseAmountInr }];

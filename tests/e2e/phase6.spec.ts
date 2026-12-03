@@ -138,6 +138,12 @@ test.describe('GST settings and invoices', () => {
     await customer.goto('/dev-login/?realm=customer');
     await customer.getByRole('button', { name: /Rahul Nair/ }).click();
     await expect(customer.getByRole('heading', { name: /Namaste/ })).toBeVisible();
+    // Rahul is shared sample data: other specs may already have paid orders (and invoices) for him.
+    const invoiceBtn = customer.getByRole('button', { name: 'Download GST invoice (PDF)' });
+    await customer.goto('/account/payments/');
+    await expect(customer.getByRole('heading', { level: 1 })).toBeVisible();
+    await customer.waitForLoadState('networkidle'); // the list has loaded: count what is already there
+    const before = await invoiceBtn.count();
     await customer.goto('/gift-hampers/');
     await customer.getByRole('listitem').filter({ hasText: 'Shubh Deepavali Gift Hamper' }).getByRole('link', { name: 'Send as a gift' }).click();
     // Wait for the gift form: the hamper page has its own recipient fields, which a quick fill would type into.
@@ -152,14 +158,15 @@ test.describe('GST settings and invoices', () => {
     await customer.getByRole('button', { name: /Place order for/ }).click();
     await expect(customer.getByText(/Gift order GF-\w+ placed/)).toBeVisible();
     await customer.goto('/account/payments/');
-    const invoiceBtn = customer.getByRole('button', { name: 'Download GST invoice (PDF)' });
-    await expect(invoiceBtn).toHaveCount(0); // nothing to download until it is paid
+    await expect(customer.getByRole('button', { name: /^Pay now · / }).first()).toBeVisible();
+    await expect(invoiceBtn).toHaveCount(before); // nothing new to download until it is paid
     await customer.getByRole('button', { name: /^Pay now · / }).first().click();
     await expect(customer.getByText('Payment received. Thank you!')).toBeVisible();
     await customer.reload();
+    await expect(invoiceBtn).toHaveCount(before + 1);
     await expect(invoiceBtn.first()).toBeEnabled();
     const [download] = await Promise.all([customer.waitForEvent('download'), invoiceBtn.first().click()]);
-    expect(download.suggestedFilename()).toMatch(/^RootsLocker-invoice-RL-\d{2}-\d{2}-\d{6}\.pdf$/);
+    expect(download.suggestedFilename()).toMatch(/^RootsLocker-invoice-RL-\d{2}-\d{2}-(\d{6}|[DE]-\d{5})\.pdf$/);
     const pdf = readFileSync((await download.path())!, 'latin1');
     expect(pdf.startsWith('%PDF-1.4')).toBe(true);
     for (const needle of ['TAX INVOICE', 'GSTIN: 32AAAAA0000A1ZB', 'Place of supply', 'SAMPLE invoice from local test data.']) expect(pdf, needle).toContain(needle);

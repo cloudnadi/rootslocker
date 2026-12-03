@@ -7,9 +7,9 @@ import { ADMIN, testDeps } from './helpers';
 const OFF_CARRIER = { serviceCharges: true, carrierCharges: false, domesticShipping: true, productPrice: false };
 
 describe('Admin → GST on (which kinds of charge carry GST)', () => {
-  it('defaults to service charges, carrier charges and domestic shipping, not the product price', async () => {
+  it('defaults to every kind of charge (tax adviser, Dec 2026): service, carrier, domestic shipping and goods we sell', async () => {
     const { deps } = testDeps();
-    expect((await getPublicConfig(deps)).gstApplyTo).toEqual({ serviceCharges: true, carrierCharges: true, domesticShipping: true, productPrice: false });
+    expect((await getPublicConfig(deps)).gstApplyTo).toEqual({ serviceCharges: true, carrierCharges: true, domesticShipping: true, productPrice: true });
   });
 
   it('is saved by the admin, audited with the configuration, and served to the calculator', async () => {

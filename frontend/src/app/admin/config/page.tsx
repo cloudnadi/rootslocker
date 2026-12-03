@@ -1,6 +1,6 @@
 'use client';
 
-import { COUNTRIES, GST_CATEGORIES, GST_STATES, gstApplyTo, gstTreatmentOf, withGstTreatment, type GstApplyTo, type GstCategory, type GstTreatment, type PlatformConfig } from '@rootslocker/shared';
+import { CHARGE_KINDS, CHARGE_KIND_LABELS, COUNTRIES, DEFAULT_SAC_BY_KIND, GST_CATEGORIES, GST_STATES, PLACE_RULE_OF, gstApplyTo, gstTreatmentOf, withGstTreatment, type GstApplyTo, type GstCategory, type GstTreatment, type PlaceRule, type PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
@@ -106,7 +106,7 @@ const GST_CATEGORY_LABELS: Record<GstCategory, string> = {
   serviceCharges: 'Service charges — our fees: personal shopping, receiving, shipping handling, forwarding & consolidation, repacking, storage, other charges',
   carrierCharges: 'Carrier charges — the international carrier’s charge (India Post, FedEx…), fuel included',
   domesticShipping: 'Domestic shipping — courier charges within India (seller to our address)',
-  productPrice: 'Product price — goods bought for the customer (Personal Shopper)',
+  productPrice: 'Goods we sell — Shop products and hampers (a Personal Shopper product cost is a pure agent reimbursement and never carries GST)',
 };
 
 const GST_TREATMENT_LABELS: Record<GstTreatment | 'CUSTOM', { label: string; hint: string }> = {
@@ -134,13 +134,43 @@ function GstSwitches({ initial }: { initial: GstApplyTo }) {
         </Select>
         <p className="md:col-span-2 self-end text-sm text-charcoal-700">{GST_TREATMENT_LABELS[treatment].hint}</p>
       </div>
-      <p className="mb-3 mt-4 text-xs text-charcoal-600">GST on each kind of charge. This applies to the shipping calculator and Plans &amp; Pricing, to the tax line on new quotations and to tax invoices (a line that is not ticked carries no GST); quotations already sent keep their tax line. Discounts follow the service charges. Confirm with your tax adviser.</p>
+      <p className="mb-3 mt-4 text-xs text-charcoal-600">GST on each kind of charge, for customers in India and for hub services in Kerala. Where each line is supplied decides the rest (tax adviser, Dec 2026, see below): fees and the carrier charge are zero-rated exports for customers abroad whatever is ticked. This applies to the tax line on new quotations and to tax invoices; quotations already sent keep their tax line. Discounts and RootsLocker Credit do not lower the GST charged.</p>
       <div className="grid gap-2 md:grid-cols-2">
         {GST_CATEGORIES.map((k) => (
           <Checkbox key={k} name={`gstOn:${k}`} checked={on[k]} onChange={(e) => setOn({ ...on, [k]: e.target.checked })} label={GST_CATEGORY_LABELS[k]} />
         ))}
       </div>
     </fieldset>
+  );
+}
+
+const PLACE_RULE_TEXT: Record<PlaceRule, string> = {
+  SUPPLIER: 'Kerala, always CGST + SGST (also for customers abroad)',
+  CUSTOMER: 'Customer’s location: abroad zero-rated export, Kerala CGST + SGST, other state IGST',
+  CARRIER: 'Abroad zero-rated export; in India CGST + SGST (IGST for a customer GST-registered in another state)',
+  GOODS: 'Delivery address: export of goods, Kerala CGST + SGST, other state IGST',
+  PURE_AGENT: 'Outside GST (pure agent reimbursement, no mark-up)',
+  NONE: 'No GST',
+};
+
+/** How each kind of charge is taxed (tax adviser, Dec 2026): read-only, so staff can see why a line is taxed as it is. */
+function GstPlaceRules() {
+  return (
+    <details className="md:col-span-3 rounded-xl border border-line p-4" data-testid="gst-place-rules">
+      <summary className="cursor-pointer text-sm font-semibold text-charcoal-900">Place of supply by kind of charge</summary>
+      <table className="mt-3 w-full text-left text-sm">
+        <tbody>
+          {CHARGE_KINDS.map((k) => (
+            <tr key={k} className="border-t border-line">
+              <td className="py-1.5 pr-4 font-medium">{CHARGE_KIND_LABELS[k]}</td>
+              <td className="py-1.5 pr-4 text-charcoal-700">{PLACE_RULE_TEXT[PLACE_RULE_OF[k]]}</td>
+              <td className="py-1.5 font-mono text-xs text-charcoal-600">{DEFAULT_SAC_BY_KIND[k]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-xs text-charcoal-600">Receiving fee, other charges (concierge) and the domestic courier are not covered by the adviser’s memo; they use the rule shown. One invoice can carry lines with different treatments.</p>
+    </details>
   );
 }
 
@@ -187,6 +217,7 @@ export default function ConfigPage() {
         defaultRatePct: Number(f.get('gstDefaultRatePct')),
         rateByCode: gstJson('gstRateByCode', 'GST rate by line type'),
         sacByCode: gstJson('gstSacByCode', 'SAC/HSN code by line type'),
+        sacByKind: Object.fromEntries(Object.entries(gstJson('gstSacByKind', 'SAC/HSN code by kind of charge') as Record<string, string>).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, String(v).trim()])),
         exportZeroRated: f.get('gstExportZeroRated') === 'on',
         lutNumber: String(f.get('lutNumber')).trim() || undefined,
         invoiceNotes: String(f.get('invoiceNotes')).trim() || undefined,
@@ -277,16 +308,18 @@ export default function ConfigPage() {
                 <option value="">Not set</option>
                 {GST_STATES.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
               </Select>
-              <Input name="invoicePrefix" label="Invoice number prefix" defaultValue={data.gst.invoicePrefix} maxLength={3} required hint="1-3 letters or digits. Numbers look like RL/26-27/000001 and restart each financial year (April to March)." />
+              <Input name="invoicePrefix" label="Invoice number prefix" defaultValue={data.gst.invoicePrefix} maxLength={3} required hint="1-3 letters or digits. Domestic invoices are numbered RL/26-27/D/00001 and invoices with a zero-rated export RL/26-27/E/00001; both restart each financial year (April to March)." />
               <Input name="gstDefaultRatePct" type="number" step="0.01" min="0" max="40" label="Default GST rate (%)" defaultValue={String(data.gst.defaultRatePct)} required hint="Used when a quotation carries no tax line: the amounts are treated as including GST at this rate." />
-              <Input name="lutNumber" label="LUT reference (for zero-rated exports)" defaultValue={data.gst.lutNumber ?? ''} optional />
+              <Input name="lutNumber" label="LUT ARN (for zero-rated exports)" defaultValue={data.gst.lutNumber ?? ''} optional hint="Printed on invoices with an export line: “Supply meant for export under LUT without payment of IGST”." />
               <div className="md:col-span-1 self-end">
                 <Checkbox name="gstExportZeroRated" defaultChecked={data.gst.exportZeroRated} label="Show services to customers outside India as zero-rated exports" />
               </div>
               <GstSwitches key={data.version} initial={gstApplyTo(data.gst)} />
+              <GstPlaceRules />
               <div className="md:col-span-3"><Textarea name="invoiceNotes" label="Text at the bottom of every invoice" defaultValue={data.gst.invoiceNotes ?? ''} optional rows={3} hint="For example bank details or a declaration." /></div>
               <div className="md:col-span-3 grid gap-4 md:grid-cols-2">
-                <Textarea name="gstSacByCode" label="SAC / HSN code by line type (JSON)" defaultValue={JSON.stringify(data.gst.sacByCode, null, 2)} rows={6} className="font-mono" hint="Keys: DEFAULT, SERVICE_FEE, HANDLING, PACKAGING, STORAGE, DOMESTIC_SHIPPING, INTERNATIONAL_SHIPPING, PRODUCT, OTHER." />
+                <Textarea name="gstSacByKind" label="SAC / HSN code by kind of charge (JSON)" defaultValue={JSON.stringify({ ...DEFAULT_SAC_BY_KIND, ...(data.gst.sacByKind ?? {}) }, null, 2)} rows={10} className="font-mono" hint="The tax adviser’s codes are filled in. Enter the hamper HSN (highest-rate item) for GOODS. PURE_AGENT and DISCOUNT carry no code." />
+                <input type="hidden" name="gstSacByCode" value={JSON.stringify(data.gst.sacByCode)} />
                 <Textarea name="gstRateByCode" label="GST rate (%) by line type (JSON)" defaultValue={JSON.stringify(data.gst.rateByCode, null, 2)} rows={6} className="font-mono" hint="Only lines that differ from the default rate, for example { &quot;PRODUCT&quot;: 0 }." />
               </div>
             </div>

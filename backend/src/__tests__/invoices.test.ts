@@ -37,13 +37,15 @@ describe('GST invoices', () => {
     expect(await deps.repos.invoices.get(payment.id)).toBeUndefined(); // not paid yet
     await recordPayment(deps, payment.id, { status: 'PAID' }, ADMIN);
     const inv = (await deps.repos.invoices.get(payment.id))!;
-    expect(inv).toMatchObject({ invoiceNumber: 'RL/26-27/000001', financialYear: '2026-27', status: 'ISSUED', supply: 'EXPORT', placeOfSupply: 'Outside India', taxBasis: 'ZERO_RATED_EXPORT', lutNumber: 'LUT-2026-1', notes: 'Bank: Example Bank, A/c 0000' });
+    expect(inv).toMatchObject({ invoiceNumber: 'RL/26-27/E/00001', series: 'E', financialYear: '2026-27', status: 'ISSUED', supply: 'EXPORT', placeOfSupply: '96-Other Countries (Japan)', taxBasis: 'ZERO_RATED_EXPORT', lutNumber: 'LUT-2026-1', notes: 'Bank: Example Bank, A/c 0000' });
     expect(inv.supplier).toMatchObject({ gstin: '32AAAAA0000A1ZB', stateCode: '32', legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED' });
     expect(inv.customer).toMatchObject({ country: 'JP' });
     expect(inv.totals.igst + inv.totals.cgst + inv.totals.sgst).toBe(0);
     const order = await deps.repos.orders.getOrThrow(payment.orderId);
     expect(inv.totals.total).toBe(order.baseAmountInr); // always adds up to what was paid
-    expect(inv.lines.map((l) => l.sac)).toEqual(['998599', '998599']);
+    // Personal Shopper: the product cost is a pure agent reimbursement (outside GST), the fee a zero-rated export.
+    expect(inv.lines.map((l) => [l.sac, l.taxStatus])).toEqual([['', 'PURE_AGENT'], ['998599', 'EXPORT']]);
+    expect(inv.lines[0]!.description).toBe('Pure agent reimbursement (product cost, as per seller invoice)');
     expect(inv.charged).toEqual(payment.amount);
   });
 
@@ -51,17 +53,19 @@ describe('GST invoices', () => {
     const a = await setup();
     await recordPayment(a.deps, a.payment.id, { status: 'PAID' }, ADMIN);
     const again = await issueInvoiceForPayment(a.deps, await a.deps.repos.payments.getOrThrow(a.payment.id));
-    expect(again.invoiceNumber).toBe('RL/26-27/000001');
+    expect(again.invoiceNumber).toBe('RL/26-27/E/00001');
     expect((await a.deps.repos.invoices.listAll()).items).toHaveLength(1);
-    expect(await a.deps.repos.invoices.nextSequence('2026-27')).toBe(2); // the counter moved once, by the first invoice
-    expect(await a.deps.repos.invoices.nextSequence('2027-28')).toBe(1); // a new year starts again at 1
+    expect(await a.deps.repos.invoices.nextSequence('2026-27', 'E')).toBe(2); // the counter moved once, by the first invoice
+    expect(await a.deps.repos.invoices.nextSequence('2026-27', 'D')).toBe(1); // domestic invoices have their own series
+    expect(await a.deps.repos.invoices.nextSequence('2027-28', 'E')).toBe(1); // a new year starts again at 1
   });
 
   it('charges IGST for an Indian customer in another state and CGST + SGST in the supplier’s state', async () => {
     const inter = await setup({ country: 'IN', currency: 'INR', region: 'Maharashtra' });
     await recordPayment(inter.deps, inter.payment.id, { status: 'PAID' }, ADMIN);
     const i = (await inter.deps.repos.invoices.get(inter.payment.id))!;
-    expect(i).toMatchObject({ supply: 'INTER_STATE', taxBasis: 'INCLUSIVE_RATES', placeOfSupply: '27-Maharashtra' });
+    expect(i).toMatchObject({ supply: 'INTER_STATE', taxBasis: 'INCLUSIVE_RATES', placeOfSupply: '27-Maharashtra', invoiceNumber: 'RL/26-27/D/00001', series: 'D' });
+    expect(i.lutNumber).toBeUndefined();
     expect(i.totals.igst).toBeGreaterThan(0);
     expect(i.totals.cgst).toBe(0);
 
@@ -75,14 +79,22 @@ describe('GST invoices', () => {
     expect(j.totals.total).toBe((await intra.deps.repos.orders.getOrThrow(intra.payment.orderId)).baseAmountInr);
   });
 
-  it('uses the tax the quotation charged, when it has any', async () => {
-    const { deps, payment } = await setup({ taxes: true });
+  it('uses the tax the quotation charged, when it has any: on the fee only (the product cost is a pure agent reimbursement)', async () => {
+    const { deps, payment, q } = await setup({ taxes: true, country: 'IN', currency: 'INR', region: 'Maharashtra' });
+    const quoted = await deps.repos.quotations.getOrThrow(q.id);
+    const fee = quoted.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
+    expect(quoted.lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round(fee * 0.18));
     await recordPayment(deps, payment.id, { status: 'PAID' }, ADMIN);
     const inv = (await deps.repos.invoices.get(payment.id))!;
     expect(inv.taxBasis).toBe('QUOTATION_TAX_LINES');
-    expect(inv.totals.igst).toBeGreaterThan(0);
+    expect(inv.totals.igst).toBe(Math.round(fee * 0.18));
     expect(inv.totals.taxable + inv.totals.igst).toBe(inv.totals.total);
     expect(inv.totals.total).toBe((await deps.repos.orders.getOrThrow(payment.orderId)).baseAmountInr);
+  });
+
+  it('a quotation for a customer abroad charges no GST on exported fees', async () => {
+    const { deps, q } = await setup({ taxes: true });
+    expect((await deps.repos.quotations.getOrThrow(q.id)).lines.find((l) => l.code === 'TAX')!.amount).toBe(0);
   });
 
   it('is not issued without GST details; the payment still succeeds, and the invoice is issued on request once they are set', async () => {
@@ -96,7 +108,7 @@ describe('GST invoices', () => {
     await updateConfig(deps, { expectedVersion: cfg.version, gst: GST }, ADMIN);
     expect((await getPublicConfig(deps)).invoicesEnabled).toBe(true);
     const file = await customerInvoice(deps, 'u1', payment.id);
-    expect(file.invoiceNumber).toBe('RL/26-27/000001');
+    expect(file.invoiceNumber).toBe('RL/26-27/E/00001');
   });
 
   it('is not available for unpaid payments, or to other customers', async () => {
@@ -114,11 +126,11 @@ describe('GST invoices', () => {
     const inv = (await deps.repos.invoices.get(payment.id))!;
     const s = text(buildInvoicePdf(inv));
     expect(s.startsWith('%PDF-1.4')).toBe(true);
-    for (const needle of ['TAX INVOICE', 'RL/26-27/000001', 'ROOTSLOCKER GLOBAL PRIVATE LIMITED', 'GSTIN: 32AAAAA0000A1ZB', 'Place of supply', 'Outside India', 'Export of services', '998599', 'Indian Rupees', 'Letter of Undertaking \\(LUT\\): LUT-2026-1', 'Bank: Example Bank', 'Zero-rated export of services']) expect(s, needle).toContain(needle);
+    for (const needle of ['TAX INVOICE', 'RL/26-27/E/00001', 'ROOTSLOCKER GLOBAL PRIVATE LIMITED', 'GSTIN: 32AAAAA0000A1ZB', 'Place of supply', '96-Other Countries \\(Japan\\)', 'Export, zero-rated under LUT', '998599', 'Indian Rupees', 'Supply meant for export under LUT without payment of IGST \\(LUT ARN LUT-2026-1\\)', 'Pure agent, outside GST', 'Pure agent reimbursement', 'Bank: Example Bank', 'Zero-rated export of services']) expect(s, needle).toContain(needle);
     expect(s).toMatch(/ cm /); // the logo is drawn
     const file = await adminInvoiceFile(deps, inv.id);
-    expect(file.filename).toBe('RootsLocker-invoice-RL-26-27-000001.pdf');
-    expect((await listInvoices(deps)).items.map((i) => i.invoiceNumber)).toEqual(['RL/26-27/000001']);
+    expect(file.filename).toBe('RootsLocker-invoice-RL-26-27-E-00001.pdf');
+    expect((await listInvoices(deps)).items.map((i) => i.invoiceNumber)).toEqual(['RL/26-27/E/00001']);
   });
 
   it('shows CGST and SGST columns for an intra-state invoice', async () => {
@@ -197,7 +209,7 @@ describe('pending invoices: retry, alert, status and backfill', () => {
     const cfg = await deps.repos.config.get();
     await updateConfig(deps, { expectedVersion: cfg.version, gst: GST }, ADMIN);
     const after = (await listCustomerPayments(deps, 'u1')).find((p) => p.id === payment.id)!;
-    expect(after.invoice).toEqual({ status: 'ISSUED', invoiceNumber: 'RL/26-27/000001' });
+    expect(after.invoice).toEqual({ status: 'ISSUED', invoiceNumber: 'RL/26-27/E/00001' });
   });
 
   it('saving the GST settings issues every waiting invoice at once, in order and without reusing a number', async () => {
@@ -205,7 +217,7 @@ describe('pending invoices: retry, alert, status and backfill', () => {
     expect(await a.deps.repos.invoices.get(a.payment.id)).toBeUndefined();
     const cfg = await a.deps.repos.config.get();
     await updateConfig(a.deps, { expectedVersion: cfg.version, gst: GST }, ADMIN);
-    expect((await a.deps.repos.invoices.get(a.payment.id))?.invoiceNumber).toBe('RL/26-27/000001');
+    expect((await a.deps.repos.invoices.get(a.payment.id))?.invoiceNumber).toBe('RL/26-27/E/00001');
     expect((await retryPendingInvoices(a.deps)).pending).toEqual([]); // nothing left, and running again changes nothing
     expect((await a.deps.repos.invoices.listAll()).items).toHaveLength(1);
   });
@@ -348,7 +360,7 @@ describe('clearing test data', () => {
     await recordPayment(t.deps, t.payment.id, { status: 'PAID' }, ADMIN);
     const kept = await clearTestData(t.deps, { userIds: ['u1'], apply: true });
     expect(kept.orders).toEqual([]);
-    expect(kept.ordersKept[0]!.reason).toContain('GST invoice RL/26-27/000001');
+    expect(kept.ordersKept[0]!.reason).toContain('GST invoice RL/26-27/E/00001');
     expect(await t.deps.repos.orders.listAllByOwner('u1')).toHaveLength(1);
     expect(await t.deps.repos.invoices.get(t.payment.id)).toBeDefined();
     const all = await clearTestData(t.deps, { userIds: ['u1'], apply: true, includeInvoiced: true });

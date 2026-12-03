@@ -36,11 +36,12 @@ test.describe('public website', () => {
     await expect(page.locator('#personal-shopper')).toContainText('minimum ₹299 per request');
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,000');
     await expect(page.getByTestId('shopper-example')).toContainText('₹350');
-    // ₹5,000 + ₹350 shopper fee + ₹499 forwarding fee + 18% GST on the fees (₹153) = ₹6,002.
+    // A customer outside India: ₹5,000 + ₹350 shopper fee + ₹499 forwarding fee, no GST (exports) = ₹5,849.
     await expect(page.getByTestId('shopper-example')).toContainText('₹499');
-    await expect(page.getByTestId('shopper-example')).toContainText('₹153');
-    await expect(page.getByTestId('shopper-example')).toContainText('₹6,002');
-    await expect(page.getByTestId('fee-table')).toContainText('GST');
+    await expect(page.getByTestId('shopper-example')).toContainText('₹5,849');
+    await expect(page.locator('#personal-shopper')).toContainText('Customers in India pay GST at 18%');
+    // The tax adviser's wording (Dec 2026).
+    await expect(page.getByTestId('fee-table')).toContainText('Services that qualify as exports are charged without GST.');
     await expect(page.getByTestId('included-services')).toContainText('Customs paperwork');
     await expect(page.locator('#concierge')).toContainText('₹999');
     // The rate table opens at 5 kg (the 2 kg preset was removed): every featured destination has both services priced.

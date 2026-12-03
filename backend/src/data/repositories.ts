@@ -114,9 +114,12 @@ export class InvoiceRepository extends EntityRepository<Invoice> {
     super(store, { type: 'INVOICE', prefix: 'INVOICE', owner: (i) => i.userId, status: (i) => i.status });
   }
 
-  /** The next invoice number in a financial year (atomic, sequential, restarts each April). */
-  nextSequence(financialYear: string) {
-    return this.store.increment(`COUNTER#INVOICE#${financialYear}`, 'COUNTER', 'value');
+  /**
+   * The next invoice number in a financial year (atomic, sequential, restarts each April), per series: D (domestic),
+   * E (export under LUT), CN (credit notes). Without a series, the single series used before Dec 2026.
+   */
+  nextSequence(financialYear: string, series?: 'D' | 'E' | 'CN') {
+    return this.store.increment(`COUNTER#INVOICE#${financialYear}${series ? `#${series}` : ''}`, 'COUNTER', 'value');
   }
 }
 

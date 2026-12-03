@@ -159,16 +159,16 @@ test.describe('GST settings and invoices', () => {
     await customer.reload();
     await expect(invoiceBtn.first()).toBeEnabled();
     const [download] = await Promise.all([customer.waitForEvent('download'), invoiceBtn.first().click()]);
-    expect(download.suggestedFilename()).toMatch(/^RootsLocker-invoice-RL-\d{2}-\d{2}-\d{6}\.pdf$/);
+    expect(download.suggestedFilename()).toMatch(/^RootsLocker-invoice-RL-\d{2}-\d{2}-D-\d{5}\.pdf$/); // a hamper delivered in Kerala: domestic series
     const pdf = readFileSync((await download.path())!, 'latin1');
     expect(pdf.startsWith('%PDF-1.4')).toBe(true);
-    for (const needle of ['TAX INVOICE', 'GSTIN: 32AAAAA0000A1ZB', 'Place of supply', 'SAMPLE invoice from local test data.']) expect(pdf, needle).toContain(needle);
+    for (const needle of ['TAX INVOICE', 'GSTIN: 32AAAAA0000A1ZB', 'Place of supply', '32-Kerala', 'CGST + SGST', 'SAMPLE invoice from local test data.']) expect(pdf, needle).toContain(needle);
 
     const admin = await (await browser.newContext()).newPage();
     await adminLogin(admin);
     await admin.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'GST Invoices' }).click();
     await expect(admin.getByRole('heading', { level: 1, name: 'GST Invoices' })).toBeVisible();
-    const row = admin.getByRole('row').filter({ hasText: /RL\/\d{2}-\d{2}\/\d{6}/ }).first();
+    const row = admin.getByRole('row').filter({ hasText: /RL\/\d{2}-\d{2}\/[DE]\/\d{5}/ }).first();
     await expect(row).toContainText('Rahul');
     const [adminDownload] = await Promise.all([admin.waitForEvent('download'), row.getByRole('button', { name: /^Download RL/ }).click()]);
     expect(adminDownload.suggestedFilename()).toMatch(/^RootsLocker-invoice-RL-/);

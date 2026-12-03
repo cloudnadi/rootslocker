@@ -42,8 +42,12 @@ describe('quotation engine', () => {
     // fee 85,000 · domestic 10,000 · carrier 300,000 · shipping handling 37,500 · product 850,000
     expect(tax({ serviceCharges: true, carrierCharges: false, domesticShipping: false, productPrice: false })).toBe(Math.round((85000 + 37500) * 0.18));
     expect(tax({ serviceCharges: true, carrierCharges: true, domesticShipping: false, productPrice: false })).toBe(Math.round((85000 + 37500 + 300000) * 0.18));
-    expect(tax({ serviceCharges: false, carrierCharges: false, domesticShipping: true, productPrice: true })).toBe(Math.round((10000 + 850000) * 0.18));
-    // Older saved settings without the switches: the defaults (everything but the product price).
+    // The product is a Personal Shopper product cost (pure agent): never taxed, whatever the goods switch says.
+    expect(tax({ serviceCharges: false, carrierCharges: false, domesticShipping: true, productPrice: true })).toBe(Math.round(10000 * 0.18));
+    // Goods we sell (a hamper quotation) follow the goods switch.
+    const goods = calculateQuotation(input, { config: { ...base, gst: { ...base.gst, stateCode: '32', applyTo: { serviceCharges: false, carrierCharges: false, domesticShipping: false, productPrice: true } } }, tax: { customer: { country: 'IN', stateCode: '32' }, goods: true } });
+    expect(goods.lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round(850000 * 0.18));
+    // Older saved settings without the switches: the defaults (every charge; the product cost is a pure agent reimbursement).
     expect(calculateQuotation(input, { config: { ...base, gst: { ...base.gst, applyTo: undefined } } }).lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round((85000 + 10000 + 300000 + 37500) * 0.18));
   });
 

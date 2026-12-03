@@ -4,9 +4,8 @@ import {
   formatInvoiceNumber,
   gstReady,
   rupeesInWords,
-  stateCodeFromName,
-  supplyType,
   type Invoice,
+  type LineTaxStatus,
   type Order,
   type Payment,
   type Quotation,
@@ -19,6 +18,7 @@ import { PdfDocument } from '../lib/pdf';
 import { audit } from './audit';
 import type { Actor, Deps } from './context';
 import { RECEIPT_STATUSES, plain } from './receipts';
+import { customerTaxLocation, taxContextFor } from './tax-context';
 
 const inr = (paise: number) => `${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SYSTEM: Actor = { type: 'SYSTEM', id: 'system:invoices' };
@@ -53,23 +53,28 @@ export async function issueInvoiceForPayment(deps: Deps, payment: Payment, actor
   const config = await deps.repos.config.get();
   if (!gstReady(config.gst)) throw new GstNotConfiguredError();
 
-  const [order, profile, addresses] = await Promise.all([
+  const [order, profile, where] = await Promise.all([
     deps.repos.orders.getOrThrow(payment.orderId, 'Order'),
     deps.repos.users.getOrThrow(payment.userId, 'Profile'),
-    deps.repos.addresses.listAllByOwner(payment.userId),
+    customerTaxLocation(deps, payment.userId),
   ]);
   const quotation = order.quotationId ? await deps.repos.quotations.get(order.quotationId) : undefined;
-  const home = addresses.find((a) => a.isDefault && a.country === profile.country) ?? addresses.find((a) => a.country === profile.country);
-  const customerState = profile.country === 'IN' ? stateCodeFromName(home?.region) : undefined;
-  const { supply, placeOfSupply } = supplyType({ country: profile.country, stateCode: customerState }, config.gst.stateCode);
-  const tax = computeInvoiceTax(invoiceInputLines(order, quotation && quotation.userId === payment.userId ? quotation : undefined), config.gst, supply);
+  // Each line is taxed by its own place of supply (tax adviser, Dec 2026): hub services in Kerala, fees and the
+  // carrier by the customer's location, Personal Shopper product cost as a pure agent reimbursement, goods by delivery.
+  const ctx = await taxContextFor(deps, payment.userId, { transactionType: order.transactionType, subjectType: order.subjectType, subjectId: order.subjectId });
+  const tax = computeInvoiceTax(invoiceInputLines(order, quotation && quotation.userId === payment.userId ? quotation : undefined), config.gst, ctx);
+  const { supply, placeOfSupply } = tax;
+  const customerState = where.location.stateCode;
+  const home = where.address;
 
   const issuedAt = deps.clock.now();
   const fy = financialYear(issuedAt);
-  const sequence = await deps.repos.invoices.nextSequence(fy);
+  // Domestic (D) and export-under-LUT (E) invoices are numbered in their own series.
+  const sequence = await deps.repos.invoices.nextSequence(fy, tax.series);
   const invoice: Invoice = {
     id: payment.id,
-    invoiceNumber: formatInvoiceNumber(config.gst.invoicePrefix, fy, sequence),
+    invoiceNumber: formatInvoiceNumber(config.gst.invoicePrefix, fy, sequence, tax.series),
+    series: tax.series,
     financialYear: fy,
     userId: payment.userId,
     paymentId: payment.id,
@@ -85,7 +90,7 @@ export async function issueInvoiceForPayment(deps: Deps, payment: Payment, actor
       lockerId: profile.lockerId,
       country: profile.country,
       ...(customerState ? { stateCode: customerState } : {}),
-      ...(home ? { address: [home.line1, home.line2, home.city, home.region, home.postalCode].filter(Boolean).join(', ') } : {}),
+      ...(home ? { address: home } : {}),
     },
     supply,
     placeOfSupply,
@@ -94,7 +99,7 @@ export async function issueInvoiceForPayment(deps: Deps, payment: Payment, actor
     totals: tax.totals,
     charged: payment.amount,
     exchangeRate: order.exchangeRate,
-    ...(supply === 'EXPORT' && tax.basis === 'ZERO_RATED_EXPORT' && config.gst.lutNumber ? { lutNumber: config.gst.lutNumber } : {}),
+    ...(tax.series === 'E' && config.gst.lutNumber ? { lutNumber: config.gst.lutNumber } : {}),
     ...(config.gst.invoiceNotes ? { notes: config.gst.invoiceNotes } : {}),
     createdAt: issuedAt.toISOString(),
     updatedAt: issuedAt.toISOString(),
@@ -208,12 +213,41 @@ export async function retryPendingInvoices(deps: Deps, opts: { apply?: boolean }
   return { ready, pending: pending.map((p) => p.paymentId), issued, failed, alerted };
 }
 
-const SUPPLY_LABEL = { EXPORT: 'Export of services', INTRA_STATE: 'Intra-state supply (CGST + SGST)', INTER_STATE: 'Inter-state supply (IGST)' } as const;
+const SUPPLY_LABEL = {
+  EXPORT: 'Export, zero-rated under LUT',
+  INTRA_STATE: 'Intra-state supply (CGST + SGST)',
+  INTER_STATE: 'Inter-state supply (IGST)',
+  MIXED: 'Taxed line by line',
+} as const;
+
+/** The tax status printed under each line (adviser: show each line's tax status; one invoice can carry several). */
+const LINE_STATUS_LABEL: Record<LineTaxStatus, string> = {
+  INTRA_STATE: 'CGST + SGST',
+  INTER_STATE: 'IGST',
+  EXPORT: 'Zero-rated export under LUT',
+  PURE_AGENT: 'Pure agent, outside GST',
+  NOT_TAXED: 'No GST',
+};
+const EXPORT_WORDING = 'Supply meant for export under LUT without payment of IGST';
+const hasExport = (inv: Invoice) => inv.series === 'E' || inv.supply === 'EXPORT' || inv.lines.some((l) => l.taxStatus === 'EXPORT');
 const BASIS_LABEL = {
   QUOTATION_TAX_LINES: 'GST as charged on the quotation',
   INCLUSIVE_RATES: 'Prices include GST at the rates shown',
   ZERO_RATED_EXPORT: 'Zero-rated export of services',
 } as const;
+
+/** Splits text into lines of at most `width` characters at spaces (a longer word is cut). */
+function wrapText(text: string, width: number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const word of text.split(/\s+/)) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (next.length <= width) cur = next;
+    else { if (cur) out.push(cur); cur = word.slice(0, width); }
+  }
+  if (cur) out.push(cur);
+  return out.length ? out : [''];
+}
 
 /** The invoice as a PDF (A4): logo, supplier and customer details, supply, lines with SAC and tax, totals, amount in words. */
 export function buildInvoicePdf(inv: Invoice): Buffer {
@@ -223,7 +257,7 @@ export function buildInvoicePdf(inv: Invoice): Buffer {
   let y = 44;
   drawLogo(doc, L, y - 6, 36);
   doc.text('TAX INVOICE', R, y + 6, { size: 15, bold: true, align: 'right' });
-  doc.text(inv.supply === 'EXPORT' && inv.lutNumber ? 'Supply meant for export under LUT, without payment of IGST' : '', R, y + 20, { size: 7.5, gray: 0.4, align: 'right' });
+  doc.text(hasExport(inv) ? EXPORT_WORDING : '', R, y + 20, { size: 7.5, gray: 0.4, align: 'right' });
   y += 52;
   doc.rule(L, R, y);
   y += 16;
@@ -265,37 +299,49 @@ export function buildInvoicePdf(inv: Invoice): Buffer {
   doc.text(`Country: ${inv.customer.country}${inv.customer.lockerId ? `  |  Locker ${inv.customer.lockerId}` : ''}`, L, y, { size: 8.5, gray: 0.3 });
   y += 24;
 
-  // Lines
-  const intra = inv.supply === 'INTRA_STATE';
-  const cols = intra
-    ? { desc: L, sac: 246, taxable: 334, rate: 342, cgst: 420, sgst: 486, total: R }
-    : { desc: L, sac: 252, taxable: 360, rate: 384, cgst: 0, sgst: 0, igst: 458, total: R };
+  // Lines: CGST, SGST and IGST columns, as one invoice can carry lines taxed in Kerala, in another state and exports.
+  const cols = { desc: L, sac: 210, taxable: 308, rate: 340, cgst: 392, sgst: 442, igst: 492, total: R };
   const head = (t: string, x: number, right = true) => doc.text(t, x, y, { size: 8, bold: true, gray: 0.3, align: right ? 'right' : 'left' });
   head('Description', cols.desc, false);
-  head('SAC', cols.sac, false);
-  head('Taxable (INR)', cols.taxable);
-  head('Rate', cols.rate + 24);
-  if (intra) { head('CGST', cols.cgst); head('SGST', cols.sgst); } else head('IGST', cols.igst!);
-  head('Total (INR)', cols.total);
+  head('SAC/HSN', cols.sac, false);
+  head('Taxable', cols.taxable);
+  head('Rate', cols.rate);
+  head('CGST', cols.cgst);
+  head('SGST', cols.sgst);
+  head('IGST', cols.igst);
+  head('Total', cols.total);
   y += 6;
   doc.rule(L, R, y);
   y += 14;
+  const num = (v: number, x: number, bold = false) => doc.text(inr(v), x, y, { size: 8.5, bold, align: 'right' });
   for (const l of inv.lines) {
     if (y > doc.pageHeight - 220) { doc.addPage(); y = 60; }
-    const maxChars = intra ? 38 : 44;
-    doc.text(l.description.length > maxChars ? `${l.description.slice(0, maxChars - 1)}...` : l.description, cols.desc, y, { size: 9 });
+    const maxChars = 34;
+    const [first, ...more] = wrapText(l.description, maxChars);
+    doc.text(first ?? '', cols.desc, y, { size: 9 });
     doc.text(l.sac, cols.sac, y, { size: 9 });
-    doc.text(inr(l.taxableValue), cols.taxable, y, { size: 9, align: 'right' });
-    doc.text(`${l.ratePct}%`, cols.rate + 24, y, { size: 9, align: 'right' });
-    if (intra) { doc.text(inr(l.cgst), cols.cgst, y, { size: 9, align: 'right' }); doc.text(inr(l.sgst), cols.sgst, y, { size: 9, align: 'right' }); } else doc.text(inr(l.igst), cols.igst!, y, { size: 9, align: 'right' });
-    doc.text(inr(l.total), cols.total, y, { size: 9, align: 'right' });
+    num(l.taxableValue, cols.taxable);
+    doc.text(`${l.ratePct}%`, cols.rate, y, { size: 8.5, align: 'right' });
+    num(l.cgst, cols.cgst);
+    num(l.sgst, cols.sgst);
+    num(l.igst, cols.igst);
+    num(l.total, cols.total);
+    // Long descriptions (the pure agent wording) continue below, then the line's tax status and place of supply.
+    for (const rest of more.slice(0, 2)) { y += 11; doc.text(rest, cols.desc, y, { size: 9 }); }
+    if (l.taxStatus) {
+      y += 10;
+      const pos = l.placeOfSupply ? `  |  Place of supply ${l.placeOfSupply}` : '';
+      doc.text(`${LINE_STATUS_LABEL[l.taxStatus]}${pos}`, cols.desc + 6, y, { size: 7, gray: 0.45 });
+    }
     y += 15;
   }
   doc.rule(L, R, y - 6);
   y += 8;
   doc.text('Total', cols.desc, y, { size: 10, bold: true });
-  doc.text(inr(inv.totals.taxable), cols.taxable, y, { size: 9, bold: true, align: 'right' });
-  if (intra) { doc.text(inr(inv.totals.cgst), cols.cgst, y, { size: 9, bold: true, align: 'right' }); doc.text(inr(inv.totals.sgst), cols.sgst, y, { size: 9, bold: true, align: 'right' }); } else doc.text(inr(inv.totals.igst), cols.igst!, y, { size: 9, bold: true, align: 'right' });
+  num(inv.totals.taxable, cols.taxable, true);
+  num(inv.totals.cgst, cols.cgst, true);
+  num(inv.totals.sgst, cols.sgst, true);
+  num(inv.totals.igst, cols.igst, true);
   doc.text(inr(inv.totals.total), cols.total, y, { size: 10, bold: true, align: 'right' });
   y += 26;
   doc.text('Invoice value (INR)', L, y, { size: 12, bold: true });
@@ -309,7 +355,7 @@ export function buildInvoicePdf(inv: Invoice): Buffer {
   }
   doc.text(`Tax basis: ${BASIS_LABEL[inv.taxBasis]}`, L, y, { size: 8.5, gray: 0.3 });
   y += 13;
-  if (inv.lutNumber) { doc.text(`Export under Letter of Undertaking (LUT): ${inv.lutNumber}`, L, y, { size: 8.5, gray: 0.3 }); y += 13; }
+  if (hasExport(inv)) { doc.text(`${EXPORT_WORDING}${inv.lutNumber ? ` (LUT ARN ${inv.lutNumber})` : ''}.`, L, y, { size: 8.5, gray: 0.3 }); y += 13; }
   if (inv.notes) for (const line of inv.notes.split(/\n/).slice(0, 5)) { doc.text(line.slice(0, 110), L, y, { size: 8.5, gray: 0.3 }); y += 11; }
   y += 14;
   doc.text('This is a computer-generated invoice and needs no signature.', L, y, { size: 8, gray: 0.45 });

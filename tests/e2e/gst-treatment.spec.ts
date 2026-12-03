@@ -15,7 +15,7 @@ test('the GST treatment sets the GST switches; a hand-picked mix shows Custom', 
   const carrier = box.getByLabel(/^Carrier charges/);
   const domestic = box.getByLabel(/^Domestic shipping/);
   const service = box.getByLabel(/^Service charges/);
-  const product = box.getByLabel(/^Product price/);
+  const product = box.getByLabel(/^Goods we sell/);
 
   await expect(treatment).toHaveValue('TOTAL_COST'); // the defaults
   await expect(carrier).toBeChecked();
@@ -24,7 +24,7 @@ test('the GST treatment sets the GST switches; a hand-picked mix shows Custom', 
   await expect(service).toBeChecked();
   await expect(carrier).not.toBeChecked();
   await expect(domestic).not.toBeChecked();
-  await expect(product).not.toBeChecked();
+  await expect(product).toBeChecked(); // neither treatment changes the goods switch (on by default, tax adviser Dec 2026)
   await expect(box.getByText(/GST on RootsLocker’s own fees only/)).toBeVisible();
 
   await domestic.check();

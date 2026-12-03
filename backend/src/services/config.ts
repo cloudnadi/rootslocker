@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { parse, text } from '../lib/validation';
@@ -109,6 +109,7 @@ const gstSchema = z
     defaultRatePct: z.number().min(0).max(40),
     rateByCode: z.partialRecord(z.enum(['PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT', 'PRICE_ADJUSTMENT']), z.number().min(0).max(40)),
     sacByCode: z.partialRecord(z.enum(['DEFAULT', 'PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT', 'PRICE_ADJUSTMENT']), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits')),
+    sacByKind: z.partialRecord(z.enum(CHARGE_KINDS), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits')).optional(),
     exportZeroRated: z.boolean(),
     lutNumber: text(60).optional(),
     invoiceNotes: text(600).optional(),

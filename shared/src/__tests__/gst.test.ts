@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GST, computeInvoiceTax, financialYear, formatInvoiceNumber, gstReady, gstTreatmentOf, isValidGstin, rupeesInWords, stateCodeFromName, supplyType, withGstTreatment, type GstSettings, type TaxInputLine } from '../gst';
+import { DEFAULT_GST, PURE_AGENT_LABEL, chargeKindOf, computeInvoiceTax, customerLocation, financialYear, formatInvoiceNumber, gstReady, gstTreatmentOf, isValidGstin, quotationTaxableInr, rupeesInWords, stateCodeFromName, withGstTreatment, type GstSettings, type TaxContext, type TaxInputLine } from '../gst';
 
 const g: GstSettings = { ...DEFAULT_GST, gstin: '32AAAAA0000A1ZB', stateCode: '32', lutNumber: 'LUT-1' };
 const lines: TaxInputLine[] = [
@@ -51,83 +51,154 @@ describe('state codes and place of supply', () => {
     expect(stateCodeFromName('Narnia')).toBeUndefined();
     expect(stateCodeFromName('')).toBeUndefined();
   });
-  it('is an export outside India, intra-state in the supplier’s state, inter-state elsewhere', () => {
-    expect(supplyType({ country: 'JP' }, '32')).toEqual({ supply: 'EXPORT', placeOfSupply: 'Outside India' });
-    expect(supplyType({ country: 'IN', stateCode: '32' }, '32')).toMatchObject({ supply: 'INTRA_STATE', placeOfSupply: '32-Kerala' });
-    expect(supplyType({ country: 'IN', stateCode: '27' }, '32')).toMatchObject({ supply: 'INTER_STATE', placeOfSupply: '27-Maharashtra' });
-    expect(supplyType({ country: 'IN' }, '32')).toMatchObject({ supply: 'INTER_STATE' });
+});
+
+const JP: TaxContext = { customer: { country: 'JP' } };
+const KL: TaxContext = { customer: { country: 'IN', stateCode: '32' } };
+const MH: TaxContext = { customer: { country: 'IN', stateCode: '27' } };
+const status = (r: ReturnType<typeof computeInvoiceTax>) => r.lines.map((l) => l.taxStatus);
+
+describe('place of supply per line (tax adviser, Dec 2026)', () => {
+  it('works out what each line is from its type and wording', () => {
+    expect(chargeKindOf({ code: 'PACKAGING', description: 'Forwarding & consolidation' })).toBe('FORWARDING');
+    expect(chargeKindOf({ code: 'PACKAGING', description: 'Repacking' })).toBe('REPACKING');
+    expect(chargeKindOf({ code: 'PACKAGING', description: 'Extra protection for fragile items (2 × 150)' })).toBe('FRAGILE_PROTECTION');
+    expect(chargeKindOf({ code: 'PACKAGING', description: 'Gift preparation' })).toBe('GIFT_PREPARATION');
+    expect(chargeKindOf({ code: 'HANDLING', description: 'Shipping handling fee' })).toBe('SHIPPING_HANDLING');
+    expect(chargeKindOf({ code: 'HANDLING', description: 'Receiving fee' })).toBe('RECEIVING');
+    expect(chargeKindOf({ code: 'PRODUCT', description: 'Saree' })).toBe('PURE_AGENT');
+    expect(chargeKindOf({ code: 'PRODUCT', description: 'Hamper' }, true)).toBe('GOODS');
+  });
+
+  it('customer abroad: hub services in Kerala are taxed, fees and the carrier are zero-rated exports, the product is a pure agent reimbursement', () => {
+    const r = computeInvoiceTax(
+      [
+        { code: 'PRODUCT', description: 'Saree', amount: 1_000_000 },
+        { code: 'SERVICE_FEE', description: 'Personal shopping fee', amount: 70_000 },
+        { code: 'PACKAGING', description: 'Forwarding & consolidation', amount: 49_900 },
+        { code: 'PACKAGING', description: 'Repacking', amount: 11_800 },
+        { code: 'STORAGE', description: 'Extended storage', amount: 23_600 },
+        { code: 'INTERNATIONAL_SHIPPING', description: 'International shipping', amount: 500_000 },
+        { code: 'HANDLING', description: 'Shipping handling fee', amount: 50_000 },
+      ],
+      g,
+      JP,
+    );
+    expect(status(r)).toEqual(['PURE_AGENT', 'EXPORT', 'EXPORT', 'INTRA_STATE', 'INTRA_STATE', 'EXPORT', 'EXPORT']);
+    expect(r.lines[0]).toMatchObject({ description: `${PURE_AGENT_LABEL}: Saree`, sac: '', ratePct: 0, total: 1_000_000, placeOfSupply: '' });
+    expect(r.lines[1]).toMatchObject({ sac: '998599', igst: 0, placeOfSupply: '96-Other Countries (Japan)' });
+    expect(computeInvoiceTax([{ code: 'PRODUCT', description: 'Product price (incl. GST, as expected)', amount: 100 }], g, JP).lines[0]!.description).toBe(PURE_AGENT_LABEL);
+    expect(r.lines[2]!.sac).toBe('996799');
+    expect(r.lines[3]).toMatchObject({ sac: '998540', taxableValue: 10_000, cgst: 900, sgst: 900, placeOfSupply: '32-Kerala' });
+    expect(r.lines[4]).toMatchObject({ sac: '996729', taxableValue: 20_000, cgst: 1_800, sgst: 1_800 });
+    expect(r.lines[5]!.sac).toBe('996812');
+    expect(r.supply).toBe('MIXED');
+    expect(r.placeOfSupply).toBe('See each line');
+    expect(r.series).toBe('E');
+    expect(r.totals.total).toBe(1_000_000 + 70_000 + 49_900 + 11_800 + 23_600 + 500_000 + 50_000);
+  });
+
+  it('customer in Kerala: everything CGST + SGST, domestic series', () => {
+    const r = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 11_800 }, { code: 'INTERNATIONAL_SHIPPING', description: 'Ship', amount: 118_000 }], g, KL);
+    expect(status(r)).toEqual(['INTRA_STATE', 'INTRA_STATE']);
+    expect(r.lines[0]).toMatchObject({ taxableValue: 10_000, cgst: 900, sgst: 900, igst: 0, total: 11_800 });
+    expect(r).toMatchObject({ supply: 'INTRA_STATE', placeOfSupply: '32-Kerala', series: 'D' });
+  });
+
+  it('customer in another state: fees IGST, storage Kerala, the carrier Kerala (unregistered) or IGST (registered there)', () => {
+    const input: TaxInputLine[] = [
+      { code: 'PACKAGING', description: 'Forwarding & consolidation', amount: 11_800 },
+      { code: 'STORAGE', description: 'Storage', amount: 11_800 },
+      { code: 'INTERNATIONAL_SHIPPING', description: 'Ship', amount: 11_800 },
+    ];
+    const r = computeInvoiceTax(input, g, MH);
+    expect(status(r)).toEqual(['INTER_STATE', 'INTRA_STATE', 'INTRA_STATE']);
+    expect(r.lines[0]).toMatchObject({ igst: 1_800, placeOfSupply: '27-Maharashtra' });
+    expect(r.series).toBe('D');
+    const registered = computeInvoiceTax(input, g, { customer: { ...MH.customer, gstin: '27AAPFU0939F1ZV' } });
+    expect(registered.lines[2]).toMatchObject({ taxStatus: 'INTER_STATE', igst: 1_800 });
+  });
+
+  it('goods we sell follow the delivery address: export of goods, CGST + SGST in Kerala, IGST elsewhere', () => {
+    const hamper: TaxInputLine[] = [{ code: 'PRODUCT', description: 'Onam hamper', amount: 11_800 }];
+    const on = { ...g, applyTo: { ...g.applyTo!, productPrice: true }, sacByKind: { GOODS: '2106' } };
+    expect(computeInvoiceTax(hamper, on, { ...JP, goods: true }).lines[0]).toMatchObject({ taxStatus: 'EXPORT', sac: '2106', total: 11_800 });
+    expect(computeInvoiceTax(hamper, on, { ...JP, goods: true, deliveryTo: { country: 'IN', stateCode: '32' } }).lines[0]).toMatchObject({ taxStatus: 'INTRA_STATE', cgst: 900 });
+    expect(computeInvoiceTax(hamper, on, { ...KL, goods: true, deliveryTo: { country: 'IN', stateCode: '33' } }).lines[0]).toMatchObject({ taxStatus: 'INTER_STATE', igst: 1_800 });
+  });
+
+  it('an export that is not zero-rated pays IGST', () => {
+    const r = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 11_800 }], { ...g, exportZeroRated: false }, JP);
+    expect(r.lines[0]).toMatchObject({ taxStatus: 'INTER_STATE', igst: 1_800 });
+  });
+
+  it('the quotation tax uses the same rules', () => {
+    const q = [
+      { code: 'SERVICE_FEE' as const, label: 'Personal shopping fee', amount: 70_000 },
+      { code: 'PACKAGING' as const, label: 'Repacking', amount: 10_000 },
+      { code: 'PRODUCT' as const, label: 'Saree', amount: 1_000_000 },
+    ];
+    expect(quotationTaxableInr(q, g, JP)).toBe(10_000);
+    expect(quotationTaxableInr(q, g, KL)).toBe(80_000);
+    expect(quotationTaxableInr(q, g)).toBe(80_000); // no customer: the switches only
+  });
+
+  it('numbers domestic and export invoices in their own series, within 16 characters', () => {
+    expect(formatInvoiceNumber('RL', '2026-27', 1, 'D')).toBe('RL/26-27/D/00001');
+    expect(formatInvoiceNumber('RL', '2026-27', 1, 'E')).toBe('RL/26-27/E/00001');
+    expect(formatInvoiceNumber('RL', '2026-27', 7, 'CN')).toBe('RL/26-27/CN/0007');
+    expect(formatInvoiceNumber('RLG', '2026-27', 1, 'E').length).toBe(16);
+  });
+
+  it('finds the customer’s location from the address on record', () => {
+    expect(customerLocation('in', 'Kerala')).toEqual({ country: 'IN', stateCode: '32' });
+    expect(customerLocation('JP', 'Tokyo')).toEqual({ country: 'JP' });
   });
 });
 
 describe('tax split', () => {
-  it('zero-rates an export when the settings say so, and the invoice still adds up to what was paid', () => {
-    const r = computeInvoiceTax(lines, g, 'EXPORT');
-    expect(r.basis).toBe('ZERO_RATED_EXPORT');
-    expect(r.totals).toEqual({ taxable: 1_570_000, cgst: 0, sgst: 0, igst: 0, total: 1_570_000 });
-  });
-  it('takes the GST out of tax-inclusive amounts: IGST for an export that is not zero-rated and for inter-state supplies', () => {
-    const r = computeInvoiceTax(lines, { ...g, exportZeroRated: false }, 'EXPORT');
-    expect(r.basis).toBe('INCLUSIVE_RATES');
-    expect(sum(r)).toBe(1_570_000);
-    expect(r.lines[1]).toMatchObject({ taxableValue: 59_322, igst: 10_678, ratePct: 18, sac: '998599' });
-    expect(r.lines[2]).toMatchObject({ sac: '996812' });
-    expect(r.totals.cgst + r.totals.sgst).toBe(0);
-    expect(r.totals.taxable + r.totals.igst).toBe(1_570_000);
-  });
   it('splits intra-state tax into equal CGST and SGST (SGST takes the odd paisa)', () => {
-    const r = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 11_800 }], g, 'INTRA_STATE');
-    expect(r.lines[0]).toMatchObject({ taxableValue: 10_000, cgst: 900, sgst: 900, igst: 0, total: 11_800 });
-    const odd = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 10_001 }], g, 'INTRA_STATE').lines[0]!;
+    const odd = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 10_001 }], g, KL).lines[0]!;
     expect(odd.cgst + odd.sgst).toBe(odd.total - odd.taxableValue);
     expect(odd.sgst - odd.cgst).toBeLessThanOrEqual(1);
   });
   it('uses per-line rates and a rate of 0 for nil-rated lines', () => {
-    const r = computeInvoiceTax(lines, { ...g, exportZeroRated: false, rateByCode: { PRODUCT: 0, INTERNATIONAL_SHIPPING: 5 } }, 'INTER_STATE');
-    expect(r.lines[0]).toMatchObject({ ratePct: 0, igst: 0, taxableValue: 1_000_000 });
-    expect(r.lines[2]).toMatchObject({ ratePct: 5, igst: 23_810, taxableValue: 476_190 });
-    expect(sum(r)).toBe(1_570_000);
+    const r = computeInvoiceTax([{ code: 'INTERNATIONAL_SHIPPING', description: 'Ship', amount: 500_000 }, { code: 'SERVICE_FEE', description: 'Fee', amount: 70_000 }], { ...g, rateByCode: { INTERNATIONAL_SHIPPING: 5, SERVICE_FEE: 0 } }, MH);
+    expect(r.lines[0]).toMatchObject({ ratePct: 5, taxableValue: 476_190 });
+    expect(r.lines[1]).toMatchObject({ ratePct: 0, igst: 0, taxableValue: 70_000 });
   });
-  it('when the quotation charged tax, that tax is the GST: shared across the lines, nothing added twice', () => {
-    const quoted: TaxInputLine[] = [...lines, { code: 'TAX', description: 'GST 18%', amount: 282_600 }]; // 18% of 15,700.00
-    const r = computeInvoiceTax(quoted, g, 'INTER_STATE');
+  it('when the quotation charged tax, that tax is the GST: shared across the taxed lines, nothing added twice', () => {
+    const quoted: TaxInputLine[] = [...lines, { code: 'TAX', description: 'GST 18%', amount: 102_600 }]; // 18% of fee + shipping
+    const r = computeInvoiceTax(quoted, g, MH);
     expect(r.basis).toBe('QUOTATION_TAX_LINES');
-    expect(r.totals.taxable).toBe(1_570_000);
-    expect(r.totals.igst).toBe(282_600);
-    expect(r.totals.total).toBe(1_852_600);
-    // Default switches: no GST on the product price, so the quoted tax sits on the fee and the shipping.
-    expect(r.lines[0]).toMatchObject({ ratePct: 0, igst: 0 });
-    expect(r.lines[1]!.igst + r.lines[2]!.igst).toBe(282_600);
-    // With GST on the product price as well, it is shared across every line.
-    const all = computeInvoiceTax(quoted, { ...g, applyTo: { serviceCharges: true, carrierCharges: true, domesticShipping: true, productPrice: true } }, 'INTER_STATE');
-    expect(all.lines.every((l) => l.ratePct === 18)).toBe(true);
-    // ...even for an export, because the customer was charged that tax
-    expect(computeInvoiceTax(quoted, g, 'EXPORT').basis).toBe('QUOTATION_TAX_LINES');
+    expect(r.lines[0]).toMatchObject({ taxStatus: 'PURE_AGENT', ratePct: 0 });
+    expect(r.lines[1]).toMatchObject({ taxStatus: 'INTER_STATE', igst: 12_600, ratePct: 18 });
+    expect(r.lines[2]).toMatchObject({ taxStatus: 'INTRA_STATE', cgst: 45_000, sgst: 45_000 });
+    expect(r.totals.total).toBe(1_570_000 + 102_600);
   });
-  it('GST switched off for carrier charges: no GST taken out of, or shared onto, the carrier line', () => {
-    const noCarrier = { ...g, exportZeroRated: false, applyTo: { serviceCharges: true, carrierCharges: false, domesticShipping: true, productPrice: false } };
-    const inclusive = computeInvoiceTax(lines, noCarrier, 'INTER_STATE');
-    expect(inclusive.lines[2]).toMatchObject({ ratePct: 0, igst: 0, taxableValue: 500_000 });
-    expect(inclusive.lines[1]).toMatchObject({ ratePct: 18, igst: 10_678 });
-    expect(sum(inclusive)).toBe(1_570_000);
-    const quoted = computeInvoiceTax([...lines, { code: 'TAX', description: 'GST 18%', amount: 12_600 }], noCarrier, 'INTER_STATE');
-    expect(quoted.lines.map((l) => l.igst)).toEqual([0, 12_600, 0]);
-    expect(quoted.totals.total).toBe(1_570_000 + 12_600);
-  });
-  it('an old quotation whose tax sits only on lines now switched off still adds up to what was paid', () => {
-    const r = computeInvoiceTax([{ code: 'PRODUCT', description: 'Saree', amount: 100_000 }, { code: 'TAX', description: 'GST', amount: 18_000 }], g, 'INTER_STATE');
-    expect(r.totals.total).toBe(118_000);
-    expect(r.totals.igst).toBe(18_000);
+  it('an old quotation that charged tax on what is now an export still adds up to what was paid (shown as IGST)', () => {
+    const r = computeInvoiceTax([...lines, { code: 'TAX', description: 'GST 18%', amount: 102_600 }], g, JP);
+    expect(r.totals.igst).toBe(102_600);
+    expect(r.lines[0]!.igst).toBe(0); // never on the pure agent line
+    expect(r.totals.total).toBe(1_570_000 + 102_600);
   });
   it('shares quoted tax exactly, even when rounding leaves a paisa over', () => {
     const quoted: TaxInputLine[] = [{ code: 'SERVICE_FEE', description: 'A', amount: 3333 }, { code: 'HANDLING', description: 'B', amount: 3333 }, { code: 'OTHER', description: 'C', amount: 3334 }, { code: 'TAX', description: 'GST', amount: 1801 }];
-    const r = computeInvoiceTax(quoted, g, 'INTRA_STATE');
+    const r = computeInvoiceTax(quoted, g, KL);
     expect(r.totals.cgst + r.totals.sgst).toBe(1801);
     expect(r.totals.total).toBe(10_000 + 1801);
   });
-  it('handles a discount line', () => {
-    const r = computeInvoiceTax([...lines, { code: 'DISCOUNT', description: 'Discount', amount: -70_000 }], { ...g, exportZeroRated: false }, 'INTER_STATE');
-    expect(sum(r)).toBe(1_500_000);
-    expect(r.lines.at(-1)!.taxableValue).toBeLessThan(0);
+  it('shows a discount without GST: the tax was charged on the amounts before it', () => {
+    const r = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 10_000 }, { code: 'TAX', description: 'GST', amount: 1_800 }, { code: 'DISCOUNT', description: 'Offer', amount: -2_000 }], g, KL);
+    expect(r.lines[1]).toMatchObject({ taxStatus: 'NOT_TAXED', taxableValue: -2_000, cgst: 0, sgst: 0 });
+    expect(r.lines[0]).toMatchObject({ cgst: 900, sgst: 900 });
+    expect(r.totals.total).toBe(9_800);
+  });
+  it('GST switched off for carrier charges: none on the carrier line for a customer in India', () => {
+    const noCarrier = { ...g, applyTo: { serviceCharges: true, carrierCharges: false, domesticShipping: true, productPrice: false } };
+    const r = computeInvoiceTax([...lines, { code: 'TAX', description: 'GST 18%', amount: 12_600 }], noCarrier, MH);
+    expect(r.lines.map((l) => l.igst + l.cgst + l.sgst)).toEqual([0, 12_600, 0]);
+    expect(r.lines[2]!.taxStatus).toBe('NOT_TAXED');
   });
 });
 
@@ -168,7 +239,7 @@ describe('GST treatment (Services only / Total cost)', () => {
       { code: 'TAX' as const, description: 'GST 18%', amount: 16_200 },
       { code: 'DISCOUNT' as const, description: 'Offer WELCOMEHOME', amount: -9_000 },
     ];
-    const tax = computeInvoiceTax(lines, g, 'INTRA_STATE');
+    const tax = computeInvoiceTax(lines, g, { customer: { country: 'IN', stateCode: '32' } });
     expect(tax.lines[0]).toMatchObject({ description: 'Carrier', ratePct: 0, cgst: 0, sgst: 0 });
     expect(tax.lines[0]!.total).toBe(600_000);
     expect(tax.totals.cgst + tax.totals.sgst).toBe(16_200);

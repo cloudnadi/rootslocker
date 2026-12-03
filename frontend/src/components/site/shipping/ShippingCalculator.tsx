@@ -27,7 +27,7 @@ import {
   type ServiceEstimate,
   type ShipmentEstimateInput,
 } from '@rootslocker/shared';
-import { Alert, Button, Input, Select } from '@/components/ui';
+import { Alert, Button, Checkbox, Input, Select } from '@/components/ui';
 import { t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { env } from '@/lib/env';
@@ -55,6 +55,8 @@ interface FormState {
   /** How the customer buys: ship their own purchases, or use Personal Shopper (adds a product value). */
   mode: CalculatorServiceMode;
   productValue: string;
+  /** The customer lives in India: GST applies. Otherwise our fees and the shipping charge are exports without GST. */
+  customerInIndia: boolean;
   contents: ParcelContents;
   valueAmount: string;
   valueCurrency: string;
@@ -71,6 +73,7 @@ const EMPTY: Omit<FormState, 'country'> = {
   service: 'COMPARE',
   mode: 'OWN_PURCHASES',
   productValue: '',
+  customerInIndia: false,
   contents: 'GENERAL',
   valueAmount: '',
   valueCurrency: 'INR',
@@ -174,7 +177,7 @@ export function ShippingCalculator() {
   const show = (field: string) => (submitted ? err[field] : undefined);
 
   const handling = { pct: config.shippingHandlingFeePct, minInr: config.shippingHandlingFeeMinInr };
-  const feeRules: ServiceFeeRules = { forwardingFeeInr: config.packagingFeeInr, forwardingFeeByCarrier: Object.fromEntries(config.carriers.flatMap((c) => (c.forwardingFeeInr !== undefined ? [[c.code, c.forwardingFeeInr]] : []))), personalShoppingFeePct: config.personalShoppingFeePct, minimumServiceFeeInr: config.minimumServiceFeeInr, feeGstPct: config.feeGstPct, gstOn: config.gstApplyTo };
+  const feeRules: ServiceFeeRules = { forwardingFeeInr: config.packagingFeeInr, forwardingFeeByCarrier: Object.fromEntries(config.carriers.flatMap((c) => (c.forwardingFeeInr !== undefined ? [[c.code, c.forwardingFeeInr]] : []))), personalShoppingFeePct: config.personalShoppingFeePct, minimumServiceFeeInr: config.minimumServiceFeeInr, feeGstPct: config.feeGstPct, gstOn: state.customerInIndia ? config.gstApplyTo : { serviceCharges: false, carrierCharges: false } };
   const productValueRupees = num(state.productValue);
   const productValueInr = productValueRupees !== undefined && Number.isFinite(productValueRupees) && productValueRupees >= 0 ? Math.round(productValueRupees * 100) : undefined;
   // The second currency is the one picked in the header, like every other page (INR there = rupees only).
@@ -392,6 +395,12 @@ export function ShippingCalculator() {
                   <Input label={t('site.calc.productValue')} type="number" inputMode="decimal" min="0" step="1" value={state.productValue} onChange={(e) => set('productValue', e.target.value)} hint={t('site.calc.productValueHint')} optional />
                 )}
               </div>
+              {config.feeGstPct > 0 && (
+                <div data-testid="customer-in-india">
+                  <Checkbox label={t('site.calc.customerInIndia', { pct: config.feeGstPct })} checked={state.customerInIndia} onChange={(e) => set('customerInIndia', e.target.checked)} />
+                  <p className="mt-1 text-xs text-muted">{t('site.calc.customerInIndiaHint')}</p>
+                </div>
+              )}
 
               <div className="space-y-3">
                 <Select label={t('site.calc.contents')} value={state.contents} onChange={(e) => set('contents', e.target.value as ParcelContents)}>
@@ -458,7 +467,7 @@ export function ShippingCalculator() {
                 <Alert key={r} tone="warning">{t(`site.calc.review.${r.replace('.', '_')}`)}</Alert>
               ))}
               {result.services.map((s) => (
-                <ShippingResultCard key={s.serviceType} s={s} handling={handling} money={money} onRequestQuote={toQuote} allIn={allInTotal(s, state.mode, feeRules, productValueInr)} />
+                <ShippingResultCard key={s.serviceType} s={s} handling={handling} money={money} onRequestQuote={toQuote} allIn={allInTotal(s, state.mode, feeRules, productValueInr)} gstExport={config.feeGstPct > 0 && !state.customerInIndia} />
               ))}
             </>
           )}

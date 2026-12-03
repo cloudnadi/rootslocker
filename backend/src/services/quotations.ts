@@ -9,6 +9,7 @@ import {
   BASE_CURRENCY,
   formatMoney,
   type CurrencyCode,
+  type GiftOrder,
   type Order,
   type Payment,
   type Quotation,
@@ -28,6 +29,7 @@ import { placeOrderWithOffer, withCredit, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
 import { transitionGift } from './gifts';
+import { taxContextFor } from './tax-context';
 import { markPriceAdjustmentsApplied, pendingPriceAdjustments } from './shopping';
 
 const amount = z.number().int().nonnegative().max(1e11);
@@ -101,7 +103,10 @@ export async function previewQuotation(deps: Deps, input: unknown) {
   const { subjectType, subjectId, ...pricing } = data;
   const config = await deps.repos.config.get();
   const { extra } = await subjectPricing(deps, subjectType, subjectId);
-  return calculateQuotation({ ...pricing, ...extra }, { config });
+  // With a subject, the preview charges GST as the quotation will: by the customer's location (tax adviser, Dec 2026).
+  const subject = subjectType && subjectId ? await loadSubject(deps, subjectType, subjectId).catch(() => undefined) : undefined;
+  const tax = subject ? await taxContextFor(deps, subject.userId, { subjectType, subjectId, ...(subjectType === 'GIFT_ORDER' ? { gift: subject as GiftOrder } : {}) }) : undefined;
+  return calculateQuotation({ ...pricing, ...extra }, { config, ...(tax ? { tax } : {}) });
 }
 
 export async function createQuotation(deps: Deps, input: unknown, actor: AdminActor) {
@@ -111,7 +116,8 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
   const config = await deps.repos.config.get();
   // The forwarding & consolidation fee follows the carrier chosen for the shipment (data.carrierCode) unless the pricing names one.
   const { extra, requestIds } = await subjectPricing(deps, data.subjectType, data.subjectId, subject as { userId: string; itemIds?: string[] });
-  const { lines, totalInr } = calculateQuotation({ ...data.pricing, ...extra, carrierCode: data.pricing.carrierCode ?? data.carrierCode }, { config });
+  const tax = await taxContextFor(deps, subject.userId, { subjectType: data.subjectType, subjectId: data.subjectId, ...(data.subjectType === 'GIFT_ORDER' ? { gift: subject as GiftOrder } : {}) });
+  const { lines, totalInr } = calculateQuotation({ ...data.pricing, ...extra, carrierCode: data.pricing.carrierCode ?? data.carrierCode }, { config, tax });
   if (!lines.length) throw badRequest('Quotation has no charges');
   // Customers are always billed in INR; their own currency is only shown beside it as an approximation.
   const displayCurrency: CurrencyCode = BASE_CURRENCY;

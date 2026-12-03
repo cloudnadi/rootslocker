@@ -550,8 +550,10 @@ export interface PaginatedResult<T> {
 
 /** A GST tax invoice, issued once for a paid payment and never edited afterwards. */
 export interface Invoice extends BaseEntity {
-  /** "RL/26-27/000042": unique and sequential within the financial year. */
+  /** "RL/26-27/D/00001" (domestic) or "RL/26-27/E/00001" (export under LUT): unique and sequential per series within the financial year. Older invoices: "RL/26-27/000042". */
   invoiceNumber: string;
+  /** D: domestic, E: contains a zero-rated export under LUT. Absent on invoices before Dec 2026. */
+  series?: import('./gst').InvoiceSeries;
   financialYear: string;
   userId: string;
   paymentId: string;

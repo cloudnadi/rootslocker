@@ -323,10 +323,10 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   const allIn = express(page).getByTestId('all-in');
   await expect(allIn).toContainText('₹9,518');
   await expect(allIn).toContainText('Forwarding & consolidation fee₹499');
-  // GST (CGST 9% + SGST 9%) on the whole total: 18% of (₹9,518 + ₹499) = ₹1,803.
-  await expect(allIn).toContainText('GST (18%)');
-  await expect(allIn).toContainText('₹1,803');
-  await expect(allIn).toContainText('₹11,820');
+  // A customer outside India (the default): our fees and the shipping charge are exports, so no GST: ₹9,518 + ₹499.
+  await expect(allIn).toContainText('None: our fees and the shipping charge are exports');
+  await expect(allIn).toContainText('₹10,017');
+  await expect(allIn).not.toContainText('GST (18%)');
 
   // Personal Shopper: 7% of the product value (minimum ₹299), so a product value is needed; the forwarding fee is added too.
   await moreOptions(page);
@@ -338,7 +338,11 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   await page.getByLabel(/^Product value/).fill('10000');
   await expect(express(page).getByTestId('all-in')).toContainText('Personal Shopper fee₹700');
   await expect(express(page).getByTestId('all-in')).toContainText('Forwarding & consolidation fee₹499');
-  // ₹9,518 + ₹700 + ₹499 = ₹10,717, + 18% GST (₹1,929) = ₹12,646.
+  // Outside India: ₹9,518 + ₹700 + ₹499 = ₹10,717, no GST.
+  await expect(express(page).getByTestId('all-in')).toContainText('₹10,717');
+  // A customer in India: + 18% GST (₹1,929) = ₹12,646.
+  await page.getByTestId('customer-in-india').getByLabel(/I live in India/).check();
+  await expect(express(page).getByTestId('all-in')).toContainText('GST (18%)');
   await expect(express(page).getByTestId('all-in')).toContainText('₹1,929');
   await expect(express(page).getByTestId('all-in')).toContainText('₹12,646');
   // Economy (India Post parcel to Japan): ₹3,598 + ₹700 + ₹499 = ₹4,797, + 18% GST (₹863) = ₹5,660.

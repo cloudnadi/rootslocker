@@ -9,6 +9,7 @@ import {
   BASE_CURRENCY,
   formatMoney,
   type CurrencyCode,
+  type GiftOrder,
   type Order,
   type Payment,
   type Quotation,
@@ -24,10 +25,11 @@ import { audit, buildAudit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { orderFromQuotation, startPaymentOrComplete } from './payments';
-import { placeOrderWithOffer, withOffer } from '../benefits';
+import { placeOrderWithOffer, withCredit, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
 import { transitionGift } from './gifts';
+import { taxContextFor } from './tax-context';
 import { markPriceAdjustmentsApplied, pendingPriceAdjustments } from './shopping';
 
 const amount = z.number().int().nonnegative().max(1e11);
@@ -101,7 +103,10 @@ export async function previewQuotation(deps: Deps, input: unknown) {
   const { subjectType, subjectId, ...pricing } = data;
   const config = await deps.repos.config.get();
   const { extra } = await subjectPricing(deps, subjectType, subjectId);
-  return calculateQuotation({ ...pricing, ...extra }, { config });
+  // With a subject, the preview charges GST as the quotation will: by the customer's location (tax adviser, Dec 2026).
+  const subject = subjectType && subjectId ? await loadSubject(deps, subjectType, subjectId).catch(() => undefined) : undefined;
+  const tax = subject ? await taxContextFor(deps, subject.userId, { subjectType, subjectId, ...(subjectType === 'GIFT_ORDER' ? { gift: subject as GiftOrder } : {}) }) : undefined;
+  return calculateQuotation({ ...pricing, ...extra }, { config, ...(tax ? { tax } : {}) });
 }
 
 export async function createQuotation(deps: Deps, input: unknown, actor: AdminActor) {
@@ -111,7 +116,8 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
   const config = await deps.repos.config.get();
   // The forwarding & consolidation fee follows the carrier chosen for the shipment (data.carrierCode) unless the pricing names one.
   const { extra, requestIds } = await subjectPricing(deps, data.subjectType, data.subjectId, subject as { userId: string; itemIds?: string[] });
-  const { lines, totalInr } = calculateQuotation({ ...data.pricing, ...extra, carrierCode: data.pricing.carrierCode ?? data.carrierCode }, { config });
+  const tax = await taxContextFor(deps, subject.userId, { subjectType: data.subjectType, subjectId: data.subjectId, ...(data.subjectType === 'GIFT_ORDER' ? { gift: subject as GiftOrder } : {}) });
+  const { lines, totalInr } = calculateQuotation({ ...data.pricing, ...extra, carrierCode: data.pricing.carrierCode ?? data.carrierCode }, { config, tax });
   if (!lines.length) throw badRequest('Quotation has no charges');
   // Customers are always billed in INR; their own currency is only shown beside it as an approximation.
   const displayCurrency: CurrencyCode = BASE_CURRENCY;
@@ -224,6 +230,8 @@ export interface QuotationPaymentState {
   payableInr: number;
   /** The offer applied at approval, shown as a discount line under the quotation's own lines (BUG-020). */
   offer?: { label: string; discountInr: number };
+  /** RootsLocker Credit used on the order. */
+  creditInr?: number;
   latest?: Pick<Payment, 'id' | 'paymentId' | 'status' | 'failureReason' | 'amount'>;
   /** When the discount held by this unpaid order is released and the order cancelled, if it is not paid by then. */
   holdUntil?: string;
@@ -255,6 +263,7 @@ export async function getCustomerQuotationDetail(deps: Deps, userId: string, id:
     orderStatus: order.status,
     payableInr: order.baseAmountInr,
     ...(order.offer && order.offer.status !== 'RELEASED' && order.offer.discountInr > 0 ? { offer: { label: order.offer.label, discountInr: order.offer.discountInr } } : {}),
+    ...(order.credit && order.credit.status !== 'RELEASED' ? { creditInr: order.credit.amountInr } : {}),
     ...(latest ? { latest: { id: latest.id, paymentId: latest.paymentId, status: latest.status, failureReason: latest.failureReason, amount: latest.amount } } : {}),
     ...(holdUntil && order.status === 'PENDING_PAYMENT' ? { holdUntil } : {}),
     ...(latest?.provider === 'MANUAL' && latest.status === 'PENDING' ? { bankTransfer: true } : {}),
@@ -280,6 +289,8 @@ export const approveInput = z.object({
   /** Discount code the customer entered, and the discount they were shown (checked again here). */
   offerCode: z.string().trim().max(40).optional(),
   expectedDiscountInr: z.number().int().nonnegative().optional(),
+  /** RootsLocker Credit to use (paise, whole rupees). */
+  creditInr: z.number().int().nonnegative().max(100_000_000).optional(),
 });
 
 /** The kind of order an approved quotation becomes. */
@@ -302,10 +313,10 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
   const { order, quotation: saved } = await placeOrderWithOffer(
     deps,
     { userId, orderType: transactionType, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil },
-    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr },
-    (offer) => {
+    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr, creditInr: data.creditInr },
+    (offer, credit) => {
       const approved = deps.repos.quotations.saveOp({ ...q, status: 'APPROVED', approvedAt }, approvedAt);
-      const o = withOffer(orderFromQuotation(deps, { userId, transactionType, quotation: approved.entity }), offer);
+      const o = withCredit(withOffer(orderFromQuotation(deps, { userId, transactionType, quotation: approved.entity }), offer), credit.draft, credit.earnableInr);
       return { result: { order: o, quotation: approved.entity }, ops: [approved.op, deps.repos.orders.createOp(o)] };
     },
   );

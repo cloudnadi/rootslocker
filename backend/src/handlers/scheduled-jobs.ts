@@ -4,6 +4,8 @@ import { updateExchangeRates } from '../services/exchange-rates';
 import { retryPendingInvoices } from '../services/invoices';
 import { alertMissingPhotos, sendStorageReminders } from '../services/jobs';
 import { releaseExpiredOfferHolds } from '../services/offer-holds';
+import { alertCreditIssued, expireCredit, reconcileCredit } from '../benefits';
+import { catchUpEarnings } from '../services/rewards-hooks';
 
 async function offerHolds(deps: ReturnType<typeof getDeps>, results: Record<string, unknown>) {
   try {
@@ -27,6 +29,16 @@ export const handler = async (event?: { jobs?: string[] }) => {
     return results;
   }
   await offerHolds(deps, results);
+  // RootsLocker Credit: expiry and reminders, earned credit that missed its completion, and the balance check.
+  for (const [name, job] of [['creditExpiry', expireCredit], ['creditCatchUp', catchUpEarnings], ['creditReconcile', reconcileCredit], ['creditAlert', alertCreditIssued]] as const) {
+    try {
+      results[name] = await job(deps);
+      logger.info(name, results[name] as Record<string, unknown>);
+    } catch (err) {
+      logger.error(`${name} failed`, { err });
+      results[name] = { error: true };
+    }
+  }
   try {
     results.storageReminders = await sendStorageReminders(deps);
     logger.info('storage reminders sent', results.storageReminders as Record<string, unknown>);

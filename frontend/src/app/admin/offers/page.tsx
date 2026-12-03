@@ -346,7 +346,8 @@ export default function AdminOffers() {
               <Td label="Status"><Badge tone={o.status === 'ACTIVE' ? 'green' : 'neutral'}>{o.status === 'ACTIVE' ? 'Active' : 'Paused'}</Badge></Td>
               <Td>
                 <div className="flex flex-wrap gap-2">
-                  {can('offers:manage') && <Button variant="secondary" onClick={() => { setSaved(false); setCodesFor(undefined); setEditing(o); }}>Edit</Button>}
+                  {can('offers:manage') && !o.system && <Button variant="secondary" onClick={() => { setSaved(false); setCodesFor(undefined); setEditing(o); }}>Edit</Button>}
+                  {o.system && <span className="text-xs text-charcoal-600">Set in Admin → RootsLocker Credit</span>}
                   {o.personalCodes && <Button variant="secondary" onClick={() => { setEditing(undefined); setCodesFor(o); }}>Codes</Button>}
                 </div>
               </Td>

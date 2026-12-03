@@ -20,6 +20,7 @@ export const MORE_LINKS = [
   ['/account/quotations/', 'quotations'],
   ['/account/gifts/', 'gifts'],
   ['/account/payments/', 'payments'],
+  ['/account/rewards/', 'rewards'],
   ['/account/notifications/', 'notifications'],
   ['/account/support/', 'support'],
   ['/account/help/', 'help'],
@@ -32,7 +33,7 @@ const isIn = (pathname: string, href: string) => (href === '/account/' ? pathnam
  * Bottom navigation for phones (under 768 px): Home, Locker, Shipments, Requests and More. "More" opens a
  * panel with the remaining sections; Escape, a click outside or choosing a link closes it.
  */
-export function AccountBottomNav() {
+export function AccountBottomNav({ rewardsEnabled = false }: { rewardsEnabled?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -40,7 +41,9 @@ export function AccountBottomNav() {
   usePublishHeight(bar, '--rl-tabbar');
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const moreActive = MORE_LINKS.some(([href]) => isIn(pathname, href));
+  // Rewards shows only while RootsLocker Credit is switched on.
+  const more = MORE_LINKS.filter(([href]) => href !== '/account/rewards/' || rewardsEnabled);
+  const moreActive = more.some(([href]) => isIn(pathname, href));
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -68,7 +71,7 @@ export function AccountBottomNav() {
     <div ref={root} className="md:hidden" data-testid="account-bottom-nav">
       {open && (
         <ul id={panelId} aria-label={t('account.nav.moreLabel')} className="fixed bottom-16 right-2 z-40 w-64 rounded-2xl border border-charcoal-900/10 bg-white p-2 shadow-card">
-          {MORE_LINKS.map(([href, key]) => (
+          {more.map(([href, key]) => (
             <li key={href}>
               <Link data-more-item href={href} aria-current={isIn(pathname, href) ? 'page' : undefined} className={cx('block rounded-xl px-3 py-3 text-sm font-semibold', isIn(pathname, href) ? 'bg-navy-800 text-mist-50' : 'text-charcoal-900 hover:bg-navy-800/5')}>
                 {t(`account.nav.${key}`)}

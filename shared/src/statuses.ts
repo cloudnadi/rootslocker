@@ -192,6 +192,8 @@ export const NOTIFICATION_EVENTS = [
   'GIFT_ORDER_RECEIVED',
   'GIFT_DISPATCHED',
   'GIFT_DELIVERED',
+  'CREDIT_EARNED',
+  'CREDIT_EXPIRING',
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 

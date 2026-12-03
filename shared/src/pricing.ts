@@ -1,4 +1,4 @@
-import { gstApplies } from './gst';
+import { quotationTaxableInr, type TaxContext } from './gst';
 import { forwardingFeeFor, shippingHandlingFor, type CarrierConfig, type PlatformConfig } from './config';
 import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, shippingHandlingFee, wholeRupees, zoneRateInr, type HandlingFeeRule } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
@@ -58,6 +58,8 @@ export interface PricingContext {
     'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
   > &
     Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'carriers' | 'gst'>>;
+  /** Who the quotation is for and what it sells: decides which lines GST is charged on (tax adviser, Dec 2026). */
+  tax?: TaxContext;
 }
 
 export type PricingRule = (input: PricingInput, ctx: PricingContext, linesSoFar: QuotationLine[]) => QuotationLine[];
@@ -143,12 +145,13 @@ export const otherChargesRule: PricingRule = (input) =>
   (input.otherCharges ?? []).map((c) => line('OTHER', c.label, nonNegative(c.amountInr)));
 
 /**
- * Taxes apply to the lines before them that GST is charged on (Admin → GST: service charges, carrier charges,
- * domestic shipping, product price). With no GST settings in the context, every line before them counts.
+ * Taxes apply to the lines before them that are taxed for this customer: each line's place of supply decides (hub
+ * services in Kerala always; fees and the carrier only inside India; never the Personal Shopper product cost, a pure
+ * agent reimbursement), within the admin's GST switches. Without a customer, the switches alone decide; with no GST
+ * settings in the context, every line before them counts.
  */
 export const taxRule: PricingRule = (input, ctx, linesSoFar) => {
-  const g = ctx.config.gst;
-  const taxable = linesSoFar.filter((l) => !g || gstApplies(g, l.code)).reduce((s, l) => s + l.amount, 0);
+  const taxable = quotationTaxableInr(linesSoFar, ctx.config.gst, ctx.tax);
   return (input.taxes ?? []).map((t) =>
     line('TAX', t.label, t.amountInr !== undefined ? nonNegative(t.amountInr) : (taxable * nonNegative(t.ratePct)) / 100),
   );

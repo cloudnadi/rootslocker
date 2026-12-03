@@ -27,6 +27,8 @@ import { conflict } from '../lib/errors';
 import { formatLockerId } from '../lib/ids';
 import { ChildCollection, EntityRepository, stripKeys } from './repository';
 import { OfferRepository } from '../benefits/repository';
+import { CreditRepository } from '../benefits/credit-repository';
+import { ReferralRepository } from '../benefits/referral-repository';
 import { createShipCheckRepos, type ShipCheckRepos } from './ship-check-repos';
 import type { Store } from './store';
 
@@ -112,9 +114,12 @@ export class InvoiceRepository extends EntityRepository<Invoice> {
     super(store, { type: 'INVOICE', prefix: 'INVOICE', owner: (i) => i.userId, status: (i) => i.status });
   }
 
-  /** The next invoice number in a financial year (atomic, sequential, restarts each April). */
-  nextSequence(financialYear: string) {
-    return this.store.increment(`COUNTER#INVOICE#${financialYear}`, 'COUNTER', 'value');
+  /**
+   * The next invoice number in a financial year (atomic, sequential, restarts each April), per series: D (domestic),
+   * E (export under LUT), CN (credit notes). Without a series, the single series used before Dec 2026.
+   */
+  nextSequence(financialYear: string, series?: 'D' | 'E' | 'CN') {
+    return this.store.increment(`COUNTER#INVOICE#${financialYear}${series ? `#${series}` : ''}`, 'COUNTER', 'value');
   }
 }
 
@@ -315,6 +320,8 @@ export interface Repositories extends ShipCheckRepos {
   config: ConfigRepository;
   /** Owned by the benefits module (backend/src/benefits); other code goes through its front door. */
   offers: OfferRepository;
+  credit: CreditRepository;
+  referrals: ReferralRepository;
 }
 
 export function createRepositories(store: Store): Repositories {
@@ -340,6 +347,8 @@ export function createRepositories(store: Store): Repositories {
     audit: new AuditRepository(store),
     config: new ConfigRepository(store),
     offers: new OfferRepository(store),
+    credit: new CreditRepository(store),
+    referrals: new ReferralRepository(store),
     ...createShipCheckRepos(store),
   };
 }

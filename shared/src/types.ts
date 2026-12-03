@@ -1,6 +1,6 @@
 import type { CurrencyCode, Money } from './currency';
 import type { ItemShipCheck } from './ship-check';
-import type { OrderOffer } from './benefits';
+import type { OrderCredit, OrderEarning, OrderOffer } from './benefits';
 import type {
   AddressType,
   GiftDeliveryMode,
@@ -279,6 +279,12 @@ export interface Order extends BaseEntity {
    * it; the amount before the offer is `baseAmountInr + offer.discountInr`.
    */
   offer?: OrderOffer;
+  /** RootsLocker Credit used on this order (taken off after the offer; `amount` and `baseAmountInr` are net of it). */
+  credit?: OrderCredit;
+  /** RootsLocker Credit earned on this order. */
+  earning?: OrderEarning;
+  /** Eligible charges paid other than with credit (paise), set at checkout: what credit is earned on once it is paid. */
+  rewardsBaseInr?: number;
 }
 
 export interface OrderItem {
@@ -544,8 +550,10 @@ export interface PaginatedResult<T> {
 
 /** A GST tax invoice, issued once for a paid payment and never edited afterwards. */
 export interface Invoice extends BaseEntity {
-  /** "RL/26-27/000042": unique and sequential within the financial year. */
+  /** "RL/26-27/D/00001" (domestic) or "RL/26-27/E/00001" (export under LUT): unique and sequential per series within the financial year. Older invoices: "RL/26-27/000042". */
   invoiceNumber: string;
+  /** D: domestic, E: contains a zero-rated export under LUT. Absent on invoices before Dec 2026. */
+  series?: import('./gst').InvoiceSeries;
   financialYear: string;
   userId: string;
   paymentId: string;

@@ -83,6 +83,11 @@ export interface Offer extends BaseEntity {
   returnOnRefund?: boolean;
   usage: OfferUsage;
   createdBy: string;
+  /**
+   * Run by the platform, not edited in Admin → Offers. REFERRAL: the referred friend's first-order discount, which
+   * applies automatically only to customers who signed up with a referral code (amount from the referral settings).
+   */
+  system?: 'REFERRAL';
 }
 
 /** The offer applied to an order: what it took off and whether that use is held, spent or given back. */
@@ -156,7 +161,9 @@ export type OfferRejection =
   | 'TOTAL_LIMIT'
   | 'BUDGET'
   /** A single-use personal code that has already been used (or is held by an unpaid order). */
-  | 'CODE_USED';
+  | 'CODE_USED'
+  /** A referral code the customer can't use: their own, already referred, or not a new customer. */
+  | 'REFERRAL_NOT_ALLOWED';
 
 export interface OfferCheckContext {
   lines: Pick<QuotationLine, 'code' | 'amount'>[];
@@ -272,6 +279,8 @@ export function offerRejectionMessage(reason: OfferRejection, offer?: Pick<Offer
       return 'This offer has been fully used.';
     case 'CODE_USED':
       return 'This code has already been used. Each personal code works once.';
+    case 'REFERRAL_NOT_ALLOWED':
+      return 'Referral codes are for new customers, and can’t be your own or used after you were already referred.';
   }
 }
 
@@ -295,13 +304,17 @@ export interface OfferPreview {
   applied?: { offerId: string; code?: string; name: string; description?: string; label: string; automatic: boolean; discountInr: number };
   /** Present when the customer entered a code. */
   codeStatus?: OfferCodeStatus;
+  /** RootsLocker Credit the customer can use on top of the offer (absent while credit is switched off). */
+  credit?: { enabled: boolean; availableInr: number; usableInr: number; minRedeemInr: number; maxRedeemPct: number };
 }
 
 /**
- * When an unpaid order's hold on its offer ends (undefined when it holds none). Orders placed before holds were
+ * When an unpaid order's hold on its offer or RootsLocker Credit ends (undefined when it holds neither). Orders placed before holds were
  * recorded count from when they were placed.
  */
-export function offerHoldEndsAt(order: Pick<Order, 'offer' | 'createdAt'>, holdHours: number): string | undefined {
-  if (order.offer?.status !== 'RESERVED') return undefined;
-  return order.offer.holdUntil ?? new Date(new Date(order.createdAt).getTime() + holdHours * 3_600_000).toISOString();
+export function offerHoldEndsAt(order: Pick<Order, 'offer' | 'credit' | 'createdAt'>, holdHours: number): string | undefined {
+  const offerHeld = order.offer?.status === 'RESERVED';
+  const creditHeld = order.credit?.status === 'RESERVED';
+  if (!offerHeld && !creditHeld) return undefined;
+  return (offerHeld ? order.offer!.holdUntil : undefined) ?? (creditHeld ? order.credit!.holdUntil : undefined) ?? new Date(new Date(order.createdAt).getTime() + holdHours * 3_600_000).toISOString();
 }

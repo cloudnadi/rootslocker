@@ -144,7 +144,7 @@ jobs:
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.11.4
-      - run: terraform fmt -check -recursive infrastructure
+      - run: terraform fmt -check -diff -recursive infrastructure
       - name: Validate every environment
         run: |
           for d in infrastructure/envs/* infrastructure/bootstrap infrastructure/dns; do

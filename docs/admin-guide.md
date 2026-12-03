@@ -208,25 +208,35 @@ locker item, use **Confirm result** or **Override…** before buying or shipping
 
 ## GST invoices
 
-A GST tax invoice is issued automatically when a payment is marked paid (online, by the payment provider's confirmation, or recorded by finance). It is issued once, numbered in sequence (for example `RL/26-27/000042`, restarting each April), and never edited. Customers download it from **Payments**; staff find every invoice under **Admin → GST Invoices**.
+A GST tax invoice is issued automatically when a payment is marked paid (online, by the payment provider's confirmation, or recorded by finance). It is issued once, numbered in sequence in one of two series restarting each April (`RL/26-27/D/00001` for domestic invoices, `RL/26-27/E/00001` for invoices with a zero-rated export line; invoices issued before December 2026 kept the single series `RL/26-27/000042`), and never edited. Customers download it from **Payments**; staff find every invoice under **Admin → GST Invoices**.
 
 Set it up under **Admin → Configuration → GST invoices**:
 
 1. Enter the company **GSTIN** and its **state of registration**. Until both are set the dashboard warns "GST details are not set" and no invoice can be issued: customers see the invoice button **disabled** with the reason and when to expect it (their receipt works as before), and you get an e-mail (to the enquiry alert addresses, at most one a day) listing the paid payments waiting for an invoice. **The moment you save valid GST details, every waiting invoice is issued** (numbers follow the normal sequence). A daily job (09:00 IST) also retries any invoice that failed for another reason and e-mails you while it is still missing.
-2. Check the **SAC codes**, **rates** and **export treatment** with your tax adviser. The defaults (18%, SAC 998599, SAC 996812 for shipping, exports zero-rated under a Letter of Undertaking) are suggestions only.
-3. Add the **LUT reference** and any bank details or declaration to print on every invoice.
+2. The **SAC codes by kind of charge** carry the tax adviser's codes (Dec 2026). Enter the hamper **HSN** (the highest-rate item) for *Goods we sell*.
+3. Add the **LUT ARN** and any bank details or declaration to print on every invoice.
 
-How the tax is worked out, so the invoice always adds up to what the customer paid:
+**Place of supply, line by line** (tax adviser's guidance, December 2026). Each invoice line is taxed by what it is and where the customer is (the address on record; for a customer in India, its state). One invoice can carry lines with different treatments, and each line shows its tax status and place of supply. **Admin → Configuration → GST → Place of supply by kind of charge** shows the table below.
 
-- If the quotation carried **tax lines**, that tax is the GST: it is shared across the other lines and shown as CGST + SGST (customer in your state) or IGST.
-- If it did not, the amounts are treated as **including GST** at the configured rate and the tax is taken out of them. Customers outside India get a zero-rated export invoice (no GST) when that option is on.
+| Kind of charge | Treatment | SAC |
+|---|---|---|
+| Storage; repacking / seller-box removal, fragile protection, gift preparation | Performed in Kerala: always CGST + SGST, also for customers abroad and in other states | 996729; 998540 |
+| Forwarding & consolidation, shipping handling fee, Personal Shopper fee | Customer's location: abroad a zero-rated export under LUT, Kerala CGST + SGST, other state IGST | 996799; 996799; 998599 |
+| International carrier charge (incl. our mark-up) | Taxable in full: abroad a zero-rated export; a customer in India CGST + SGST (IGST if GST-registered in another state) | 996812 |
+| Personal Shopper product cost (and its price difference) | Pure agent reimbursement, outside GST, shown as "Pure agent reimbursement (product cost, as per seller invoice)" | — |
+| Shop products and hampers | Sale of goods by delivery address: export of goods, Kerala CGST + SGST, other state IGST | hamper HSN |
+| Receiving fee, other charges / concierge | Not in the adviser's memo: taxed in Kerala (CGST + SGST), the choice that never under-charges | 996799; 998599 |
+| Domestic courier (seller to our hub) | Not in the adviser's memo: follows the customer's location | 996812 |
 
-**What GST is charged on.** Under **GST treatment**, pick one of two options while your tax adviser confirms which applies:
+Zero-rated lines print place of supply **96-Other Countries** with the customer's country, and the invoice carries "Supply meant for export under LUT without payment of IGST" and the LUT ARN.
 
-- **Services only**: GST on RootsLocker's own fees only. The carrier's charge and domestic courier charges are passed on without GST.
-- **Total cost**: GST on the whole shipping cost: our fees, the carrier's charge (fuel included) and domestic courier charges. This was the setting until December 2026.
+How the amounts are worked out, so the invoice always adds up to what the customer paid:
 
-The choice sets the **GST on** switches underneath, which the shipping calculator, Plans & Pricing, the policy pages, the tax line on new quotations and tax invoices all follow. Ticking a switch by hand shows **Custom**. The *Product price* switch is separate (shop prices already include GST) and neither option changes it. Offer discounts follow the service charges. Quotations already sent keep the tax line they were sent with.
+- If the quotation carried **tax lines**, that tax is the GST: new quotations work it out with the same per-line rules, and on the invoice it is shared across the taxed lines. An older quotation that charged tax on what is now an export still adds up: that tax is shown as IGST.
+- If it did not (Shop and hamper prices include GST), the GST is taken out of each taxed line at the configured rate.
+- **Offer discounts and RootsLocker Credit** are shown without GST: the tax was charged on the amounts before them. Whether they should lower the taxable value is still open with the tax adviser.
+
+**GST on switches.** The **GST treatment** (Services only / Total cost) and the **GST on** switches still decide which kinds of charge carry GST for customers in India and for hub services; exports stay zero-rated whatever is ticked. The adviser's guidance means **Total cost** (the carrier charge is taxable) and **Goods we sell** switched on, which are the defaults; check them on each environment, because saved settings keep their old values. Quotations already sent keep the tax line they were sent with.
 
 Payments made before GST was set up can also be issued from a terminal, with a dry run first:
 
@@ -251,6 +261,15 @@ Refunds and credit notes are not generated yet.
 - **Refunds:** when a paid order is fully refunded, its use is given back (counts, budget, and a personal code becomes usable again). Untick *Give the use back when a paid order is fully refunded* for codes that must stay spent. A partial refund changes nothing.
 - **Unpaid orders:** an order keeps its discount for 48 hours (Admin → Configuration → *Discount hold on unpaid orders*), or until its quotation's validity ends if sooner. Then the order is cancelled, the use released, and the quotation opens again for the customer (who is told). Orders awaiting a bank transfer are left alone. Until they pay, customers can also press *Change discount code* on the quotation to approve again with another code.
 - **Late payments:** an online payment that completes on an order already cancelled is refunded automatically and the customer told. A bank transfer recorded on a cancelled order stays as paid and the alert e-mail addresses are told, so finance can refund it or contact the customer.
+
+### RootsLocker Credit
+
+Admin → **RootsLocker Credit**. Customers earn credit on our fees (1 credit = ₹1; ₹20 of fees earns 1 credit by default) and use it on later orders, up to 20% of an order's fees once they have ₹100. Credit expires 12 months after it is added; customers are reminded 30 days before.
+
+- **Switch it on** with *Credit is switched on*. Keep it off in production until the accountant and RBI sign-off. While off, customers see nothing and earn nothing; credit already issued is kept.
+- **Outstanding credit** on the same page is the liability: what customers hold, by the month it expires, plus credit pending on orders not yet completed. The table below it shows what was issued, used, given back, expired and taken back each month.
+- **A customer's credit** is on their customer page: balance, each grant with its expiry, and the full history. To give credit instead of a cash refund (say, for a delay), choose *Add credit*, kind *From our team*, the amount and a reason the customer will see. Adjustments above ₹2,000 need a finance user.
+- **Referrals** are set on the same page: the friend's discount (₹250), the referrer's credit (₹250), the qualifying order (₹1,000 of our fees) and the yearly cap (20). Switch them on only with credit on. The referral list shows every referral; those in review (cap reached, or the friend has the referrer's address) wait for you to approve (the referrer gets their credit) or reject.
 - The discount is a line on the customer's receipt and GST invoice.
 
 See [benefits.md](benefits.md) for the full rules.

@@ -57,6 +57,7 @@ export function ShippingResultCard({
   money,
   onRequestQuote,
   allIn,
+  gstExport,
 }: {
   s: ServiceEstimate;
   /** Kept for callers; the handling fee is part of the single shipping charge and is no longer shown apart. */
@@ -65,6 +66,8 @@ export function ShippingResultCard({
   onRequestQuote: (s: ServiceEstimate) => void;
   /** The all-in total for the customer's chosen way of buying (service fee + shipping). */
   allIn?: AllInTotal;
+  /** The customer is outside India: no GST (exports), shown as a GST line of ₹0 so the total is clearly complete. */
+  gstExport?: boolean;
 }) {
   const priced = s.estimateType !== 'quote_required' && s.carrierAmountInr !== undefined;
   const isRange = s.estimateType === 'estimated_range' && s.carrierAmountMaxInr !== undefined;
@@ -119,6 +122,7 @@ export function ShippingResultCard({
                     value={isRange ? range(allIn.gstInr, allIn.gstMaxInr) : inrWhole(allIn.gstInr)}
                   />
                 )}
+                {gstExport && allIn.gstInr === undefined && <Row label={t('site.calc.gstExport')} sub={t('site.calc.gstExportSub')} value={inrWhole(0)} />}
                 {allIn.totalInr !== undefined && (
                   <Row
                     label={t('site.calc.allInTotal')}

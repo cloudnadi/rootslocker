@@ -1,5 +1,5 @@
 import { offerHoldEndsAt, type Order, type Payment } from '@rootslocker/shared';
-import { releaseOffer } from '../benefits';
+import { benefitsReleased } from '../benefits';
 import { badRequest } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { audit } from './audit';
@@ -71,7 +71,7 @@ export async function closeUnpaidOrder(deps: Deps, order: Order, actor: Actor, o
     if (g && g.status === 'PENDING_PAYMENT') await transitionGift(deps, g, 'CANCELLED', { cancelledReason: opts.reason });
   }
   const cancelled = await deps.repos.orders.save({ ...order, status: 'CANCELLED' });
-  await releaseOffer(deps, order.id, actor);
+  await benefitsReleased(deps, order.id, actor);
   await audit(deps, actor, 'order.cancelled', { type: 'ORDER', id: order.id, userId: order.userId }, order, { ...cancelled, reason: opts.reason });
   if (opts.message) await notify(deps, order.userId, 'CUSTOMER_ACTION_REQUIRED', { message: opts.message }, '/account/payments/');
   return { order: cancelled };
@@ -100,9 +100,10 @@ export async function releaseExpiredOfferHolds(deps: Deps) {
   for (const order of due) {
     const hours = config.offerHoldHours;
     const quotation = order.quotationId ? await deps.repos.quotations.get(order.quotationId) : undefined;
+    const held = [order.offer?.status === 'RESERVED' ? `discount (${order.offer.label})` : '', order.credit?.status === 'RESERVED' ? 'RootsLocker Credit' : ''].filter(Boolean).join(' and ');
     const message = quotation
-      ? `Order ${order.orderNumber} was not paid in time, so its discount (${order.offer!.label}) was released and the order cancelled. Quotation ${quotation.quotationNumber} is open again: review and approve it to pay. A code that still applies can be used again.`
-      : `Order ${order.orderNumber} was not paid within ${hours} hours, so it was cancelled and its discount (${order.offer!.label}) released. You can place the order again.`;
+      ? `Order ${order.orderNumber} was not paid in time, so its ${held} was released and the order cancelled. Quotation ${quotation.quotationNumber} is open again: review and approve it to pay. A code that still applies can be used again.`
+      : `Order ${order.orderNumber} was not paid within ${hours} hours, so it was cancelled and its ${held} released. You can place the order again.`;
     try {
       await closeUnpaidOrder(deps, order, SYSTEM, { reason: `Not paid within the ${hours}-hour discount hold`, message });
       result.released++;

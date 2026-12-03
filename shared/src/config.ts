@@ -1,5 +1,7 @@
 import { DEFAULT_COURIERS, type CourierConfig } from './couriers';
 import { DEFAULT_GST, type GstSettings } from './gst';
+import { DEFAULT_REWARDS_SETTINGS, type RewardsSettings } from './benefits/credit';
+import { DEFAULT_REFERRAL_SETTINGS, type ReferralSettings } from './benefits/referrals';
 import { DEFAULT_REPACK_EFFECTS, type RepackEffects } from './repack';
 import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
@@ -158,6 +160,10 @@ export interface PlatformConfig {
   couriers: CourierConfig[];
   /** GST invoice settings (Admin → Configuration → GST). */
   gst: GstSettings;
+  /** RootsLocker Credit (Customer Benefits, Phase 2). */
+  rewards: RewardsSettings;
+  /** Referrals (Customer Benefits, Phase 2). */
+  referrals: ReferralSettings;
   /** Restriction flags that block shipping to specific countries. */
   countryRestrictions: Record<string, RestrictionFlag[]>;
   notificationTemplates: Partial<Record<NotificationEvent, NotificationTemplate>>;
@@ -255,6 +261,8 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   ],
   couriers: DEFAULT_COURIERS,
   gst: DEFAULT_GST,
+  rewards: DEFAULT_REWARDS_SETTINGS,
+  referrals: DEFAULT_REFERRAL_SETTINGS,
   countryRestrictions: {},
   notificationTemplates: {},
   business: {

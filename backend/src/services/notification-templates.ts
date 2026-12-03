@@ -14,6 +14,8 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> 
   STORAGE_PERIOD_ENDING_TOMORROW: { subject: 'Free storage ends tomorrow', body: 'Free storage for "{{item}}" ends tomorrow, {{deadline}}. Request shipping now to avoid daily storage fees.' },
   STORAGE_PERIOD_APPROACHING: { subject: 'Free storage ends soon', body: 'Free storage for "{{item}}" ends on {{deadline}}. Request shipping to avoid storage fees.' },
   CUSTOMER_ACTION_REQUIRED: { subject: 'We need your input', body: '{{message}}' },
+  CREDIT_EARNED: { subject: '{{amount}} RootsLocker Credit added', body: '{{amount}} RootsLocker Credit is now in your wallet ({{reason}}). Use it on your next order before {{expires}}.' },
+  CREDIT_EXPIRING: { subject: 'Your RootsLocker Credit expires soon', body: '{{amount}} of your RootsLocker Credit expires on {{expires}}. Use it on an order before then.' },
   QUOTATION_READY: { subject: 'Your quotation {{quotationNumber}} is ready', body: 'Total: {{total}}. Please review and approve, or request changes.' },
   PAYMENT_SUCCESSFUL: { subject: 'Payment received', body: 'We received your payment of {{amount}} for order {{orderNumber}}. Thank you!' },
   CONSOLIDATION_COMPLETED: { subject: 'Your items are packed', body: 'Shipment {{shipmentNumber}} has been consolidated and packed.' },

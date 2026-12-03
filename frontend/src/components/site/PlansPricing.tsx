@@ -11,7 +11,6 @@ import {
   shippingHandlingPctText,
   carrierHandlingRule,
   FEATURED_DESTINATIONS,
-  feeGstInr,
   getCountry,
   shippingHandlingFee,
   wholeRupees,
@@ -67,8 +66,9 @@ function Plans({ c }: { c: PublicConfig }) {
   const exampleProducts = 500000;
   const example = calculateQuotation({ productValueInr: exampleProducts, applyServiceFee: true }, { config: c });
   const exampleFee = example.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
-  // GST on the example follows Admin → GST: our fees (service charges) and, if switched on, the product price.
-  const exampleGst = feeGstInr((c.gstApplyTo.serviceCharges ? exampleFee + c.packagingFeeInr : 0) + (c.gstApplyTo.productPrice ? exampleProducts : 0), c.feeGstPct);
+  // The example is for a customer outside India (tax adviser, Dec 2026): the Personal Shopper fee and the forwarding fee
+  // are exports without GST, and the product cost is a pure agent reimbursement. Customers in India are told in the note.
+  const exampleGst = 0;
   const exampleTotal = exampleProducts + exampleFee + c.packagingFeeInr + exampleGst;
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -103,10 +103,10 @@ function Plans({ c }: { c: PublicConfig }) {
             <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleProducts')}</dt><dd className="font-semibold">{inrShort(exampleProducts)}<Approx paise={exampleProducts} /></dd></div>
             <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleFee', { pct: c.personalShoppingFeePct })}</dt><dd className="font-semibold">{inrShort(exampleFee)}<Approx paise={exampleFee} /></dd></div>
             <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleForwarding')}</dt><dd className="font-semibold">{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></dd></div>
-            {exampleGst > 0 && <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleGst', { pct: c.feeGstPct, half: c.feeGstPct / 2 })}</dt><dd className="font-semibold">{inrShort(exampleGst)}<Approx paise={exampleGst} /></dd></div>}
+            {c.feeGstPct > 0 && <div className="flex justify-between gap-4"><dt>{t('site.plans.shopper.exampleGst')}</dt><dd className="font-semibold">{inrShort(exampleGst)}</dd></div>}
             <div className="flex justify-between gap-4 border-t border-line pt-1.5"><dt>{t('site.plans.shopper.exampleTotal')}</dt><dd className="font-bold text-navy-900">{inrShort(exampleTotal)}<Approx paise={exampleTotal} /></dd></div>
           </dl>
-          <p className="mt-3 text-xs text-muted">{t('site.plans.shopper.exampleNote')}</p>
+          <p className="mt-3 text-xs text-muted">{t('site.plans.shopper.exampleNote', { pct: c.feeGstPct })}</p>
         </figure>
         <p className="text-xs text-muted">{t('site.plans.shopper.policyNote')}</p>
       </PlanCard>
@@ -170,7 +170,6 @@ function Included({ c }: { c: PublicConfig }) {
 
 /** Every fee RootsLocker charges, in one place, from the same configuration the quotation engine uses. */
 function FeeTable({ c }: { c: PublicConfig }) {
-  const half = c.feeGstPct / 2;
   const gstScope = gstShippingScope(c.gstApplyTo);
   const rows: { key: string; amount: ReactNode; vars?: Record<string, string | number> }[] = [
     { key: 'forwarding', amount: <>{inrShort(c.packagingFeeInr)}<Approx paise={c.packagingFeeInr} /></> },
@@ -183,9 +182,8 @@ function FeeTable({ c }: { c: PublicConfig }) {
     c.storagePolicyConfirmed
       ? { key: 'storage', amount: t('site.plans.fees.storage.amount', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr) }) }
       : { key: 'storagePending', amount: t('site.plans.fees.storagePending.amount') },
-    ...(c.feeGstPct > 0 && gstScope !== 'none'
-      ? [{ key: 'gst', amount: t('site.plans.fees.gst.amount', { pct: c.feeGstPct, half }), vars: { scope: t(`site.plans.gstWhen.${gstScope}`), product: t(c.gstApplyTo.productPrice ? 'site.plans.gstWhen.productYes' : 'site.plans.gstWhen.productNo') } }]
-      : []),
+    // GST wording from the tax adviser (Dec 2026): each line's place of supply decides CGST + SGST, IGST or export.
+    ...(c.feeGstPct > 0 && gstScope !== 'none' ? [{ key: 'gst', amount: t('site.plans.fees.gst.amount', { pct: c.feeGstPct }) }] : []),
     { key: 'carrier', amount: t('site.plans.fees.carrier.amount') },
     { key: 'duties', amount: t('site.plans.fees.duties.amount') },
   ];

@@ -49,6 +49,12 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/offers/{id}', can('offers:read', (req) => benefits.getOffer(deps(), req.params.id!)));
   r.post('/admin/offers', can('offers:manage', (req) => benefits.createOffer(deps(), req.body, actor(req))), 201);
   r.put('/admin/offers/{id}', can('offers:manage', (req) => benefits.updateOffer(deps(), req.params.id!, req.body, actor(req))));
+  // RootsLocker Credit
+  r.get('/admin/customers/{id}/rewards', can('rewards:read', (req) => benefits.customerRewards(deps(), req.params.id!)));
+  r.post('/admin/customers/{id}/rewards/adjustments', can('rewards:adjust', (req) => benefits.adjustCredit(deps(), req.params.id!, req.body, actor(req), req.auth.permissions.has('rewards:adjust_large'))), 201);
+  r.get('/admin/referrals', can('rewards:read', () => benefits.listReferrals(deps())));
+  r.post('/admin/referrals/{id}/review', can('rewards:adjust', (req) => benefits.reviewReferral(deps(), req.params.id!, req.body, actor(req))));
+  r.get('/admin/rewards/report', can('rewards:read', (req) => benefits.creditReport(deps(), String(req.query.from ?? '2000-01-01'), String(req.query.to ?? '9999-12-31'))));
   r.get('/admin/offers/{id}/codes', can('offers:read', (req) => benefits.listPersonalCodes(deps(), req.params.id!)));
   r.post('/admin/offers/{id}/codes', can('offers:manage', (req) => benefits.generatePersonalCodes(deps(), req.params.id!, req.body, actor(req))), 201);
 

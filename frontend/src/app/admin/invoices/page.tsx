@@ -9,7 +9,7 @@ import { t } from '@/i18n';
 import { date, inr } from '@/lib/format';
 import { downloadBase64 } from '@/lib/download';
 
-const SUPPLY = { EXPORT: 'Export', INTRA_STATE: 'CGST + SGST', INTER_STATE: 'IGST' } as const;
+const SUPPLY = { EXPORT: 'Export (LUT)', INTRA_STATE: 'CGST + SGST', INTER_STATE: 'IGST', MIXED: 'Per line' } as const;
 
 export default function AdminInvoices() {
   const [error, setError] = useState<string>();

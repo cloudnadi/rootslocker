@@ -26,8 +26,9 @@ import type { Actor, AdminActor, Deps } from './context';
 import { sendEnquiryEmails } from './enquiry-emails';
 import { notify } from './notifications';
 import { startPaymentOrComplete } from './payments';
-import { placeOrderWithOffer, releaseOffer, withOffer } from '../benefits';
+import { benefitsReleased, placeOrderWithOffer, withCredit, withOffer } from '../benefits';
 import { getActiveProfile } from './profile';
+import { subjectCompleted } from './rewards-hooks';
 
 /**
  * Gift hampers delivered to a recipient.
@@ -68,6 +69,8 @@ export const giftOrderInput = z.object({
   /** LOCAL only: discount code the customer entered, and the discount they were shown (checked again here). */
   offerCode: z.string().trim().max(40).optional(),
   expectedDiscountInr: z.number().int().nonnegative().optional(),
+  /** RootsLocker Credit to use (paise, whole rupees). */
+  creditInr: z.number().int().nonnegative().max(100_000_000).optional(),
 });
 
 /**
@@ -284,9 +287,9 @@ export async function createGiftOrder(deps: Deps, userId: string, input: unknown
     ({ order } = await placeOrderWithOffer(
       deps,
       { userId, orderType: 'GIFT_HAMPER', lines, destination: profile.country },
-      { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr },
-      (offer) => {
-        const o = withOffer(fullPrice, offer);
+      { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr, creditInr: data.creditInr },
+      (offer, credit) => {
+        const o = withCredit(withOffer(fullPrice, offer), credit.draft, credit.earnableInr);
         return { result: { order: o }, ops: [deps.repos.orders.createOp(o), deps.repos.giftOrders.createOp(gift)] };
       },
     ));
@@ -321,7 +324,7 @@ export async function cancelCustomerGift(deps: Deps, userId: string, id: string,
     const order = await deps.repos.orders.get(g.orderId);
     if (order && order.status === 'PENDING_PAYMENT') {
       await deps.repos.orders.save({ ...order, status: 'CANCELLED' });
-      await releaseOffer(deps, order.id, actor);
+      await benefitsReleased(deps, order.id, actor);
     }
   }
   await audit(deps, actor, 'gift_order.cancelled', { type: 'GIFT_ORDER', id, userId }, g, saved);
@@ -407,6 +410,7 @@ export async function adminUpdateGift(deps: Deps, id: string, input: unknown, ac
   }
   if (next !== g.status && next === 'DELIVERED') {
     await notify(deps, g.userId, 'GIFT_DELIVERED', { giftOrderNumber: g.giftOrderNumber, recipient: g.recipient.name }, link);
+    await subjectCompleted(deps, saved.orderId);
   }
   return withGiftNextAction(saved);
 }

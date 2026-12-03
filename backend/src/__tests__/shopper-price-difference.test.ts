@@ -150,10 +150,12 @@ describe('Personal Shopper: the price difference goes on the final bill', () => 
     await expect(recordActualPrice(deps, sr.id, { actualProductInr: 1_050_000 }, ADMIN)).resolves.toBeTruthy();
   });
 
-  it('the shopping invoice is not affected: GST on the price difference follows the product price switch (off by default)', async () => {
+  it('the price difference is a pure agent reimbursement, never taxed; for a customer abroad the carrier and forwarding are exports', async () => {
     const { deps, shipmentId } = await shipped(1_030_000);
     const q = await createQuotation(deps, { subjectType: 'SHIPMENT', subjectId: shipmentId, pricing: { internationalShippingInr: 300_000, applyPackagingFee: true, taxes: [{ label: 'GST', ratePct: 18 }] } }, ADMIN);
-    expect(q.lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round((300_000 + 49_900) * 0.18));
+    // Tax adviser (Dec 2026): forwarding & consolidation and the carrier charge are zero-rated exports for a customer abroad.
+    expect(q.lines.find((l) => l.code === 'TAX')!.amount).toBe(0);
+    expect(q.lines.some((l) => l.code === 'PRICE_ADJUSTMENT')).toBe(true);
   });
 
   it('customers see the item\'s shop invoice through their locker item', async () => {

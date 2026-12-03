@@ -7,12 +7,13 @@ import type { UserProfile } from '@rootslocker/shared';
 import { LogoFull } from '@/components/brand/Logo';
 import { Alert, cx } from '@/components/ui';
 import { t } from '@/i18n';
-import { prefetchApi, useApi } from '@/lib/api';
+import { api, ApiError, prefetchApi, useApi } from '@/lib/api';
+import { forgetReferral, rememberedReferral } from '@/lib/referral';
 import { ACCOUNT_TITLES, SITE_NAME } from '@/lib/page-title';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
 import { AccountBottomNav } from './AccountBottomNav';
 
-interface MeResponse { profile: UserProfile | null; needsProfile: boolean }
+interface MeResponse { profile: UserProfile | null; needsProfile: boolean; rewardsEnabled?: boolean }
 const ProfileContext = createContext<{ profile: UserProfile; reload: () => Promise<void> } | null>(null);
 
 export function useProfile() {
@@ -30,6 +31,7 @@ const NAV = [
   ['/account/shipments/', 'shipments'],
   ['/account/gifts/', 'gifts'],
   ['/account/payments/', 'payments'],
+  ['/account/rewards/', 'rewards'],
   ['/account/notifications/', 'notifications'],
   ['/account/support/', 'support'],
   ['/account/help/', 'help'],
@@ -58,9 +60,25 @@ function Guarded({ children }: { children: ReactNode }) {
   // requested at the same time as the profile instead of after it (BUG-018: two round trips in a row made the
   // dashboard's main content appear 2.8 s after opening on a phone).
   const me = useApi<MeResponse>(session ? '/me' : null, 'customer', { cacheKey: session ? `me.${session.sub}` : undefined });
+  // Rewards shows in the menu only while RootsLocker Credit is switched on.
+  const nav = NAV.filter(([href]) => href !== '/account/rewards/' || me.data?.rewardsEnabled);
   useEffect(() => {
     if (session && pathname === '/account/') prefetchApi('/me/dashboard');
   }, [session, pathname]);
+
+  // A referral code from a friend's link (remembered on this device) is applied once the customer has a profile. It is
+  // forgotten once applied or refused; the customer can still type a code on their Rewards page.
+  const profileReady = !!me.data?.profile && !!me.data.rewardsEnabled;
+  useEffect(() => {
+    if (!profileReady) return;
+    const code = rememberedReferral();
+    if (!code) return;
+    api('/me/referrals', { body: { code } })
+      .then(forgetReferral)
+      .catch((err: unknown) => {
+        if (err instanceof ApiError && err.status < 500) forgetReferral();
+      });
+  }, [profileReady]);
 
   useEffect(() => {
     if (!loading && !session) router.replace(`/login/?next=${encodeURIComponent(pathname)}`);
@@ -98,7 +116,7 @@ function Guarded({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Account" className="mx-auto hidden max-w-7xl overflow-x-auto px-2 sm:px-4 md:block lg:hidden">
           <ul className="flex gap-1 pb-2">
-            {NAV.map(([href, key]) => (
+            {nav.map(([href, key]) => (
               <li key={href}>
                 <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold', isActive(href) ? 'bg-navy-800 text-mist-50' : 'text-charcoal-700')}>
                   {t(`account.nav.${key}`)}
@@ -111,7 +129,7 @@ function Guarded({ children }: { children: ReactNode }) {
       <div className="mx-auto flex max-w-7xl gap-8 px-4 py-8 pb-28 sm:px-6 md:pb-8">
         <nav aria-label="Account" className="hidden w-56 shrink-0 lg:block">
           <ul className="sticky top-8 space-y-1">
-            {NAV.map(([href, key]) => (
+            {nav.map(([href, key]) => (
               <li key={href}>
                 <Link href={href} aria-current={isActive(href) ? 'page' : undefined} className={cx('block rounded-xl px-4 py-2.5 text-sm font-semibold', isActive(href) ? 'bg-navy-800 text-mist-50' : 'text-charcoal-700 hover:bg-charcoal-900/5')}>
                   {t(`account.nav.${key}`)}
@@ -133,7 +151,7 @@ function Guarded({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
-      <AccountBottomNav />
+      <AccountBottomNav rewardsEnabled={!!me.data?.rewardsEnabled} />
     </div>
   );
 }

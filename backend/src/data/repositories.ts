@@ -28,6 +28,7 @@ import { formatLockerId } from '../lib/ids';
 import { ChildCollection, EntityRepository, stripKeys } from './repository';
 import { OfferRepository } from '../benefits/repository';
 import { CreditRepository } from '../benefits/credit-repository';
+import { ReferralRepository } from '../benefits/referral-repository';
 import { createShipCheckRepos, type ShipCheckRepos } from './ship-check-repos';
 import type { Store } from './store';
 
@@ -317,6 +318,7 @@ export interface Repositories extends ShipCheckRepos {
   /** Owned by the benefits module (backend/src/benefits); other code goes through its front door. */
   offers: OfferRepository;
   credit: CreditRepository;
+  referrals: ReferralRepository;
 }
 
 export function createRepositories(store: Store): Repositories {
@@ -343,6 +345,7 @@ export function createRepositories(store: Store): Repositories {
     config: new ConfigRepository(store),
     offers: new OfferRepository(store),
     credit: new CreditRepository(store),
+    referrals: new ReferralRepository(store),
     ...createShipCheckRepos(store),
   };
 }

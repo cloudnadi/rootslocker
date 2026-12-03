@@ -259,6 +259,7 @@ Admin → **RootsLocker Credit**. Customers earn credit on our fees (1 credit = 
 - **Switch it on** with *Credit is switched on*. Keep it off in production until the accountant and RBI sign-off. While off, customers see nothing and earn nothing; credit already issued is kept.
 - **Outstanding credit** on the same page is the liability: what customers hold, by the month it expires, plus credit pending on orders not yet completed. The table below it shows what was issued, used, given back, expired and taken back each month.
 - **A customer's credit** is on their customer page: balance, each grant with its expiry, and the full history. To give credit instead of a cash refund (say, for a delay), choose *Add credit*, kind *From our team*, the amount and a reason the customer will see. Adjustments above ₹2,000 need a finance user.
+- **Referrals** are set on the same page: the friend's discount (₹250), the referrer's credit (₹250), the qualifying order (₹1,000 of our fees) and the yearly cap (20). Switch them on only with credit on. The referral list shows every referral; those in review (cap reached, or the friend has the referrer's address) wait for you to approve (the referrer gets their credit) or reject.
 - The discount is a line on the customer's receipt and GST invoice.
 
 See [benefits.md](benefits.md) for the full rules.

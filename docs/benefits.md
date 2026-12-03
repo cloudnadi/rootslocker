@@ -1,6 +1,6 @@
 # Customer benefits: offers, discount codes and RootsLocker Credit
 
-The Customer Benefits Platform. Phase 1: **discount codes and automatic offers**, applied before the customer pays. Phase 2: **RootsLocker Credit**, the rewards wallet (see [RootsLocker Credit](#rootslocker-credit) below), with referrals to follow. Membership tiers come later on the same foundation.
+The Customer Benefits Platform. Phase 1: **discount codes and automatic offers**, applied before the customer pays. Phase 2: **RootsLocker Credit**, the rewards wallet, and **referrals** (see [RootsLocker Credit](#rootslocker-credit) and [Referrals](#referrals) below). Membership tiers come later on the same foundation.
 
 ## What a customer sees
 
@@ -152,6 +152,32 @@ Invoices and receipts show used credit as a *RootsLocker Credit* discount line. 
 - **Admin → RootsLocker Credit**: the settings, credit outstanding by expiry month (the liability), pending and reserved totals, and what was issued, used, given back, expired and taken back each month.
 - **Admin → Customers → a customer**: their credit, lots and full ledger, and a manual adjustment (add or remove, service recovery or promotional, with a reason the customer sees). Permissions: `rewards:read` to view, `rewards:adjust` up to the limit, `rewards:adjust_large` above it (finance).
 
+## Referrals
+
+Every customer has a personal code (their first name and three characters, e.g. `PRIYA-7K2`) and a link to share: `/r/?c=PRIYA-7K2`. Referrals need RootsLocker Credit switched on as well, because the referrer is paid in credit. Both are **off by default** (Admin → RootsLocker Credit → Referrals).
+
+| Who | Gets (default) | When |
+| --- | --- | --- |
+| The referred friend | ₹250 off their first qualifying order | at checkout, automatically |
+| The referrer | ₹250 RootsLocker Credit (category `REFERRAL`) | when that order completes (delivered, or purchases received in the locker) |
+
+A **qualifying order** is a paid order with at least ₹1,000 of eligible charges (RootsLocker's fees, before the discount). The friend's discount is a system offer (`referral-welcome`, amount from the referral settings): one offer per order still holds, so if WELCOMEHOME is bigger the customer gets that instead. It shows in Admin → Offers & codes with its usage, but is changed only in the referral settings.
+
+**Entering a code.** The link remembers the code on that device for 30 days; it is applied to the account when the friend signs up or signs in. A friend can also type it on their Rewards page, or in the discount box at their first checkout (the referral is then recorded with the order). Once a customer has a paid order, the referral can't be added or changed.
+
+**Fraud controls**
+
+- No self-referral: refused when the code is the customer's own, or the e-mail address (Gmail dots and `+tags` ignored) or phone number matches the referrer's.
+- New customers only: no paid order yet, and referred once.
+- At most 20 rewarded referrals per referrer in 12 months; more go to **review**.
+- A friend with the same delivery address as the referrer goes to **review**.
+- A full refund of the qualifying order takes the referrer's credit back (`REVERSED`), or closes the referral if not yet rewarded (`REJECTED`).
+- Staff approve or reject referrals in review on Admin → RootsLocker Credit (`rewards:adjust`).
+
+Statuses: `PENDING` (signed up), `QUALIFIED` (qualifying order paid), `REVIEW`, `REWARDED`, `REJECTED`, `REVERSED`.
+
+Payment cards aren't compared: the card details stay with Razorpay.
+
 ## Design
 
 The benefits engine is a **module inside the backend**, behind one front door, not a separate service. Checkout must write the order, the payment record and the offer use together or not at all; in one codebase that is one DynamoDB transaction.
@@ -166,6 +192,7 @@ The benefits engine is a **module inside the backend**, behind one front door, n
 | Holds and changing the code | `services/offer-holds.ts` — `releaseExpiredOfferHolds` (hourly job), `changeOrderOffer`, `closeUnpaidOrder` |
 | Credit | `backend/src/benefits/credit.ts` (earning, checkout, settling, expiry, adjustments, reports), `credit-repository.ts` (`REWARDS#<userId>`: `ACCOUNT`, `LOT#…`, `LEDGER#…`), `lifecycle.ts` (`benefitsPaid` / `benefitsReleased` / `benefitsRefunded` settle offer and credit together) |
 | Completion | `services/rewards-hooks.ts`, called from shipment delivery, locker receipt, gift delivery and payment |
+| Referrals | `backend/src/benefits/referrals.ts`, `referral-repository.ts` (`REFERRAL#<userId>`: `PROFILE`, `REFERRED`; `REFCODE#<CODE>`) |
 
 Storage (single table, see [database.md](database.md)):
 
@@ -179,6 +206,5 @@ Storage (single table, see [database.md](database.md)):
 
 ## Later phases
 
-- Referrals (Phase 2, next): a code per customer, ₹250 off the referred friend's first order, ₹250 credit to the referrer.
 - Free services that are not a price line (e.g. extra storage days), and offers that issue credit instead of a discount: with membership.
 - Whether GST is worked out after the discount (today the quotation's tax line is fixed when it is sent, and the invoice shares it across the lines GST applies to, the discount line included): waiting for the tax adviser.

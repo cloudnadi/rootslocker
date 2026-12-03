@@ -4,6 +4,7 @@ import type { CreditLot, RewardLedgerEntry } from '@rootslocker/shared';
 import { Alert, Card, EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
+import { ReferralCard } from '@/components/account/ReferralCard';
 import { date, inr } from '@/lib/format';
 
 interface Rewards {
@@ -47,6 +48,7 @@ export default function RewardsPage() {
           </Card>
         )}
       </div>
+      <ReferralCard />
       {data.expiringSoon && <Alert tone="warning">{t('credit.expiring', { amount: inr(data.expiringSoon.amountInr), date: date(data.expiringSoon.firstDate) })}</Alert>}
 
       {data.lots.length > 0 && (

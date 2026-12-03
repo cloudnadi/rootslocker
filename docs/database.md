@@ -49,6 +49,8 @@ Child collections live in the parent's partition: `PK=<PARENT>#<id>`, `SK=<CHILD
 | Credit account | `REWARDS#<userId>` / `ACCOUNT` | — | GSI3 `REWARDACCOUNTS` / `<userId>` | cached totals with a version |
 | Credit lot | `REWARDS#<userId>` / `LOT#<lotId>` | — | GSI3 `CREDITEXPIRY` / `<expiresAt>#<userId>#<lotId>` (only while available with credit left) | one grant; expiry job and liability report read GSI3 |
 | Credit ledger entry | `REWARDS#<userId>` / `LEDGER#<createdAt>#<id>` | — | GSI3 `CREDITLEDGER` / `<createdAt>#<id>` | immutable |
+| Referral code | `REFERRAL#<userId>` / `PROFILE` and `REFCODE#<CODE>` / `LOOKUP` | — | — | the customer's own code; the lookup keeps codes unique |
+| Referral | `REFERRAL#<referredUserId>` / `REFERRED` | GSI1 `REFERRER#<referrerId>` / `<createdAt>` | GSI3 `REFERRALS` / `<createdAt>#<userId>` | one per referred customer |
 | Personal offer code | `OFFERCODE#<CODE>` / `LOOKUP` (`kind: PERSONAL`) | — | GSI3 `OFFERCODES#<offerId>` / `<createdAt>#<CODE>` | single-use code with its own status (AVAILABLE · RESERVED · REDEEMED) and version; taken in the checkout transaction |
 | AuditLog | `AUDIT#<entityType>#<entityId>` / `<ts>#<id>` | subject user | — | GSI3 `TYPE#AUDIT` for global feed |
 | Configuration | `CONFIG` / `CURRENT` and `VERSION#<n>` | — | — | versioned, immutable history |

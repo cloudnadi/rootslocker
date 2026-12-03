@@ -230,10 +230,10 @@ data "aws_iam_policy_document" "fn" {
 # policy, not a statement above: the customer pool depends on the post-confirmation function, which waits for the
 # policies above, so referencing the pool there would be a cycle.
 resource "aws_iam_role_policy" "customer_signup" {
-  name   = "customer-signup"
-  role   = aws_iam_role.fn["public-api"].id
+  name = "customer-signup"
+  role = aws_iam_role.fn["public-api"].id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Sid      = "CustomerSignUp"
       Effect   = "Allow"

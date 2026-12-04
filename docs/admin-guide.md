@@ -16,6 +16,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | Receive / update packages | ✓ | ✓ | | | | |
 | Shopping requests (view) | ✓ | ✓ | ✓ | ✓ | | ✓ |
 | Shopping requests (update) | ✓ | | ✓ | | | |
+| Shopping requests (create for a customer) | ✓ | | ✓ | | | ✓ |
 | Create/send quotations | ✓ | ✓ | ✓ | | | |
 | "Can I ship this?" rules & search log | ✓ | ✓ | | | ✓ | |
 | Shipments (view) | ✓ | ✓ | | ✓ | | ✓ |
@@ -293,3 +294,13 @@ It deletes the account's locker items, orders (with their payments and refunds),
 Signed-out submissions (contact, quote and hamper requests) belong to no account. `--guest-email qa@example.com` clears the support tickets sent from that address; `--guest-email 'qa+*@example.com'` also covers every plus-tag of it (qa+quote@…). Nothing broader is accepted. `--skip-missing` warns about a `--user` e-mail that has no account (for example a sign-up never verified) instead of stopping.
 
 **QA audit data on staging:** `scripts/qa-cleanup.sh` runs this for the audit's accounts (qa_shopper1–4 and the qa.auto registrations) and QA mailboxes. Run it without arguments for the dry run, then with `--apply`. Add `--guest-email 'name+*@rootslocker.com'` for any other mailbox you used. It needs staging AWS credentials, refuses production, and leaves the accounts, S3 uploads and the paused QATEST26 offer in place.
+
+## Creating a shopping request for a customer
+
+For customers who contact us by WhatsApp, e-mail, phone or social media: **Shopping Requests → Create request for customer** (Super Admin, Shopping Agent, Support).
+
+1. Search by name, e-mail, phone number or locker ID and select the customer. Only existing, active accounts can be selected; there is no way to create an account here (accounts are created through sign-up, which verifies the customer's e-mail).
+2. Fill in the items exactly as a customer would (several items allowed; reference images go in the customer's own storage area). Tick *Notify customer* to send the existing e-mail and in-app notification with the reference number and a link.
+3. Submit. The request gets the normal `SR-` number and starts as *Submitted*; you are taken to its page, which shows *Created via / by / for*. Customers see the request normally, without those details.
+
+Each request records `requestSource` (`customer_portal`, `admin_created` or `customer_support`; Support-only staff default to `customer_support`), the staff member, and the time; the audit log has a `shopping_request.created_on_behalf` entry. A form submitted twice (double click, retry) creates one request.

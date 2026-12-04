@@ -26,6 +26,7 @@ const NAV: [string, string, Permission][] = [
   ['/admin/lockers/', 'lockers', 'lockers:read'],
   ['/admin/lockers/receive/', 'receive', 'lockers:write'],
   ['/admin/shopping-requests/', 'shopping', 'shopping:read'],
+  ['/admin/shopping-requests/new/', 'shoppingNew', 'shopping:create_on_behalf'],
   ['/admin/quotations/', 'quotations', 'quotations:write'],
   ['/admin/shipments/', 'shipments', 'shipments:read'],
   ['/admin/gifts/', 'gifts', 'shipments:read'],
@@ -57,7 +58,7 @@ function Guarded({ children }: { children: ReactNode }) {
   if (loading || !session || !me.data) return <div className="p-8"><Loading /></div>;
   const admin = me.data;
   const items = NAV.filter(([, , p]) => admin.permissions.includes(p));
-  const isActive = (href: string) => (href === '/admin/' ? pathname === '/admin/' : pathname.startsWith(href) && !(href === '/admin/lockers/' && pathname.startsWith('/admin/lockers/receive')));
+  const isActive = (href: string) => (href === '/admin/' ? pathname === '/admin/' : pathname.startsWith(href) && !(href === '/admin/lockers/' && pathname.startsWith('/admin/lockers/receive')) && !(href === '/admin/shopping-requests/' && pathname.startsWith('/admin/shopping-requests/new')));
 
   return (
     <AdminContext.Provider value={admin}>

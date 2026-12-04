@@ -104,10 +104,13 @@ function PurchaseCard({ r, onDone, onMessage }: { r: Detail; onDone: () => void;
 }
 
 function RequestAdmin() {
-  const id = useSearchParams().get('id');
+  const params = useSearchParams();
+  const id = params.get('id');
   const { can, userId } = useAdmin();
   const { data: r, error, loading, reload } = useAdminApi<Detail>(id ? `/admin/shopping-requests/${id}` : null);
-  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string }>();
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | undefined>(
+    params.get('created') ? { tone: 'success', text: `Request registered on the customer's behalf.${params.get('notified') ? ' The customer was notified.' : ' The customer was not notified.'}` } : undefined,
+  );
   if (loading) return <Loading />;
   if (error || !r) return <ErrorState error={error} onRetry={reload} />;
   const next = SHOPPING_REQUEST_TRANSITIONS[r.status];
@@ -130,6 +133,17 @@ function RequestAdmin() {
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-4">
+          {r.requestSource && r.requestSource !== 'customer_portal' && (
+            <Card>
+              <h2 className="mb-3 font-bold">Created on behalf of the customer</h2>
+              <DefinitionList rows={[
+                ['Created via', r.requestSource === 'customer_support' ? 'Customer support' : 'Admin'],
+                ['Created by', r.createdByStaff?.email ?? r.createdByStaff?.id],
+                ['Created for', r.customer ? `${r.customer.fullName} (${r.customer.email})` : r.userId],
+                ['Created at', date(r.createdAt, true)],
+              ]} />
+            </Card>
+          )}
           {r.customerNotes && <Alert title="Customer notes">{r.customerNotes}</Alert>}
           {r.items.map((i, idx) => (
             <Card key={i.id}>

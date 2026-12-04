@@ -26,6 +26,7 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> 
   GIFT_ORDER_RECEIVED: { subject: 'Gift order {{giftOrderNumber}} received', body: 'We have received your gift order for {{recipient}}. We will keep you updated at every step.' },
   GIFT_DISPATCHED: { subject: 'Your gift for {{recipient}} is on its way', body: 'Gift order {{giftOrderNumber}} has been dispatched. Tracking: {{trackingNumber}}.' },
   GIFT_DELIVERED: { subject: 'Your gift has been delivered', body: 'Gift order {{giftOrderNumber}} was delivered to {{recipient}}.' },
+  SHOPPING_REQUEST_REGISTERED: { subject: 'We registered your shopping request {{requestNumber}}', body: 'Hi {{name}}, as you asked, our team has registered shopping request {{requestNumber}} for you ({{itemCount}}). You can follow it in your account.' },
   SUPPORT_REPLY: { subject: 'Reply to your ticket {{ticketNumber}}', body: 'Our team replied to "{{subject}}". Sign in to read it.' },
 };
 

@@ -10,6 +10,7 @@ import {
   type Quotation,
   type Shipment,
   type ShoppingRequest,
+  type ShoppingRequestSource,
   customerShipCheck,
 } from '@rootslocker/shared';
 import { AppError, badRequest, notFound } from '../lib/errors';
@@ -17,11 +18,12 @@ import { humanRef, newId } from '../lib/ids';
 import { httpUrl, money, parse, requiredText, text } from '../lib/validation';
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES } from '../integrations/storage';
 import { audit } from './audit';
-import { REJECTED_MESSAGE, assertReferenceImagesVerified, safeDownload, verifyStoredUpload } from './uploads';
+import { REJECTED_MESSAGE, assertReferenceImagesVerified, safeDownload, verifyOwnUpload, verifyStoredUpload } from './uploads';
 import type { Actor, AdminActor, Deps } from './context';
 import { getActiveProfile } from './profile';
 import { checkItem, customerDestination, notShippableItems, providedCheckInput, reviewedCheck, shipCheckConfirmError, withinBudget } from './ship-check';
 import { subjectCompleted } from './rewards-hooks';
+import { notify } from './notifications';
 
 const itemInput = z.object({
   productName: requiredText(200),
@@ -50,6 +52,19 @@ export function withNextAction(r: ShoppingRequest) {
   return { ...r, nextAction: SHOPPING_REQUEST_NEXT_ACTION[r.status] };
 }
 
+/** Customers never see how a request was created or which staff member created it. */
+function forCustomer<T extends ShoppingRequest>(r: T): Omit<T, 'requestSource' | 'createdByStaff' | 'submissionKey'> {
+  const { requestSource: _s, createdByStaff: _c, submissionKey: _k, ...rest } = r;
+  return rest;
+}
+
+/** Who a request is being created by, when that is not the customer. Set by code, never read from the request body. */
+interface StaffOrigin {
+  source: Exclude<ShoppingRequestSource, 'customer_portal'>;
+  staff: AdminActor;
+  submissionKey: string;
+}
+
 export async function presignReferenceImage(deps: Deps, userId: string, input: unknown) {
   const data = parse(
     z.object({
@@ -62,7 +77,16 @@ export async function presignReferenceImage(deps: Deps, userId: string, input: u
   return deps.storage.presignUpload(key, data.contentType, data.contentLength);
 }
 
+/** The customer's own submission (POST /me/shopping-requests, and "request these" from the shopping list). */
 export async function createShoppingRequest(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  return withNextAction(forCustomer(await createRequest(deps, userId, input, actor)) as ShoppingRequest);
+}
+
+/**
+ * The one place a shopping request is created, for the customer and for staff acting on their behalf, so
+ * validation, the "Can I ship this?" check, the reference number, the first status and the audit entry are the same.
+ */
+async function createRequest(deps: Deps, userId: string, input: unknown, actor: Actor, staffOrigin?: StaffOrigin): Promise<ShoppingRequest> {
   const data = parse(shoppingRequestInput, input);
   const profile = await getActiveProfile(deps, userId);
   for (const item of data.items) {
@@ -93,6 +117,8 @@ export async function createShoppingRequest(deps: Deps, userId: string, input: u
     status: 'SUBMITTED',
     items,
     customerNotes: data.customerNotes,
+    requestSource: staffOrigin?.source ?? 'customer_portal',
+    ...(staffOrigin ? { createdByStaff: { id: staffOrigin.staff.id, email: staffOrigin.staff.email }, submissionKey: staffOrigin.submissionKey } : {}),
     createdAt: now,
     updatedAt: now,
     version: 1,
@@ -100,12 +126,14 @@ export async function createShoppingRequest(deps: Deps, userId: string, input: u
   await deps.repos.shoppingRequests.create(request);
   await audit(deps, actor, 'shopping_request.submitted', { type: 'SHOPPING_REQUEST', id: request.id, userId }, undefined, {
     items: request.items.length,
+    requestNumber: request.requestNumber,
+    requestSource: request.requestSource,
   });
-  return withNextAction(request);
+  return request;
 }
 
 export async function listCustomerRequests(deps: Deps, userId: string) {
-  return (await deps.repos.shoppingRequests.listAllByOwner(userId)).map(withNextAction);
+  return (await deps.repos.shoppingRequests.listAllByOwner(userId)).map((r) => withNextAction(forCustomer(r) as ShoppingRequest));
 }
 
 export async function getCustomerRequest(deps: Deps, userId: string, id: string) {
@@ -120,7 +148,7 @@ export async function getCustomerRequest(deps: Deps, userId: string, id: string)
   const lockerItems = (await deps.repos.items.listAllByOwner(userId))
     .filter((i) => i.shoppingRequestId === id && i.shoppingRequestItemId)
     .map((i) => ({ itemId: i.shoppingRequestItemId!, lockerItemId: i.id, status: i.status }));
-  const { purchaseDocuments: _docs, priceAdjustment, ...rest } = r;
+  const { purchaseDocuments: _docs, priceAdjustment, ...rest } = forCustomer(r) as ShoppingRequest;
   const safe = { ...rest, items: r.items.map((i) => (i.shipCheck ? { ...i, shipCheck: customerShipCheck(i.shipCheck) } : i)) };
   const config = await deps.repos.config.get();
   return {
@@ -143,12 +171,63 @@ export async function cancelCustomerRequest(deps: Deps, userId: string, id: stri
   }
   const saved = await deps.repos.shoppingRequests.save({ ...r, status: 'CANCELLED', cancelledReason: 'Cancelled by customer' });
   await audit(deps, actor, 'shopping_request.cancelled', { type: 'SHOPPING_REQUEST', id, userId }, r, saved);
-  return withNextAction(saved);
+  return withNextAction(forCustomer(saved) as ShoppingRequest);
 }
 
 // ---------------------------------------------------------------------------
 // Admin
 // ---------------------------------------------------------------------------
+
+/** Staff: upload a reference image for a customer's request (stored under the customer's own prefix, like their own uploads). */
+export async function adminPresignReferenceImage(deps: Deps, customerId: string, input: unknown, actor: AdminActor) {
+  await getActiveProfile(deps, customerId);
+  const presigned = await presignReferenceImage(deps, customerId, input);
+  await audit(deps, actor, 'shopping_request.reference_image.presigned', { type: 'USER', id: customerId, userId: customerId });
+  return presigned;
+}
+
+export async function adminVerifyReferenceImage(deps: Deps, customerId: string, input: unknown) {
+  await getActiveProfile(deps, customerId);
+  return verifyOwnUpload(deps, customerId, input);
+}
+
+export const adminCreateRequestInput = shoppingRequestInput.extend({
+  /** The customer the request is for. Checked against the customer records; never trusted as-is. */
+  customerId: z.string().min(1).max(100),
+  /** Generated once per form by the browser; submitting the same key again returns the request already created. */
+  submissionKey: z.string().min(8).max(100),
+  requestSource: z.enum(['admin_created', 'customer_support']).optional(),
+  notifyCustomer: z.boolean().default(false),
+});
+
+/**
+ * Staff: register a shopping request for a customer who contacted us another way (WhatsApp, e-mail, phone).
+ * The request is created exactly as if the customer had sent it, then marked with how and by whom.
+ */
+export async function adminCreateRequestForCustomer(deps: Deps, input: unknown, actor: AdminActor, roles: readonly string[] = []) {
+  const data = parse(adminCreateRequestInput, input);
+  const { customerId, submissionKey, requestSource, notifyCustomer, ...body } = data;
+  const customer = await deps.repos.users.get(customerId);
+  if (!customer) throw badRequest('Choose an existing customer for this request.');
+
+  // A double click, a retry or a second tab sends the same key: return what was created the first time.
+  const earlier = (await deps.repos.shoppingRequests.listAllByOwner(customerId)).find((r) => r.submissionKey === submissionKey);
+  if (earlier) return { request: withNextAction(earlier), duplicate: true, customerNotified: false };
+
+  const source = requestSource ?? (roles.length > 0 && roles.every((r) => r === 'SUPPORT') ? 'customer_support' : 'admin_created');
+  const request = await createRequest(deps, customerId, body, actor, { source, staff: actor, submissionKey });
+  await audit(deps, actor, 'shopping_request.created_on_behalf', { type: 'SHOPPING_REQUEST', id: request.id, userId: customerId }, undefined, {
+    requestNumber: request.requestNumber,
+    requestSource: source,
+    customerId,
+    notifyCustomer,
+  });
+  if (notifyCustomer) {
+    const n = request.items.length;
+    await notify(deps, customerId, 'SHOPPING_REQUEST_REGISTERED', { requestNumber: request.requestNumber, itemCount: `${n} ${n === 1 ? 'item' : 'items'}` }, `/account/shopping-requests/view/?id=${request.id}`);
+  }
+  return { request: withNextAction(request), duplicate: false, customerNotified: notifyCustomer };
+}
 
 export const adminUpdateRequestInput = z.object({
   expectedVersion: z.number().int(),

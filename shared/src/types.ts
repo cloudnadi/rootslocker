@@ -23,6 +23,7 @@ import type {
   RestrictionFlag,
   ShipmentStatus,
   ShippingEligibility,
+  ShoppingRequestSource,
   ShoppingRequestStatus,
   TicketCategory,
   TicketStatus,
@@ -179,6 +180,12 @@ export interface ShoppingRequest extends BaseEntity {
   purchaseDocuments?: PurchaseDocument[];
   /** The shop's actual bill against the quoted product price; the difference goes on the customer's final bill. */
   priceAdjustment?: ShopperPriceAdjustment;
+  /** How the request was created. Internal: never sent to the customer. Missing = `customer_portal`. */
+  requestSource?: ShoppingRequestSource;
+  /** Staff member who registered the request on the customer's behalf. Internal: never sent to the customer. */
+  createdByStaff?: { id: string; email?: string };
+  /** Client-generated key that makes a double submit of the staff form create one request only. Internal. */
+  submissionKey?: string;
 }
 
 export interface PurchaseDocument {

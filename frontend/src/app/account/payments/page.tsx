@@ -127,6 +127,25 @@ function Documents({ p }: { p: Row }) {
   );
 }
 
+/** Cancels an unpaid order that has no quotation (a Shop order): the way out of a payment the customer no longer wants to make. */
+function CancelOrder({ p, onDone }: { p: Row; onDone: (m: Msg) => void }) {
+  const [busy, setBusy] = useState(false);
+  if (p.order?.status !== 'PENDING_PAYMENT' || !['PENDING', 'FAILED'].includes(p.status) || p.related?.quotation) return null;
+  async function cancel() {
+    if (!confirm(t('payments.cancelOrderConfirm'))) return;
+    setBusy(true);
+    try {
+      await api(`/me/orders/${p.order!.id}/cancel`, { body: {} });
+      onDone({ tone: 'success', text: t('payments.orderCancelled') });
+    } catch (err) {
+      onDone({ tone: 'error', text: err instanceof ApiError ? err.message : t('common.errorGeneric') });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="mt-3"><Button variant="ghost" onClick={() => void cancel()} loading={busy} disabled={busy} data-testid={`cancel-order-${p.paymentId}`}>{t('payments.cancelOrder')}</Button></div>;
+}
+
 /** The records a payment is for: quotation, and the shipment or shopping request. Each opens that record. */
 function RelatedRecords({ r }: { r?: Related }) {
   if (!r || (!r.quotation && !r.shipment && !r.shoppingRequest)) return null;
@@ -201,6 +220,7 @@ export default function PaymentsPage() {
                     </Button>
                   </div>
                 )}
+                <CancelOrder p={p} onDone={(m) => { setNotice(m); void reload(); }} />
                 {(p.status === 'PAID' || p.status === 'REFUNDED' || p.status === 'PARTIALLY_REFUNDED') && <Documents p={p} />}
                 {p.refundedAmount > 0 && <p className="mt-3 text-sm">{t('payments.refunded')}: {money({ amount: p.refundedAmount, currency: p.amount.currency })}</p>}
               </Card>

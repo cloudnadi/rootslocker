@@ -131,3 +131,14 @@ export async function changeOrderOffer(deps: Deps, userId: string, orderId: stri
   const { quotation } = (await closeUnpaidOrder(deps, order, actor, { reason: 'Customer is changing the discount code', allowBankTransfer: true })) as { quotation: { id: string } };
   return { quotationId: quotation.id };
 }
+
+/**
+ * The customer cancels an unpaid order that has no quotation (a Shop order, or a hamper delivered within India), from
+ * Payments. Its open payment is closed and its offer or credit given back. Quotation orders are cancelled from their
+ * quotation, which reopens it. A bank transfer the customer says they have not sent is allowed through here: they know.
+ */
+export async function cancelOwnUnpaidOrder(deps: Deps, userId: string, orderId: string, actor: Actor) {
+  const order = await deps.repos.orders.getOwned(orderId, userId, 'Order');
+  if (order.quotationId) throw badRequest('This order comes from a quotation. Open the quotation to change or cancel it.');
+  return closeUnpaidOrder(deps, order, actor, { reason: 'Cancelled by customer', allowBankTransfer: true });
+}

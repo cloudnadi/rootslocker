@@ -5,8 +5,9 @@ import { ManualPaymentProvider, PaymentProviderRegistry } from '../integrations/
 import { RazorpayPaymentProvider, type RazorpayCredentials } from '../integrations/razorpay';
 import { updateConfig } from '../services/config';
 import { checkoutPreview } from '../services/checkout-preview';
-import { changeOrderOffer, releaseExpiredOfferHolds } from '../services/offer-holds';
-import { confirmRazorpayPayment, createRefund, recordPayment } from '../services/payments';
+import { cancelOwnUnpaidOrder, changeOrderOffer, releaseExpiredOfferHolds } from '../services/offer-holds';
+import { createProduct } from '../services/catalog';
+import { confirmRazorpayPayment, createRefund, createStoreOrder, recordPayment } from '../services/payments';
 import { approveQuotation, createQuotation, getCustomerQuotationDetail, sendQuotation, type QuotationPaymentState } from '../services/quotations';
 import { receiptLines } from '../services/receipts';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
@@ -252,5 +253,33 @@ describe('configuration', () => {
     await createOffer(deps, WELCOME, ADMIN);
     const { order } = await approve(deps, 'u1', await sentQuotation(deps));
     expect(order.offer?.holdUntil).toBe('2026-12-01T15:00:00.000Z');
+  });
+});
+
+describe('customer cancels an unpaid Shop order', () => {
+  const shopOrder = async (deps: Deps) => {
+    const p = await createProduct(deps, { slug: 'onam-hamper', name: 'Onam hamper', kind: 'HAMPER', priceInr: 199_900, stock: 5, status: 'PUBLISHED', weightGrams: 1000, restrictionFlags: [], shippingEligibility: 'ALLOWED', allowedCountries: [] }, ADMIN);
+    return (await createStoreOrder(deps, 'u1', { items: [{ productId: p.id, quantity: 1 }], confirm: true }, actor('u1'))) as { order: { id: string }; payment: { id: string } };
+  };
+
+  it('cancels the order and closes its open payment', async () => {
+    const { deps } = await setup();
+    const { order, payment } = await shopOrder(deps);
+    expect((await deps.repos.payments.getOrThrow(payment.id)).status).toBe('PENDING');
+    const res = await cancelOwnUnpaidOrder(deps, 'u1', order.id, actor('u1'));
+    expect(res.order.status).toBe('CANCELLED');
+    expect((await deps.repos.payments.getOrThrow(payment.id)).status).toBe('FAILED');
+    await expect(cancelOwnUnpaidOrder(deps, 'u1', order.id, actor('u1'))).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('is only for the owner, unpaid orders, and orders without a quotation', async () => {
+    const { deps } = await setup();
+    const { order, payment } = await shopOrder(deps);
+    await expect(cancelOwnUnpaidOrder(deps, 'u2', order.id, actor('u2'))).rejects.toMatchObject({ statusCode: 404 });
+    await recordPayment(deps, payment.id, { status: 'PAID' }, ADMIN);
+    await expect(cancelOwnUnpaidOrder(deps, 'u1', order.id, actor('u1'))).rejects.toMatchObject({ statusCode: 400 });
+    const q = await sentQuotation(deps);
+    const { order: qOrder } = await approve(deps, 'u1', q);
+    await expect(cancelOwnUnpaidOrder(deps, 'u1', qOrder.id, actor('u1'))).rejects.toMatchObject({ statusCode: 400 });
   });
 });

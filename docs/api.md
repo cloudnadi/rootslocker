@@ -80,6 +80,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/gift-orders/custom-request` | Signed-in custom hamper request `{occasion,budget?:{amount,currency},hamperName?,recipient,preferredDeliveryDate,details?,giftMessage?,senderName,consent:true}` → gift order in status `REQUESTED` (shown in My gifts; no payment). The team is e-mailed like a contact message and the customer gets an acknowledgement |
 | GET | `/me/gift-orders/{id}` | Detail with quotations and next action |
 | POST | `/me/gift-orders/{id}/cancel` | Cancel before payment |
+| POST | `/me/orders/{id}/cancel` | Cancel an unpaid order that has no quotation (Shop order); closes its payment, releases offer and credit |
 | GET | `/me/notifications` | In-app notifications |
 | POST | `/me/notifications/{id}/read` · `/read-all` | Mark read |
 | GET / POST | `/me/support/tickets` | List / create `{category,subject,message,relatedEntity?}` |

@@ -93,6 +93,10 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/shopping-requests', can('shopping:read', (req) =>
     req.query.status ? deps().repos.shoppingRequests.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.shoppingRequests.listAll(pageParams(req.query)),
   ));
+  // Staff registering a request for a customer who contacted us another way (images go under the customer's own prefix).
+  r.post('/admin/shopping-requests/on-behalf', can('shopping:create_on_behalf', (req) => shopping.adminCreateRequestForCustomer(deps(), req.body, actor(req), req.auth.roles)), 201);
+  r.post('/admin/customers/{id}/uploads/reference-image', can('shopping:create_on_behalf', (req) => shopping.adminPresignReferenceImage(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/customers/{id}/uploads/verify', can('shopping:create_on_behalf', (req) => shopping.adminVerifyReferenceImage(deps(), req.params.id!, req.body)));
   r.get('/admin/shopping-requests/{id}', can('shopping:read', (req) => shopping.adminGetRequest(deps(), req.params.id!)));
   r.patch('/admin/shopping-requests/{id}', can('shopping:write', (req) => shopping.adminUpdateRequest(deps(), req.params.id!, req.body, actor(req))));
   // After purchase: the shop's invoices and photos for the customer, and the shop bill against the quote.

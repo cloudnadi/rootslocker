@@ -55,6 +55,10 @@ export const SHOPPING_REQUEST_STATUSES = [
 ] as const;
 export type ShoppingRequestStatus = (typeof SHOPPING_REQUEST_STATUSES)[number];
 
+/** How a shopping request was created. Requests without a source were created by the customer. */
+export const SHOPPING_REQUEST_SOURCES = ['customer_portal', 'admin_created', 'customer_support'] as const;
+export type ShoppingRequestSource = (typeof SHOPPING_REQUEST_SOURCES)[number];
+
 export const QUOTATION_STATUSES = [
   'DRAFT',
   'SENT',
@@ -194,6 +198,7 @@ export const NOTIFICATION_EVENTS = [
   'GIFT_DELIVERED',
   'CREDIT_EARNED',
   'CREDIT_EXPIRING',
+  'SHOPPING_REQUEST_REGISTERED',
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 

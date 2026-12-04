@@ -1199,7 +1199,7 @@ const en = {
   admin: {
     visibleToCustomer: 'Visible to the customer (off = internal only)',
     nav: {
-      dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests',
+      dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
       config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
     },

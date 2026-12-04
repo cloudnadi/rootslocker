@@ -23,7 +23,10 @@ export async function searchCustomers(deps: Deps, q: { q?: string; limit?: numbe
     }
     const recent = await deps.repos.users.listAll({ limit: 500 });
     const t = term.toLowerCase();
-    return { items: recent.items.filter((u) => u.fullName.toLowerCase().includes(t) || u.email.includes(t)).slice(0, 50) };
+    // Phone numbers are matched on digits only, so "+91 98765-43210" finds "9876543210" (at least 4 digits, to avoid noise).
+    const digits = term.replace(/\D/g, '');
+    const byPhone = (u: UserProfile) => digits.length >= 4 && (u.phone ?? '').replace(/\D/g, '').includes(digits);
+    return { items: recent.items.filter((u) => u.fullName.toLowerCase().includes(t) || u.email.includes(t) || byPhone(u)).slice(0, 50) };
   }
   return deps.repos.users.listAll({ limit: q.limit ?? 25, cursor: q.cursor });
 }

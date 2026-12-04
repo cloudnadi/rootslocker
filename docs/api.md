@@ -40,8 +40,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/auth/profile` | Idempotently create profile + locker `{fullName,phone?,country,preferredCurrency,preferredLanguage?}` |
 | GET / PATCH | `/me` | Profile (`needsProfile` when not created) / update profile & notification preferences |
 | GET | `/me/dashboard` | Locker summary, request/shipment/payment counts, actions required, recent notifications |
-| GET / POST | `/me/addresses` | List / create (postal code validated per country) |
-| PATCH / DELETE | `/me/addresses/{id}` | Update / delete |
+| GET / POST | `/me/addresses` | List / create (postal code validated per country). One `BILLING` address per customer; many `SHIPPING` addresses, the first is the default |
+| PATCH / DELETE | `/me/addresses/{id}` | Update / delete. The billing address can be edited but not deleted or changed to another type; deleting the default shipping address makes the next one the default |
 | GET | `/me/locker` | Locker ID, India locker address, summary (items, weight, storage days, fees) |
 | GET | `/me/locker/items?status=` | Items (internal notes and shelf location stripped) + next action + restriction check |
 | GET | `/me/locker/items/{id}` · `/photos` · `/invoice` | Item detail · short-lived pre-signed photo URLs · short-lived link to the invoice the customer attached |

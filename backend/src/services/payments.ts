@@ -17,7 +17,7 @@ import { parse, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import { SYSTEM_ACTOR, type Actor, type AdminActor, type Deps } from './context';
 import { notify } from './notifications';
-import { getActiveProfile } from './profile';
+import { getActiveProfile, requireBillingAddress } from './profile';
 import { transitionShipment } from './shipments';
 import { onGiftPaid } from './gifts';
 import { invoiceStates, tryIssueInvoice } from './invoices';
@@ -240,6 +240,7 @@ export const storeOrderLines = (items: { unitPriceInr: number; quantity: number 
 export async function createStoreOrder(deps: Deps, userId: string, input: unknown, actor: Actor) {
   const data = parse(storeOrderInput, input);
   const profile = await getActiveProfile(deps, userId);
+  await requireBillingAddress(deps, userId);
   const config = await deps.repos.config.get();
   let totalInr = 0;
   const items = [];

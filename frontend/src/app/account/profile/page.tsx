@@ -14,6 +14,8 @@ export default function ProfilePage() {
   const { profile, reload } = useProfile();
   const addresses = useApi<{ items: Address[] }>('/me/addresses');
   const [editing, setEditing] = useState<Address | 'new' | null>(null);
+  const hasBilling = !!addresses.data?.items.some((a) => a.type === 'BILLING');
+  const hasShipping = !!addresses.data?.items.some((a) => a.type === 'SHIPPING');
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -77,12 +79,15 @@ export default function ProfilePage() {
             <div className="mb-6 rounded-2xl bg-mist-100 p-4">
               <AddressForm
                 defaultCountry={profile.country}
+                hasBilling={hasBilling}
                 initial={editing === 'new' ? undefined : editing}
                 onSaved={() => { setEditing(null); void addresses.reload(); }}
                 onCancel={() => setEditing(null)}
               />
             </div>
           )}
+          {!addresses.loading && !editing && !hasBilling && <div className="mb-4"><Alert tone="warning">{t('profile.missingBilling')}</Alert></div>}
+          {!addresses.loading && !editing && !hasShipping && <div className="mb-4"><Alert tone="warning">{t('profile.missingShipping')}</Alert></div>}
           {addresses.loading ? <Loading /> : (
             <ul className="grid gap-4 sm:grid-cols-2">
               {addresses.data?.items.map((a) => (
@@ -97,7 +102,7 @@ export default function ProfilePage() {
                   </address>
                   <div className="mt-3 flex gap-3">
                     <button className="font-semibold underline" onClick={() => setEditing(a)}>{t('common.edit')}</button>
-                    <button className="font-semibold text-earth-clay underline" onClick={async () => { await api(`/me/addresses/${a.id}`, { method: 'DELETE' }); void addresses.reload(); }}>{t('profile.delete')}</button>
+                    {a.type !== 'BILLING' && <button className="font-semibold text-earth-clay underline" onClick={async () => { await api(`/me/addresses/${a.id}`, { method: 'DELETE' }); void addresses.reload(); }}>{t('profile.delete')}</button>}
                   </div>
                 </li>
               ))}

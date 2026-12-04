@@ -127,6 +127,14 @@ export function assertTransition<S extends string>(entity: string, map: Transiti
   if (!canTransition(map, from, to)) throw new InvalidTransitionError(entity, from, to);
 }
 
+/**
+ * Statuses in which staff can print the shipping label: the parcel is packed and ready to ship, and it stays
+ * printable until the carrier has picked it up (a reprint for a torn or smudged label).
+ */
+export const SHIPMENT_LABEL_STATUSES: readonly ShipmentStatus[] = ['PACKED', 'LABEL_CREATED', 'PICKED_UP'];
+
+export const canPrintShipmentLabel = (status: ShipmentStatus) => SHIPMENT_LABEL_STATUSES.includes(status);
+
 /** Maps shipment status to the tracking milestone it represents (for the customer timeline). */
 export const SHIPMENT_STATUS_MILESTONE: Partial<Record<ShipmentStatus, TrackingMilestone>> = {
   CONSOLIDATION_REQUESTED: 'ORDER_CREATED',

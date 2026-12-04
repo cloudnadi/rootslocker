@@ -75,6 +75,12 @@ the old one is superseded automatically.
 Each change adds a timeline event and notifies the customer at key milestones. Add
 informational tracking events (e.g. "Arrived at Narita hub") without changing status.
 
+**Shipping label:** once a shipment is **Packed** (and until it is picked up), its page shows
+**Print shipping label**. It opens an A4 label with our hub as sender, the customer's address and
+phone, the packed weight, the print date, and the shipment, carrier and tracking numbers. Press
+**Print label** and, in the print dialog, choose A4 paper with no margins and no headers or footers.
+Printing is blocked while the hub address in Admin → Configuration is still the placeholder.
+
 ### Shop products and search engines
 A product you publish is live in the shop straight away. Its own search-engine-friendly page
 (`/shop/<slug>/`) is created at the next website build: run **Actions → Publish shop pages** in

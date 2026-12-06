@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getCountry, isAddressCountry, type Address, type Locker, type UserProfile } from '@rootslocker/shared';
-import { badRequest, forbidden } from '../lib/errors';
+import { AppError, badRequest, forbidden } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { countryCode, currency, parse, partialUpdate, phone, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
@@ -145,14 +145,31 @@ function requireAddressCountry(country: string) {
   if (!isAddressCountry(country)) throw badRequest('We do not ship to this country yet', { country: 'unsupported' });
 }
 
+/**
+ * The customer's registered billing address: the one on every invoice. A customer has exactly one (BILLING); if an
+ * older account has several, the default one, else the newest. RootsLocker's own address is never used for billing.
+ */
+export function billingAddressOf<T extends Pick<Address, 'type' | 'isDefault' | 'createdAt'>>(addresses: T[]): T | undefined {
+  return [...addresses.filter((a) => a.type === 'BILLING')].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || b.createdAt.localeCompare(a.createdAt))[0];
+}
+
+/** Payments (and so invoices) need the billing address: ask for it before anything is ordered. */
+export async function requireBillingAddress(deps: Deps, userId: string) {
+  if (!billingAddressOf(await deps.repos.addresses.listAllByOwner(userId))) {
+    throw new AppError(400, 'BILLING_ADDRESS_REQUIRED', 'Please add your billing address in Profile & Addresses before paying. It is the address on your invoice.');
+  }
+}
+
 export async function createAddress(deps: Deps, userId: string, input: unknown) {
   const data = parse(addressInput, input);
   requireAddressCountry(data.country);
   validatePostal(data.country, data.postalCode);
   const existing = await deps.repos.addresses.listAllByOwner(userId);
   if (existing.length >= 20) throw badRequest('You can save up to 20 addresses');
+  if (data.type === 'BILLING' && existing.some((a) => a.type === 'BILLING')) throw badRequest('You already have a billing address. Edit it instead of adding another.');
   const now = deps.clock.now().toISOString();
-  const isDefault = data.isDefault || !existing.some((a) => a.type === data.type);
+  // The first address of each kind is its default; there is only ever one billing address.
+  const isDefault = data.type === 'BILLING' || data.isDefault || !existing.some((a) => a.type === data.type);
   const address: Address = { ...data, id: newId(), userId, isDefault, createdAt: now, updatedAt: now, version: 1 };
   await deps.repos.addresses.create(address);
   if (isDefault) await clearDefaults(deps, userId, address.type, address.id);
@@ -163,6 +180,11 @@ export async function updateAddress(deps: Deps, userId: string, id: string, inpu
   const current = await deps.repos.addresses.getOwned(id, userId, 'Address');
   const data = parse(partialUpdate(addressInput), input);
   const next = { ...current, ...data };
+  const others = await deps.repos.addresses.listAllByOwner(userId);
+  if (next.type !== current.type && (current.type === 'BILLING' || (next.type === 'BILLING' && others.some((a) => a.type === 'BILLING')))) {
+    throw badRequest('Your billing address stays your billing address. Edit its details, or add a separate shipping address.');
+  }
+  if (next.type === 'BILLING') next.isDefault = true;
   if (next.country !== current.country) requireAddressCountry(next.country);
   validatePostal(next.country, next.postalCode);
   const saved = await deps.repos.addresses.save(next);
@@ -172,5 +194,11 @@ export async function updateAddress(deps: Deps, userId: string, id: string, inpu
 
 export async function deleteAddress(deps: Deps, userId: string, id: string) {
   const current = await deps.repos.addresses.getOwned(id, userId, 'Address');
+  if (current.type === 'BILLING') throw badRequest('Your billing address is needed for your invoices. Edit it instead of deleting it.');
   await deps.repos.addresses.delete(current.id);
+  // Deleting the default shipping address makes the next one the default.
+  if (current.isDefault) {
+    const next = (await deps.repos.addresses.listAllByOwner(userId)).filter((a) => a.type === current.type).sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    if (next) await deps.repos.addresses.save({ ...next, isDefault: true });
+  }
 }

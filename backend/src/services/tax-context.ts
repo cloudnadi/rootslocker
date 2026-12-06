@@ -1,16 +1,18 @@
-import { customerLocation, type CustomerLocation, type GiftOrder, type QuotationSubject, type TaxContext, type TransactionType } from '@rootslocker/shared';
+import { customerLocation, type Address, type CustomerLocation, type GiftOrder, type QuotationSubject, type TaxContext, type TransactionType } from '@rootslocker/shared';
 import type { Deps } from './context';
+import { billingAddressOf } from './profile';
 
 /**
- * Where a customer is for GST: their country, and for a customer in India the state of their address on record
- * (default home address, else any address in their country). The place of supply of most fees follows it.
+ * Where a customer is for GST, and the address that goes on their invoice: always their registered billing address
+ * (their shipping addresses and RootsLocker's own address are never used). The place of supply of most fees follows its
+ * country, and for India its state. A customer with no billing address yet falls back to their profile country.
  */
-export async function customerTaxLocation(deps: Deps, userId: string): Promise<{ location: CustomerLocation; address?: string }> {
+export async function customerTaxLocation(deps: Deps, userId: string): Promise<{ location: CustomerLocation; address?: string; billing?: Address }> {
   const [profile, addresses] = await Promise.all([deps.repos.users.getOrThrow(userId, 'Profile'), deps.repos.addresses.listAllByOwner(userId)]);
-  const home = addresses.find((a) => a.isDefault && a.country === profile.country) ?? addresses.find((a) => a.country === profile.country);
+  const billing = billingAddressOf(addresses);
   return {
-    location: customerLocation(profile.country, home?.region),
-    ...(home ? { address: [home.line1, home.line2, home.city, home.region, home.postalCode].filter(Boolean).join(', ') } : {}),
+    location: customerLocation(billing?.country ?? profile.country, billing?.region),
+    ...(billing ? { address: [billing.line1, billing.line2, billing.city, billing.region, billing.postalCode].filter(Boolean).join(', '), billing } : {}),
   };
 }
 

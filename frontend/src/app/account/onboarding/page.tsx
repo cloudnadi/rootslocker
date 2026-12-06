@@ -1,6 +1,6 @@
 'use client';
 
-import { CURRENCIES, getCountry, type UserProfile } from '@rootslocker/shared';
+import { CURRENCIES, getCountry, type Address, type UserProfile } from '@rootslocker/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AddressForm } from '@/components/account/AddressForm';
@@ -12,17 +12,22 @@ import { CountrySelect } from '@/components/ui/CountrySelect';
 import { detectCountry } from '@/lib/country';
 import { useAuth } from '@/lib/auth/AuthProvider';
 
-/** Completes onboarding: (profile if missing) → shipping address → notification preferences. */
+/** Completes onboarding: (profile if missing) → billing address → shipping address → notification preferences. */
 export default function OnboardingPage() {
   const router = useRouter();
   const { session } = useAuth();
   const me = useApi<{ profile: UserProfile | null }>('/me');
-  const [step, setStep] = useState<'address' | 'prefs'>('address');
+  const addresses = useApi<{ items: Address[] }>(me.data?.profile ? '/me/addresses' : null);
+  const [step, setStep] = useState<'billing' | 'shipping' | 'prefs'>();
   const [error, setError] = useState<string>();
   const [country, setCountry] = useState(() => detectCountry());
 
-  if (me.loading) return <Loading />;
+  if (me.loading || addresses.loading) return <Loading />;
   const profile = me.data?.profile;
+  // Both addresses are required; one the customer already has is not asked for again.
+  const hasBilling = !!addresses.data?.items.some((a) => a.type === 'BILLING');
+  const hasShipping = !!addresses.data?.items.some((a) => a.type === 'SHIPPING');
+  const current = step ?? (!hasBilling ? 'billing' : !hasShipping ? 'shipping' : 'prefs');
 
   if (!profile) {
     return (
@@ -57,11 +62,17 @@ export default function OnboardingPage() {
   return (
     <>
       <PageHeader title={t('onboarding.title')} intro={profile.lockerId ? `${t('locker.lockerId')}: ${profile.lockerId}` : undefined} />
-      {step === 'address' ? (
+      {current === 'billing' ? (
+        <Card>
+          <h2 className="text-xl font-bold">{t('onboarding.billingTitle')}</h2>
+          <p className="mb-6 mt-1 text-charcoal-600">{t('onboarding.billingIntro')}</p>
+          <AddressForm defaultCountry={profile.country} fixedType="BILLING" onSaved={() => setStep(hasShipping ? 'prefs' : 'shipping')} />
+        </Card>
+      ) : current === 'shipping' ? (
         <Card>
           <h2 className="text-xl font-bold">{t('onboarding.addressTitle')}</h2>
           <p className="mb-6 mt-1 text-charcoal-600">{t('onboarding.addressIntro')}</p>
-          <AddressForm defaultCountry={profile.country} onSaved={() => setStep('prefs')} onCancel={() => setStep('prefs')} />
+          <AddressForm defaultCountry={profile.country} fixedType="SHIPPING" onSaved={() => setStep('prefs')} />
         </Card>
       ) : (
         <Card>

@@ -25,6 +25,7 @@ import { audit, buildAudit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { orderFromQuotation, startPaymentOrComplete } from './payments';
+import { requireBillingAddress } from './profile';
 import { placeOrderWithOffer, withCredit, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
@@ -306,6 +307,7 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
     throw new AppError(409, 'QUOTATION_CHANGED', 'The quotation total changed. Please review it again.');
   }
   const customer = await deps.repos.users.getOrThrow(userId);
+  await requireBillingAddress(deps, userId);
   const approvedAt = deps.clock.now().toISOString();
   const transactionType = transactionTypeFor(q.subjectType);
 

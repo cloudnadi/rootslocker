@@ -223,6 +223,8 @@ Set it up under **Admin → Configuration → GST invoices**:
 2. The **SAC codes by kind of charge** carry the tax adviser's codes (Dec 2026). Enter the hamper **HSN** (the highest-rate item) for *Goods we sell*.
 3. Add the **LUT ARN** and any bank details or declaration to print on every invoice.
 
+**Customer address on the invoice.** Always the customer's registered **billing address** (name, address, country and, for India, state). Never a shipping address and never RootsLocker's own address. Customers must add a billing address and a shipping address (in India or abroad) when they sign up; payment is refused until a billing address exists (`BILLING_ADDRESS_REQUIRED`). A customer has one billing address (edit only) and can keep several shipping addresses with one default. For Personal Shopping, sellers deliver to the customer's RootsLocker address, shown on the shopping request pages. Invoices already issued are not changed.
+
 **Place of supply, line by line** (tax adviser's guidance, December 2026). Each invoice line is taxed by what it is and where the customer is (the address on record; for a customer in India, its state). One invoice can carry lines with different treatments, and each line shows its tax status and place of supply. **Admin → Configuration → GST → Place of supply by kind of charge** shows the table below.
 
 | Kind of charge | Treatment | SAC |

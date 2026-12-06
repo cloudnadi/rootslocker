@@ -41,6 +41,16 @@ test('customer registers, verifies email and completes onboarding', async () => 
   await customer.getByLabel('Verification code').fill('123456');
   await customer.getByRole('button', { name: 'Verify email' }).click();
 
+  // Both addresses are required: billing first (the address on invoices), then shipping.
+  await expect(customer.getByRole('heading', { name: 'Your billing address' })).toBeVisible();
+  await customer.getByLabel('Recipient name').fill('Priya E2E');
+  await customer.getByLabel('Postal code').fill('150-0001');
+  await customer.getByLabel('Address line 1').fill('2-2-2 Billing-cho');
+  await customer.getByLabel('City').fill('Shibuya-ku');
+  await customer.getByLabel('Prefecture').fill('Tokyo');
+  await customer.getByLabel('Phone').fill('+81 90 1234 5678');
+  await customer.getByRole('button', { name: 'Save' }).click();
+
   await expect(customer.getByRole('heading', { name: 'Where should we ship your parcels?' })).toBeVisible();
   // BUG-016: only countries we ship to, plus India for domestic addresses.
   const countries = await customer.getByLabel('Country', { exact: true }).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));

@@ -1,6 +1,6 @@
 'use client';
 
-import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
+import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
@@ -37,7 +37,7 @@ function ShipmentAdmin() {
 
   return (
     <>
-      <PageHeader title={`Shipment ${s.shipmentNumber}`} intro={s.customer ? `${s.customer.fullName} · ${s.lockerId}` : s.lockerId} actions={<StatusBadge entity="shipment" status={s.status} />} />
+      <PageHeader title={`Shipment ${s.shipmentNumber}`} intro={s.customer ? `${s.customer.fullName} · ${s.lockerId}` : s.lockerId} actions={<div className="flex items-center gap-3">{canPrintShipmentLabel(s.status) && <AdminLink href={`/admin/shipments/label/?id=${s.id}`}>Print shipping label</AdminLink>}<StatusBadge entity="shipment" status={s.status} /></div>} />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-6">

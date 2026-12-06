@@ -9,6 +9,7 @@ import {
   TRACKING_MILESTONES,
   assertTransition,
   buildRepackPreview,
+  canPrintShipmentLabel,
   forwardingFeeFor,
   isRepackSelected,
   repackFeeLines,
@@ -380,6 +381,42 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
   }
   await audit(deps, actor, 'shipment.updated', { type: 'SHIPMENT', id, userId: s.userId }, s, saved);
   return saved;
+}
+
+/**
+ * What the printed shipping label shows: our hub as the sender, the customer's address, the packed weight and the
+ * day it is printed. Only for a parcel that is packed and ready to ship (SHIPMENT_LABEL_STATUSES).
+ */
+export async function shipmentLabel(deps: Deps, shipment: Shipment) {
+  if (!canPrintShipmentLabel(shipment.status)) throw badRequest('The label can be printed once the shipment is packed');
+  const config = await deps.repos.config.get();
+  const w = config.warehouse;
+  const carrier = config.carriers.find((c) => c.code === shipment.carrierCode);
+  const d = shipment.destinationAddress;
+  return {
+    shipmentNumber: shipment.shipmentNumber,
+    lockerId: shipment.lockerId,
+    status: shipment.status,
+    from: {
+      name: config.business.legalName.trim() || w.name,
+      line1: w.line1,
+      line2: w.line2,
+      city: w.city,
+      region: w.state,
+      postalCode: w.pin,
+      country: w.country,
+      phone: w.phone,
+    },
+    /** The hub address is still the placeholder: the label must not be used until it is set in Admin → Configuration. */
+    fromConfigured: w.line1 !== 'ADDRESS TO BE CONFIGURED',
+    to: { name: d.name, line1: d.line1, line2: d.line2, city: d.city, region: d.region, postalCode: d.postalCode, country: d.country, phone: d.phone },
+    weightGrams: shipment.packedWeightGrams ?? shipment.totalWeightGrams,
+    dimensions: shipment.packedDimensions,
+    carrierName: carrier?.name ?? shipment.carrierCode,
+    serviceLevelName: carrier?.serviceLevels.find((l) => l.code === shipment.serviceLevel)?.name ?? shipment.serviceLevel,
+    trackingNumber: shipment.trackingNumber,
+    printedAt: deps.clock.now().toISOString(),
+  };
 }
 
 export const trackingEventInput = z.object({

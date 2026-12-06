@@ -1379,7 +1379,7 @@ const en = {
     kpi: {
       newCustomers: 'New customers', newShoppingRequests: 'New shopping requests', packagesReceived: 'Packages received', packagesAwaitingInspection: 'Awaiting inspection',
       itemsInLockers: 'Items in lockers', consolidationRequests: 'Consolidation requests', pendingQuotations: 'Pending quotations', pendingPayments: 'Pending payments',
-      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue', serviceFeesInr: 'Service fees',
+      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue (after discounts)', offerDiscountsInr: 'Discounts given', creditUsedInr: 'Credit used', grossSalesInr: 'Gross sales (before discounts)', personalShopperPurchasesInr: 'Personal shopping purchases', serviceFeesInr: 'Service fees',
       shippingRevenueInr: 'Shipping revenue', productSalesInr: 'Product sales', giftHamperSalesInr: 'Gift hamper sales', giftOrdersToPrepare: 'Gift orders to prepare', activeLockers: 'Active lockers', shipmentVolume: 'Shipment volume', paidOrders: 'Paid orders',
     },
     configWarnings: {

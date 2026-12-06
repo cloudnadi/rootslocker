@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createOffer, generatePersonalCodes, listPersonalCodes } from '../benefits';
 import { ManualPaymentProvider, PaymentProviderRegistry } from '../integrations/payments';
 import { RazorpayPaymentProvider, type RazorpayCredentials } from '../integrations/razorpay';
+import { adminDashboard } from '../services/dashboard';
 import { updateConfig } from '../services/config';
 import { checkoutPreview } from '../services/checkout-preview';
 import { cancelOwnUnpaidOrder, changeOrderOffer, releaseExpiredOfferHolds } from '../services/offer-holds';
@@ -281,5 +282,31 @@ describe('customer cancels an unpaid Shop order', () => {
     const q = await sentQuotation(deps);
     const { order: qOrder } = await approve(deps, 'u1', q);
     await expect(cancelOwnUnpaidOrder(deps, 'u1', qOrder.id, actor('u1'))).rejects.toMatchObject({ statusCode: 400 });
+  });
+});
+
+describe('admin dashboard: discounts and purchase costs', () => {
+  it('reports discounts given on paid orders, and reconciles net revenue with gross sales', async () => {
+    const { deps } = await setup();
+    await createOffer(deps, WELCOME, ADMIN);
+    const q = await sentQuotation(deps);
+    const { order, payment } = await approve(deps, 'u1', q);
+    const discount = order.offer!.discountInr;
+    expect(discount).toBeGreaterThan(0);
+
+    // Unpaid: nothing counted yet.
+    expect((await adminDashboard(deps, {})).metrics).toMatchObject({ offerDiscountsInr: 0, paidOrders: 0 });
+
+    await recordPayment(deps, payment!.id, { status: 'PAID' }, ADMIN);
+    const m = (await adminDashboard(deps, {})).metrics;
+    expect(m).toMatchObject({ paidOrders: 1, offerDiscountsInr: discount, creditUsedInr: 0, revenueInr: q.totalBase - discount, grossSalesInr: q.totalBase });
+  });
+
+  it('reports what was spent buying for personal-shopping customers', async () => {
+    const { deps } = await setup();
+    const q = await sentQuotation(deps);
+    const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId, 'Shopping request');
+    await deps.repos.shoppingRequests.save({ ...sr, status: 'PURCHASED', priceAdjustment: { quotedProductInr: 850_000, actualProductInr: 880_000, differenceInr: 30_000, recordedAt: '2026-12-01T09:00:00.000Z', recordedBy: 'a' } });
+    expect((await adminDashboard(deps, {})).metrics).toMatchObject({ personalShopperPurchasesInr: 880_000 });
   });
 });

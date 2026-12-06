@@ -86,6 +86,20 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
     quotations.reduce((s, q) => s + (q?.lines.filter((l) => codes.includes(l.code)).reduce((a, l) => a + l.amount, 0) ?? 0), 0);
   const shipmentsInPeriod = await r.shipments.countAll(period);
 
+  // Revenue above is what customers actually paid: offers and RootsLocker Credit are already taken off each order.
+  // Report them too, so the discounts given are visible and gross sales can be reconciled.
+  const offerDiscountsInr = paidOrders.reduce((s, o) => s + (o.offer?.status === 'REDEEMED' ? o.offer.discountInr : 0), 0);
+  const creditUsedInr = paidOrders.reduce((s, o) => s + (o.credit?.status === 'REDEEMED' ? o.credit.amountInr : 0), 0);
+
+  // What was spent buying for personal-shopping customers: the shop bill if recorded, else the purchases entered per item.
+  const bought = (
+    await Promise.all(['PURCHASED', 'RECEIVED', 'COMPLETED'].map((s) => r.shoppingRequests.listByStatus(s, { ...period, limit: 1000 })))
+  ).flatMap((p) => p.items);
+  const personalShopperPurchasesInr = bought.reduce(
+    (s, sr) => s + (sr.priceAdjustment?.actualProductInr ?? sr.items.reduce((a, i) => a + (i.purchase ? i.purchase.unitPrice.amount * i.quantity : 0), 0)),
+    0,
+  );
+
   return {
     today: {
       newCustomers,
@@ -105,6 +119,10 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
       revenueInr: paidOrders.reduce((s, o) => s + o.baseAmountInr, 0),
       serviceFeesInr: lineSum(['SERVICE_FEE', 'HANDLING', 'PACKAGING', 'STORAGE']),
       shippingRevenueInr: lineSum(['INTERNATIONAL_SHIPPING']),
+      offerDiscountsInr,
+      creditUsedInr,
+      grossSalesInr: paidOrders.reduce((s, o) => s + o.baseAmountInr, 0) + offerDiscountsInr + creditUsedInr,
+      personalShopperPurchasesInr,
       productSalesInr: paidOrders.filter((o) => o.transactionType === 'STORE_ORDER').reduce((s, o) => s + o.baseAmountInr, 0),
       giftHamperSalesInr: paidOrders.filter((o) => o.transactionType === 'GIFT_HAMPER').reduce((s, o) => s + o.baseAmountInr, 0),
       activeLockers,

@@ -12,7 +12,7 @@ interface Dash {
   metrics: Record<string, number | object>;
 }
 
-const MONEY = new Set(['revenueInr', 'serviceFeesInr', 'shippingRevenueInr', 'productSalesInr']);
+const MONEY = new Set(['offerDiscountsInr', 'creditUsedInr', 'grossSalesInr', 'personalShopperPurchasesInr', 'revenueInr', 'serviceFeesInr', 'shippingRevenueInr', 'productSalesInr']);
 
 export default function AdminDashboard() {
   const { can } = useAdmin();

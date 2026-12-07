@@ -24,6 +24,7 @@ import type {
   ShipmentStatus,
   ShippingEligibility,
   ShoppingRequestSource,
+  ShipmentSource,
   ShoppingRequestStatus,
   TicketCategory,
   TicketStatus,
@@ -379,6 +380,12 @@ export interface Shipment extends BaseEntity {
   activeQuotationId?: string;
   orderId?: string;
   restrictionWarnings: RestrictionFlag[];
+  /** Staff only: how the shipment was requested. Absent = the customer. Never sent to customers. */
+  requestSource?: ShipmentSource;
+  /** Staff only: the team member who requested it for the customer. Never sent to customers. */
+  createdByStaff?: { id: string; email?: string };
+  /** Staff only: the browser form that created it, so a double submit cannot create two. */
+  submissionKey?: string;
 }
 
 export interface TrackingEvent {

@@ -130,6 +130,8 @@ export function adminRouter(deps: () => Deps) {
     return { ...detail, customer, quotations: quotes.filter((q) => q.subjectId === s.id) };
   }));
   r.get('/admin/shipments/{id}/label', can('shipments:read', async (req) => shipments.shipmentLabel(deps(), await deps().repos.shipments.getOrThrow(req.params.id!, 'Shipment'))));
+  r.post('/admin/shipments/on-behalf', can('shipments:create_on_behalf', (req) => shipments.adminCreateShipmentForCustomer(deps(), req.body, actor(req))), 201);
+  r.post('/admin/customers/{id}/shipping-estimate', can('shipments:create_on_behalf', (req) => shipments.estimateSelection(deps(), req.params.id!, req.body)));
   r.patch('/admin/shipments/{id}', can('shipments:write', (req) => shipments.adminUpdateShipment(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/shipments/{id}/tracking-events', can('shipments:write', (req) => shipments.adminAddTrackingEvent(deps(), req.params.id!, req.body, actor(req))), 201);
   r.get('/admin/carriers', can('shipments:read', async () => (await deps().repos.config.get()).carriers));

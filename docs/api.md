@@ -104,6 +104,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/shopping-requests?status=` · `/{id}` | `shopping:read` |
 | PATCH | `/admin/shopping-requests/{id}` (status, assignment, purchase records) | `shopping:write` |
 | POST | `/admin/shopping-requests/on-behalf` — create a request for a customer (`customerId`, `submissionKey`, `items`, optional `requestSource`, `notifyCustomer`) | `shopping:create_on_behalf` |
+| POST | `/admin/shipments/on-behalf` — request a shipment for a customer (`customerId`, `submissionKey`, `itemIds`, `addressId`, optional `servicePreference`, `insuranceInterest`, `notes`, `acknowledgeWarnings`, `notifyCustomer`); same checks as `/me/consolidations`, answers `requiresAcknowledgement` when warnings must be confirmed | `shipments:create_on_behalf` |
+| POST | `/admin/customers/{id}/shipping-estimate` — weight and carrier estimate for that customer's items | `shipments:create_on_behalf` |
 | POST | `/admin/customers/{id}/uploads/reference-image` · `/uploads/verify` — reference images for that customer's request | `shopping:create_on_behalf` |
 | GET / POST | `/admin/quotations` · `/preview` · `/{id}/send` · `/{id}/cancel` | `quotations:write` |
 | GET | `/admin/shipments?status=` · `/{id}` · `/{id}/label` (A4 shipping label data; packed to picked up only) · `/admin/carriers` | `shipments:read` |

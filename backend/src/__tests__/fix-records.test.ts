@@ -4,7 +4,7 @@ import { adminUpdateItem, receivePackage } from '../services/locker';
 import { recordPayment } from '../services/payments';
 import { createAddress } from '../services/profile';
 import { approveQuotation, createQuotation, getCustomerQuotation, sendQuotation } from '../services/quotations';
-import { adminUpdateShipment, requestConsolidation } from '../services/shipments';
+import { requestConsolidation } from '../services/shipments';
 import { adminUpdateRequest, createShoppingRequest, recordActualPrice } from '../services/shopping';
 import { ADMIN, customer, testDeps } from './helpers';
 

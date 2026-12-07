@@ -54,9 +54,11 @@ test('a super admin can see the exchange-rate settings and run an update', async
   await expect(page.getByRole('heading', { name: 'Exchange rates' })).toBeVisible();
   await expect(page.getByLabel(/Update automatically every day/)).toBeChecked();
   await expect(page.getByLabel('Margin (%)')).toHaveValue('2');
+  // The page's behaviour is what is checked here, not the internet: the rate source is stubbed so the test cannot depend on
+  // a third-party service being reachable. (The update itself, the margin and the daily-change limit are unit-tested.)
+  await page.route('**/admin/config/exchange-rates/refresh', (route) => route.fulfill({ json: { status: 'UNCHANGED', asOf: '2026-12-01', applied: {}, held: {}, missing: [] } }));
   await page.getByRole('button', { name: 'Update rates now' }).click();
-  // Live source when reachable (CI); a clear failure message when offline. Never silent.
-  await expect(page.getByText(/Source rates dated|Could not reach the exchange-rate source/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Source rates dated 2026-12-01.')).toBeVisible();
 });
 
 test('BUG-019: the sign-in redirect stays on the site for backslash and tab tricks', async ({ page }) => {

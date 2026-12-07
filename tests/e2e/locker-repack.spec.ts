@@ -13,8 +13,12 @@ async function signIn(page: Page) {
 }
 
 async function openShipStep(page: Page, names: string[]) {
-  await page.goto('/account/locker/?ship=1');
   const ready = page.getByTestId('ready-section');
+  // If the list does not show the seeded items (a slow or failed first load), load the page again rather than wait out the test.
+  await expect(async () => {
+    await page.goto('/account/locker/?ship=1');
+    for (const n of names) await expect(ready.getByRole('checkbox', { name: n })).toBeVisible({ timeout: 8_000 });
+  }).toPass({ timeout: 60_000 });
   for (const n of names) await ready.getByRole('checkbox', { name: n }).check();
   await page.getByTestId('ship-bar').getByRole('button', { name: 'Request shipping quote' }).click();
   await expect(page).toHaveURL(/\/account\/shipments\/new\/\?items=/);

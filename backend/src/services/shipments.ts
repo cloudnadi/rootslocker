@@ -404,6 +404,15 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
   const { expectedVersion: _v, eventDescription, eventLocation, eventVisibleToCustomer, status, ...changes } = data;
   const next: Shipment = { ...s, ...changes };
 
+  // The weight changed after packing: until the customer has approved a quotation, the system estimate (which pre-fills the
+  // quotation builder) follows the packed weight and size instead of the weight at the time of the request.
+  const priceable: ShipmentStatus[] = ['CONSOLIDATION_REQUESTED', 'PREPARING', 'QUOTATION_PENDING'];
+  if (priceable.includes(s.status) && (changes.packedWeightGrams !== undefined || changes.packedDimensions !== undefined)) {
+    const weightGrams = next.packedWeightGrams ?? next.totalWeightGrams;
+    const [cheapest] = estimateInternationalShipping({ weightGrams, dimensions: next.packedDimensions, country: next.destinationAddress.country }, config.carriers, handlingRuleOf(config));
+    next.estimate = cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode, ...(cheapest.handlingFeeInr !== undefined ? { handlingFeeInr: cheapest.handlingFeeInr } : {}) } : undefined;
+  }
+
   if (status && status !== s.status) {
     assertTransition('Shipment', SHIPMENT_TRANSITIONS, s.status, status);
     if (status === 'PACKED' && !(next.packedWeightGrams && next.packedDimensions)) {

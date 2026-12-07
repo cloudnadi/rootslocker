@@ -74,15 +74,18 @@ export async function verifyEmail(page: Page) {
   await page.waitForURL(/\/account\/onboarding\//);
 }
 
-/** Onboarding: the shipping address, then notification preferences, ending on the dashboard. */
+/** Onboarding: the billing address, then the shipping address, then notification preferences, ending on the dashboard. */
 export async function completeOnboarding(page: Page, o: { fullName: string; country: 'JP' | 'GB' }) {
   const a = ADDRESS[o.country]!;
-  await page.getByLabel('Recipient name').fill(o.fullName);
-  await page.getByLabel('Address line 1').fill(a.line1);
-  await page.getByLabel('City').fill(a.city);
-  await page.getByLabel(/postal code|post code|postcode|zip/i).first().fill(a.postal);
-  await page.getByLabel(/^Phone/).fill(a.phone);
-  await page.getByRole('button', { name: /^Save/ }).click();
+  for (const heading of ['Your billing address', 'Where should we ship your parcels?']) {
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    await page.getByLabel('Recipient name').fill(o.fullName);
+    await page.getByLabel('Address line 1').fill(a.line1);
+    await page.getByLabel('City').fill(a.city);
+    await page.getByLabel(/postal code|post code|postcode|zip/i).first().fill(a.postal);
+    await page.getByLabel(/^Phone/).fill(a.phone);
+    await page.getByRole('button', { name: /^Save/ }).click();
+  }
   await page.getByRole('button', { name: 'Go to my dashboard' }).click();
   await page.waitForURL(/\/account\/$/);
 }

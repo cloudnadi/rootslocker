@@ -37,6 +37,16 @@ async function newCustomer(browser: Browser, name: string, email: string) {
   await page.getByRole('button', { name: 'Get my free India address' }).click();
   await page.getByLabel('Verification code').fill('123456');
   await page.getByRole('button', { name: 'Verify email' }).click();
+  // Billing address first (required, shown on invoices), then the shipping address.
+  await expect(page.getByRole('heading', { name: 'Your billing address' })).toBeVisible();
+  await page.getByLabel('Recipient name').fill(name);
+  await page.getByLabel('Postal code').fill('150-0003');
+  await page.getByLabel('Address line 1').fill('3-3-3 Ebisu Billing');
+  await page.getByLabel('City').fill('Shibuya-ku');
+  await page.getByLabel('Prefecture').fill('Tokyo');
+  await page.getByLabel('Phone').fill('+81 90 1111 2222');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Where should we ship your parcels?' })).toBeVisible();
   await page.getByLabel('Recipient name').fill(name);
   await page.getByLabel('Postal code').fill('150-0003');
   await page.getByLabel('Address line 1').fill('3-3-3 Ebisu');

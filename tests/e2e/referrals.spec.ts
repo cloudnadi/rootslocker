@@ -65,6 +65,16 @@ test('a new customer signs up from a referral link and gets the referral discoun
   await friend.getByRole('button', { name: 'Get my free India address' }).click();
   await friend.getByLabel('Verification code').fill('123456');
   await friend.getByRole('button', { name: 'Verify email' }).click();
+  // Billing address first (required, shown on invoices), then the shipping address.
+  await expect(friend.getByRole('heading', { name: 'Your billing address' })).toBeVisible();
+  await friend.getByLabel('Recipient name').fill('Meera Referred');
+  await friend.getByLabel('Postal code').fill('150-0002');
+  await friend.getByLabel('Address line 1').fill('2-2-2 Shibuya Billing');
+  await friend.getByLabel('City').fill('Shibuya-ku');
+  await friend.getByLabel('Prefecture').fill('Tokyo');
+  await friend.getByLabel('Phone').fill('+81 90 8765 4321');
+  await friend.getByRole('button', { name: 'Save' }).click();
+  await expect(friend.getByRole('heading', { name: 'Where should we ship your parcels?' })).toBeVisible();
   await friend.getByLabel('Recipient name').fill('Meera Referred');
   await friend.getByLabel('Postal code').fill('150-0002');
   await friend.getByLabel('Address line 1').fill('2-2-2 Shibuya');

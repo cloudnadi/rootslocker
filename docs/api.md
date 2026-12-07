@@ -40,8 +40,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/auth/profile` | Idempotently create profile + locker `{fullName,phone?,country,preferredCurrency,preferredLanguage?}` |
 | GET / PATCH | `/me` | Profile (`needsProfile` when not created) / update profile & notification preferences |
 | GET | `/me/dashboard` | Locker summary, request/shipment/payment counts, actions required, recent notifications |
-| GET / POST | `/me/addresses` | List / create (postal code validated per country) |
-| PATCH / DELETE | `/me/addresses/{id}` | Update / delete |
+| GET / POST | `/me/addresses` | List / create (postal code validated per country). One `BILLING` address per customer; many `SHIPPING` addresses, the first is the default |
+| PATCH / DELETE | `/me/addresses/{id}` | Update / delete. The billing address can be edited but not deleted or changed to another type; deleting the default shipping address makes the next one the default |
 | GET | `/me/locker` | Locker ID, India locker address, summary (items, weight, storage days, fees) |
 | GET | `/me/locker/items?status=` | Items (internal notes and shelf location stripped) + next action + restriction check |
 | GET | `/me/locker/items/{id}` · `/photos` · `/invoice` | Item detail · short-lived pre-signed photo URLs · short-lived link to the invoice the customer attached |
@@ -102,11 +102,13 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH | `/admin/locker-items/{id}` (status, weight, dims, location, condition, restrictions, clarification, move) | `lockers:write` |
 | POST | `/admin/locker-items/{id}/photos/upload-url` · `/photos` | `lockers:write` |
 | GET | `/admin/shopping-requests?status=` · `/{id}` | `shopping:read` |
-| PATCH | `/admin/shopping-requests/{id}` (status, assignment, purchase records) | `shopping:write` |
+| PATCH | `/admin/shopping-requests/{id}` (status, assignment, purchase records: `purchaseEntries` = one entry per supplier for a line; item notes) | `shopping:write` |
 | POST | `/admin/shopping-requests/on-behalf` — create a request for a customer (`customerId`, `submissionKey`, `items`, optional `requestSource`, `notifyCustomer`) | `shopping:create_on_behalf` |
+| POST | `/admin/shipments/on-behalf` — request a shipment for a customer (`customerId`, `submissionKey`, `itemIds`, `addressId`, optional `servicePreference`, `insuranceInterest`, `notes`, `acknowledgeWarnings`, `notifyCustomer`); same checks as `/me/consolidations`, answers `requiresAcknowledgement` when warnings must be confirmed | `shipments:create_on_behalf` |
+| POST | `/admin/customers/{id}/shipping-estimate` — weight and carrier estimate for that customer's items | `shipments:create_on_behalf` |
 | POST | `/admin/customers/{id}/uploads/reference-image` · `/uploads/verify` — reference images for that customer's request | `shopping:create_on_behalf` |
 | GET / POST | `/admin/quotations` · `/preview` · `/{id}/send` · `/{id}/cancel` | `quotations:write` |
-| GET | `/admin/shipments?status=` · `/{id}` · `/admin/carriers` | `shipments:read` |
+| GET | `/admin/shipments?status=` · `/{id}` · `/{id}/label` (A4 shipping label data; packed to picked up only) · `/admin/carriers` | `shipments:read` |
 | PATCH | `/admin/shipments/{id}` · POST `/{id}/tracking-events` | `shipments:write` |
 | GET | `/admin/gift-orders?status=` · `/{id}` (packing list, recipient, card text, shipping estimate) | `shipments:read` |
 | PATCH | `/admin/gift-orders/{id}` (status, carrier, tracking) | `shipments:write` |

@@ -41,6 +41,16 @@ test('customer registers, verifies email and completes onboarding', async () => 
   await customer.getByLabel('Verification code').fill('123456');
   await customer.getByRole('button', { name: 'Verify email' }).click();
 
+  // Both addresses are required: billing first (the address on invoices), then shipping.
+  await expect(customer.getByRole('heading', { name: 'Your billing address' })).toBeVisible();
+  await customer.getByLabel('Recipient name').fill('Priya E2E');
+  await customer.getByLabel('Postal code').fill('150-0001');
+  await customer.getByLabel('Address line 1').fill('2-2-2 Billing-cho');
+  await customer.getByLabel('City').fill('Shibuya-ku');
+  await customer.getByLabel('Prefecture').fill('Tokyo');
+  await customer.getByLabel('Phone').fill('+81 90 1234 5678');
+  await customer.getByRole('button', { name: 'Save' }).click();
+
   await expect(customer.getByRole('heading', { name: 'Where should we ship your parcels?' })).toBeVisible();
   // BUG-016: only countries we ship to, plus India for domestic addresses.
   const countries = await customer.getByLabel('Country', { exact: true }).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
@@ -154,8 +164,8 @@ test('finance records payment; agent purchases; operations receives the package'
   await admin.getByLabel('Move to').selectOption('PURCHASE_IN_PROGRESS');
   await admin.getByRole('button', { name: 'Update status' }).click();
   await admin.getByLabel('Supplier', { exact: true }).fill('Sample Silks Chennai');
-  await admin.getByLabel('Unit price (₹)').fill('11500');
-  await admin.getByRole('button', { name: 'Record purchase' }).click();
+  await admin.getByLabel('Total paid (₹)').fill('11500');
+  await admin.getByRole('button', { name: 'Record purchases' }).click();
   await expect(admin.getByText(/Purchase.*Sample Silks Chennai/).or(admin.getByText(/Sample Silks Chennai · /)).first()).toBeVisible();
   // The shop invoice and a photo of what was bought, then the shop bill: ₹11,800 against ₹11,500 quoted (+2.6%).
   const pdf = Buffer.from('%PDF-1.7\n%âãÏÓ\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');

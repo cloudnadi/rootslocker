@@ -33,6 +33,7 @@ describe('critical path', () => {
   });
 
   it('adds a default shipping address', async () => {
+    await h.ok(customer, 'POST', '/me/addresses', { type: 'BILLING', name: 'Billing Customer', line1: '4-5-6 Billing Street', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81312345678' });
     const a = await h.ok(customer, 'POST', '/me/addresses', { type: 'SHIPPING', name: 'Integration Customer', line1: '1-2-3 Roppongi', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 1111 2222' });
     expect(a.isDefault).toBe(true);
     state.addressId = a.id;
@@ -82,7 +83,7 @@ describe('critical path', () => {
       status: 'PURCHASED',
       purchases: [{ itemId: sr.items[0].id, supplier: 'Sample Silks', supplierOrderRef: 'SS-1001', unitPrice: { amount: 850000, currency: 'INR' } }],
     });
-    expect(sr.items[0].purchase.supplier).toBe('Sample Silks');
+    expect(sr.items[0].purchases[0]).toMatchObject({ supplier: 'Sample Silks', amount: { amount: 850000 * sr.items[0].quantity } });
   });
 
   it('operations receives the package into the locker', async () => {

@@ -47,6 +47,7 @@ describe('combining three parcels into one shipment', () => {
     await h.ok(superAdmin, 'PUT', '/admin/config', { expectedVersion: cfg.version, exchangeRates: { JPY: 0.56 }, carriers });
     const profile = await h.ok(customer, 'POST', '/auth/profile', { fullName: 'Combine Tester', country: 'JP', preferredCurrency: 'JPY' });
     state.lockerId = profile.lockerId;
+    await h.ok(customer, 'POST', '/me/addresses', { type: 'BILLING', name: 'Billing Customer', line1: '4-5-6 Billing Street', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81312345678' });
     state.addressId = (await h.ok(customer, 'POST', '/me/addresses', { type: 'SHIPPING', name: 'Combine Tester', line1: '1-2-3 Roppongi', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81312345678', isDefault: true })).id;
     for (const p of PARCELS) {
       const up = await h.ok(ops, 'POST', `/admin/lockers/${state.lockerId}/photos/upload-url`, { kind: 'EXTERIOR', contentType: 'image/png', contentLength: 100 });

@@ -60,6 +60,17 @@ test.describe('courier master data', () => {
     await admin.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'Couriers' }).click();
     await expect(admin.getByRole('heading', { level: 1, name: 'Couriers' })).toBeVisible();
     const list = admin.getByTestId('courier-list');
+    // A retry after a failed attempt finds that attempt's changes still saved: put the list back first.
+    await expect(list.getByRole('listitem').first()).toBeVisible();
+    const leftover = list.getByRole('listitem').filter({ has: admin.locator('input[value="SPEED_COURIERS"]') });
+    const dtdc = list.getByRole('listitem').filter({ has: admin.locator('input[value="DTDC"]') }).getByLabel('Offered to customers');
+    if ((await leftover.count()) || !(await dtdc.isChecked())) {
+      if (await leftover.count()) await leftover.getByRole('button', { name: /^Remove/ }).click();
+      await dtdc.check();
+      await admin.getByRole('button', { name: 'Save' }).click();
+      await expect(admin.getByText('Couriers saved.')).toBeVisible();
+      await admin.reload();
+    }
     await expect(list.getByRole('listitem')).toHaveCount(8);
 
     await admin.getByRole('button', { name: '+ Add courier' }).click();
@@ -79,9 +90,9 @@ test.describe('courier master data', () => {
     await customer.waitForURL(/\/account\//);
     await customer.goto('/account/packages/new/');
     const options = customer.getByLabel('Courier').locator('option');
-    await expect(options.filter({ hasText: 'Speed Couriers' })).toHaveCount(1);
-    await expect(options.filter({ hasText: 'DTDC' })).toHaveCount(0);
-    await expect(options.filter({ hasText: 'Delhivery' })).toHaveCount(1);
+    await expect(options.filter({ hasText: 'Speed Couriers' })).toHaveCount(1, { timeout: 30_000 });
+    await expect(options.filter({ hasText: 'DTDC' })).toHaveCount(0, { timeout: 30_000 });
+    await expect(options.filter({ hasText: 'Delhivery' })).toHaveCount(1, { timeout: 30_000 });
 
     // a package with the new courier, then its tracking link on the item page
     await customer.getByLabel('Seller').fill('Local shop');

@@ -1,16 +1,17 @@
 'use client';
 
 import { SHIPMENT_STATUSES, type Shipment, countryLabel } from '@rootslocker/shared';
-import { RequirePermission } from '@/components/admin/AdminShell';
+import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, StatusFilteredList } from '@/components/admin/common';
-import { PageHeader, StatusBadge, Td } from '@/components/ui';
+import { LinkButton, PageHeader, StatusBadge, Td } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, weight } from '@/lib/format';
 
 export default function AdminShipments() {
+  const { can } = useAdmin();
   return (
     <RequirePermission permission="shipments:read">
-      <PageHeader title={t('admin.nav.shipments')} />
+      <PageHeader title={t('admin.nav.shipments')} actions={can('shipments:create_on_behalf') ? <LinkButton href="/admin/shipments/new/">{t('admin.nav.shipmentNew')}</LinkButton> : undefined} />
       <StatusFilteredList<Shipment>
         basePath="/admin/shipments"
         statuses={SHIPMENT_STATUSES}

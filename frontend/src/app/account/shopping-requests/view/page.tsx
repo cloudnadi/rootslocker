@@ -5,7 +5,8 @@ import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
-import type { LockerItemStatus, NextAction, Quotation, ShoppingRequest } from '@rootslocker/shared';
+import { purchaseSuppliersOf, type LockerItemStatus, type NextAction, type Quotation, type ShoppingRequest } from '@rootslocker/shared';
+import { LockerAddressNote } from '@/components/account/LockerAddressNote';
 import { RelatedPayment } from '@/components/account/RelatedPayment';
 import { Alert, Button, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
@@ -37,6 +38,7 @@ function RequestDetail() {
   return (
     <>
       <PageHeader title={`${t('shopping.requestNumber')} ${r.requestNumber}`} intro={date(r.createdAt, true)} />
+      {['SUBMITTED', 'REVIEWING', 'PRICE_VERIFICATION', 'CUSTOMER_APPROVAL_REQUIRED', 'APPROVED', 'PURCHASE_IN_PROGRESS', 'PURCHASED'].includes(r.status) && <div className="mb-4"><LockerAddressNote /></div>}
       <RelatedPayment subjectType="SHOPPING_REQUEST" subjectId={r.id} />
       {params.get('created') && <div className="mb-6"><Alert tone="success">{t('shopping.submitted', { ref: r.requestNumber })}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -66,7 +68,7 @@ function RequestDetail() {
                 </div>
               )}
               {i.shipCheck && <div className="mt-3 rounded-xl bg-mist-100 p-3"><SavedShipCheck check={i.shipCheck} /></div>}
-              {i.purchase && <p className="mt-3 text-sm font-semibold text-earth-sage">{t('shopping.purchase', { supplier: i.purchase.supplier })}</p>}
+              {purchaseSuppliersOf(i) && <p className="mt-3 text-sm font-semibold text-earth-sage">{t('shopping.purchase', { supplier: purchaseSuppliersOf(i) })}</p>}
               {r.lockerItems?.filter((l) => l.itemId === i.id).map((l) => (
                 <p key={l.lockerItemId} className="mt-1 text-sm">
                   <Link className="font-semibold underline" href={`/account/locker/item/?id=${l.lockerItemId}`}>{t(l.status === 'EXPECTED' ? 'shopping.onTheWay' : 'shopping.inLocker')}</Link>

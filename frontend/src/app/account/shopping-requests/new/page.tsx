@@ -4,6 +4,7 @@ import { isNotShippable } from '@rootslocker/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { LockerAddressNote } from '@/components/account/LockerAddressNote';
 import { ItemShipCheckField, NotShippableConfirm, flaggedFromError, useShipCheckDestination, type ChosenShipCheck } from '@/components/ship-check/ItemShipCheck';
 import { Alert, Button, Card, Input, PageHeader, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
@@ -103,6 +104,7 @@ export default function NewShoppingRequestPage() {
       <PageHeader title={t('shopping.formTitle')} intro={t('shopping.formIntro')} />
       <p className="mb-2 text-sm text-muted" data-testid="price-note">{t('shopping.formPriceNote', { pct: config.personalShopperPriceTolerancePct ?? 5 })} <Link href="/legal/personal-shopping-terms/" className="font-semibold text-navy-800 underline underline-offset-2">{t('shopping.termsLink')}</Link></p>
       <p className="mb-4 text-sm text-muted">{t('help.prohibitedHint')} <Link href="/prohibited-items/" className="font-semibold text-navy-800 underline underline-offset-2">{t('help.prohibitedLink')}</Link></p>
+      <div className="mb-4"><LockerAddressNote /></div>
       <form ref={formRef} onSubmit={submit} className="space-y-6">
         {items.map((it, idx) => {
           const p = `item-${it.key}-`;

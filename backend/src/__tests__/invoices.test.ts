@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_COURIERS } from '@rootslocker/shared';
-import { createAddress } from '../services/profile';
 import { getPublicConfig, updateConfig } from '../services/config';
 import { adminInvoiceFile, buildInvoicePdf, customerInvoice, invoiceStates, issueInvoiceForPayment, listInvoices, retryPendingInvoices } from '../services/invoices';
 import { registerExpectedPackages } from '../services/locker';
@@ -20,8 +19,8 @@ async function setup(opts: { gst?: typeof GST | null; country?: string; currency
   const country = opts.country ?? 'JP';
   const currency = opts.currency ?? 'JPY';
   await updateConfig(t.deps, { expectedVersion: 0, exchangeRates: { JPY: 0.5 }, ...(opts.gst === null ? {} : { gst: opts.gst ?? GST }), business: { legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED', registeredAddress: '12 Example Road, Kochi, Kerala 682001', supportEmail: 'support@rootslocker.com', grievanceOfficerName: 'G', grievanceOfficerEmail: 'g@rootslocker.com', jurisdiction: 'Kochi' } }, ADMIN);
-  await customer(t.deps, 'u1', country, currency);
-  if (opts.region) await createAddress(t.deps, 'u1', { type: 'SHIPPING', name: 'A', line1: '1 Main Road', city: 'Pune', region: opts.region, postalCode: '411001', country: 'IN', phone: '+91 90000 00000' });
+  // The invoice follows the billing address, so an Indian customer's state comes from it.
+  await customer(t.deps, 'u1', country, currency, opts.region ? { region: opts.region, country: 'IN' } : true);
   const sr = await createShoppingRequest(t.deps, 'u1', { items: [{ productName: 'Saree', quantity: 1 }] }, actor('u1'));
   await adminUpdateRequest(t.deps, sr.id, { expectedVersion: 1, status: 'REVIEWING' }, ADMIN);
   const q = await createQuotation(t.deps, { subjectType: 'SHOPPING_REQUEST', subjectId: sr.id, pricing: { productValueInr: 850_000, applyServiceFee: true, ...(opts.taxes ? { taxes: [{ label: 'GST 18%', ratePct: 18 }] } : {}) }, displayCurrency: currency }, ADMIN);

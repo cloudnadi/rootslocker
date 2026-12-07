@@ -28,8 +28,15 @@ export const drain = (deps: Deps) => (deps.jobs as InlineJobQueue).drain();
 
 export const ADMIN: AdminActor = { type: 'ADMIN', id: 'admin-1', email: 'admin@test' };
 
-export async function customer(deps: Deps, id: string, country = 'JP', currency = 'JPY') {
-  return ensureProfile(deps, { userId: id, email: `${id}@example.com` }, { fullName: `Customer ${id}`, country, preferredCurrency: currency });
+/** A customer with a billing address (needed to pay) unless `billing` is false. Added directly, so the address rules are tested on their own. */
+export async function customer(deps: Deps, id: string, country = 'JP', currency = 'JPY', billing: boolean | { region?: string; country?: string } = true) {
+  const profile = await ensureProfile(deps, { userId: id, email: `${id}@example.com` }, { fullName: `Customer ${id}`, country, preferredCurrency: currency });
+  if (billing) {
+    const b = typeof billing === 'object' ? billing : {};
+    const now = deps.clock.now().toISOString();
+    await deps.repos.addresses.create({ id: `bill-${id}`, userId: id, type: 'BILLING', name: `Customer ${id}`, line1: `${id} Billing Street`, city: 'Test City', region: b.region ?? '', postalCode: '000000', country: b.country ?? country, phone: '+00 0000000000', isDefault: true, createdAt: now, updatedAt: now, version: 1 });
+  }
+  return profile;
 }
 
 export function event(method: string, path: string, opts: { body?: unknown; claims?: Record<string, unknown>; query?: Record<string, string> } = {}): HttpEvent {

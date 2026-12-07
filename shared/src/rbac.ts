@@ -25,6 +25,8 @@ export const PERMISSIONS = [
   'quotations:write',
   'shipments:read',
   'shipments:write',
+  /** Register a shipping request for a customer who contacted us another way. */
+  'shipments:create_on_behalf',
   'payments:read',
   'payments:write',
   'refunds:write',
@@ -63,6 +65,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'lockers:write',
     'shipments:read',
     'shipments:write',
+    'shipments:create_on_behalf',
     'quotations:write',
     'shopping:read',
     'support:read',

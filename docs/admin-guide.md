@@ -20,6 +20,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | Create/send quotations | ✓ | ✓ | ✓ | | | |
 | "Can I ship this?" rules & search log | ✓ | ✓ | | | ✓ | |
 | Shipments (view) | ✓ | ✓ | | ✓ | | ✓ |
+| Shipments (request for a customer) | ✓ | ✓ | | | | |
 | Shipments (update) | ✓ | ✓ | | | | |
 | Payments (view) | ✓ | | | ✓ | | ✓ |
 | Record payments | ✓ | | | ✓ | | |
@@ -61,7 +62,7 @@ The logo master is `frontend/public/brand/rootslocker-logo.svg`; mark-only vecto
    Use *Request customer clarification* to ask the customer something — they see it on the item.
 
 ### Personal shopping
-`Submitted → Reviewing → (Price verification) → quotation sent → customer approves → Finance records payment → Purchase in progress → record supplier & price per item → Purchased → receive package (with request ID) → Received → Completed`.
+`Submitted → Reviewing → (Price verification) → quotation sent → customer approves → Finance records payment → Purchase in progress → record supplier(s) & amount per item (add a row per supplier) → Purchased → receive package (with request ID) → Received → Completed`.
 You cannot start purchasing before payment is recorded.
 
 ### Quotations
@@ -74,6 +75,12 @@ the old one is superseded automatically.
 `Consolidation requested → Preparing → quotation → Payment pending → Paid → Packed (packed weight & dimensions required) → Label created (carrier & tracking required) → Picked up → In transit → Customs → Out for delivery → Delivered`.
 Each change adds a timeline event and notifies the customer at key milestones. Add
 informational tracking events (e.g. "Arrived at Narita hub") without changing status.
+
+**Shipping label:** once a shipment is **Packed** (and until it is picked up), its page shows
+**Print shipping label**. It opens an A4 label with our hub as sender, the customer's address and
+phone, the packed weight, the print date, and the shipment, carrier and tracking numbers. Press
+**Print label** and, in the print dialog, choose A4 paper with no margins and no headers or footers.
+Printing is blocked while the hub address in Admin → Configuration is still the placeholder.
 
 ### Shop products and search engines
 A product you publish is live in the shop straight away. Its own search-engine-friendly page
@@ -217,6 +224,8 @@ Set it up under **Admin → Configuration → GST invoices**:
 2. The **SAC codes by kind of charge** carry the tax adviser's codes (Dec 2026). Enter the hamper **HSN** (the highest-rate item) for *Goods we sell*.
 3. Add the **LUT ARN** and any bank details or declaration to print on every invoice.
 
+**Customer address on the invoice.** Always the customer's registered **billing address** (name, address, country and, for India, state). Never a shipping address and never RootsLocker's own address. Customers must add a billing address and a shipping address (in India or abroad) when they sign up; payment is refused until a billing address exists (`BILLING_ADDRESS_REQUIRED`). A customer has one billing address (edit only) and can keep several shipping addresses with one default. For Personal Shopping, sellers deliver to the customer's RootsLocker address, shown on the shopping request pages. Invoices already issued are not changed.
+
 **Place of supply, line by line** (tax adviser's guidance, December 2026). Each invoice line is taxed by what it is and where the customer is (the address on record; for a customer in India, its state). One invoice can carry lines with different treatments, and each line shows its tax status and place of supply. **Admin → Configuration → GST → Place of supply by kind of charge** shows the table below.
 
 | Kind of charge | Treatment | SAC |
@@ -295,6 +304,25 @@ Signed-out submissions (contact, quote and hamper requests) belong to no account
 
 **QA audit data on staging:** `scripts/qa-cleanup.sh` runs this for the audit's accounts (qa_shopper1–4 and the qa.auto registrations) and QA mailboxes. Run it without arguments for the dry run, then with `--apply`. Add `--guest-email 'name+*@rootslocker.com'` for any other mailbox you used. It needs staging AWS credentials, refuses production, and leaves the accounts, S3 uploads and the paused QATEST26 offer in place.
 
+## Correcting a wrong weight or shop bill
+
+If a locker item's weight, a shipment's weight or a shop bill was recorded wrongly, `npm run records:fix` corrects it with the admin screens' checks and an audit entry (`script:records-fix:<your e-mail>`). It shows the current value and changes nothing unless you add `--apply`. Use the same AWS settings as the other ops scripts (`STAGE`, `TABLE_NAME`), and try it on staging first.
+
+```bash
+npm run records:fix -- --by you@rootslocker.com --locker ROOTS-001234                                           # list the locker's items and their ids
+npm run records:fix -- --by you@rootslocker.com --item <locker item id>                                              # show
+npm run records:fix -- --by you@rootslocker.com --item <id> --weight-grams 800 --reason "typed 8000" --apply        # item weight
+npm run records:fix -- --by you@rootslocker.com --shipment SHP-ABC123 --packed-weight-grams 1200 --reason "…" --apply  # billed weight
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --bill-inr 10499.99 --reason "…" --apply        # shop bill
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123                                                   # show lines, notes, purchases
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --notes-file notes.txt --reason "…" --apply        # a line's notes
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --supplier "BigBasket" --supplier-ref BB-1 --unit-price-inr 4985 --reason "…" --apply   # its purchase, one supplier (unit price × quantity)
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --purchase "BigBasket|BB-1|3000" --purchase "Local store||1200.50" --reason "…" --apply   # several suppliers: "Supplier|reference|total ₹" each; replaces the line's purchases
+```
+
+- A shipment keeps the weight it was made with, so fixing an item does not change a shipment: fix both. A shipment's weight can only be corrected before the customer is asked to pay; after that, reopen or cancel it, or credit the customer.
+- The shop bill keeps the allowed-difference rule (add `--customer-approved` if the customer agreed to more). Once the difference is on an approved shipping quotation it is refused: add a manual credit adjustment or refund the difference.
+
 ## Creating a shopping request for a customer
 
 For customers who contact us by WhatsApp, e-mail, phone or social media: **Shopping Requests → Create request for customer** (Super Admin, Shopping Agent, Support).
@@ -304,3 +332,14 @@ For customers who contact us by WhatsApp, e-mail, phone or social media: **Shopp
 3. Submit. The request gets the normal `SR-` number and starts as *Submitted*; you are taken to its page, which shows *Created via / by / for*. Customers see the request normally, without those details.
 
 Each request records `requestSource` (`customer_portal`, `admin_created` or `customer_support`; Support-only staff default to `customer_support`), the staff member, and the time; the audit log has a `shopping_request.created_on_behalf` entry. A form submitted twice (double click, retry) creates one request.
+
+## Requesting a shipment for a customer
+
+For customers who ask us by WhatsApp, e-mail or phone to ship what is in their locker: **Shipments → Request shipment for customer** (Super Admin and Operations).
+
+1. Search by name, e-mail, phone number or locker ID and select the customer (existing, active accounts only).
+2. Tick the items to ship. Only items **stored** in that customer's locker are listed. Choose one of the customer's **own saved shipping addresses** (the default is preselected); staff cannot type a new address here, so a customer without one must add it in their account first.
+3. Set the speed to quote, insurance interest and notes. *Preview estimate* shows the weight and the cheapest carrier price. If the checker or the country rules raise warnings, you must tick that you have checked them; items that cannot be shipped to the country are refused, exactly as for the customer. Tick *Notify customer* to send the usual "shipment created" e-mail and in-app notice (off by default).
+4. Submit. The shipment gets the normal `SH-` number and starts as *Consolidation requested*, and you are taken to its page, which shows *Requested via / by*. It then follows the normal process: you build the quotation, and the customer approves and pays it. Customers see the shipment normally, without the staff details.
+
+Each shipment records `requestSource` (`admin_created`), the staff member and the time; the audit log has a `shipment.created_on_behalf` entry. A form submitted twice (double click, retry) creates one shipment.

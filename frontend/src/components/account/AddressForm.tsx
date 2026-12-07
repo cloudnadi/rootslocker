@@ -14,7 +14,11 @@ const ADDRESS_COUNTRIES: CountryInfo[] = (() => {
 })();
 
 /** Country-aware address form: labels and postal-code hints follow the selected country. */
-export function AddressForm({ defaultCountry, initial, onSaved, onCancel }: { defaultCountry: string; initial?: Address; onSaved: (a: Address) => void; onCancel?: () => void }) {
+export function AddressForm({ defaultCountry, initial, fixedType, hasBilling, onSaved, onCancel }: { defaultCountry: string; initial?: Address; /** Onboarding asks for one kind at a time. */ fixedType?: 'BILLING' | 'SHIPPING'; /** A customer has one billing address only: once it exists, new addresses are shipping addresses. */ hasBilling?: boolean; onSaved: (a: Address) => void; onCancel?: () => void }) {
+  // A billing address stays billing; everything else the customer adds is a shipping address (domestic or international).
+  const locked = fixedType ?? (initial?.type === 'BILLING' ? 'BILLING' : hasBilling && !initial ? 'SHIPPING' : undefined);
+  const [chosenType, setChosenType] = useState<Address['type']>(initial?.type ?? 'SHIPPING');
+  const type = locked ?? chosenType;
   // A new address starts on the customer's country when we serve it; otherwise they choose.
   const [country, setCountry] = useState(initial?.country ?? (isAddressCountry(defaultCountry) ? defaultCountry : ''));
   // An address saved before the list was narrowed keeps showing its country, so editing never silently changes it.
@@ -27,7 +31,7 @@ export function AddressForm({ defaultCountry, initial, onSaved, onCancel }: { de
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const body = {
-      type: f.get('type'),
+      type,
       label: f.get('label') || undefined,
       name: f.get('name'),
       line1: f.get('line1'),
@@ -54,9 +58,13 @@ export function AddressForm({ defaultCountry, initial, onSaved, onCancel }: { de
   const f = 'profile.addressFields';
   return (
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-      <Select name="type" label={t(`${f}.type`)} defaultValue={initial?.type ?? 'SHIPPING'}>
-        {ADDRESS_TYPES.map((a) => <option key={a} value={a}>{t(`profile.addressTypes.${a}`)}</option>)}
-      </Select>
+      {locked ? (
+        <p className="sm:col-span-2 text-sm text-charcoal-600" data-testid="address-type-note">{t(locked === 'BILLING' ? 'profile.billingNote' : 'profile.shippingNote')}</p>
+      ) : (
+        <Select label={t(`${f}.type`)} value={type} onChange={(e) => setChosenType(e.target.value as Address['type'])}>
+          {ADDRESS_TYPES.filter((a) => a !== 'SAVED' || initial?.type === 'SAVED').map((a) => <option key={a} value={a}>{t(`profile.addressTypes.${a}`)}</option>)}
+        </Select>
+      )}
       <Input name="label" label={t(`${f}.label`)} defaultValue={initial?.label} optional maxLength={60} />
       <Select label={t(`${f}.country`)} value={country} onChange={(e) => setCountry(e.target.value)} required>
         <option value="" disabled>{t('common.selectCountryPlaceholder')}</option>
@@ -74,7 +82,7 @@ export function AddressForm({ defaultCountry, initial, onSaved, onCancel }: { de
         <Input name="postalCode" label={info?.postalCodeLabel ?? t(`${f}.postalCode`)} defaultValue={initial?.postalCode} required autoComplete="postal-code" />
       )}
       <Input name="phone" {...PHONE_INPUT} label={t(`${f}.phone`)} defaultValue={initial?.phone} required placeholder={info?.phonePrefix ? `${info.phonePrefix} …` : PHONE_INPUT.placeholder} />
-      <div className="sm:col-span-2"><Checkbox name="isDefault" label={t(`${f}.isDefault`)} defaultChecked={initial?.isDefault} /></div>
+      {type !== 'BILLING' && <div className="sm:col-span-2"><Checkbox name="isDefault" label={t(`${f}.isDefault`)} defaultChecked={initial?.isDefault} /></div>}
       {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
       <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" loading={busy}>{t('common.save')}</Button>

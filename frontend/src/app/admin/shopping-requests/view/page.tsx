@@ -1,13 +1,13 @@
 'use client';
 
-import { SHOPPING_REQUEST_STATUSES, SHOPPING_REQUEST_TRANSITIONS, type AuditLogEntry, type Quotation, type ShoppingRequest, countryLabel } from '@rootslocker/shared';
+import { SHOPPING_REQUEST_STATUSES, SHOPPING_REQUEST_TRANSITIONS, type AuditLogEntry, type Quotation, type ShoppingRequest, countryLabel, purchaseEntriesOf, purchaseTotalOf } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminShipCheck } from '@/components/admin/AdminShipCheck';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
-import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
 import { uploadToPresignedUrl } from '@/lib/api';
 import { t } from '@/i18n';
 import { date, inCurrency, inr, money } from '@/lib/format';
@@ -103,6 +103,53 @@ function PurchaseCard({ r, onDone, onMessage }: { r: Detail; onDone: () => void;
   );
 }
 
+/** Staff correct what the customer wrote for an item (the old text stays in the audit trail below). */
+function EditNotes({ notes, onSave }: { notes?: string; onSave: (notes: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!editing) return <Button variant="ghost" onClick={() => setEditing(true)}>{notes ? 'Edit notes' : 'Add notes'}</Button>;
+  return (
+    <form className="mt-3 space-y-2" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await onSave(String(new FormData(e.currentTarget).get('notes') ?? '')); setEditing(false); } finally { setBusy(false); } }}>
+      <Textarea name="notes" label="Notes" defaultValue={notes} rows={6} maxLength={1000} optional />
+      <div className="flex gap-2">
+        <Button type="submit" variant="secondary" loading={busy}>Save notes</Button>
+        <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+/** One row per supplier a line was bought from; the amount is the total paid to that supplier for the line. */
+function PurchaseEntries({ item, onSave }: { item: Detail['items'][number]; onSave: (entries: { supplier: string; supplierOrderRef?: string; amount: { amount: number; currency: 'INR' } }[]) => Promise<void> }) {
+  const existing = purchaseEntriesOf(item);
+  const [rows, setRows] = useState(existing.length ? existing.map((e) => ({ supplier: e.supplier, ref: e.supplierOrderRef ?? '', rupees: String(e.amount.amount / 100) })) : [{ supplier: '', ref: '', rupees: '' }]);
+  const [busy, setBusy] = useState(false);
+  const set = (n: number, patch: Partial<(typeof rows)[number]>) => setRows((all) => all.map((row, k) => (k === n ? { ...row, ...patch } : row)));
+  const total = rows.reduce((sum, row) => sum + (Number(row.rupees) || 0), 0);
+  return (
+    <form className="mt-4 space-y-2" onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      try { await onSave(rows.map((row) => ({ supplier: row.supplier.trim(), supplierOrderRef: row.ref.trim() || undefined, amount: { amount: Math.round(Number(row.rupees) * 100), currency: 'INR' as const } }))); } finally { setBusy(false); }
+    }}>
+      <p className="text-sm font-semibold">Purchases (one row per supplier)</p>
+      {rows.map((row, n) => (
+        <div key={n} className="grid gap-2 md:grid-cols-4 md:items-end">
+          <Input label="Supplier" required value={row.supplier} onChange={(e) => set(n, { supplier: e.target.value })} />
+          <Input label="Supplier order ref" optional value={row.ref} onChange={(e) => set(n, { ref: e.target.value })} />
+          <Input label="Total paid (₹)" type="number" step="0.01" min={0} required value={row.rupees} onChange={(e) => set(n, { rupees: e.target.value })} />
+          {rows.length > 1 && <Button type="button" variant="ghost" onClick={() => setRows((all) => all.filter((_, k) => k !== n))}>Remove</Button>}
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        {rows.length < 10 && <Button type="button" variant="ghost" onClick={() => setRows((all) => [...all, { supplier: '', ref: '', rupees: '' }])}>Add another supplier</Button>}
+        <Button type="submit" variant="secondary" loading={busy}>{existing.length ? 'Update purchases' : 'Record purchases'}</Button>
+        {rows.length > 1 && <span className="text-sm">Total {inr(Math.round(total * 100))}</span>}
+      </div>
+    </form>
+  );
+}
+
 function RequestAdmin() {
   const params = useSearchParams();
   const id = params.get('id');
@@ -153,26 +200,23 @@ function RequestAdmin() {
                   ['Link', i.productUrl ? <a className="break-all underline" href={i.productUrl} target="_blank" rel="noopener noreferrer nofollow">{i.productUrl}</a> : undefined],
                   ['Store', i.preferredStore], ['Qty', i.quantity], ['Size', i.size], ['Colour', i.color], ['Brand', i.brand],
                   ['Budget', money(i.maxBudget)], ['Origin', i.originRequirement], ['Notes', i.notes],
-                  ['Purchase', i.purchase ? `${i.purchase.supplier} · ${money(i.purchase.unitPrice)} · ${i.purchase.supplierOrderRef ?? ''}` : undefined],
+                  ['Purchase', purchaseEntriesOf(i).length ? (
+                    <ul>
+                      {purchaseEntriesOf(i).map((p, n) => <li key={n}>{p.supplier} · {money(p.amount)}{p.supplierOrderRef ? ` · ${p.supplierOrderRef}` : ''}</li>)}
+                      {purchaseEntriesOf(i).length > 1 && <li className="font-semibold">Total {money(purchaseTotalOf(i))}</li>}
+                    </ul>
+                  ) : undefined],
                 ]} />
               </div>
+              {can('shopping:write') && !['CANCELLED', 'COMPLETED'].includes(r.status) && <EditNotes key={`${i.id}-${r.version}`} notes={i.notes} onSave={(notes) => update({ itemNotes: [{ itemId: i.id, notes }] })} />}
               <AdminShipCheck check={i.shipCheck} base={`/admin/shopping-requests/${r.id}/items/${i.id}/ship-check`} canEdit={can('shopping:write')} onDone={() => void reload()} />
               <div className="mt-3 flex gap-2">
                 {r.referenceImages.filter((x) => x.itemId === i.id).map((img) => (
                   <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><RawImage src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
                 ))}
               </div>
-              {can('shopping:write') && r.status === 'PURCHASE_IN_PROGRESS' && !i.purchase && (
-                <form className="mt-4 grid gap-2 md:grid-cols-4 md:items-end" onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  void update({ purchases: [{ itemId: i.id, supplier: f.get('supplier'), supplierOrderRef: f.get('ref') || undefined, unitPrice: { amount: Math.round(Number(f.get('price')) * 100), currency: 'INR' } }] });
-                }}>
-                  <Input name="supplier" label="Supplier" required />
-                  <Input name="ref" label="Supplier order ref" optional />
-                  <Input name="price" type="number" step="0.01" min={0} label="Unit price (₹)" required />
-                  <Button type="submit" variant="secondary">Record purchase</Button>
-                </form>
+              {can('shopping:write') && ['PURCHASE_IN_PROGRESS', 'PURCHASED', 'RECEIVED'].includes(r.status) && (
+                <PurchaseEntries key={`${i.id}-${r.version}`} item={i} onSave={(entries) => update({ purchaseEntries: [{ itemId: i.id, entries }] })} />
               )}
             </Card>
           ))}

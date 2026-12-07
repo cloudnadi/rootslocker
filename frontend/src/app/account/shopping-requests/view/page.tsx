@@ -5,7 +5,7 @@ import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
-import type { LockerItemStatus, NextAction, Quotation, ShoppingRequest } from '@rootslocker/shared';
+import { purchaseSuppliersOf, type LockerItemStatus, type NextAction, type Quotation, type ShoppingRequest } from '@rootslocker/shared';
 import { LockerAddressNote } from '@/components/account/LockerAddressNote';
 import { RelatedPayment } from '@/components/account/RelatedPayment';
 import { Alert, Button, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
@@ -68,7 +68,7 @@ function RequestDetail() {
                 </div>
               )}
               {i.shipCheck && <div className="mt-3 rounded-xl bg-mist-100 p-3"><SavedShipCheck check={i.shipCheck} /></div>}
-              {i.purchase && <p className="mt-3 text-sm font-semibold text-earth-sage">{t('shopping.purchase', { supplier: i.purchase.supplier })}</p>}
+              {purchaseSuppliersOf(i) && <p className="mt-3 text-sm font-semibold text-earth-sage">{t('shopping.purchase', { supplier: purchaseSuppliersOf(i) })}</p>}
               {r.lockerItems?.filter((l) => l.itemId === i.id).map((l) => (
                 <p key={l.lockerItemId} className="mt-1 text-sm">
                   <Link className="font-semibold underline" href={`/account/locker/item/?id=${l.lockerItemId}`}>{t(l.status === 'EXPECTED' ? 'shopping.onTheWay' : 'shopping.inLocker')}</Link>

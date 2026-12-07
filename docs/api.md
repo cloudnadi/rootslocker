@@ -102,7 +102,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH | `/admin/locker-items/{id}` (status, weight, dims, location, condition, restrictions, clarification, move) | `lockers:write` |
 | POST | `/admin/locker-items/{id}/photos/upload-url` · `/photos` | `lockers:write` |
 | GET | `/admin/shopping-requests?status=` · `/{id}` | `shopping:read` |
-| PATCH | `/admin/shopping-requests/{id}` (status, assignment, purchase records) | `shopping:write` |
+| PATCH | `/admin/shopping-requests/{id}` (status, assignment, purchase records: `purchaseEntries` = one entry per supplier for a line; item notes) | `shopping:write` |
 | POST | `/admin/shopping-requests/on-behalf` — create a request for a customer (`customerId`, `submissionKey`, `items`, optional `requestSource`, `notifyCustomer`) | `shopping:create_on_behalf` |
 | POST | `/admin/shipments/on-behalf` — request a shipment for a customer (`customerId`, `submissionKey`, `itemIds`, `addressId`, optional `servicePreference`, `insuranceInterest`, `notes`, `acknowledgeWarnings`, `notifyCustomer`); same checks as `/me/consolidations`, answers `requiresAcknowledgement` when warnings must be confirmed | `shipments:create_on_behalf` |
 | POST | `/admin/customers/{id}/shipping-estimate` — weight and carrier estimate for that customer's items | `shipments:create_on_behalf` |

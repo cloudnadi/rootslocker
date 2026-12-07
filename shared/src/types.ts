@@ -157,13 +157,26 @@ export interface ShoppingRequestItem {
   referenceImageKeys: string[];
   /** "Can I ship this?" result (indicative; the shopping agent confirms before buying). */
   shipCheck?: ItemShipCheck;
-  /** Filled by the shopping agent after purchase. */
+  /**
+   * Filled by the shopping agent after purchase: one entry per supplier the line was bought from
+   * (a grocery list can come from several shops). Read it through `purchaseEntriesOf`.
+   */
+  purchases?: PurchaseEntry[];
+  /** @deprecated Older rows hold a single purchase here (a unit price). `purchaseEntriesOf` converts it. */
   purchase?: {
     supplier: string;
     supplierOrderRef?: string;
     unitPrice: Money;
     purchasedAt: string;
   };
+}
+
+/** What the shopper paid one supplier for a request line (the total for that supplier, not a unit price). */
+export interface PurchaseEntry {
+  supplier: string;
+  supplierOrderRef?: string;
+  amount: Money;
+  purchasedAt: string;
 }
 
 export interface ShoppingRequest extends BaseEntity {

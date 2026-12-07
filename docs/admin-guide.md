@@ -62,7 +62,7 @@ The logo master is `frontend/public/brand/rootslocker-logo.svg`; mark-only vecto
    Use *Request customer clarification* to ask the customer something — they see it on the item.
 
 ### Personal shopping
-`Submitted → Reviewing → (Price verification) → quotation sent → customer approves → Finance records payment → Purchase in progress → record supplier & price per item → Purchased → receive package (with request ID) → Received → Completed`.
+`Submitted → Reviewing → (Price verification) → quotation sent → customer approves → Finance records payment → Purchase in progress → record supplier(s) & amount per item (add a row per supplier) → Purchased → receive package (with request ID) → Received → Completed`.
 You cannot start purchasing before payment is recorded.
 
 ### Quotations
@@ -303,6 +303,25 @@ It deletes the account's locker items, orders (with their payments and refunds),
 Signed-out submissions (contact, quote and hamper requests) belong to no account. `--guest-email qa@example.com` clears the support tickets sent from that address; `--guest-email 'qa+*@example.com'` also covers every plus-tag of it (qa+quote@…). Nothing broader is accepted. `--skip-missing` warns about a `--user` e-mail that has no account (for example a sign-up never verified) instead of stopping.
 
 **QA audit data on staging:** `scripts/qa-cleanup.sh` runs this for the audit's accounts (qa_shopper1–4 and the qa.auto registrations) and QA mailboxes. Run it without arguments for the dry run, then with `--apply`. Add `--guest-email 'name+*@rootslocker.com'` for any other mailbox you used. It needs staging AWS credentials, refuses production, and leaves the accounts, S3 uploads and the paused QATEST26 offer in place.
+
+## Correcting a wrong weight or shop bill
+
+If a locker item's weight, a shipment's weight or a shop bill was recorded wrongly, `npm run records:fix` corrects it with the admin screens' checks and an audit entry (`script:records-fix:<your e-mail>`). It shows the current value and changes nothing unless you add `--apply`. Use the same AWS settings as the other ops scripts (`STAGE`, `TABLE_NAME`), and try it on staging first.
+
+```bash
+npm run records:fix -- --by you@rootslocker.com --locker ROOTS-001234                                           # list the locker's items and their ids
+npm run records:fix -- --by you@rootslocker.com --item <locker item id>                                              # show
+npm run records:fix -- --by you@rootslocker.com --item <id> --weight-grams 800 --reason "typed 8000" --apply        # item weight
+npm run records:fix -- --by you@rootslocker.com --shipment SHP-ABC123 --packed-weight-grams 1200 --reason "…" --apply  # billed weight
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --bill-inr 10499.99 --reason "…" --apply        # shop bill
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123                                                   # show lines, notes, purchases
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --notes-file notes.txt --reason "…" --apply        # a line's notes
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --supplier "BigBasket" --supplier-ref BB-1 --unit-price-inr 4985 --reason "…" --apply   # its purchase, one supplier (unit price × quantity)
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --purchase "BigBasket|BB-1|3000" --purchase "Local store||1200.50" --reason "…" --apply   # several suppliers: "Supplier|reference|total ₹" each; replaces the line's purchases
+```
+
+- A shipment keeps the weight it was made with, so fixing an item does not change a shipment: fix both. A shipment's weight can only be corrected before the customer is asked to pay; after that, reopen or cancel it, or credit the customer.
+- The shop bill keeps the allowed-difference rule (add `--customer-approved` if the customer agreed to more). Once the difference is on an approved shipping quotation it is refused: add a manual credit adjustment or refund the difference.
 
 ## Creating a shopping request for a customer
 

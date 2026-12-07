@@ -244,6 +244,8 @@ export const adminUpdateRequestInput = z.object({
       }),
     )
     .optional(),
+  /** Staff correct an item's notes (an empty text clears them). The change is in the audit trail with the old text. */
+  itemNotes: z.array(z.object({ itemId: z.string(), notes: text(1000) })).max(20).optional(),
 });
 
 export async function adminUpdateRequest(deps: Deps, id: string, input: unknown, actor: AdminActor) {
@@ -266,11 +268,25 @@ export async function adminUpdateRequest(deps: Deps, id: string, input: unknown,
   }
   if (data.assignedAgentId !== undefined) next.assignedAgentId = data.assignedAgentId || undefined;
   if (data.cancelledReason) next.cancelledReason = data.cancelledReason;
+  const known = new Set(r.items.map((i) => i.id));
+  for (const id of [...(data.purchases ?? []), ...(data.itemNotes ?? [])].map((x) => x.itemId)) {
+    if (!known.has(id)) throw badRequest('That item is not in this request.');
+  }
   if (data.purchases?.length) {
     const now = deps.clock.now().toISOString();
-    next.items = r.items.map((item) => {
+    next.items = next.items.map((item) => {
       const p = data.purchases!.find((x) => x.itemId === item.id);
-      return p ? { ...item, purchase: { supplier: p.supplier, supplierOrderRef: p.supplierOrderRef, unitPrice: p.unitPrice, purchasedAt: now } } : item;
+      // Correcting a purchase line keeps the date it was first recorded.
+      return p ? { ...item, purchase: { supplier: p.supplier, supplierOrderRef: p.supplierOrderRef, unitPrice: p.unitPrice, purchasedAt: item.purchase?.purchasedAt ?? now } } : item;
+    });
+  }
+  if (data.itemNotes?.length) {
+    if (['CANCELLED', 'COMPLETED'].includes(r.status)) throw badRequest(`Notes cannot be changed on a ${r.status.toLowerCase()} request.`);
+    next.items = next.items.map((item) => {
+      const n = data.itemNotes!.find((x) => x.itemId === item.id);
+      if (!n) return item;
+      const { notes: _old, ...rest } = item;
+      return { ...rest, ...(n.notes.trim() ? { notes: n.notes.trim() } : {}) };
     });
   }
   const saved = await deps.repos.shoppingRequests.save(next);

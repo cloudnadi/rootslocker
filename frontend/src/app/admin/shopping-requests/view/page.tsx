@@ -7,7 +7,7 @@ import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminShipCheck } from '@/components/admin/AdminShipCheck';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
-import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td } from '@/components/ui';
+import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
 import { uploadToPresignedUrl } from '@/lib/api';
 import { t } from '@/i18n';
 import { date, inCurrency, inr, money } from '@/lib/format';
@@ -103,6 +103,22 @@ function PurchaseCard({ r, onDone, onMessage }: { r: Detail; onDone: () => void;
   );
 }
 
+/** Staff correct what the customer wrote for an item (the old text stays in the audit trail below). */
+function EditNotes({ notes, onSave }: { notes?: string; onSave: (notes: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!editing) return <Button variant="ghost" onClick={() => setEditing(true)}>{notes ? 'Edit notes' : 'Add notes'}</Button>;
+  return (
+    <form className="mt-3 space-y-2" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await onSave(String(new FormData(e.currentTarget).get('notes') ?? '')); setEditing(false); } finally { setBusy(false); } }}>
+      <Textarea name="notes" label="Notes" defaultValue={notes} rows={6} maxLength={1000} optional />
+      <div className="flex gap-2">
+        <Button type="submit" variant="secondary" loading={busy}>Save notes</Button>
+        <Button type="button" variant="ghost" onClick={() => setEditing(false)} disabled={busy}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
 function RequestAdmin() {
   const params = useSearchParams();
   const id = params.get('id');
@@ -156,22 +172,23 @@ function RequestAdmin() {
                   ['Purchase', i.purchase ? `${i.purchase.supplier} · ${money(i.purchase.unitPrice)} · ${i.purchase.supplierOrderRef ?? ''}` : undefined],
                 ]} />
               </div>
+              {can('shopping:write') && !['CANCELLED', 'COMPLETED'].includes(r.status) && <EditNotes key={`${i.id}-${r.version}`} notes={i.notes} onSave={(notes) => update({ itemNotes: [{ itemId: i.id, notes }] })} />}
               <AdminShipCheck check={i.shipCheck} base={`/admin/shopping-requests/${r.id}/items/${i.id}/ship-check`} canEdit={can('shopping:write')} onDone={() => void reload()} />
               <div className="mt-3 flex gap-2">
                 {r.referenceImages.filter((x) => x.itemId === i.id).map((img) => (
                   <a key={img.url} href={img.url} target="_blank" rel="noopener noreferrer"><RawImage src={img.url} alt="" className="h-20 w-20 rounded-lg object-cover" /></a>
                 ))}
               </div>
-              {can('shopping:write') && r.status === 'PURCHASE_IN_PROGRESS' && !i.purchase && (
-                <form className="mt-4 grid gap-2 md:grid-cols-4 md:items-end" onSubmit={(e) => {
+              {can('shopping:write') && ['PURCHASE_IN_PROGRESS', 'PURCHASED', 'RECEIVED'].includes(r.status) && (
+                <form key={`${i.id}-${r.version}`} className="mt-4 grid gap-2 md:grid-cols-4 md:items-end" onSubmit={(e) => {
                   e.preventDefault();
                   const f = new FormData(e.currentTarget);
                   void update({ purchases: [{ itemId: i.id, supplier: f.get('supplier'), supplierOrderRef: f.get('ref') || undefined, unitPrice: { amount: Math.round(Number(f.get('price')) * 100), currency: 'INR' } }] });
                 }}>
-                  <Input name="supplier" label="Supplier" required />
-                  <Input name="ref" label="Supplier order ref" optional />
-                  <Input name="price" type="number" step="0.01" min={0} label="Unit price (₹)" required />
-                  <Button type="submit" variant="secondary">Record purchase</Button>
+                  <Input name="supplier" label="Supplier" required defaultValue={i.purchase?.supplier} />
+                  <Input name="ref" label="Supplier order ref" optional defaultValue={i.purchase?.supplierOrderRef} />
+                  <Input name="price" type="number" step="0.01" min={0} label="Unit price (₹)" required defaultValue={i.purchase ? String(i.purchase.unitPrice.amount / 100) : undefined} />
+                  <Button type="submit" variant="secondary">{i.purchase ? 'Update purchase' : 'Record purchase'}</Button>
                 </form>
               )}
             </Card>

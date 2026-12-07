@@ -306,6 +306,8 @@ Signed-out submissions (contact, quote and hamper requests) belong to no account
 
 ## Correcting a wrong weight or shop bill
 
+If RootsLocker's own GSTIN was recorded wrongly, run **Actions → Fix invoice GSTIN → Run workflow** (or `npm run invoices:fix-gstin` with the same AWS settings). It corrects the saved GST settings and the supplier GSTIN on every invoice already issued, leaving numbers and amounts alone, and audits each one. The workflow uses the environment's existing deploy role (OIDC); leave "apply" unticked first to see what it would change, and try staging first.
+
 If a locker item's weight, a shipment's weight or a shop bill was recorded wrongly, `npm run records:fix` corrects it with the admin screens' checks and an audit entry (`script:records-fix:<your e-mail>`). It shows the current value and changes nothing unless you add `--apply`. Use the same AWS settings as the other ops scripts (`STAGE`, `TABLE_NAME`), and try it on staging first.
 
 ```bash

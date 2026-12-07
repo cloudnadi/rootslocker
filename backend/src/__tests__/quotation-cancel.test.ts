@@ -3,7 +3,7 @@ import { updateConfig } from '../services/config';
 import { cancelQuotation, createQuotation, sendQuotation } from '../services/quotations';
 import { createAddress } from '../services/profile';
 import { adminUpdateItem, receivePackage } from '../services/locker';
-import { adminUpdateShipment, requestConsolidation } from '../services/shipments';
+import { adminUpdateShipment, getShipmentDetail, requestConsolidation } from '../services/shipments';
 import { ADMIN, customer, testDeps } from './helpers';
 
 const actor = (id: string) => ({ type: 'CUSTOMER' as const, id });
@@ -54,5 +54,14 @@ describe('the suggested shipping charge after packing', () => {
     expect(before).toBeGreaterThan(0);
     const packed = await adminUpdateShipment(deps, s.id, { expectedVersion: s.version, packedWeightGrams: 6_000 }, ADMIN);
     expect(packed.estimate?.amountInr).toBeGreaterThan(before!);
+  });
+
+  it('is also correct for a shipment packed before the estimate was kept in step (stale stored estimate)', async () => {
+    const { deps, s } = await preparingShipment();
+    const stale = s.estimate!.amountInr;
+    const packed = await deps.repos.shipments.save({ ...s, packedWeightGrams: 6_000, packedDimensions: { lengthCm: 30, widthCm: 30, heightCm: 30 } }); // no estimate refresh, as old data
+    expect(packed.estimate!.amountInr).toBe(stale);
+    const detail = await getShipmentDetail(deps, packed);
+    expect(detail.estimate!.amountInr).toBeGreaterThan(stale);
   });
 });

@@ -295,6 +295,20 @@ Signed-out submissions (contact, quote and hamper requests) belong to no account
 
 **QA audit data on staging:** `scripts/qa-cleanup.sh` runs this for the audit's accounts (qa_shopper1–4 and the qa.auto registrations) and QA mailboxes. Run it without arguments for the dry run, then with `--apply`. Add `--guest-email 'name+*@rootslocker.com'` for any other mailbox you used. It needs staging AWS credentials, refuses production, and leaves the accounts, S3 uploads and the paused QATEST26 offer in place.
 
+## Correcting a wrong weight or shop bill
+
+If a locker item's weight, a shipment's weight or a shop bill was recorded wrongly, `npm run records:fix` corrects it with the admin screens' checks and an audit entry (`script:records-fix:<your e-mail>`). It shows the current value and changes nothing unless you add `--apply`. Use the same AWS settings as the other ops scripts (`STAGE`, `TABLE_NAME`), and try it on staging first.
+
+```bash
+npm run records:fix -- --by you@rootslocker.com --item <locker item id>                                              # show
+npm run records:fix -- --by you@rootslocker.com --item <id> --weight-grams 800 --reason "typed 8000" --apply        # item weight
+npm run records:fix -- --by you@rootslocker.com --shipment SHP-ABC123 --packed-weight-grams 1200 --reason "…" --apply  # billed weight
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --bill-inr 10499.99 --reason "…" --apply        # shop bill
+```
+
+- A shipment keeps the weight it was made with, so fixing an item does not change a shipment: fix both. A shipment's weight can only be corrected before the customer is asked to pay; after that, reopen or cancel it, or credit the customer.
+- The shop bill keeps the allowed-difference rule (add `--customer-approved` if the customer agreed to more). Once the difference is on an approved shipping quotation it is refused: add a manual credit adjustment or refund the difference.
+
 ## Creating a shopping request for a customer
 
 For customers who contact us by WhatsApp, e-mail, phone or social media: **Shopping Requests → Create request for customer** (Super Admin, Shopping Agent, Support).

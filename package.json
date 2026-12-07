@@ -40,7 +40,7 @@
     "rates:import": "tsx scripts/import-rate-card.ts"
   },
   "devDependencies": {
-    "prettier": "^3.3.3",
+    "prettier": "^3.10.2",
     "typescript": "~5.9.3",
     "vite": "^8.3.8"
   },

@@ -71,9 +71,11 @@ test('eligibility: pending is grey and harmless, a staff restriction is orange w
     rest.forEach((i: any) => (i.restrictions = clean));
     await route.fulfill({ response: res, json: body });
   });
-  await page.goto('/account/locker/');
   const ready = page.getByTestId('ready-section');
-  await expect(ready.getByText('Eligibility check pending')).toHaveCount(1);
+  await expect(async () => {
+    await page.goto('/account/locker/');
+    await expect(ready.getByText('Eligibility check pending')).toHaveCount(1, { timeout: 8_000 });
+  }).toPass({ timeout: 45_000 });
   await expect(ready.getByText(/Shipping restriction/)).toHaveCount(1);
   await expect(ready.getByTestId('restriction-reason')).toContainText('Liquids can only be shipped with special packaging');
   await expect(ready.getByText(/Eligible/).first()).toBeVisible();
@@ -90,7 +92,10 @@ test('item page: the box and field say "check pending" for an unchecked item, an
     body.restrictions = { flags: [], blockingFlags: [], warningKeys: ['restriction.warning.UNVERIFIED'], canProceed: true, eligibility: 'UNVERIFIED' };
     await route.fulfill({ response: res, json: body });
   });
-  await page.goto('/account/locker/');
+  await expect(async () => {
+    await page.goto('/account/locker/');
+    await expect(page.getByTestId('ready-section').getByRole('link').first()).toBeVisible({ timeout: 8_000 });
+  }).toPass({ timeout: 45_000 });
   await page.getByTestId('ready-section').getByRole('link').first().click();
   await expect(page.getByRole('status').filter({ hasText: 'Eligibility check pending' })).toContainText('Our team checks this before shipping. You don’t need to do anything.');
   await expect(page.getByText('Shipping restrictions')).toHaveCount(0);

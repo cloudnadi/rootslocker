@@ -210,6 +210,21 @@ export async function cancelQuotation(deps: Deps, id: string, actor: AdminActor)
   const q = await deps.repos.quotations.getOrThrow(id, 'Quotation');
   assertTransition('Quotation', QUOTATION_TRANSITIONS, q.status, 'CANCELLED');
   const saved = await deps.repos.quotations.save({ ...q, status: 'CANCELLED' });
+  // A quotation already sent to the customer holds its subject in "awaiting the customer": put the subject back so staff can quote again.
+  if (q.status === 'SENT' || q.status === 'CHANGES_REQUESTED') {
+    if (q.subjectType === 'SHIPMENT') {
+      const s = await deps.repos.shipments.getOrThrow(q.subjectId);
+      if (s.status === 'QUOTATION_PENDING' && s.activeQuotationId === q.id) {
+        await transitionShipment(deps, s, 'PREPARING', { activeQuotationId: undefined }, 'Quotation cancelled — shipment back to preparing');
+      }
+    } else if (q.subjectType === 'GIFT_ORDER') {
+      const g = await deps.repos.giftOrders.getOrThrow(q.subjectId);
+      if (g.status === 'QUOTATION_SENT' && g.activeQuotationId === q.id) await transitionGift(deps, g, 'QUOTATION_PENDING', { activeQuotationId: undefined });
+    } else {
+      const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
+      if (sr.status === 'CUSTOMER_APPROVAL_REQUIRED' && sr.activeQuotationId === q.id) await deps.repos.shoppingRequests.save({ ...sr, status: 'REVIEWING', activeQuotationId: undefined });
+    }
+  }
   await audit(deps, actor, 'quotation.cancelled', { type: 'QUOTATION', id, userId: q.userId }, q, saved);
   return saved;
 }

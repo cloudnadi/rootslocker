@@ -146,7 +146,13 @@ describe('place of supply per line (tax adviser, Dec 2026)', () => {
   it('numbers domestic and export invoices in their own series, within 16 characters', () => {
     expect(formatInvoiceNumber('RL', '2026-27', 1, 'D')).toBe('RL/26-27/D/00001');
     expect(formatInvoiceNumber('RL', '2026-27', 1, 'E')).toBe('RL/26-27/E/00001');
-    expect(formatInvoiceNumber('RL', '2026-27', 7, 'CN')).toBe('RL/26-27/CN/0007');
+    expect(formatInvoiceNumber('RL', '2026-27', 1, 'CN')).toBe('RL/26-27/CN/0001');
+    expect(formatInvoiceNumber('RL', '2026-27', 9999, 'CN')).toBe('RL/26-27/CN/9999');
+    expect(formatInvoiceNumber('RL', '2026-27', 10000, 'CN')).toBe('RL/26-27/CN/A001');
+    expect(formatInvoiceNumber('RL', '2026-27', 10998, 'CN')).toBe('RL/26-27/CN/A999');
+    expect(formatInvoiceNumber('RL', '2026-27', 10999, 'CN')).toBe('RL/26-27/CN/B001');
+    expect(formatInvoiceNumber('RL', '2026-27', 10000, 'CN').length).toBe(16);
+    expect(() => formatInvoiceNumber('RL', '2026-27', 10000 + 26 * 999, 'CN')).toThrow();
     expect(formatInvoiceNumber('RLG', '2026-27', 1, 'E').length).toBe(16);
   });
 

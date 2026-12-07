@@ -31,3 +31,12 @@
   /* Inter headings (brand sheet): slightly tighter tracking at display sizes. */
   .font-display { letter-spacing: -0.015em; }
 }
+
+/* Printing a page that renders under <body> a `.rl-print-root` (the A4 shipping label): only that prints, on
+   A4 paper with no margins; the rest of the page (admin menus, preview) is left out. */
+.rl-print-root { display: none; }
+@media print {
+  @page rl-label { size: A4 portrait; margin: 0; }
+  body:has(> .rl-print-root) > :not(.rl-print-root) { display: none !important; }
+  body:has(> .rl-print-root) > .rl-print-root { display: block; page: rl-label; }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
+import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
@@ -37,7 +37,7 @@ function ShipmentAdmin() {
 
   return (
     <>
-      <PageHeader title={`Shipment ${s.shipmentNumber}`} intro={s.customer ? `${s.customer.fullName} · ${s.lockerId}` : s.lockerId} actions={<StatusBadge entity="shipment" status={s.status} />} />
+      <PageHeader title={`Shipment ${s.shipmentNumber}`} intro={s.customer ? `${s.customer.fullName} · ${s.lockerId}` : s.lockerId} actions={<div className="flex items-center gap-3">{canPrintShipmentLabel(s.status) && <AdminLink href={`/admin/shipments/label/?id=${s.id}`}>Print shipping label</AdminLink>}<StatusBadge entity="shipment" status={s.status} /></div>} />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-6">
@@ -51,6 +51,16 @@ function ShipmentAdmin() {
             ]} />
             {s.restrictionWarnings.length > 0 && <div className="mt-4"><RestrictionNotice restrictions={{ flags: s.restrictionWarnings, blockingFlags: [], warningKeys: s.restrictionWarnings.map((f) => `restriction.warning.${f}`).filter((k) => t(k) !== k), canProceed: true }} /></div>}
           </Card>
+          {s.requestSource && (
+            <Card>
+              <h2 className="mb-3 font-bold">Requested on behalf of the customer</h2>
+              <DefinitionList rows={[
+                ['Requested via', 'Admin'],
+                ['Requested by', s.createdByStaff?.email ?? s.createdByStaff?.id],
+                ['Requested at', date(s.createdAt, true)],
+              ]} />
+            </Card>
+          )}
           <Card>
             <h2 className="mb-3 font-bold">Items</h2>
             <ul className="divide-y divide-charcoal-900/5 text-sm">

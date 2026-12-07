@@ -59,6 +59,10 @@ export type ShoppingRequestStatus = (typeof SHOPPING_REQUEST_STATUSES)[number];
 export const SHOPPING_REQUEST_SOURCES = ['customer_portal', 'admin_created', 'customer_support'] as const;
 export type ShoppingRequestSource = (typeof SHOPPING_REQUEST_SOURCES)[number];
 
+/** How a shipment was requested. Shipments without a source were requested by the customer. */
+export const SHIPMENT_SOURCES = ['customer_portal', 'admin_created'] as const;
+export type ShipmentSource = (typeof SHIPMENT_SOURCES)[number];
+
 export const QUOTATION_STATUSES = [
   'DRAFT',
   'SENT',

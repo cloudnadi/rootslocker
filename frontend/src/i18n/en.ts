@@ -567,8 +567,10 @@ const en = {
   },
   onboarding: {
     title: 'Finish setting up your locker',
+    billingTitle: 'Your billing address',
+    billingIntro: 'Required. This is the address on all your invoices. You have one billing address, and you can edit it later.',
     addressTitle: 'Where should we ship your parcels?',
-    addressIntro: 'Add your international shipping address. You can add more later.',
+    addressIntro: 'Required. Add a shipping address, in India or abroad. You can add more later and choose a default.',
     prefsTitle: 'How should we keep you updated?',
     done: 'Go to my dashboard',
     skip: 'Skip for now',
@@ -632,6 +634,7 @@ const en = {
     title: 'My Locker',
     lockerId: 'Locker ID',
     address: 'Your India locker address',
+    personalShoppingNote: 'For personal shopping we buy for you and have it delivered to your RootsLocker address, not your home or billing address.',
     addressHint: 'Use this address and include your locker ID in the name or address line on every Indian order.',
     copyAddress: 'Copy Address',
     copyLockerId: 'Copy Locker ID',
@@ -1048,6 +1051,10 @@ const en = {
     details: 'Your details',
     addresses: 'Addresses',
     addAddress: 'Add address',
+    billingNote: 'Billing address: the address on your invoices. You can have one, and you can edit it but not delete it.',
+    shippingNote: 'Shipping address: where we deliver your parcels, in India or abroad. You can save several and choose a default.',
+    missingBilling: 'Add your billing address. It is needed to pay, and it is the address on your invoices.',
+    missingShipping: 'Add a shipping address (in India or abroad) so we know where to deliver your parcels.',
     default: 'Default',
     makeDefault: 'Make default',
     delete: 'Delete',
@@ -1202,7 +1209,7 @@ const en = {
   admin: {
     visibleToCustomer: 'Visible to the customer (off = internal only)',
     nav: {
-      dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer',
+      dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer', shipmentNew: 'Request shipment for customer',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
       config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
     },
@@ -1379,7 +1386,7 @@ const en = {
     kpi: {
       newCustomers: 'New customers', newShoppingRequests: 'New shopping requests', packagesReceived: 'Packages received', packagesAwaitingInspection: 'Awaiting inspection',
       itemsInLockers: 'Items in lockers', consolidationRequests: 'Consolidation requests', pendingQuotations: 'Pending quotations', pendingPayments: 'Pending payments',
-      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue', serviceFeesInr: 'Service fees',
+      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue (after discounts)', offerDiscountsInr: 'Discounts given', creditUsedInr: 'Credit used', grossSalesInr: 'Gross sales (before discounts)', personalShopperPurchasesInr: 'Personal shopping purchases', serviceFeesInr: 'Service fees',
       shippingRevenueInr: 'Shipping revenue', productSalesInr: 'Product sales', giftHamperSalesInr: 'Gift hamper sales', giftOrdersToPrepare: 'Gift orders to prepare', activeLockers: 'Active lockers', shipmentVolume: 'Shipment volume', paidOrders: 'Paid orders',
     },
     configWarnings: {

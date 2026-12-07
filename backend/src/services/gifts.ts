@@ -27,7 +27,7 @@ import { sendEnquiryEmails } from './enquiry-emails';
 import { notify } from './notifications';
 import { startPaymentOrComplete } from './payments';
 import { benefitsReleased, placeOrderWithOffer, withCredit, withOffer } from '../benefits';
-import { getActiveProfile } from './profile';
+import { getActiveProfile, requireBillingAddress } from './profile';
 import { subjectCompleted } from './rewards-hooks';
 
 /**
@@ -207,6 +207,8 @@ export type CreateGiftOrderResult =
 export async function createGiftOrder(deps: Deps, userId: string, input: unknown, actor: Actor): Promise<CreateGiftOrderResult> {
   const data = parse(giftOrderInput, input);
   const profile = await getActiveProfile(deps, userId);
+  // A hamper delivered within India is paid for at once, so its invoice needs the billing address now.
+  if (data.mode === 'LOCAL') await requireBillingAddress(deps, userId);
   const config = await deps.repos.config.get();
   const p = await loadHamper(deps, data.productId);
   if (p.stock < data.quantity) throw badRequest(`Only ${p.stock} of this hamper left`);

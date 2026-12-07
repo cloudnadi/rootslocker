@@ -33,6 +33,10 @@ describe('gift hampers over HTTP', () => {
   it('local gift: preview → order → payment → dispatch → delivered', async () => {
     const preview = await h.ok(null, 'POST', '/public/gift-quote', { productId: hamperId, quantity: 2, mode: 'LOCAL' });
     expect(preview.totalInr).toBe(2 * 199900 + 15000);
+    // The invoice needs the customer's billing address, so paying is refused without one.
+    const refused = await h.call(buyer, 'POST', '/me/gift-orders', { productId: hamperId, quantity: 2, mode: 'LOCAL', recipient: recipientIN, senderName: 'Rahul', confirm: true });
+    expect(refused.status).toBe(400);
+    await h.ok(buyer, 'POST', '/me/addresses', { type: 'BILLING', name: 'Rahul', line1: '4 Billing Road', city: 'London', postalCode: 'SW1A 1AA', country: 'GB', phone: '+44 7700 900000' });
     const created = await h.ok(buyer, 'POST', '/me/gift-orders', {
       productId: hamperId, quantity: 2, mode: 'LOCAL', recipient: recipientIN, senderName: 'Rahul', giftMessage: 'Happy Diwali Amma!',
       occasion: 'DIWALI', confirm: true, expectedTotalInr: preview.totalInr,

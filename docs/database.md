@@ -25,7 +25,7 @@ Child collections live in the parent's partition: `PK=<PARENT>#<id>`, `SK=<CHILD
 | UserProfile (User) | `USER#<sub>` / `META` | self | `USER#STATUS#ACTIVE|SUSPENDED` | `id` = Cognito `sub` |
 | E-mail lookup | `EMAIL#<email>` / `LOOKUP` | — | — | unique e-mail, created in same transaction |
 | CustomerNote | `USER#<id>` / `NOTE#<ts>#<id>` | — | — | internal only |
-| Address | `ADDRESS#<id>` / `META` | ✓ | — | SHIPPING / BILLING / SAVED, default per type |
+| Address | `ADDRESS#<id>` / `META` | ✓ | — | SHIPPING / BILLING / SAVED, default per type. One BILLING address per customer (the invoice address; edit only, never deleted); any number of SHIPPING addresses with one default |
 | Locker | `LOCKER#ROOTS-001234` / `META` | ✓ | ✓ | human locker id is the key |
 | Locker counter | `COUNTER#LOCKER` / `COUNTER` | — | — | atomic `ADD` for sequential IDs |
 | LockerItem (Package) | `ITEM#<id>` / `META` | ✓ | ✓ | expected + received packages, photos (S3 keys), restrictions |

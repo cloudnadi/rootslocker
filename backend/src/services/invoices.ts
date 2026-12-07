@@ -65,7 +65,9 @@ export async function issueInvoiceForPayment(deps: Deps, payment: Payment, actor
   const tax = computeInvoiceTax(invoiceInputLines(order, quotation && quotation.userId === payment.userId ? quotation : undefined), config.gst, ctx);
   const { supply, placeOfSupply } = tax;
   const customerState = where.location.stateCode;
+  // Always the customer's registered billing address, never a shipping address or RootsLocker's own.
   const home = where.address;
+  const billing = where.billing;
 
   const issuedAt = deps.clock.now();
   const fy = financialYear(issuedAt);
@@ -85,10 +87,10 @@ export async function issueInvoiceForPayment(deps: Deps, payment: Payment, actor
     status: 'ISSUED',
     supplier: { legalName: config.business.legalName, gstin: config.gst.gstin, address: config.business.registeredAddress, stateCode: config.gst.stateCode, email: config.business.supportEmail },
     customer: {
-      name: profile.fullName,
+      name: billing?.name || profile.fullName,
       email: profile.email,
       lockerId: profile.lockerId,
-      country: profile.country,
+      country: billing?.country ?? profile.country,
       ...(customerState ? { stateCode: customerState } : {}),
       ...(home ? { address: home } : {}),
     },

@@ -57,6 +57,7 @@ describe('item lifecycle: locker, item page, shipment page and dashboard agree',
     await h.ok(superAdmin, 'PUT', '/admin/config', { expectedVersion: cfg.version, exchangeRates: { JPY: 0.56 }, carriers });
     const profile = await h.ok(customer, 'POST', '/auth/profile', { fullName: 'Lifecycle Customer', country: 'JP', preferredCurrency: 'JPY' });
     state.lockerId = profile.lockerId;
+    await h.ok(customer, 'POST', '/me/addresses', { type: 'BILLING', name: 'Billing Customer', line1: '4-5-6 Billing Street', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81312345678' });
     const a = await h.ok(customer, 'POST', '/me/addresses', { type: 'SHIPPING', name: 'Lifecycle Customer', line1: '1-2-3 Roppongi', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81312345678', isDefault: true });
     state.addressId = a.id;
     for (const [key, name] of [['itemA', 'Kanjivaram saree'], ['itemB', 'Brass lamp']] as const) {

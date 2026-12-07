@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { purchaseSuppliersOf, type LockerItemStatus, type NextAction, type Quotation, type ShoppingRequest } from '@rootslocker/shared';
+import { LockerAddressNote } from '@/components/account/LockerAddressNote';
 import { RelatedPayment } from '@/components/account/RelatedPayment';
 import { Alert, Button, Card, DefinitionList, ErrorState, LinkButton, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { SavedShipCheck } from '@/components/ship-check/ItemShipCheck';
@@ -37,6 +38,7 @@ function RequestDetail() {
   return (
     <>
       <PageHeader title={`${t('shopping.requestNumber')} ${r.requestNumber}`} intro={date(r.createdAt, true)} />
+      {['SUBMITTED', 'REVIEWING', 'PRICE_VERIFICATION', 'CUSTOMER_APPROVAL_REQUIRED', 'APPROVED', 'PURCHASE_IN_PROGRESS', 'PURCHASED'].includes(r.status) && <div className="mb-4"><LockerAddressNote /></div>}
       <RelatedPayment subjectType="SHOPPING_REQUEST" subjectId={r.id} />
       {params.get('created') && <div className="mb-6"><Alert tone="success">{t('shopping.submitted', { ref: r.requestNumber })}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">

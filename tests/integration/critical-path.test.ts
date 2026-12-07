@@ -33,6 +33,7 @@ describe('critical path', () => {
   });
 
   it('adds a default shipping address', async () => {
+    await h.ok(customer, 'POST', '/me/addresses', { type: 'BILLING', name: 'Billing Customer', line1: '4-5-6 Billing Street', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81312345678' });
     const a = await h.ok(customer, 'POST', '/me/addresses', { type: 'SHIPPING', name: 'Integration Customer', line1: '1-2-3 Roppongi', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 1111 2222' });
     expect(a.isDefault).toBe(true);
     state.addressId = a.id;

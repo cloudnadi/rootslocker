@@ -113,6 +113,39 @@ describe('records:fix — shipment weight', () => {
   });
 });
 
+describe('records:fix — a line’s notes and purchase', () => {
+  it('lists the lines, then corrects the notes and the purchase, keeping the audit trail', async () => {
+    const { deps, sr } = await setup();
+    const request = (await deps.repos.shoppingRequests.getOrThrow(sr.id)).requestNumber;
+    const show = io();
+    await run(deps, [...BY, '--request', request], show.out);
+    expect(show.text()).toContain('line 1: Saree');
+
+    await run(deps, [...BY, '--request', request, '--line', '1', '--notes', 'Corrected list: 1. Toor Dal 6 packs', '--reason', 'customer WhatsApp', '--apply', '--yes'], io().out);
+    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.notes).toBe('Corrected list: 1. Toor Dal 6 packs');
+
+    await run(deps, [...BY, '--request', request, '--line', '1', '--supplier', 'BigBasket', '--supplier-ref', 'BB-1', '--unit-price-inr', '4985', '--reason', 'typo', '--apply', '--yes'], io().out);
+    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.purchase).toMatchObject({ supplier: 'BigBasket', supplierOrderRef: 'BB-1', unitPrice: { amount: 498_500, currency: 'INR' } });
+    // Correcting only the price keeps the supplier and reference.
+    await run(deps, [...BY, '--request', request, '--line', '1', '--unit-price-inr', '4890', '--reason', 'typo', '--apply', '--yes'], io().out);
+    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.purchase).toMatchObject({ supplier: 'BigBasket', supplierOrderRef: 'BB-1', unitPrice: { amount: 489_000 } });
+    expect((await actions(deps)).filter((a) => a.action === 'shopping_request.line_corrected')).toHaveLength(3);
+  });
+
+  it('is a dry run without --apply, and checks the line, reason and purchase fields', async () => {
+    const { deps, sr } = await setup();
+    const before = (await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.notes;
+    const dry = io();
+    await run(deps, [...BY, '--request', sr.id, '--line', '1', '--notes', 'new', '--reason', 'x'], dry.out);
+    expect(dry.text()).toContain('DRY RUN');
+    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.notes).toBe(before);
+    await expect(run(deps, [...BY, '--request', sr.id, '--line', '5', '--notes', 'x', '--reason', 'x'], io().out)).rejects.toThrow('no line 5');
+    await expect(run(deps, [...BY, '--request', sr.id, '--notes', 'x', '--reason', 'x'], io().out)).rejects.toThrow('--line');
+    await expect(run(deps, [...BY, '--request', sr.id, '--line', '1', '--notes', 'x'], io().out)).rejects.toThrow('--reason');
+    await expect(run(deps, [...BY, '--request', sr.id, '--line', '1', '--supplier', 'BigBasket', '--reason', 'x'], io().out)).rejects.toThrow('--unit-price-inr');
+  });
+});
+
 describe('records:fix — shop bill', () => {
   it('replaces a wrongly recorded bill, by request number, and recomputes the difference', async () => {
     const { deps, sr } = await setup();

@@ -8,6 +8,9 @@
  *   npm run records:fix -- --by you@rootslocker.com --item <id> --weight-grams 1250 --reason "…" --apply
  *   npm run records:fix -- --by you@rootslocker.com --shipment SHP-ABC123 --packed-weight-grams 4200 --reason "…" --apply
  *   npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --bill-inr 8450.50 --reason "…" --apply
+ *   npm run records:fix -- --by you@rootslocker.com --request SR-ABC123                                 # show the lines, notes and purchases
+ *   npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --notes-file notes.txt --reason "…" --apply
+ *   npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --supplier "BigBasket" --supplier-ref BB-1 --unit-price-inr 4985 --reason "…" --apply
  *
  * What each option fixes:
  *   --locker ROOTS-…                lists a locker's items (id, name, status, weight): use it to find the --item id.
@@ -20,6 +23,9 @@
  *   --request <SR-… or id>          the total of the shop bills (--bill-inr, in rupees, GST included). Replaces the amount
  *                                   recorded under "Purchase & shop bill". Not once the difference is on an approved
  *                                   shipping quotation: fix that one with a manual credit adjustment.
+ *   --request SR-… --line N         a line's notes and/or purchase (line numbers are listed when you run with --request alone):
+ *                                   --notes "<text>" or --notes-file <path> (an empty text clears them), and/or
+ *                                   --supplier "<name>" --unit-price-inr <rupees> [--supplier-ref <ref>].
  *   --customer-approved             with --bill-inr: the customer approved a bill above the allowed difference.
  *   --by <email>                    who is doing this, recorded in the audit log (required)
  *   --reason <text>                 why (required with a change; kept in the audit log)
@@ -30,6 +36,7 @@
  * docs/admin-guide.md). Without TABLE_NAME it would use an empty in-memory table, so it stops instead (--local to
  * run against that on purpose). Run against staging first.
  */
+import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 import type { ShoppingRequest } from '@rootslocker/shared';
@@ -39,7 +46,7 @@ import type { FileStorage } from '../integrations/storage';
 import { audit } from '../services/audit';
 import type { AdminActor, Deps } from '../services/context';
 import { adminUpdateItem } from '../services/locker';
-import { recordActualPrice } from '../services/shopping';
+import { adminUpdateRequest, recordActualPrice } from '../services/shopping';
 
 export interface FixIo {
   out: (line?: string) => void;
@@ -141,7 +148,43 @@ export async function run(deps: Deps, args: string[], io: FixIo) {
   const r = await findRequest(deps, ref);
   if (!r) throw new Error(`No shopping request ${ref}.`);
   const a = r.priceAdjustment;
+  r.items.forEach((it, n) => {
+    out(`  line ${n + 1}: ${it.productName} · qty ${it.quantity} · purchase ${it.purchase ? `${it.purchase.supplier}${it.purchase.supplierOrderRef ? ` (${it.purchase.supplierOrderRef})` : ''} ${inr(it.purchase.unitPrice.amount)}` : 'not recorded'}`);
+    out(`          notes: ${it.notes ? `${it.notes.slice(0, 120)}${it.notes.length > 120 ? '…' : ''}` : '(none)'}`);
+  });
   out(`Request ${r.requestNumber}: ${r.status} · shop bill ${a ? `${inr(a.actualProductInr)} (quoted ${inr(a.quotedProductInr)}, difference ${a.differenceInr >= 0 ? '+' : '−'}${inr(Math.abs(a.differenceInr))}${a.appliedQuotationId ? ', ALREADY on an approved shipping quotation' : ''})` : 'not recorded'}`);
+  // A line's notes or purchase (supplier, reference, unit price), picked by its line number above.
+  const lineNo = num('line');
+  const notesFile = opt('notes-file');
+  const newNotes = notesFile ? (await readFile(notesFile, 'utf8')).trim() : opt('notes');
+  const supplier = opt('supplier');
+  const unitRupees = num('unit-price-inr', false);
+  if (lineNo !== undefined || newNotes !== undefined || supplier !== undefined || unitRupees !== undefined) {
+    if (lineNo === undefined) throw new Error('Pass --line <number> (shown above) with --notes / --notes-file or --supplier and --unit-price-inr.');
+    const item = r.items[lineNo - 1];
+    if (!item) throw new Error(`The request has no line ${lineNo}.`);
+    if (newNotes === undefined && supplier === undefined && unitRupees === undefined) return out('Add --notes "<text>" (or --notes-file <path>), and/or --supplier "<name>" --unit-price-inr <rupees> [--supplier-ref <ref>].');
+    if (!reason) throw new Error('A change needs --reason "<why>" (kept in the audit log).');
+    const purchase = supplier !== undefined || unitRupees !== undefined;
+    if (purchase && (!supplier && !item.purchase?.supplier)) throw new Error('A purchase line needs --supplier.');
+    if (purchase && unitRupees === undefined && !item.purchase) throw new Error('A purchase line needs --unit-price-inr.');
+    const body = {
+      expectedVersion: r.version,
+      ...(newNotes !== undefined ? { itemNotes: [{ itemId: item.id, notes: newNotes }] } : {}),
+      ...(purchase
+        ? { purchases: [{ itemId: item.id, supplier: supplier ?? item.purchase!.supplier, supplierOrderRef: opt('supplier-ref') ?? item.purchase?.supplierOrderRef, unitPrice: { amount: unitRupees !== undefined ? Math.round(unitRupees * 100) : item.purchase!.unitPrice.amount, currency: 'INR' as const } }] }
+        : {}),
+    };
+    const parts = [
+      ...(newNotes !== undefined ? [`replace the notes of line ${lineNo} (${newNotes.length} characters)`] : []),
+      ...(purchase ? [`set its purchase to ${body.purchases![0]!.supplier}${body.purchases![0]!.supplierOrderRef ? ` (${body.purchases![0]!.supplierOrderRef})` : ''} at ${inr(body.purchases![0]!.unitPrice.amount)}`] : []),
+    ];
+    if (!(await confirm(r.requestNumber, `on ${r.requestNumber}: ${parts.join(' and ')} (reason: ${reason})`))) return;
+    await adminUpdateRequest(deps, r.id, body, actor);
+    await audit(deps, actor, 'shopping_request.line_corrected', { type: 'SHOPPING_REQUEST', id: r.id, userId: r.userId }, undefined, { line: lineNo, reason });
+    return out(`DONE: line ${lineNo} corrected.`);
+  }
+
   const rupees = num('bill-inr', false);
   if (rupees === undefined) return out('Pass --bill-inr <rupees, GST included> --reason "…" to correct it.');
   if (!reason) throw new Error('A change needs --reason "<why>" (kept in the audit log).');

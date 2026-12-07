@@ -305,6 +305,9 @@ npm run records:fix -- --by you@rootslocker.com --item <locker item id>         
 npm run records:fix -- --by you@rootslocker.com --item <id> --weight-grams 800 --reason "typed 8000" --apply        # item weight
 npm run records:fix -- --by you@rootslocker.com --shipment SHP-ABC123 --packed-weight-grams 1200 --reason "…" --apply  # billed weight
 npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --bill-inr 10499.99 --reason "…" --apply        # shop bill
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123                                                   # show lines, notes, purchases
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --notes-file notes.txt --reason "…" --apply        # a line's notes
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --supplier "BigBasket" --supplier-ref BB-1 --unit-price-inr 4985 --reason "…" --apply   # its purchase line
 ```
 
 - A shipment keeps the weight it was made with, so fixing an item does not change a shipment: fix both. A shipment's weight can only be corrected before the customer is asked to pay; after that, reopen or cancel it, or credit the customer.

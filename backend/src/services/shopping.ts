@@ -179,7 +179,7 @@ export async function cancelCustomerRequest(deps: Deps, userId: string, id: stri
 // ---------------------------------------------------------------------------
 
 /** Staff: upload a reference image for a customer's request (stored under the customer's own prefix, like their own uploads). */
-export async function adminPresignReferenceImage(deps: Deps, customerId: string, input: unknown, actor: AdminActor, opts: { allowClosedNotes?: boolean } = {}) {
+export async function adminPresignReferenceImage(deps: Deps, customerId: string, input: unknown, actor: AdminActor) {
   await getActiveProfile(deps, customerId);
   const presigned = await presignReferenceImage(deps, customerId, input);
   await audit(deps, actor, 'shopping_request.reference_image.presigned', { type: 'USER', id: customerId, userId: customerId });
@@ -248,7 +248,7 @@ export const adminUpdateRequestInput = z.object({
   itemNotes: z.array(z.object({ itemId: z.string(), notes: text(1000) })).max(20).optional(),
 });
 
-export async function adminUpdateRequest(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+export async function adminUpdateRequest(deps: Deps, id: string, input: unknown, actor: AdminActor, opts: { allowClosedNotes?: boolean } = {}) {
   const data = parse(adminUpdateRequestInput, input);
   const r = await deps.repos.shoppingRequests.getOrThrow(id, 'Shopping request');
   if (r.version !== data.expectedVersion) throw badRequest('Request was modified by someone else. Reload and retry.');

@@ -2,6 +2,7 @@
  * Corrects a weight or a shop bill that staff recorded wrongly, with the same checks and audit trail as the admin
  * screens, plus the cases the screens refuse. Shows the current values; changes nothing unless you pass --apply.
  *
+ *   npm run records:fix -- --by you@rootslocker.com --locker ROOTS-001234                           # list the locker's items, with their ids and weights
  *   npm run records:fix -- --by you@rootslocker.com --item <locker item id>                          # show the item's weight
  *   npm run records:fix -- --by you@rootslocker.com --item <id> --weight-grams 1250 --reason "…"      # dry run
  *   npm run records:fix -- --by you@rootslocker.com --item <id> --weight-grams 1250 --reason "…" --apply
@@ -9,6 +10,7 @@
  *   npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --bill-inr 8450.50 --reason "…" --apply
  *
  * What each option fixes:
+ *   --locker ROOTS-…                lists a locker's items (id, name, status, weight): use it to find the --item id.
  *   --item <id>                     a locker item's weight (--weight-grams). The id is in the item page's address (?id=…).
  *                                   A shipment already made from the item keeps the weight it was made with: fix that
  *                                   with --shipment.
@@ -25,12 +27,14 @@
  *   --yes                           skip that question
  *
  * Uses the API's configuration: STAGE, TABLE_NAME and AWS credentials (copy them from the admin API function, see
- * docs/admin-guide.md). Run against a copy or staging first.
+ * docs/admin-guide.md). Without TABLE_NAME it would use an empty in-memory table, so it stops instead (--local to
+ * run against that on purpose). Run against staging first.
  */
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 import type { ShoppingRequest } from '@rootslocker/shared';
 import { createDeps } from '../container';
+import { LOCKER_ID_PATTERN } from '../lib/ids';
 import type { FileStorage } from '../integrations/storage';
 import { audit } from '../services/audit';
 import type { AdminActor, Deps } from '../services/context';
@@ -67,8 +71,10 @@ export async function run(deps: Deps, args: string[], io: FixIo) {
   const apply = flag('apply');
   const reason = opt('reason')?.trim();
   const actor: AdminActor = { type: 'ADMIN', id: `script:records-fix:${by}`, email: by };
-  const targets = [opt('item'), opt('shipment'), opt('request')].filter(Boolean);
-  if (targets.length !== 1) throw new Error('Choose one thing to fix: --item <id>, --shipment <number> or --request <SR-…>.');
+  // A locker ID (ROOTS-…) is not an item id: list that locker's items so the right id can be picked.
+  const lockerRef = opt('locker') ?? (LOCKER_ID_PATTERN.test(opt('item')?.toUpperCase() ?? '') ? opt('item') : undefined);
+  const targets = [lockerRef, !LOCKER_ID_PATTERN.test(opt('item')?.toUpperCase() ?? '') ? opt('item') : undefined, opt('shipment'), opt('request')].filter(Boolean);
+  if (targets.length !== 1) throw new Error('Choose one thing: --locker ROOTS-…, --item <id>, --shipment <number> or --request <SR-…>.');
   out(`Stage: ${io.env.STAGE ?? 'local'}   Table: ${io.env.TABLE_NAME ?? '(in-memory)'}`);
 
   const confirm = async (key: string, what: string) => {
@@ -79,6 +85,16 @@ export async function run(deps: Deps, args: string[], io: FixIo) {
     }
     return true;
   };
+
+  // ---- the items in a locker -----------------------------------------------------------------------------------------
+  if (lockerRef) {
+    const locker = await deps.repos.lockers.get(lockerRef.toUpperCase());
+    if (!locker) throw new Error(`No locker ${lockerRef.toUpperCase()}. If it exists, this script is not connected to your real table (check STAGE and TABLE_NAME).`);
+    const items = (await deps.repos.items.listAllByOwner(locker.userId)).filter((i) => i.lockerId === locker.lockerId);
+    out(`Locker ${locker.lockerId}: ${items.length} item(s)`);
+    for (const i of items) out(`  ${i.id}  ${i.status.padEnd(20)} ${kg(i.weightGrams).padEnd(18)} ${i.productName}${i.shipmentId ? `  (shipment ${i.shipmentId})` : ''}`);
+    return out('\nFix one with --item <id above> --weight-grams <grams> --reason "…" (add --apply to make the change).');
+  }
 
   // ---- a locker item's weight -------------------------------------------------------------------------------------
   const itemId = opt('item');
@@ -153,6 +169,9 @@ async function findRequest(deps: Deps, ref: string): Promise<ShoppingRequest | u
 
 async function cli() {
   const out = (line = '') => console.warn(line);
+  if (!process.env.TABLE_NAME && !process.argv.includes('--local')) {
+    throw new Error('TABLE_NAME is not set, so this would use an empty in-memory table and find nothing. Set STAGE, TABLE_NAME and your AWS credentials (copy them from the admin API Lambda, see docs/admin-guide.md), or add --local to use the in-memory table on purpose.');
+  }
   const unused = (what: string) => new Proxy({}, { get: () => () => { throw new Error(`${what} is not available in this script`); } });
   const deps = createDeps({ storage: unused('File storage') as FileStorage });
   const ask = async (question: string) => {

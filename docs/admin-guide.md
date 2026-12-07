@@ -300,6 +300,7 @@ Signed-out submissions (contact, quote and hamper requests) belong to no account
 If a locker item's weight, a shipment's weight or a shop bill was recorded wrongly, `npm run records:fix` corrects it with the admin screens' checks and an audit entry (`script:records-fix:<your e-mail>`). It shows the current value and changes nothing unless you add `--apply`. Use the same AWS settings as the other ops scripts (`STAGE`, `TABLE_NAME`), and try it on staging first.
 
 ```bash
+npm run records:fix -- --by you@rootslocker.com --locker ROOTS-001234                                           # list the locker's items and their ids
 npm run records:fix -- --by you@rootslocker.com --item <locker item id>                                              # show
 npm run records:fix -- --by you@rootslocker.com --item <id> --weight-grams 800 --reason "typed 8000" --apply        # item weight
 npm run records:fix -- --by you@rootslocker.com --shipment SHP-ABC123 --packed-weight-grams 1200 --reason "…" --apply  # billed weight

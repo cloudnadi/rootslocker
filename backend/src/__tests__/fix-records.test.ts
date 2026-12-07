@@ -82,6 +82,20 @@ describe('records:fix — item weight', () => {
   });
 });
 
+describe('records:fix — locker', () => {
+  it('lists a locker’s items with their ids, from --locker or a locker id passed to --item', async () => {
+    const { deps, itemId } = await setup();
+    const lockerId = (await deps.repos.users.getOrThrow('u1')).lockerId!;
+    for (const args of [['--locker', lockerId], ['--item', lockerId]]) {
+      const o = io();
+      await run(deps, [...BY, ...args], o.out);
+      expect(o.text()).toContain(itemId);
+      expect(o.text()).toContain('8000 g');
+    }
+    await expect(run(deps, [...BY, '--locker', 'ROOTS-999999'], io().out)).rejects.toThrow('TABLE_NAME');
+  });
+});
+
 describe('records:fix — shipment weight', () => {
   it('corrects the packed and total weight before the customer is asked to pay', async () => {
     const { deps, shipmentNumber, shipmentId } = await setup();

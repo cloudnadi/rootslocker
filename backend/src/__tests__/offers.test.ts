@@ -15,7 +15,7 @@ import { receiptLines } from '../services/receipts';
 import { adminReopenQuotation } from '../services/payment-recovery';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
 import type { Deps } from '../services/context';
-import { ADMIN, customer, event, testDeps } from './helpers';
+import { ADMIN, customer, event, testDeps, addShippingAddress } from './helpers';
 
 const actor = (id: string) => ({ type: 'CUSTOMER' as const, id });
 const GST = { gstin: '32AAAAA0000A1ZB', stateCode: '32', invoicePrefix: 'RL', defaultRatePct: 18, rateByCode: {}, sacByCode: { DEFAULT: '998599' }, exportZeroRated: true };
@@ -24,7 +24,7 @@ const WELCOME = { name: 'Welcome offer', code: 'WELCOMEHOME', automatic: true, b
 async function setup() {
   const t = testDeps('2026-12-01T09:00:00.000Z');
   await updateConfig(t.deps, { expectedVersion: 0, gst: GST }, ADMIN);
-  for (const id of ['u1', 'u2']) await customer(t.deps, id, 'JP', 'JPY');
+  for (const id of ['u1', 'u2']) { await customer(t.deps, id, 'JP', 'JPY'); await addShippingAddress(t.deps, id); }
   return t;
 }
 

@@ -160,6 +160,13 @@ export async function requireBillingAddress(deps: Deps, userId: string) {
   }
 }
 
+/** A Shop order is shipped on from the locker to a shipping address, so that address is asked for before anything is bought. */
+export async function requireShippingAddress(deps: Deps, userId: string) {
+  if (!(await deps.repos.addresses.listAllByOwner(userId)).some((a) => a.type === 'SHIPPING')) {
+    throw new AppError(400, 'SHIPPING_ADDRESS_REQUIRED', 'Please add a shipping address in Profile & Addresses before ordering. It is where we send your parcels from your locker (home country or abroad).');
+  }
+}
+
 export async function createAddress(deps: Deps, userId: string, input: unknown) {
   const data = parse(addressInput, input);
   requireAddressCountry(data.country);

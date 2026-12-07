@@ -13,7 +13,7 @@ import { approveQuotation, createQuotation, getCustomerQuotationDetail, sendQuot
 import { receiptLines } from '../services/receipts';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
 import type { Deps } from '../services/context';
-import { ADMIN, customer, testDeps } from './helpers';
+import { ADMIN, customer, testDeps, addShippingAddress } from './helpers';
 
 const actor = (id: string) => ({ type: 'CUSTOMER' as const, id });
 const HOUR = 1 / 24;
@@ -36,7 +36,7 @@ function razorpay() {
 /** Customers in India (INR, so Razorpay is used) unless `online` is false (bank transfer). */
 async function setup(online = true) {
   const t = testDeps('2026-12-01T09:00:00.000Z', online ? { payments: razorpay() } : {});
-  for (const id of ['u1', 'u2']) await customer(t.deps, id, 'IN', 'INR');
+  for (const id of ['u1', 'u2']) { await customer(t.deps, id, 'IN', 'INR'); await addShippingAddress(t.deps, id, 'IN'); }
   return t;
 }
 

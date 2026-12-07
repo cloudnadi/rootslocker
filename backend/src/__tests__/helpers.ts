@@ -39,6 +39,12 @@ export async function customer(deps: Deps, id: string, country = 'JP', currency 
   return profile;
 }
 
+/** A shipping address added directly (a Shop order needs one before it can be placed). */
+export async function addShippingAddress(deps: Deps, id: string, country = 'JP') {
+  const now = deps.clock.now().toISOString();
+  await deps.repos.addresses.create({ id: `ship-${id}`, userId: id, type: 'SHIPPING', name: `Customer ${id}`, line1: `${id} Shipping Street`, city: 'Test City', region: '', postalCode: '000000', country, phone: '+00 0000000000', isDefault: true, createdAt: now, updatedAt: now, version: 1 });
+}
+
 export function event(method: string, path: string, opts: { body?: unknown; claims?: Record<string, unknown>; query?: Record<string, string> } = {}): HttpEvent {
   return {
     rawPath: path,

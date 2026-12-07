@@ -12,6 +12,11 @@ import {
   type ShoppingRequest,
   type ShoppingRequestSource,
   customerShipCheck,
+  purchaseEntriesOf,
+  purchaseSuppliersOf,
+  purchaseTotalOf,
+  type Money,
+  type ShoppingRequestItem,
 } from '@rootslocker/shared';
 import { AppError, badRequest, notFound } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
@@ -244,6 +249,16 @@ export const adminUpdateRequestInput = z.object({
       }),
     )
     .optional(),
+  /** The purchases of a line, one entry per supplier (the total paid to each). Replaces the line's recorded purchases. */
+  purchaseEntries: z
+    .array(
+      z.object({
+        itemId: z.string(),
+        entries: z.array(z.object({ supplier: requiredText(120), supplierOrderRef: text(120).optional(), amount: money })).min(1).max(10),
+      }),
+    )
+    .max(20)
+    .optional(),
   /** Staff correct an item's notes (an empty text clears them). The change is in the audit trail with the old text. */
   itemNotes: z.array(z.object({ itemId: z.string(), notes: text(1000) })).max(20).optional(),
 });
@@ -269,15 +284,24 @@ export async function adminUpdateRequest(deps: Deps, id: string, input: unknown,
   if (data.assignedAgentId !== undefined) next.assignedAgentId = data.assignedAgentId || undefined;
   if (data.cancelledReason) next.cancelledReason = data.cancelledReason;
   const known = new Set(r.items.map((i) => i.id));
-  for (const id of [...(data.purchases ?? []), ...(data.itemNotes ?? [])].map((x) => x.itemId)) {
+  for (const id of [...(data.purchases ?? []), ...(data.purchaseEntries ?? []), ...(data.itemNotes ?? [])].map((x) => x.itemId)) {
     if (!known.has(id)) throw badRequest('That item is not in this request.');
   }
-  if (data.purchases?.length) {
+  if (data.purchases?.length || data.purchaseEntries?.length) {
     const now = deps.clock.now().toISOString();
+    const replace = (item: ShoppingRequestItem, entries: { supplier: string; supplierOrderRef?: string; amount: Money }[]): ShoppingRequestItem => {
+      if (new Set(entries.map((e) => e.amount.currency)).size > 1) throw badRequest('All purchases of a line must be in one currency.');
+      const before = purchaseEntriesOf(item);
+      const { purchase: _legacy, ...rest } = item;
+      // Correcting a purchase keeps the date it was first recorded.
+      return { ...rest, purchases: entries.map((e, n) => ({ supplier: e.supplier, supplierOrderRef: e.supplierOrderRef, amount: e.amount, purchasedAt: before[n]?.purchasedAt ?? before[0]?.purchasedAt ?? now })) };
+    };
     next.items = next.items.map((item) => {
-      const p = data.purchases!.find((x) => x.itemId === item.id);
-      // Correcting a purchase line keeps the date it was first recorded.
-      return p ? { ...item, purchase: { supplier: p.supplier, supplierOrderRef: p.supplierOrderRef, unitPrice: p.unitPrice, purchasedAt: item.purchase?.purchasedAt ?? now } } : item;
+      const many = data.purchaseEntries?.find((x) => x.itemId === item.id);
+      if (many) return replace(item, many.entries);
+      // One supplier with a unit price (the older form): the line's total is the unit price times the quantity.
+      const p = data.purchases?.find((x) => x.itemId === item.id);
+      return p ? replace(item, [{ supplier: p.supplier, supplierOrderRef: p.supplierOrderRef, amount: { amount: p.unitPrice.amount * item.quantity, currency: p.unitPrice.currency } }]) : item;
     });
   }
   if (data.itemNotes?.length) {
@@ -316,9 +340,9 @@ export async function createExpectedLockerItems(deps: Deps, request: ShoppingReq
       source: 'PERSONAL_SHOPPER',
       status: 'EXPECTED',
       productName: item.quantity > 1 ? `${item.productName} (x${item.quantity})` : item.productName,
-      seller: item.purchase?.supplier ?? item.preferredStore,
-      orderReference: item.purchase?.supplierOrderRef ?? request.requestNumber,
-      declaredValue: item.purchase ? { amount: item.purchase.unitPrice.amount * item.quantity, currency: item.purchase.unitPrice.currency } : undefined,
+      seller: purchaseSuppliersOf(item) || item.preferredStore,
+      orderReference: [...new Set(purchaseEntriesOf(item).map((e) => e.supplierOrderRef).filter(Boolean))].join(', ') || request.requestNumber,
+      declaredValue: purchaseTotalOf(item),
       photos: [],
       // The shop's invoice goes with the item, for the customs declaration.
       ...(firstInvoiceKey(request) ? { invoiceKey: firstInvoiceKey(request) } : {}),

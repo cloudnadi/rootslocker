@@ -82,7 +82,7 @@ describe('critical path', () => {
       status: 'PURCHASED',
       purchases: [{ itemId: sr.items[0].id, supplier: 'Sample Silks', supplierOrderRef: 'SS-1001', unitPrice: { amount: 850000, currency: 'INR' } }],
     });
-    expect(sr.items[0].purchase.supplier).toBe('Sample Silks');
+    expect(sr.items[0].purchases[0]).toMatchObject({ supplier: 'Sample Silks', amount: { amount: 850000 * sr.items[0].quantity } });
   });
 
   it('operations receives the package into the locker', async () => {

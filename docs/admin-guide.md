@@ -61,7 +61,7 @@ The logo master is `frontend/public/brand/rootslocker-logo.svg`; mark-only vecto
    Use *Request customer clarification* to ask the customer something — they see it on the item.
 
 ### Personal shopping
-`Submitted → Reviewing → (Price verification) → quotation sent → customer approves → Finance records payment → Purchase in progress → record supplier & price per item → Purchased → receive package (with request ID) → Received → Completed`.
+`Submitted → Reviewing → (Price verification) → quotation sent → customer approves → Finance records payment → Purchase in progress → record supplier(s) & amount per item (add a row per supplier) → Purchased → receive package (with request ID) → Received → Completed`.
 You cannot start purchasing before payment is recorded.
 
 ### Quotations
@@ -307,7 +307,8 @@ npm run records:fix -- --by you@rootslocker.com --shipment SHP-ABC123 --packed-w
 npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --bill-inr 10499.99 --reason "…" --apply        # shop bill
 npm run records:fix -- --by you@rootslocker.com --request SR-ABC123                                                   # show lines, notes, purchases
 npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --notes-file notes.txt --reason "…" --apply        # a line's notes
-npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --supplier "BigBasket" --supplier-ref BB-1 --unit-price-inr 4985 --reason "…" --apply   # its purchase line
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --supplier "BigBasket" --supplier-ref BB-1 --unit-price-inr 4985 --reason "…" --apply   # its purchase, one supplier (unit price × quantity)
+npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --purchase "BigBasket|BB-1|3000" --purchase "Local store||1200.50" --reason "…" --apply   # several suppliers: "Supplier|reference|total ₹" each; replaces the line's purchases
 ```
 
 - A shipment keeps the weight it was made with, so fixing an item does not change a shipment: fix both. A shipment's weight can only be corrected before the customer is asked to pay; after that, reopen or cancel it, or credit the customer.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { purchaseEntriesOf, purchaseSuppliersOf, purchaseTotalOf } from '@rootslocker/shared';
 import { adminUpdateRequest, createShoppingRequest, getCustomerRequest } from '../services/shopping';
 import { recordPayment } from '../services/payments';
 import { approveQuotation, createQuotation, getCustomerQuotation, sendQuotation } from '../services/quotations';
@@ -63,9 +64,32 @@ describe('staff correct a purchase line', () => {
     const s = await setup();
     await toPurchase(s);
     const first = await s.edit({ purchases: [{ itemId: s.itemId, supplier: 'BigBasket', supplierOrderRef: 'BB-1', unitPrice: { amount: 480_000, currency: 'INR' } }] });
-    const at = first.items[0]!.purchase!.purchasedAt;
+    const at = first.items[0]!.purchases![0]!.purchasedAt;
     s.advance(1);
     const fixed = await s.edit({ purchases: [{ itemId: s.itemId, supplier: 'BigBasket', supplierOrderRef: 'BB-1', unitPrice: { amount: 498_500, currency: 'INR' } }] });
-    expect(fixed.items[0]!.purchase).toMatchObject({ supplier: 'BigBasket', unitPrice: { amount: 498_500 }, purchasedAt: at });
+    expect(fixed.items[0]!.purchases).toEqual([expect.objectContaining({ supplier: 'BigBasket', amount: { amount: 498_500, currency: 'INR' }, purchasedAt: at })]);
+  });
+
+  it('records several suppliers on one line, keeps the first date, and rejects mixed currencies', async () => {
+    const s = await setup();
+    await toPurchase(s);
+    const first = await s.edit({ purchaseEntries: [{ itemId: s.itemId, entries: [
+      { supplier: 'BigBasket', supplierOrderRef: 'BB-1', amount: { amount: 300_000, currency: 'INR' } },
+      { supplier: 'Local store', amount: { amount: 120_050, currency: 'INR' } },
+    ] }] });
+    expect(first.items[0]!.purchases).toHaveLength(2);
+    expect(purchaseTotalOf(first.items[0]!)).toEqual({ amount: 420_050, currency: 'INR' });
+    expect(purchaseSuppliersOf(first.items[0]!)).toBe('BigBasket, Local store');
+    const at = first.items[0]!.purchases![0]!.purchasedAt;
+    s.advance(1);
+    const fixed = await s.edit({ purchaseEntries: [{ itemId: s.itemId, entries: [{ supplier: 'BigBasket', amount: { amount: 310_000, currency: 'INR' } }] }] });
+    expect(fixed.items[0]!.purchases).toEqual([expect.objectContaining({ supplier: 'BigBasket', purchasedAt: at })]);
+    await expect(s.edit({ purchaseEntries: [{ itemId: s.itemId, entries: [{ supplier: 'A', amount: { amount: 1, currency: 'INR' } }, { supplier: 'B', amount: { amount: 1, currency: 'USD' } }] }] })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('still reads a purchase stored the older way (one unit price)', () => {
+    const old = { quantity: 3, purchase: { supplier: 'Old Shop', unitPrice: { amount: 1000, currency: 'INR' as const }, purchasedAt: '2026-01-01T00:00:00Z' } };
+    expect(purchaseEntriesOf(old)).toEqual([{ supplier: 'Old Shop', supplierOrderRef: undefined, amount: { amount: 3000, currency: 'INR' }, purchasedAt: '2026-01-01T00:00:00Z' }]);
+    expect(purchaseTotalOf({ quantity: 1 })).toBeUndefined();
   });
 });

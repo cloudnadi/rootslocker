@@ -125,11 +125,25 @@ describe('records:fix — a line’s notes and purchase', () => {
     expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.notes).toBe('Corrected list: 1. Toor Dal 6 packs');
 
     await run(deps, [...BY, '--request', request, '--line', '1', '--supplier', 'BigBasket', '--supplier-ref', 'BB-1', '--unit-price-inr', '4985', '--reason', 'typo', '--apply', '--yes'], io().out);
-    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.purchase).toMatchObject({ supplier: 'BigBasket', supplierOrderRef: 'BB-1', unitPrice: { amount: 498_500, currency: 'INR' } });
+    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.purchases).toEqual([expect.objectContaining({ supplier: 'BigBasket', supplierOrderRef: 'BB-1', amount: { amount: 498_500, currency: 'INR' } })]);
     // Correcting only the price keeps the supplier and reference.
     await run(deps, [...BY, '--request', request, '--line', '1', '--unit-price-inr', '4890', '--reason', 'typo', '--apply', '--yes'], io().out);
-    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.purchase).toMatchObject({ supplier: 'BigBasket', supplierOrderRef: 'BB-1', unitPrice: { amount: 489_000 } });
+    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.purchases).toEqual([expect.objectContaining({ supplier: 'BigBasket', supplierOrderRef: 'BB-1', amount: { amount: 489_000, currency: 'INR' } })]);
     expect((await actions(deps)).filter((a) => a.action === 'shopping_request.line_corrected')).toHaveLength(3);
+  });
+
+  it('records several suppliers on one line with --purchase, and refuses the single-supplier flags afterwards', async () => {
+    const { deps, sr } = await setup();
+    const o = io();
+    await run(deps, [...BY, '--request', sr.id, '--line', '1', '--purchase', 'BigBasket|BB-1|3000', '--purchase', 'Local store||1200.50', '--reason', 'two shops', '--apply', '--yes'], o.out);
+    expect(o.text()).toContain('DONE');
+    const item = (await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!;
+    expect(item.purchases!.map((p) => [p.supplier, p.supplierOrderRef, p.amount.amount])).toEqual([['BigBasket', 'BB-1', 300_000], ['Local store', undefined, 120_050]]);
+    const show = io();
+    await run(deps, [...BY, '--request', sr.id], show.out);
+    expect(show.text()).toContain('BigBasket (BB-1) ₹3,000.00 + Local store ₹1,200.50');
+    await expect(run(deps, [...BY, '--request', sr.id, '--line', '1', '--unit-price-inr', '10', '--reason', 'x'], io().out)).rejects.toThrow('2 suppliers');
+    await expect(run(deps, [...BY, '--request', sr.id, '--line', '1', '--purchase', 'oops', '--reason', 'x'], io().out)).rejects.toThrow('Supplier|reference');
   });
 
   it('can correct the notes of a completed request, which the admin screen refuses', async () => {

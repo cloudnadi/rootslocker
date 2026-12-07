@@ -39,7 +39,7 @@
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
-import type { ShoppingRequest } from '@rootslocker/shared';
+import { purchaseEntriesOf, type ShoppingRequest } from '@rootslocker/shared';
 import { createDeps } from '../container';
 import { LOCKER_ID_PATTERN } from '../lib/ids';
 import type { FileStorage } from '../integrations/storage';
@@ -64,6 +64,7 @@ export async function run(deps: Deps, args: string[], io: FixIo) {
     const i = args.indexOf(`--${name}`);
     return i >= 0 && args[i + 1] && !args[i + 1]!.startsWith('--') ? args[i + 1] : undefined;
   };
+  const optAll = (name: string) => args.flatMap((a, i) => (a === `--${name}` && args[i + 1] && !args[i + 1]!.startsWith('--') ? [args[i + 1]!] : []));
   const flag = (name: string) => args.includes(`--${name}`);
   const num = (name: string, integer = true) => {
     const v = opt(name);
@@ -149,7 +150,8 @@ export async function run(deps: Deps, args: string[], io: FixIo) {
   if (!r) throw new Error(`No shopping request ${ref}.`);
   const a = r.priceAdjustment;
   r.items.forEach((it, n) => {
-    out(`  line ${n + 1}: ${it.productName} · qty ${it.quantity} · purchase ${it.purchase ? `${it.purchase.supplier}${it.purchase.supplierOrderRef ? ` (${it.purchase.supplierOrderRef})` : ''} ${inr(it.purchase.unitPrice.amount)}` : 'not recorded'}`);
+    const entries = purchaseEntriesOf(it);
+    out(`  line ${n + 1}: ${it.productName} · qty ${it.quantity} · purchase ${entries.length ? entries.map((e) => `${e.supplier}${e.supplierOrderRef ? ` (${e.supplierOrderRef})` : ''} ${inr(e.amount.amount)}`).join(' + ') : 'not recorded'}`);
     out(`          notes: ${it.notes ? `${it.notes.slice(0, 120)}${it.notes.length > 120 ? '…' : ''}` : '(none)'}`);
   });
   out(`Request ${r.requestNumber}: ${r.status} · shop bill ${a ? `${inr(a.actualProductInr)} (quoted ${inr(a.quotedProductInr)}, difference ${a.differenceInr >= 0 ? '+' : '−'}${inr(Math.abs(a.differenceInr))}${a.appliedQuotationId ? ', ALREADY on an approved shipping quotation' : ''})` : 'not recorded'}`);
@@ -159,25 +161,37 @@ export async function run(deps: Deps, args: string[], io: FixIo) {
   const newNotes = notesFile ? (await readFile(notesFile, 'utf8')).trim() : opt('notes');
   const supplier = opt('supplier');
   const unitRupees = num('unit-price-inr', false);
-  if (lineNo !== undefined || newNotes !== undefined || supplier !== undefined || unitRupees !== undefined) {
-    if (lineNo === undefined) throw new Error('Pass --line <number> (shown above) with --notes / --notes-file or --supplier and --unit-price-inr.');
+  // Several suppliers on one line: --purchase "Supplier|reference|total ₹" once per supplier (replaces the line's purchases).
+  const multi = optAll('purchase').map((spec) => {
+    const [name, supplierRef, rupeesText] = spec.split('|').map((x) => x.trim());
+    const rupees = Number(rupeesText);
+    if (!name || !rupeesText || !Number.isFinite(rupees) || rupees < 0) throw new Error(`--purchase "${spec}" must look like "Supplier|reference|total rupees" (the reference may be empty).`);
+    return { supplier: name, supplierOrderRef: supplierRef || undefined, amount: { amount: Math.round(rupees * 100), currency: 'INR' as const } };
+  });
+  const single = supplier !== undefined || unitRupees !== undefined;
+  if (lineNo !== undefined || newNotes !== undefined || single || multi.length) {
+    if (lineNo === undefined) throw new Error('Pass --line <number> (shown above) with --notes / --notes-file, --purchase, or --supplier and --unit-price-inr.');
     const item = r.items[lineNo - 1];
     if (!item) throw new Error(`The request has no line ${lineNo}.`);
-    if (newNotes === undefined && supplier === undefined && unitRupees === undefined) return out('Add --notes "<text>" (or --notes-file <path>), and/or --supplier "<name>" --unit-price-inr <rupees> [--supplier-ref <ref>].');
+    if (newNotes === undefined && !single && !multi.length) return out('Add --notes "<text>" (or --notes-file <path>), and/or --purchase "Supplier|ref|total ₹" (once per supplier), or --supplier "<name>" --unit-price-inr <rupees> [--supplier-ref <ref>].');
     if (!reason) throw new Error('A change needs --reason "<why>" (kept in the audit log).');
-    const purchase = supplier !== undefined || unitRupees !== undefined;
-    if (purchase && (!supplier && !item.purchase?.supplier)) throw new Error('A purchase line needs --supplier.');
-    if (purchase && unitRupees === undefined && !item.purchase) throw new Error('A purchase line needs --unit-price-inr.');
+    if (single && multi.length) throw new Error('Use either --purchase (one or more suppliers) or --supplier/--unit-price-inr, not both.');
+    const existing = purchaseEntriesOf(item);
+    let entries = multi;
+    if (single) {
+      if (existing.length > 1) throw new Error(`Line ${lineNo} has ${existing.length} suppliers; give them all again with --purchase "Supplier|ref|total ₹".`);
+      if (!supplier && !existing[0]) throw new Error('A purchase line needs --supplier.');
+      if (unitRupees === undefined && !existing[0]) throw new Error('A purchase line needs --unit-price-inr.');
+      entries = [{ supplier: supplier ?? existing[0]!.supplier, supplierOrderRef: opt('supplier-ref') ?? existing[0]?.supplierOrderRef, amount: { amount: unitRupees !== undefined ? Math.round(unitRupees * 100 * item.quantity) : existing[0]!.amount.amount, currency: 'INR' as const } }];
+    }
     const body = {
       expectedVersion: r.version,
       ...(newNotes !== undefined ? { itemNotes: [{ itemId: item.id, notes: newNotes }] } : {}),
-      ...(purchase
-        ? { purchases: [{ itemId: item.id, supplier: supplier ?? item.purchase!.supplier, supplierOrderRef: opt('supplier-ref') ?? item.purchase?.supplierOrderRef, unitPrice: { amount: unitRupees !== undefined ? Math.round(unitRupees * 100) : item.purchase!.unitPrice.amount, currency: 'INR' as const } }] }
-        : {}),
+      ...(entries.length ? { purchaseEntries: [{ itemId: item.id, entries }] } : {}),
     };
     const parts = [
       ...(newNotes !== undefined ? [`replace the notes of line ${lineNo} (${newNotes.length} characters)`] : []),
-      ...(purchase ? [`set its purchase to ${body.purchases![0]!.supplier}${body.purchases![0]!.supplierOrderRef ? ` (${body.purchases![0]!.supplierOrderRef})` : ''} at ${inr(body.purchases![0]!.unitPrice.amount)}`] : []),
+      ...(entries.length ? [`set its purchases to ${entries.map((e) => `${e.supplier}${e.supplierOrderRef ? ` (${e.supplierOrderRef})` : ''} ${inr(e.amount.amount)}`).join(' + ')} = ${inr(entries.reduce((n, e) => n + e.amount.amount, 0))}`] : []),
     ];
     if (!(await confirm(r.requestNumber, `on ${r.requestNumber}: ${parts.join(' and ')} (reason: ${reason})`))) return;
     await adminUpdateRequest(deps, r.id, body, actor, { allowClosedNotes: true });

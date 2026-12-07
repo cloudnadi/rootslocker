@@ -1,0 +1,71 @@
+name: Fix invoice GSTIN
+
+# Corrects RootsLocker's own GSTIN in the saved GST settings and on the invoices already issued
+# (backend/src/scripts/fix-invoice-gstin.ts). Run it from Actions → Fix invoice GSTIN → Run workflow.
+# It signs in with the environment's existing deploy role (OIDC): nothing to create, no secrets.
+# A dry run unless "apply" is ticked; run staging first.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to fix
+        type: choice
+        options: [dev, staging, production]
+        default: staging
+      gstin:
+        description: The correct GSTIN
+        type: string
+        default: 32AAQCR4888L1ZJ
+      by:
+        description: Your staff e-mail (recorded in the audit log)
+        type: string
+        required: true
+      reason:
+        description: Why (recorded in the audit log; required to apply)
+        type: string
+        default: GSTIN was entered wrongly
+      apply:
+        description: Make the change (leave unticked for a dry run)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: fix-invoice-gstin-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    name: ${{ inputs.apply && 'Fix' || 'Dry run:' }} invoice GSTIN (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      STAGE: ${{ inputs.environment }}
+      TABLE_NAME: rootslocker-${{ inputs.environment }}-main
+      AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+      GSTIN: ${{ inputs.gstin }}
+      BY: ${{ inputs.by }}
+      REASON: ${{ inputs.reason }}
+      APPLY: ${{ inputs.apply }}
+    steps:
+      - name: Preflight — required environment variables
+        run: |
+          [ -n "$AWS_DEPLOY_ROLE_ARN" ] || { echo "::error::GitHub environment '$STAGE' has no AWS_DEPLOY_ROLE_ARN variable (see docs/deployment.md#6-cicd-github-actions)"; exit 1; }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Fix the GSTIN
+        run: |
+          args=(--by "$BY" --gstin "$GSTIN" --reason "$REASON")
+          [ "$APPLY" = "true" ] && args+=(--apply --yes)
+          npm run invoices:fix-gstin -- "${args[@]}"

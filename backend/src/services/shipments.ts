@@ -24,6 +24,7 @@ import {
   type Money,
   type Shipment,
   type ShipmentSource,
+  type PlatformConfig,
   type ShipmentStatus,
   type TrackingEvent,
   SUPPORTED_DESTINATION_CODES,
@@ -345,8 +346,20 @@ export function customerEvents(events: TrackingEvent[]): TrackingEvent[] {
   });
 }
 
-export async function getShipmentDetail(deps: Deps, shipment: Shipment, audience: 'customer' | 'staff' = 'staff') {
+/**
+ * The system estimate for a shipment still being priced: once it is packed, it follows the packed weight and size (what the
+ * carrier bills) instead of the item weights it was made with when requested. Unchanged after the customer has approved.
+ */
+const PRICEABLE: ShipmentStatus[] = ['CONSOLIDATION_REQUESTED', 'PREPARING', 'QUOTATION_PENDING'];
+function currentEstimate(shipment: Shipment, config: PlatformConfig): Shipment['estimate'] {
+  if (!PRICEABLE.includes(shipment.status) || !shipment.packedWeightGrams) return shipment.estimate;
+  const [cheapest] = estimateInternationalShipping({ weightGrams: shipment.packedWeightGrams, dimensions: shipment.packedDimensions, country: shipment.destinationAddress.country }, config.carriers, handlingRuleOf(config));
+  return cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode, ...(cheapest.handlingFeeInr !== undefined ? { handlingFeeInr: cheapest.handlingFeeInr } : {}) } : undefined;
+}
+
+export async function getShipmentDetail(deps: Deps, stored: Shipment, audience: 'customer' | 'staff' = 'staff') {
   const config = await deps.repos.config.get();
+  const shipment: Shipment = { ...stored, estimate: currentEstimate(stored, config) };
   const events = await deps.repos.shipments.events.list(shipment.id, false);
   const items = await Promise.all(shipment.itemIds.map((id) => deps.repos.items.get(id)));
   const adapter = shipment.carrierCode ? deps.carriers.resolve(shipment.carrierCode, config.carriers) : undefined;
@@ -404,14 +417,8 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
   const { expectedVersion: _v, eventDescription, eventLocation, eventVisibleToCustomer, status, ...changes } = data;
   const next: Shipment = { ...s, ...changes };
 
-  // The weight changed after packing: until the customer has approved a quotation, the system estimate (which pre-fills the
-  // quotation builder) follows the packed weight and size instead of the weight at the time of the request.
-  const priceable: ShipmentStatus[] = ['CONSOLIDATION_REQUESTED', 'PREPARING', 'QUOTATION_PENDING'];
-  if (priceable.includes(s.status) && (changes.packedWeightGrams !== undefined || changes.packedDimensions !== undefined)) {
-    const weightGrams = next.packedWeightGrams ?? next.totalWeightGrams;
-    const [cheapest] = estimateInternationalShipping({ weightGrams, dimensions: next.packedDimensions, country: next.destinationAddress.country }, config.carriers, handlingRuleOf(config));
-    next.estimate = cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode, ...(cheapest.handlingFeeInr !== undefined ? { handlingFeeInr: cheapest.handlingFeeInr } : {}) } : undefined;
-  }
+  // The weight changed after packing: until the customer has approved a quotation, keep the stored estimate in step.
+  if (changes.packedWeightGrams !== undefined || changes.packedDimensions !== undefined) next.estimate = currentEstimate(next, config);
 
   if (status && status !== s.status) {
     assertTransition('Shipment', SHIPMENT_TRANSITIONS, s.status, status);

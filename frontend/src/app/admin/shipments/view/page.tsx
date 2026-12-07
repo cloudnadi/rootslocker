@@ -51,6 +51,16 @@ function ShipmentAdmin() {
             ]} />
             {s.restrictionWarnings.length > 0 && <div className="mt-4"><RestrictionNotice restrictions={{ flags: s.restrictionWarnings, blockingFlags: [], warningKeys: s.restrictionWarnings.map((f) => `restriction.warning.${f}`).filter((k) => t(k) !== k), canProceed: true }} /></div>}
           </Card>
+          {s.requestSource && (
+            <Card>
+              <h2 className="mb-3 font-bold">Requested on behalf of the customer</h2>
+              <DefinitionList rows={[
+                ['Requested via', 'Admin'],
+                ['Requested by', s.createdByStaff?.email ?? s.createdByStaff?.id],
+                ['Requested at', date(s.createdAt, true)],
+              ]} />
+            </Card>
+          )}
           <Card>
             <h2 className="mb-3 font-bold">Items</h2>
             <ul className="divide-y divide-charcoal-900/5 text-sm">

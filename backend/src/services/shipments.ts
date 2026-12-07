@@ -23,6 +23,7 @@ import {
   type LockerItemStatus,
   type Money,
   type Shipment,
+  type ShipmentSource,
   type ShipmentStatus,
   type TrackingEvent,
   SUPPORTED_DESTINATION_CODES,
@@ -112,7 +113,62 @@ function withShipCheck<T extends { warningKeys: string[] }>(check: T, shipCheck:
   return isNotShippable(effectiveStatus(shipCheck)) ? { ...check, warningKeys: [...check.warningKeys, 'restriction.warning.SHIP_CHECK_NOT_SHIPPABLE'] } : check;
 }
 
+/** Customers never see how a shipment was requested or which staff member requested it. */
+function forCustomer<T extends Shipment>(s: T): Omit<T, 'requestSource' | 'createdByStaff' | 'submissionKey'> {
+  const { requestSource: _s, createdByStaff: _c, submissionKey: _k, ...rest } = s;
+  return rest;
+}
+
+/** Who a shipment is being requested by, when that is not the customer. Set by code, never read from the request body. */
+interface StaffOrigin {
+  source: Exclude<ShipmentSource, 'customer_portal'>;
+  staff: AdminActor;
+  submissionKey: string;
+  notifyCustomer: boolean;
+}
+
+/** The customer's own request (POST /me/consolidations). */
 export async function requestConsolidation(deps: Deps, userId: string, input: unknown, actor: Actor) {
+  const res = await createConsolidation(deps, userId, input, actor);
+  return res.shipment ? { shipment: forCustomer(res.shipment) as Shipment } : res;
+}
+
+export const adminCreateShipmentInput = consolidationInput.extend({
+  /** The customer the shipment is for. Checked against the customer records; never trusted as-is. */
+  customerId: z.string().min(1).max(100),
+  /** Generated once per form by the browser; submitting the same key again returns the shipment already created. */
+  submissionKey: z.string().min(8).max(100),
+  notifyCustomer: z.boolean().default(false),
+});
+
+/**
+ * Staff: request shipping for a customer who contacted us another way. The customer's own items and saved address are
+ * used and every check the customer would meet applies (items stored in the locker, country and restriction rules,
+ * "Can I ship this?" warnings that must be acknowledged). The customer still approves and pays the quotation.
+ */
+export async function adminCreateShipmentForCustomer(deps: Deps, input: unknown, actor: AdminActor) {
+  const { customerId, submissionKey, notifyCustomer, ...body } = parse(adminCreateShipmentInput, input);
+  if (!(await deps.repos.users.get(customerId))) throw badRequest('Choose an existing customer for this shipment.');
+  // A double click, a retry or a second tab sends the same key: return what was created the first time.
+  const earlier = (await deps.repos.shipments.listAllByOwner(customerId)).find((s) => s.submissionKey === submissionKey);
+  if (earlier) return { shipment: earlier, duplicate: true, customerNotified: false };
+  const res = await createConsolidation(deps, customerId, body, actor, { source: 'admin_created', staff: actor, submissionKey, notifyCustomer });
+  if (!res.shipment) return res;
+  await audit(deps, actor, 'shipment.created_on_behalf', { type: 'SHIPMENT', id: res.shipment.id, userId: customerId }, undefined, {
+    shipmentNumber: res.shipment.shipmentNumber,
+    requestSource: 'admin_created',
+    customerId,
+    items: res.shipment.itemIds.length,
+    notifyCustomer,
+  });
+  return { shipment: res.shipment, duplicate: false, customerNotified: notifyCustomer };
+}
+
+/**
+ * The one place a shipment is requested, for the customer and for staff acting on their behalf, so the checks,
+ * the reference number, the first status, the items' status and the tracking event are the same.
+ */
+async function createConsolidation(deps: Deps, userId: string, input: unknown, actor: Actor, staffOrigin?: StaffOrigin) {
   const data = parse(consolidationInput, input);
   const profile = await getActiveProfile(deps, userId);
   const config = await deps.repos.config.get();
@@ -179,6 +235,7 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
     totalWeightGrams: weight,
     estimate: cheapest ? { amountInr: cheapest.amountInr, carrierCode: cheapest.carrierCode, ...(cheapest.handlingFeeInr !== undefined ? { handlingFeeInr: cheapest.handlingFeeInr } : {}) } : undefined,
     restrictionWarnings: [...flagged] as Shipment['restrictionWarnings'],
+    ...(staffOrigin ? { requestSource: staffOrigin.source, createdByStaff: { id: staffOrigin.staff.id, email: staffOrigin.staff.email }, submissionKey: staffOrigin.submissionKey } : {}),
     createdAt: now,
     updatedAt: now,
     version: 1,
@@ -198,7 +255,7 @@ export async function requestConsolidation(deps: Deps, userId: string, input: un
   }
   await addTrackingEvent(deps, shipment, 'CONSOLIDATION_REQUESTED', 'Shipping request received', 'SYSTEM');
   await audit(deps, actor, 'shipment.requested', { type: 'SHIPMENT', id: shipment.id, userId }, undefined, { items: uniqueIds.length });
-  await notify(deps, userId, 'SHIPMENT_CREATED', { shipmentNumber: shipment.shipmentNumber }, `/account/shipments/view/?id=${shipment.id}`);
+  if (!staffOrigin || staffOrigin.notifyCustomer) await notify(deps, userId, 'SHIPMENT_CREATED', { shipmentNumber: shipment.shipmentNumber }, `/account/shipments/view/?id=${shipment.id}`);
   return { shipment };
 }
 
@@ -255,7 +312,7 @@ export function buildTimeline(events: TrackingEvent[], status: ShipmentStatus) {
 }
 
 export async function listCustomerShipments(deps: Deps, userId: string) {
-  return (await deps.repos.shipments.listAllByOwner(userId)).map((s) => ({ ...s, nextAction: SHIPMENT_NEXT_ACTION[s.status] }));
+  return (await deps.repos.shipments.listAllByOwner(userId)).map((s) => ({ ...forCustomer(s), nextAction: SHIPMENT_NEXT_ACTION[s.status] }));
 }
 
 /**
@@ -296,7 +353,7 @@ export async function getShipmentDetail(deps: Deps, shipment: Shipment, audience
   const carrier = config.carriers.find((c) => c.code === shipment.carrierCode);
   const price = await shipmentPrice(deps, shipment);
   return {
-    ...shipment,
+    ...(audience === 'customer' ? forCustomer(shipment) : shipment),
     price,
     nextAction: SHIPMENT_NEXT_ACTION[shipment.status],
     carrierName: carrier?.name,

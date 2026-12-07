@@ -123,6 +123,7 @@ export async function seedLocalData(deps: Deps) {
   // Every customer has a billing address (the address on invoices); it is required before paying.
   await createAddress(deps, c1.sub, { type: 'BILLING', label: 'Billing', name: c1.name, line1: '1-2-3 Sample-cho', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000', isDefault: true });
   await createAddress(deps, c2.sub, { type: 'BILLING', label: 'Billing', name: c2.name, line1: '10 Sample Street', city: 'London', region: 'England', postalCode: 'SW1A 1AA', country: 'GB', phone: '+44 7700 900000', isDefault: true });
+  await createAddress(deps, c2.sub, { type: 'SHIPPING', label: 'Home', name: c2.name, line1: '22 Sample Lane', city: 'London', region: 'England', postalCode: 'E1 6AN', country: 'GB', phone: '+44 7700 900001', isDefault: true });
   await createAddress(deps, c1.sub, { type: 'SHIPPING', label: 'Home', name: 'Aiko Menon', line1: '1-2-3 Sample-cho', city: 'Minato-ku', region: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000', isDefault: true });
 
   const u1 = (await deps.repos.users.get(c1.sub))!;

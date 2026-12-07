@@ -25,6 +25,7 @@
     "currency:normalize": "tsx backend/src/scripts/normalize-currency.ts",
     "test-data:clear": "tsx backend/src/scripts/clear-test-data.ts",
     "invoices:backfill": "tsx backend/src/scripts/invoices-backfill.ts",
+    "invoices:fix-gstin": "tsx backend/src/scripts/fix-invoice-gstin.ts",
     "ship-check:batteries": "tsx backend/src/scripts/ship-check-batteries.ts",
     "seed:test-items": "tsx backend/src/scripts/seed-test-items.ts",
     "shipments:backfill-terms": "tsx backend/src/scripts/backfill-shipment-terms.ts",

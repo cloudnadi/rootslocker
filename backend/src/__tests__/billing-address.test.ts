@@ -88,6 +88,18 @@ describe('a billing address is needed before paying', () => {
   });
 });
 
+describe('a Shop order needs a shipping address too', () => {
+  it('asks for the shipping address after the billing address, and orders once both exist', async () => {
+    const { deps } = await setup(true); // billing only
+    const p = await createProduct(deps, { slug: 'chips2', name: 'Chips', priceInr: 10_000, stock: 5, status: 'PUBLISHED', restrictionFlags: [], shippingEligibility: 'ALLOWED', allowedCountries: ['JP'] }, ADMIN);
+    const order = () => createStoreOrder(deps, 'u1', { items: [{ productId: p.id, quantity: 1 }], confirm: true }, actor('u1'));
+    await expect(order()).rejects.toMatchObject({ statusCode: 400, code: 'SHIPPING_ADDRESS_REQUIRED' });
+    expect(await deps.repos.orders.listAllByOwner('u1')).toHaveLength(0);
+    await createAddress(deps, 'u1', addr({ type: 'SHIPPING' }));
+    expect(await order()).toMatchObject({ order: expect.anything() });
+  });
+});
+
 describe('billing and shipping addresses', () => {
   it('allows one billing address only, which cannot be deleted or turned into a shipping address', async () => {
     const { deps } = await setup(false);

@@ -198,13 +198,22 @@ export function financialYear(d: Date): string {
 
 /**
  * "RL/26-27/D/00001" (domestic) or "RL/26-27/E/00001" (export under LUT); "RL/26-27/000042" without a series (invoices
- * before Dec 2026). At most 16 characters, letters, digits, "/" and "-" only, as GST requires: the sequence takes the
+ * before Dec 2026); credit notes "RL/26-27/CN/0001", continuing "RL/26-27/CN/A001" after 9999. At most 16 characters, letters, digits, "/" and "-" only, as GST requires: the sequence takes the
  * digits the prefix leaves.
  */
 export function formatInvoiceNumber(prefix: string, fy: string, sequence: number, series?: InvoiceSeries | 'CN'): string {
   const [a, b] = fy.split('-');
   const head = `${prefix}/${a!.slice(2)}-${b}/${series ? `${series}/` : ''}`;
-  return `${head}${String(sequence).padStart(series ? Math.max(1, 16 - head.length) : 6, '0')}`;
+  const width = series ? Math.max(1, 16 - head.length) : 6;
+  // Credit notes: 0001 to 9999, then the letter series A001 to A999, B001 to B999 and so on, keeping to 16 characters.
+  if (series === 'CN' && width > 1 && sequence >= 10 ** width) {
+    const perLetter = 10 ** (width - 1) - 1;
+    const n = sequence - 10 ** width;
+    const letter = String.fromCharCode(65 + Math.floor(n / perLetter));
+    if (letter > 'Z') throw new Error('Credit note numbers for this financial year are used up');
+    return `${head}${letter}${String((n % perLetter) + 1).padStart(width - 1, '0')}`;
+  }
+  return `${head}${String(sequence).padStart(width, '0')}`;
 }
 
 /** How a whole invoice is taxed. MIXED: its lines have different places of supply (e.g. storage in Kerala and an export). */

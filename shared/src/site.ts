@@ -92,7 +92,7 @@ export const SUPPORT_CONTACT = {
 export const COMPANY_REGISTRATION = {
   founded: 2026,
   cin: 'U46109KL2026PTC107682',
-  gstin: '',
+  gstin: '32AAQCR4888L1ZJ',
   iec: '',
 } as const;
 

@@ -179,7 +179,7 @@ export async function cancelCustomerRequest(deps: Deps, userId: string, id: stri
 // ---------------------------------------------------------------------------
 
 /** Staff: upload a reference image for a customer's request (stored under the customer's own prefix, like their own uploads). */
-export async function adminPresignReferenceImage(deps: Deps, customerId: string, input: unknown, actor: AdminActor) {
+export async function adminPresignReferenceImage(deps: Deps, customerId: string, input: unknown, actor: AdminActor, opts: { allowClosedNotes?: boolean } = {}) {
   await getActiveProfile(deps, customerId);
   const presigned = await presignReferenceImage(deps, customerId, input);
   await audit(deps, actor, 'shopping_request.reference_image.presigned', { type: 'USER', id: customerId, userId: customerId });
@@ -281,7 +281,7 @@ export async function adminUpdateRequest(deps: Deps, id: string, input: unknown,
     });
   }
   if (data.itemNotes?.length) {
-    if (['CANCELLED', 'COMPLETED'].includes(r.status)) throw badRequest(`Notes cannot be changed on a ${r.status.toLowerCase()} request.`);
+    if (!opts.allowClosedNotes && ['CANCELLED', 'COMPLETED'].includes(r.status)) throw badRequest(`Notes cannot be changed on a ${r.status.toLowerCase()} request.`);
     next.items = next.items.map((item) => {
       const n = data.itemNotes!.find((x) => x.itemId === item.id);
       if (!n) return item;

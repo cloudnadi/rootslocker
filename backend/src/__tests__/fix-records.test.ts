@@ -132,6 +132,14 @@ describe('records:fix — a line’s notes and purchase', () => {
     expect((await actions(deps)).filter((a) => a.action === 'shopping_request.line_corrected')).toHaveLength(3);
   });
 
+  it('can correct the notes of a completed request, which the admin screen refuses', async () => {
+    const { deps, sr } = await setup();
+    const r = await deps.repos.shoppingRequests.getOrThrow(sr.id);
+    await deps.repos.shoppingRequests.save({ ...r, status: 'COMPLETED' });
+    await run(deps, [...BY, '--request', sr.id, '--line', '1', '--notes', 'fixed', '--reason', 'typo', '--apply', '--yes'], io().out);
+    expect((await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.notes).toBe('fixed');
+  });
+
   it('is a dry run without --apply, and checks the line, reason and purchase fields', async () => {
     const { deps, sr } = await setup();
     const before = (await deps.repos.shoppingRequests.getOrThrow(sr.id)).items[0]!.notes;

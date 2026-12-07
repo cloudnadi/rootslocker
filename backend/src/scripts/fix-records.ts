@@ -180,7 +180,7 @@ export async function run(deps: Deps, args: string[], io: FixIo) {
       ...(purchase ? [`set its purchase to ${body.purchases![0]!.supplier}${body.purchases![0]!.supplierOrderRef ? ` (${body.purchases![0]!.supplierOrderRef})` : ''} at ${inr(body.purchases![0]!.unitPrice.amount)}`] : []),
     ];
     if (!(await confirm(r.requestNumber, `on ${r.requestNumber}: ${parts.join(' and ')} (reason: ${reason})`))) return;
-    await adminUpdateRequest(deps, r.id, body, actor);
+    await adminUpdateRequest(deps, r.id, body, actor, { allowClosedNotes: true });
     await audit(deps, actor, 'shopping_request.line_corrected', { type: 'SHOPPING_REQUEST', id: r.id, userId: r.userId }, undefined, { line: lineNo, reason });
     return out(`DONE: line ${lineNo} corrected.`);
   }

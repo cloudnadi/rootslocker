@@ -284,6 +284,13 @@ Admin → **RootsLocker Credit**. Customers earn credit on our fees (1 credit = 
 
 See [benefits.md](benefits.md) for the full rules.
 
+## Staff expenses
+
+**Admin → Expenses** lets Operations, Shopping Agents, Support and Finance record money spent for the business: *Personal shopping*, *Purchases* (tapes, packing materials and so on), *Courier fee* and *Courier packing fee*. Each entry has an amount, the date spent (not in the future), what it was for, and an optional reference (locker ID, request or tracking number).
+
+- Staff see their own entries; **Finance** and Super Admin (`expenses:read`) see everyone's and can remove any entry. Anyone can remove their own mistakes. Recording and removal are audited.
+- The **Dashboard** shows *Staff expenses* (total and per type) for the date range chosen there.
+
 ## Clearing test data (dev and staging only)
 
 To remove the test locker items and test orders of named test accounts, run a dry run first (it lists what would be deleted and changes nothing):

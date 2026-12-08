@@ -18,6 +18,7 @@ import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
+import * as expenses from '../services/expenses';
 import * as gifts from '../services/gifts';
 import * as staff from '../services/staff';
 import * as shipCheck from '../services/ship-check';
@@ -43,6 +44,11 @@ export function adminRouter(deps: () => Deps) {
 
   r.get('/admin/me', async (req) => ({ userId: req.auth.userId, email: req.auth.email, roles: req.auth.roles, permissions: [...req.auth.permissions] }));
   r.get('/admin/dashboard', can('dashboard:read', (req) => adminDashboard(deps(), range(req))));
+
+  // Staff expenses: anyone who records them sees their own; `expenses:read` sees everyone's.
+  r.get('/admin/expenses', can('expenses:write', (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:read'), { ...range(req), category: req.query.category || undefined })));
+  r.post('/admin/expenses', can('expenses:write', (req) => expenses.recordExpense(deps(), req.body, actor(req))), 201);
+  r.delete('/admin/expenses/{id}', can('expenses:write', (req) => expenses.deleteExpense(deps(), req.params.id!, actor(req), req.auth.permissions.has('expenses:read'))));
 
   // Offers and discount codes (benefits module)
   r.get('/admin/offers', can('offers:read', () => benefits.listOffers(deps())));

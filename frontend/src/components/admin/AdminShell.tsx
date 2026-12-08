@@ -34,6 +34,7 @@ const NAV: [string, string, Permission][] = [
   ['/admin/gifts/', 'gifts', 'shipments:read'],
   ['/admin/payments/', 'payments', 'payments:read'],
   ['/admin/invoices/', 'invoices', 'payments:read'],
+  ['/admin/expenses/', 'expenses', 'expenses:write'],
   ['/admin/offers/', 'offers', 'offers:read'],
   ['/admin/rewards/', 'rewards', 'rewards:read'],
   ['/admin/support/', 'support', 'support:read'],

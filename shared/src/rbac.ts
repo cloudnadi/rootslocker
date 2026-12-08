@@ -51,6 +51,10 @@ export const PERMISSIONS = [
   'rewards:adjust',
   /** Adjustments above the limit (finance). */
   'rewards:adjust_large',
+  /** Record an expense (and see or remove your own). */
+  'expenses:write',
+  /** See every staff member's expenses and remove any entry. */
+  'expenses:read',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -74,6 +78,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'support:read',
     'config:read',
     'shipcheck:manage',
+    'expenses:write',
   ],
   SHOPPING_AGENT: [
     'dashboard:read',
@@ -85,6 +90,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'quotations:write',
     'support:read',
     'config:read',
+    'expenses:write',
   ],
   FINANCE: [
     'dashboard:read',
@@ -96,6 +102,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'shopping:read',
     'config:read',
     'audit:read',
+    'expenses:write',
+    'expenses:read',
     'offers:read',
     'rewards:read',
     'rewards:adjust',
@@ -113,6 +121,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'payments:read',
     'support:read',
     'support:write',
+    'expenses:write',
     'offers:read',
     'rewards:read',
     'rewards:adjust',

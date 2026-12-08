@@ -1,4 +1,5 @@
 import type { Deps } from './context';
+import { expenseTotals } from './expenses';
 import { getCustomerLocker } from './locker';
 
 const count = <T extends { status: string }>(items: T[], statuses: string[]) => items.filter((i) => statuses.includes(i.status)).length;
@@ -100,6 +101,8 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
     0,
   );
 
+  const spent = await expenseTotals(deps, period);
+
   return {
     today: {
       newCustomers,
@@ -123,6 +126,7 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
       creditUsedInr,
       grossSalesInr: paidOrders.reduce((s, o) => s + o.baseAmountInr, 0) + offerDiscountsInr + creditUsedInr,
       personalShopperPurchasesInr,
+      expensesInr: spent.totalInr,
       productSalesInr: paidOrders.filter((o) => o.transactionType === 'STORE_ORDER').reduce((s, o) => s + o.baseAmountInr, 0),
       giftHamperSalesInr: paidOrders.filter((o) => o.transactionType === 'GIFT_HAMPER').reduce((s, o) => s + o.baseAmountInr, 0),
       activeLockers,
@@ -130,5 +134,6 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
       shipmentVolume: shipmentsInPeriod,
       paidOrders: paidOrders.length,
     },
+    expenses: { range: period, ...spent },
   };
 }

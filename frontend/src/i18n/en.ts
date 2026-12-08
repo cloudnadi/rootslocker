@@ -1211,7 +1211,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer', shipmentNew: 'Request shipment for customer', packageNew: 'Register expected package',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Expenses', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
     },
     shipCheck: {
       title: 'Can I Ship This? — rules',
@@ -1386,7 +1386,7 @@ const en = {
     kpi: {
       newCustomers: 'New customers', newShoppingRequests: 'New shopping requests', packagesReceived: 'Packages received', packagesAwaitingInspection: 'Awaiting inspection',
       itemsInLockers: 'Items in lockers', consolidationRequests: 'Consolidation requests', pendingQuotations: 'Pending quotations', pendingPayments: 'Pending payments',
-      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue (after discounts)', offerDiscountsInr: 'Discounts given', creditUsedInr: 'Credit used', grossSalesInr: 'Gross sales (before discounts)', personalShopperPurchasesInr: 'Personal shopping purchases', serviceFeesInr: 'Service fees',
+      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue (after discounts)', offerDiscountsInr: 'Discounts given', creditUsedInr: 'Credit used', grossSalesInr: 'Gross sales (before discounts)', personalShopperPurchasesInr: 'Personal shopping purchases', expensesInr: 'Staff expenses', serviceFeesInr: 'Service fees',
       shippingRevenueInr: 'Shipping revenue', productSalesInr: 'Product sales', giftHamperSalesInr: 'Gift hamper sales', giftOrdersToPrepare: 'Gift orders to prepare', activeLockers: 'Active lockers', shipmentVolume: 'Shipment volume', paidOrders: 'Paid orders',
     },
     configWarnings: {

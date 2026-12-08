@@ -22,3 +22,4 @@ export * from './couriers';
 export * from './gst';
 export * from './repack';
 export * from './benefits';
+export * from './expenses';

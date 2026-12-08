@@ -46,7 +46,7 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/dashboard', can('dashboard:read', (req) => adminDashboard(deps(), range(req))));
 
   // Staff expenses: anyone who records them sees their own; `expenses:read` sees everyone's.
-  r.get('/admin/expenses', can('expenses:write', (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:read'), { ...range(req), category: req.query.category || undefined })));
+  r.get('/admin/expenses', can('expenses:write', (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:read'), { ...range(req), category: req.query.category || undefined, scope: req.query.scope || undefined, customerLockerId: req.query.locker || undefined })));
   r.post('/admin/expenses', can('expenses:write', (req) => expenses.recordExpense(deps(), req.body, actor(req))), 201);
   r.delete('/admin/expenses/{id}', can('expenses:write', (req) => expenses.deleteExpense(deps(), req.params.id!, actor(req), req.auth.permissions.has('expenses:read'))));
 

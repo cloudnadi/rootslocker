@@ -286,7 +286,7 @@ See [benefits.md](benefits.md) for the full rules.
 
 ## Staff expenses
 
-**Admin → Expenses** lets Operations, Shopping Agents, Support and Finance record money spent for the business: *Personal shopping*, *Purchases* (tapes, packing materials and so on), *Courier fee* and *Courier packing fee*. Each entry has an amount, the date spent (not in the future), what it was for, and an optional reference (locker ID, request or tracking number).
+**Admin → Expenses** lets Operations, Shopping Agents, Support and Finance record money spent for the business: *Personal shopping*, *Purchases* (tapes, packing materials and so on), *Courier fee* and *Courier packing fee*. Each entry has an amount, the date spent (not in the future), what it was for, and an optional reference (request or tracking number). An expense is either **general** (tapes, packing materials, stock) or **bound to a customer**: choose *A specific customer* and enter their locker ID. The list can be filtered by either, or by one customer's locker ID, and the dashboard splits the total into general and customer-specific.
 
 - Staff see their own entries; **Finance** and Super Admin (`expenses:read`) see everyone's and can remove any entry. Anyone can remove their own mistakes. Recording and removal are audited.
 - The **Dashboard** shows *Staff expenses* (total and per type) for the date range chosen there.

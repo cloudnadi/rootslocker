@@ -12,7 +12,7 @@ import { inr } from '@/lib/format';
 interface Dash {
   today: Record<string, number>;
   metrics: Record<string, number | object>;
-  expenses: { totalInr: number; byCategory: Record<string, number> };
+  expenses: { totalInr: number; generalInr: number; customerInr: number; byCategory: Record<string, number> };
 }
 
 const MONEY = new Set(['offerDiscountsInr', 'creditUsedInr', 'grossSalesInr', 'personalShopperPurchasesInr', 'expensesInr', 'revenueInr', 'serviceFeesInr', 'shippingRevenueInr', 'productSalesInr']);
@@ -60,7 +60,7 @@ export default function AdminDashboard() {
               {can('expenses:write') && <Link href="/admin/expenses/" className="text-sm font-semibold underline">Record or view expenses</Link>}
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-              <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.expenses.totalInr)} /></Card>
+              <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.expenses.totalInr)} sub={`General ${inr(data.expenses.generalInr)} · Customer-specific ${inr(data.expenses.customerInr)}`} /></Card>
               {EXPENSE_CATEGORIES.map((c) => <Card key={c} className="p-4 sm:p-4"><Stat label={EXPENSE_CATEGORY_LABELS[c]} value={inr(data.expenses.byCategory[c] ?? 0)} /></Card>)}
             </div>
           </section>

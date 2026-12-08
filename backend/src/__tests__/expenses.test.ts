@@ -3,7 +3,7 @@ import { hasPermission } from '@rootslocker/shared';
 import { adminDashboard } from '../services/dashboard';
 import { deleteExpense, listExpenses, recordExpense } from '../services/expenses';
 import type { AdminActor } from '../services/context';
-import { testDeps } from './helpers';
+import { customer, testDeps } from './helpers';
 
 const STAFF: AdminActor = { type: 'ADMIN', id: 'staff-1', email: 'staff@test' };
 const OTHER: AdminActor = { type: 'ADMIN', id: 'staff-2', email: 'other@test' };
@@ -48,6 +48,20 @@ describe('staff expenses', () => {
     expect(d.metrics.expensesInr).toBe(25000);
     expect(d.expenses.byCategory.COURIER_FEE).toBe(25000);
     expect((await adminDashboard(deps, {})).expenses.totalInr).toBe(30000);
+  });
+
+  it('separates general costs from costs bound to a customer', async () => {
+    const { deps } = testDeps();
+    const c = await customer(deps, 'cust-1');
+    const lockerId = (await deps.repos.lockers.listAllByOwner(c.userId))[0]!.lockerId;
+    const bound = await recordExpense(deps, { ...base, category: 'COURIER_PACKING_FEE', amountInr: 4000, customerLockerId: lockerId.toLowerCase() }, STAFF);
+    expect(bound).toMatchObject({ customerId: 'cust-1', customerLockerId: lockerId, customerName: 'Customer cust-1' });
+    await recordExpense(deps, { ...base, category: 'SUPPLIES', amountInr: 10000 }, STAFF);
+    await expect(recordExpense(deps, { ...base, customerLockerId: 'ROOTS-999999' }, STAFF)).rejects.toMatchObject({ statusCode: 400 });
+    expect(await listExpenses(deps, STAFF, true, {})).toMatchObject({ generalInr: 10000, customerInr: 4000 });
+    expect((await listExpenses(deps, STAFF, true, { scope: 'GENERAL' })).items).toHaveLength(1);
+    expect((await listExpenses(deps, STAFF, true, { customerLockerId: lockerId })).items).toHaveLength(1);
+    expect((await adminDashboard(deps, {})).expenses).toMatchObject({ generalInr: 10000, customerInr: 4000 });
   });
 
   it('is available to the staff who handle goods, and readable by Finance', () => {

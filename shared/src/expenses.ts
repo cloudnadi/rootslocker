@@ -17,7 +17,11 @@ export interface Expense {
   /** The day the money was spent (YYYY-MM-DD). */
   spentOn: string;
   description: string;
-  /** Optional: customer locker ID, shipment or request number, courier tracking number. */
+  /** Set when the cost belongs to one customer (their locker ID is how staff pick them); absent = a general business cost. */
+  customerId?: string;
+  customerLockerId?: string;
+  customerName?: string;
+  /** Optional: shipment or request number, courier tracking number. */
   reference?: string;
   /** The staff member who recorded it. */
   recordedBy: string;

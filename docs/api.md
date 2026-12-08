@@ -95,6 +95,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
 | GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
 | POST | `/admin/customers/{id}/suspend` · `/reactivate` · `/notes` | `customers:write` |
+| POST | `/admin/customers/{id}/packages` | `packages:create_on_behalf` — register 1–10 expected packages for a customer, e.g. a pickup we arranged: `{pickupRef, notifyCustomer?, packages:[…as `/me/packages`, without `invoiceKey`], acknowledgeShipCheck?}`. Items get source `STAFF_REGISTERED` and the `pickupRef`; follow their status (`EXPECTED` → `STORED` …) in `/admin/locker-items`. `pickupRef` can be edited with `PATCH /admin/locker-items/{id}` |
 | GET | `/admin/lockers` · `/admin/lockers/{id}` | `lockers:read` |
 | POST | `/admin/lockers` | `lockers:write` |
 | GET | `/admin/locker-items?status=` · `/admin/locker-items/{id}` | `lockers:read` |

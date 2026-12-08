@@ -32,7 +32,7 @@ export const LOCKER_ITEM_STATUSES = [
 ] as const;
 export type LockerItemStatus = (typeof LOCKER_ITEM_STATUSES)[number];
 
-export const LOCKER_ITEM_SOURCES = ['CUSTOMER_REGISTERED', 'PERSONAL_SHOPPER', 'WAREHOUSE_RECEIVED'] as const;
+export const LOCKER_ITEM_SOURCES = ['CUSTOMER_REGISTERED', 'STAFF_REGISTERED', 'PERSONAL_SHOPPER', 'WAREHOUSE_RECEIVED'] as const;
 export type LockerItemSource = (typeof LOCKER_ITEM_SOURCES)[number];
 
 export const ITEM_CONDITIONS = ['GOOD', 'MINOR_DAMAGE', 'DAMAGED', 'NOT_INSPECTED'] as const;

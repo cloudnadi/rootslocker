@@ -19,8 +19,14 @@ Status updates (shipment dispatched, package received, payment, etc.) are sent o
    `{{1}}` newline newline `{{2}}` newline newline `— RootsLocker`. Wait for approval.
    (Different name/language: set `WHATSAPP_TEMPLATE_NAME` / `WHATSAPP_TEMPLATE_LANGUAGE`.)
 3. Create a **System User** permanent access token with `whatsapp_business_messaging`.
-4. Store `{"whatsapp": {"accessToken": "…", "phoneNumberId": "…"}}` in a Secrets Manager secret and
-   set `WHATSAPP_SECRET_ARN` on the API Lambdas (Terraform wiring: not done yet, see below).
+4. Put the real values into the `<prefix>/whatsapp` secret (Terraform creates it with PLACEHOLDER
+   values and never overwrites yours):
+   `aws secretsmanager put-secret-value --secret-id <prefix>/whatsapp --secret-string '{"whatsapp":{"accessToken":"…","phoneNumberId":"…"}}'`
+   Picked up within five minutes, no redeploy. Until then nothing is sent.
+
+Terraform (`stack/main.tf`, `modules/lambda`) creates the KMS-encrypted secret, grants read access to
+`public-api`, `customer-api`, `admin-api` and `scheduled-jobs` only, and sets `WHATSAPP_SECRET_ARN` and
+`WHATSAPP_TEMPLATE_NAME` (stack variable `whatsapp_template_name`, default `rootslocker_update`).
 
 ## Not built yet
 
@@ -29,4 +35,3 @@ Status updates (shipment dispatched, package received, payment, etc.) are sent o
   with *both* `whatsapp` and `marketing` on. Needs an admin broadcast screen, an unsubscribe reply
   (STOP) webhook, and rate/quality-rating monitoring.
 - **Delivery receipts and inbound replies** (Meta webhook → status per notification).
-- **Terraform** for the secret and Lambda env var.

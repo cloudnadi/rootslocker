@@ -67,6 +67,29 @@ resource "aws_secretsmanager_secret_version" "payments_placeholder" {
   }
 }
 
+# WhatsApp Business Cloud API credentials. Terraform writes PLACEHOLDER values once; the real
+# token and phone-number id are set out-of-band (console/CLI). While either contains "PLACEHOLDER"
+# no WhatsApp message is sent. See docs/whatsapp.md.
+resource "aws_secretsmanager_secret" "whatsapp" {
+  name                    = "${local.prefix}/whatsapp"
+  kms_key_id              = module.kms.key_arn
+  recovery_window_in_days = local.is_production ? 30 : 0
+  tags                    = local.tags
+}
+
+resource "aws_secretsmanager_secret_version" "whatsapp_placeholder" {
+  secret_id = aws_secretsmanager_secret.whatsapp.id
+  secret_string = jsonencode({
+    whatsapp = {
+      accessToken   = "PLACEHOLDER"
+      phoneNumberId = "PLACEHOLDER"
+    }
+  })
+  lifecycle {
+    ignore_changes = [secret_string]
+  }
+}
+
 # Anthropic API key for "Can I ship this?" HS-code suggestions. Terraform writes a PLACEHOLDER
 # once; the real key is set out-of-band (console/CLI). Until then every search shows
 # "needs review" with the WhatsApp button.
@@ -132,36 +155,38 @@ module "ses" {
 data "aws_caller_identity" "current" {}
 
 module "lambda" {
-  source                = "../modules/lambda"
-  name_prefix           = local.prefix
-  stage                 = var.environment
-  dist_dir              = var.lambda_dist_dir
-  table_name            = module.dynamodb.table_name
-  table_arn             = module.dynamodb.table_arn
-  uploads_bucket        = module.storage.uploads_bucket
-  uploads_bucket_arn    = module.storage.uploads_bucket_arn
-  kms_key_arn           = module.kms.key_arn
-  email_from            = var.email_from
-  ses_configuration_set = module.ses.configuration_set
-  app_url               = local.web_origin
-  origin_verify_secret  = random_password.origin_verify.result
-  customer_pool_issuer  = module.cognito_customer.issuer
-  admin_pool_issuer     = module.cognito_admin.issuer
-  admin_pool_id         = module.cognito_admin.user_pool_id
-  admin_pool_arn        = module.cognito_admin.user_pool_arn
-  customer_pool_arn     = module.cognito_customer.user_pool_arn
-  customer_client_id    = module.cognito_customer.client_id
-  admin_client_id       = module.cognito_admin.client_id
-  accept_id_tokens      = var.authorizer_accept_id_tokens
-  payment_provider      = var.payment_provider
-  payment_secret_arn    = aws_secretsmanager_secret.payments.arn
-  anthropic_secret_arn  = aws_secretsmanager_secret.anthropic.arn
-  turnstile_secret_arn  = aws_secretsmanager_secret.turnstile.arn
-  anthropic_model       = var.anthropic_model
-  razorpay_currencies   = var.razorpay_currencies
-  log_retention_days    = var.log_retention_days
-  reserved_concurrency  = var.reserved_concurrency
-  tags                  = local.tags
+  source                 = "../modules/lambda"
+  name_prefix            = local.prefix
+  stage                  = var.environment
+  dist_dir               = var.lambda_dist_dir
+  table_name             = module.dynamodb.table_name
+  table_arn              = module.dynamodb.table_arn
+  uploads_bucket         = module.storage.uploads_bucket
+  uploads_bucket_arn     = module.storage.uploads_bucket_arn
+  kms_key_arn            = module.kms.key_arn
+  email_from             = var.email_from
+  ses_configuration_set  = module.ses.configuration_set
+  app_url                = local.web_origin
+  origin_verify_secret   = random_password.origin_verify.result
+  customer_pool_issuer   = module.cognito_customer.issuer
+  admin_pool_issuer      = module.cognito_admin.issuer
+  admin_pool_id          = module.cognito_admin.user_pool_id
+  admin_pool_arn         = module.cognito_admin.user_pool_arn
+  customer_pool_arn      = module.cognito_customer.user_pool_arn
+  customer_client_id     = module.cognito_customer.client_id
+  admin_client_id        = module.cognito_admin.client_id
+  accept_id_tokens       = var.authorizer_accept_id_tokens
+  payment_provider       = var.payment_provider
+  payment_secret_arn     = aws_secretsmanager_secret.payments.arn
+  anthropic_secret_arn   = aws_secretsmanager_secret.anthropic.arn
+  whatsapp_secret_arn    = aws_secretsmanager_secret.whatsapp.arn
+  whatsapp_template_name = var.whatsapp_template_name
+  turnstile_secret_arn   = aws_secretsmanager_secret.turnstile.arn
+  anthropic_model        = var.anthropic_model
+  razorpay_currencies    = var.razorpay_currencies
+  log_retention_days     = var.log_retention_days
+  reserved_concurrency   = var.reserved_concurrency
+  tags                   = local.tags
 
   # Security audit 2026-12-01 (F4): created by infrastructure/bootstrap; turn on per environment (rollout step 2).
   permissions_boundary_arn = var.use_permissions_boundary ? "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/rootslocker-workload-boundary" : null

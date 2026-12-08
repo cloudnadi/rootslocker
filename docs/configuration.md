@@ -67,6 +67,7 @@ Defined in `infrastructure/stack/variables.tf` and passed through each environme
 | `payment_provider`, `razorpay_currencies` | Default provider and Razorpay currencies. |
 | `reserved_concurrency` | Optional per-function Lambda concurrency map. New accounts have a low quota; request an increase first. |
 | `log_retention_days` | CloudWatch log retention (stack default 90; staging sets its own). |
+| `whatsapp_template_name` | Approved WhatsApp template used for status updates. |
 | `anthropic_model` | Model used for HS-code suggestions. |
 | `extra_tags` | Additional tags on all resources. |
 
@@ -80,6 +81,7 @@ Created by Terraform per environment under `rootslocker-<env>/`, encrypted with 
 | --- | --- | --- |
 | `origin-verify` | Random string | Generated; do not edit. |
 | `payment-providers` | `{"razorpay": {"keyId", "keySecret", "webhookSecret"}}` | While any value contains `PLACEHOLDER` the app falls back to `MANUAL` payments. |
+| `whatsapp` | `{"accessToken": "…", "phoneNumberId": "…"}` | Set to enable WhatsApp status updates ([whatsapp.md](whatsapp.md)). |
 | `anthropic` | `{"apiKey": "…"}` | Set to enable HS-code suggestions. |
 | `turnstile` | `{"secretKey": "…"}` | Deploy the frontend with the site key first, then set this. |
 

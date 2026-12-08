@@ -35,6 +35,8 @@ const NAV: [string, string, Permission][] = [
   ['/admin/payments/', 'payments', 'payments:read'],
   ['/admin/invoices/', 'invoices', 'payments:read'],
   ['/admin/expenses/', 'expenses', 'expenses:write'],
+  ['/admin/profit-loss/', 'profitLoss', 'reports:finance'],
+  ['/admin/payroll/', 'payroll', 'payroll:manage'],
   ['/admin/claims/', 'claims', 'claims:submit'],
   ['/admin/overheads/', 'overheads', 'overheads:write'],
   ['/admin/costing/', 'costing', 'expenses:read'],

@@ -20,6 +20,8 @@ import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as costing from '../services/costing';
 import * as claims from '../services/claims';
+import * as payroll from '../services/payroll';
+import { profitAndLoss } from '../services/reports';
 import * as overheads from '../services/overheads';
 import * as expenses from '../services/expenses';
 import * as gifts from '../services/gifts';
@@ -61,6 +63,14 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/claims/{id}/approve', can('claims:review', (req) => claims.decideClaim(deps(), req.params.id!, 'APPROVED', req.body, actor(req))));
   r.post('/admin/claims/{id}/reject', can('claims:review', (req) => claims.decideClaim(deps(), req.params.id!, 'REJECTED', req.body, actor(req))));
   r.post('/admin/claims/{id}/pay', can('claims:review', (req) => claims.payClaim(deps(), req.params.id!, req.body, actor(req))));
+
+  // Payroll register (Super Admin and Finance): a record of pay, not a payroll calculator.
+  r.get('/admin/payroll/staff', can('payroll:manage', () => payroll.payrollStaff(deps())));
+  r.get('/admin/payroll', can('payroll:manage', (req) => payroll.listPayroll(deps(), { period: req.query.period || undefined, staffId: req.query.staffId || undefined, ...range(req), includeVoided: req.query.includeVoided === '1' })));
+  r.post('/admin/payroll', can('payroll:manage', (req) => payroll.recordPayroll(deps(), req.body, actor(req))), 201);
+  r.post('/admin/payroll/{id}/void', can('payroll:manage', (req) => payroll.voidPayroll(deps(), req.params.id!, req.body, actor(req))));
+  // Profit and loss: income against all recorded costs, optionally month by month.
+  r.get('/admin/reports/profit-loss', can('reports:finance', (req) => profitAndLoss(deps(), range(req), req.query.byMonth === '1')));
 
   // Company overheads (packing materials, rent, ...): a separate ledger from order costs.
   const seesAllOverheads = (req: Req) => req.auth.permissions.has('overheads:read');

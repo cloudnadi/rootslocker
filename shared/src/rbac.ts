@@ -63,6 +63,10 @@ export const PERMISSIONS = [
   'claims:submit',
   /** See everyone's claims, approve or reject them, and mark them paid. */
   'claims:review',
+  /** Payroll register: record and view salaries and allowances. Super Admin and Finance only. */
+  'payroll:manage',
+  /** Profit and loss, and other finance reports. Super Admin and Finance only. */
+  'reports:finance',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -116,6 +120,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'audit:read',
     'expenses:write',
     'claims:review',
+    'payroll:manage',
+    'reports:finance',
     'expenses:read',
     'overheads:write',
     'overheads:read',

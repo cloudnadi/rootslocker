@@ -102,8 +102,8 @@ describe('staff expenses', () => {
 
   it('never reads expenses from customer-facing code', () => {
     const root = join(__dirname, '..');
-    const forbidden = /repos\.(expenses|overheads|claims)|services\/(expenses|costing|overheads|claims)|from '\.\/(expenses|costing|overheads|claims)'/;
-    const allowed = new Set(['expenses.ts', 'costing.ts', 'overheads.ts', 'claims.ts', 'dashboard.ts']);
+    const forbidden = /repos\.(expenses|overheads|claims|payroll)|services\/(expenses|costing|overheads|claims|payroll|reports)|from '\.\/(expenses|costing|overheads|claims|payroll|reports)'/;
+    const allowed = new Set(['expenses.ts', 'costing.ts', 'overheads.ts', 'claims.ts', 'payroll.ts', 'reports.ts', 'dashboard.ts']);
     const files = [join(root, 'api/customer-routes.ts'), join(root, 'api/public-routes.ts'), ...readdirSync(join(root, 'services')).filter((f) => !allowed.has(f)).map((f) => join(root, 'services', f))];
     expect(files.filter((f) => statSync(f).isFile() && forbidden.test(readFileSync(f, 'utf8')))).toEqual([]);
   });

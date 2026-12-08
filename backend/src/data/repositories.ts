@@ -5,6 +5,7 @@ import {
   type AuditLogEntry,
   type Category,
   type Expense,
+  type PayrollEntry,
   type StaffClaim,
   type Overhead,
   type GiftOrder,
@@ -185,6 +186,12 @@ export class ClaimRepository extends EntityRepository<StaffClaim> {
   }
 }
 
+export class PayrollRepository extends EntityRepository<PayrollEntry> {
+  constructor(store: Store) {
+    super(store, { type: 'PAYROLL', prefix: 'PAYROLL', owner: (p) => p.staffId, status: (p) => p.status });
+  }
+}
+
 export class NotificationRepository extends EntityRepository<AppNotification> {
   constructor(store: Store) {
     super(store, { type: 'NOTIFICATION', prefix: 'NOTIF', owner: (n) => n.userId });
@@ -334,6 +341,7 @@ export interface Repositories extends ShipCheckRepos {
   expenses: ExpenseRepository;
   overheads: OverheadRepository;
   claims: ClaimRepository;
+  payroll: PayrollRepository;
   notifications: NotificationRepository;
   tickets: TicketRepository;
   products: ProductRepository;
@@ -365,6 +373,7 @@ export function createRepositories(store: Store): Repositories {
     expenses: new ExpenseRepository(store),
     overheads: new OverheadRepository(store),
     claims: new ClaimRepository(store),
+    payroll: new PayrollRepository(store),
     notifications: new NotificationRepository(store),
     tickets: new TicketRepository(store),
     products: new ProductRepository(store),

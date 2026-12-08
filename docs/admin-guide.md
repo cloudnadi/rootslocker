@@ -311,7 +311,20 @@ The flow is **Submitted → Approved → Paid**, or **Rejected** (a reason is re
 - Everyone else sees only their own claims.
 - Every step is audited. The Dashboard shows claims awaiting approval, approved amounts still to be paid, and the cost of approved and paid claims by type for the chosen dates.
 
-Not yet covered: payroll (salary and allowances) and a combined profit-and-loss view are planned next.
+## Payroll register (confidential)
+
+**Admin → Payroll** (Super Admin and Finance only, `payroll:manage`) is a **record of pay for the books, not a payroll calculator**. Work out PF, ESI and tax in your payroll tool or with your accountant, then enter the figures: the staff member, the month, basic salary, allowances (labelled: travel, phone, house rent…), deductions (advances recovered, employee PF/ESI, tax withheld), employer contributions, and how and when it was paid. *Bonus* and separate *Allowance* payments are recorded the same way.
+
+- **Gross** = basic + allowances. **Net pay** = gross − deductions. **Cost to the business** = gross + employer contributions.
+- One salary per person per month; to correct it, **void** it (with a reason) and record it again. Entries are never deleted and voided ones stop counting.
+- **Nobody can record or void their own pay.** Another approver does it (a Finance person's pay is recorded by the Super Admin).
+- Payroll figures appear nowhere else: not on the Dashboard, and not to other roles. *Download CSV* gives your accountant the filtered register.
+
+## Profit & loss
+
+**Admin → Profit & loss** (Super Admin and Finance, `reports:finance`) sets income against every cost recorded: order costs (and so gross margin), costs not linked to an order, company overheads, approved and paid staff claims, and payroll cost, for any period and month by month, with a CSV download.
+
+It is a **management view, not a statutory profit and loss**: costs count on the day they were spent and income on the day the order was created; payroll counts for the months the period touches; GST collected, stock and depreciation are not separated. Use it to run the business and give the CSV to your accountant for the books.
 
 ## Clearing test data (dev and staging only)
 

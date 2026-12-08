@@ -12,6 +12,7 @@ import { InlineJobQueue, SqsJobQueue } from './integrations/job-queue';
 import { processShipCheckJob } from './services/shopping-list';
 import { ManualPaymentProvider, PaymentProviderRegistry } from './integrations/payments';
 import { DisabledCaptcha, TurnstileCaptcha, captchaFailsClosed, turnstileSecretLoader, turnstileAllowedHostnames } from './integrations/captcha';
+import { buildWhatsAppChannels } from './integrations/whatsapp';
 import { RazorpayPaymentProvider, razorpayCredentialLoader } from './integrations/razorpay';
 import { CognitoCustomerIdentity, MemoryCustomerIdentity, UnconfiguredCustomerIdentity, poolIdFromIssuer, type CustomerIdentity } from './integrations/customer-identity';
 import { CognitoStaffDirectory, MemoryStaffDirectory, UnconfiguredStaffDirectory, type StaffDirectory } from './integrations/staff-directory';
@@ -79,7 +80,7 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
     repos: createRepositories(store),
     storage: overrides.storage ?? storage,
     email: overrides.email ?? email,
-    extraChannels: overrides.extraChannels ?? [],
+    extraChannels: overrides.extraChannels ?? buildWhatsAppChannels(process.env, isLocal),
     // Razorpay is registered alongside MANUAL; until real keys replace the placeholders in the
     // payment-providers secret, payments fall back to MANUAL automatically.
     payments:

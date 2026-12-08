@@ -21,6 +21,7 @@ Locally these come from `backend/.env.example`; in AWS Terraform sets them (`inf
 | `CUSTOMER_POOL_ISSUER`, `ADMIN_POOL_ISSUER`, `CUSTOMER_CLIENT_ID`, `ADMIN_CLIENT_ID`, `ADMIN_USER_POOL_ID` | Terraform | Cognito pool issuers, app clients and the admin pool used for staff management. |
 | `ACCEPT_ID_TOKENS` | Terraform (`authorizer_accept_id_tokens`) | Transition aid: also accept non-revocable ID tokens. Keep `false` except during a rollout ([bugfixes/BUG-001.md](bugfixes/BUG-001.md)). |
 | `PAYMENT_PROVIDER`, `RAZORPAY_CURRENCIES`, `PAYMENT_SECRET_ARN` | Terraform | Default provider (`MANUAL` or `RAZORPAY`), currencies charged through Razorpay, secret holding the keys ([payments.md](payments.md)). |
+| `WHATSAPP_SECRET_ARN` (or local `WHATSAPP_ACCESS_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID`), `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANGUAGE` | Terraform / local | WhatsApp Cloud API credentials and the approved template ([whatsapp.md](whatsapp.md)). Unset = WhatsApp off. |
 | `RAZORPAY_API_URL` | local only | Overrides the Razorpay endpoint for local testing. |
 | `ANTHROPIC_SECRET_ARN`, `ANTHROPIC_MODEL` | Terraform | HS-code suggestions for the "Can I ship this?" checker. A `PLACEHOLDER` key means every search shows "needs review". |
 | `ANTHROPIC_API_KEY`, `HS_CLASSIFIER` | local only | Use a real key locally; `HS_CLASSIFIER=keyword` forces the offline matcher. |

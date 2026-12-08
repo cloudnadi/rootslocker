@@ -12,7 +12,7 @@
 | 6 | Quotation / payment workflow (Razorpay checkout + webhook, manual fallback, refunds, locked FX) | ✅ — Razorpay keys pending (see `docs/payments.md`) |
 | 7 | Shipping / tracking (consolidation, carriers abstraction, timeline) | ✅ — carrier APIs pending |
 | 8 | E-commerce / catalog (products, categories, collections, restrictions, cart → store order) | ✅ MVP — product pages pre-rendered at build time for SEO (`/shop/<slug>/`); new products appear at the next build (Publish shop pages workflow) |
-| 9 | Notifications (e-mail + in-app, templates, storage reminders) | ✅ — WhatsApp/SMS pending |
+| 9 | Notifications (e-mail + in-app, templates, storage reminders) | ✅ — WhatsApp status updates built (see [whatsapp.md](whatsapp.md)); promotions and SMS pending |
 | 10 | Production hardening & AWS (Terraform, WAF, alarms, CI/CD) | ✅ IaC — first real deployment pending |
 
 ## How to extend

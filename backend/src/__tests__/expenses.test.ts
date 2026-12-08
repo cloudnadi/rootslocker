@@ -26,12 +26,12 @@ describe('staff expenses', () => {
   it('shows staff only their own entries, and readers everyone\'s, with totals per category', async () => {
     const { deps } = testDeps();
     await recordExpense(deps, base, STAFF);
-    await recordExpense(deps, { ...base, category: 'SUPPLIES', amountInr: 10000, description: 'Tape' }, OTHER);
+    await recordExpense(deps, { ...base, category: 'OTHER', amountInr: 10000, description: 'Tape' }, OTHER);
     const own = await listExpenses(deps, STAFF, false, {});
     expect(own.items).toHaveLength(1);
     const all = await listExpenses(deps, STAFF, true, {});
-    expect(all).toMatchObject({ totalInr: 35000, summary: { COURIER_FEE: 25000, SUPPLIES: 10000, PERSONAL_SHOPPING: 0 } });
-    expect((await listExpenses(deps, STAFF, true, { category: 'SUPPLIES' })).items).toHaveLength(1);
+    expect(all).toMatchObject({ totalInr: 35000, summary: { COURIER_FEE: 25000, OTHER: 10000, PERSONAL_SHOPPING: 0 } });
+    expect((await listExpenses(deps, STAFF, true, { category: 'OTHER' })).items).toHaveLength(1);
     expect((await listExpenses(deps, STAFF, true, { from: '2026-09-01' })).items).toHaveLength(0);
   });
 
@@ -64,11 +64,10 @@ describe('staff expenses', () => {
     const ship = await recordExpense(deps, { ...base, amountInr: 4000, jobType: 'SHIPMENT', jobNumber: 'sh-aaa111' }, STAFF);
     expect(ship).toMatchObject({ jobType: 'SHIPMENT', jobId: 'ship-1', jobNumber: 'SH-AAA111', customerId: 'cust-1', customerLockerId: lockerId, customerName: 'Customer cust-1' });
     await recordExpense(deps, { ...base, category: 'PERSONAL_SHOPPING', amountInr: 50000, jobType: 'SHOPPING_REQUEST', jobNumber: 'SR-BBB222' }, STAFF);
-    await recordExpense(deps, { ...base, category: 'SUPPLIES', amountInr: 10000 }, STAFF);
+    await recordExpense(deps, { ...base, category: 'OTHER', amountInr: 10000 }, STAFF);
 
     await expect(recordExpense(deps, { ...base, jobType: 'SHIPMENT', jobNumber: 'SH-NOPE' }, STAFF)).rejects.toMatchObject({ statusCode: 400 });
     await expect(recordExpense(deps, { ...base, jobNumber: 'SH-AAA111' }, STAFF)).rejects.toMatchObject({ statusCode: 400 });
-    await expect(recordExpense(deps, { ...base, category: 'SUPPLIES', jobType: 'SHIPMENT', jobNumber: 'SH-AAA111' }, STAFF)).rejects.toMatchObject({ statusCode: 400 });
 
     expect(await listExpenses(deps, STAFF, true, {})).toMatchObject({ generalInr: 10000, orderCostsInr: 54000 });
     expect((await listExpenses(deps, STAFF, true, { scope: 'GENERAL' })).items).toHaveLength(1);
@@ -103,8 +102,8 @@ describe('staff expenses', () => {
 
   it('never reads expenses from customer-facing code', () => {
     const root = join(__dirname, '..');
-    const forbidden = /repos\.expenses|services\/(expenses|costing)|from '\.\/(expenses|costing)'/;
-    const allowed = new Set(['expenses.ts', 'costing.ts', 'dashboard.ts']);
+    const forbidden = /repos\.(expenses|overheads)|services\/(expenses|costing|overheads)|from '\.\/(expenses|costing|overheads)'/;
+    const allowed = new Set(['expenses.ts', 'costing.ts', 'overheads.ts', 'dashboard.ts']);
     const files = [join(root, 'api/customer-routes.ts'), join(root, 'api/public-routes.ts'), ...readdirSync(join(root, 'services')).filter((f) => !allowed.has(f)).map((f) => join(root, 'services', f))];
     expect(files.filter((f) => statSync(f).isFile() && forbidden.test(readFileSync(f, 'utf8')))).toEqual([]);
   });

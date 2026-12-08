@@ -1,23 +1,19 @@
 /**
  * Money spent on the business. Internal records only: nothing here is ever shown to customers.
- * A cost is either general (no job: overheads such as tape and boxes) or linked to the job it was
- * incurred for, so income and cost can be set side by side for each shopping request, shipment
+ * A cost is linked to the job it was incurred for (company overheads such as tape and boxes are a
+ * separate ledger: see overheads.ts), so income and cost can be set side by side for each shopping request, shipment
  * and customer.
  */
-export const EXPENSE_CATEGORIES = ['PERSONAL_SHOPPING', 'SUPPLIES', 'COURIER_FEE', 'COURIER_PACKING_FEE', 'PAYMENT_GATEWAY_FEE', 'OTHER'] as const;
+export const EXPENSE_CATEGORIES = ['PERSONAL_SHOPPING', 'COURIER_FEE', 'COURIER_PACKING_FEE', 'PAYMENT_GATEWAY_FEE', 'OTHER'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   PERSONAL_SHOPPING: 'Personal shopping (goods bought)',
-  SUPPLIES: 'Purchases (tapes, packing materials and so on)',
   COURIER_FEE: 'Courier fee',
   COURIER_PACKING_FEE: 'Courier packing fee',
   PAYMENT_GATEWAY_FEE: 'Payment gateway fee',
   OTHER: 'Other',
 };
-
-/** Supplies are bought in bulk and used across many orders, so they are overhead, never a single job's cost. */
-export const OVERHEAD_ONLY_CATEGORIES: readonly ExpenseCategory[] = ['SUPPLIES'];
 
 export const EXPENSE_JOB_TYPES = ['SHOPPING_REQUEST', 'SHIPMENT', 'GIFT_ORDER'] as const;
 export type ExpenseJobType = (typeof EXPENSE_JOB_TYPES)[number];

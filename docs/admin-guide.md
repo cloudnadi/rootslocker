@@ -288,15 +288,17 @@ See [benefits.md](benefits.md) for the full rules.
 
 Costs are **staff-only records**: they are never shown to customers, never appear on quotations, invoices or notifications, and a test guards that customer-facing code never reads them.
 
-**Two kinds of cost**
-- **Order costs** are tied to the shopping request, shipment or gift order they were incurred for: goods bought (*Personal shopping*), *Courier fee*, *Courier packing fee*, *Payment gateway fee*, *Other*. The customer comes from the order, so one customer's many requests and shipments each carry their own costs.
-- **Overheads** are general: *Purchases* such as tapes and packing materials. These are used across many orders, so they cannot be charged to one order.
+**Two separate ledgers**
+- **Order costs** (Admin → Order costs) are tied to the shopping request, shipment or gift order they were incurred for: goods bought (*Personal shopping*), *Courier fee*, *Courier packing fee*, *Payment gateway fee*, *Other*. The customer comes from the order, so one customer's many requests and shipments each carry their own costs.
+- **Company overheads** (Admin → Overheads) are running costs of the business that belong to no single order: packing materials and supplies (tapes, boxes), rent, utilities, software, marketing, professional fees, bank charges, repairs.
 
 **Recording.** On a shopping request, shipment or gift order page, the **Costs and margin** card lists its costs and adds new ones. **Admin → Expenses** records any cost, general or for an order number, and lists them (by date, type, overhead or order).
 
 **Margin.** Income for an order is what the customer paid for it (after offers and credit) once paid; cost is what was recorded against it. **Admin → Costing & margin** (Finance, Super Admin) shows income, cost, margin and margin % for every costed order (worst first) and each customer. The Dashboard shows total costs split into overhead and order costs, and revenue after order costs, for the chosen dates.
 
 **Who.** Operations, Shopping Agents, Support and Finance can record costs (staff see their own entries). Finance and Super Admin (`expenses:read`) see everyone's, the margin figures, and can remove any entry. Recording and removal are audited.
+
+**Overheads in detail.** Each entry records the vendor, bill number, vendor GSTIN (validated), amount paid with GST included, the GST part (for input tax credit), the payment mode (cash, UPI, bank transfer, card) and the date. Attach the bill or receipt (JPEG, PNG, WebP or PDF, up to 10 MB, checked on upload) from the list. Entries are **never deleted**: *Void* one made in error and give a reason; it stays on record, shows as voided, and stops counting. *Download CSV* gives your accountant the filtered list. Operations and Finance can record overheads (they see their own); Finance and Super Admin (`overheads:read`) see everyone's and can void any entry. The Dashboard shows overhead totals, by type, with GST paid.
 
 Not yet covered: staff claims (travel, fuel), payroll and a profit-and-loss view are planned as separate ledgers.
 

@@ -55,6 +55,10 @@ export const PERMISSIONS = [
   'expenses:write',
   /** See every staff member's expenses and remove any entry. */
   'expenses:read',
+  /** Record a company overhead (packing materials, rent, ...) and see or void your own. */
+  'overheads:write',
+  /** See every overhead and void any entry. */
+  'overheads:read',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -79,6 +83,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'config:read',
     'shipcheck:manage',
     'expenses:write',
+    'overheads:write',
   ],
   SHOPPING_AGENT: [
     'dashboard:read',
@@ -104,6 +109,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'audit:read',
     'expenses:write',
     'expenses:read',
+    'overheads:write',
+    'overheads:read',
     'offers:read',
     'rewards:read',
     'rewards:adjust',

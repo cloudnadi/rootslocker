@@ -1,6 +1,6 @@
 'use client';
 
-import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, EXPENSE_JOB_LABELS, EXPENSE_JOB_TYPES, OVERHEAD_ONLY_CATEGORIES, type Expense, type ExpenseCategory, type ExpenseJobType } from '@rootslocker/shared';
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, EXPENSE_JOB_LABELS, EXPENSE_JOB_TYPES, type Expense, type ExpenseCategory, type ExpenseJobType } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
@@ -18,7 +18,6 @@ function AddForm({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
-  const overheadOnly = (OVERHEAD_ONLY_CATEGORIES as readonly string[]).includes(d.category);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -41,7 +40,7 @@ function AddForm({ onSaved }: { onSaved: () => void }) {
         <h2 className="font-bold">Record an expense</h2>
         {error && <Alert tone="error">{error}</Alert>}
         <div className="grid gap-4 md:grid-cols-4">
-          <Select label="Type" value={d.category} onChange={(e) => set({ category: e.target.value as ExpenseCategory, ...((OVERHEAD_ONLY_CATEGORIES as readonly string[]).includes(e.target.value) ? { forOrder: false, jobNumber: '' } : {}) })}>
+          <Select label="Type" value={d.category} onChange={(e) => set({ category: e.target.value as ExpenseCategory })}>
             {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{EXPENSE_CATEGORY_LABELS[c]}</option>)}
           </Select>
           <Input label="Amount (₹)" type="number" min={0.01} step="0.01" value={d.amount} required onChange={(e) => set({ amount: e.target.value })} />
@@ -50,8 +49,8 @@ function AddForm({ onSaved }: { onSaved: () => void }) {
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <Select label="Belongs to" value={d.forOrder ? 'ORDER' : 'GENERAL'} onChange={(e) => set({ forOrder: e.target.value === 'ORDER', jobNumber: '' })}>
-            <option value="GENERAL">General business (overhead)</option>
-            <option value="ORDER" disabled={overheadOnly}>A customer&apos;s order</option>
+            <option value="GENERAL">Not linked to an order</option>
+            <option value="ORDER">A customer&apos;s order</option>
           </Select>
           {d.forOrder && (
             <>
@@ -101,7 +100,7 @@ export default function AdminExpenses() {
           </Select>
           <Select label="Belongs to" value={range.scope} onChange={(e) => setRange((r) => ({ ...r, scope: e.target.value }))}>
             <option value="">{t('common.all')}</option>
-            <option value="GENERAL">General</option>
+            <option value="GENERAL">Not linked to an order</option>
             <option value="ORDER">Customer orders</option>
           </Select>
         </form>
@@ -109,7 +108,7 @@ export default function AdminExpenses() {
         {loading ? <Loading /> : error || !data ? <ErrorState error={error} onRetry={reload} /> : (
           <>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-              <Card className="p-4 sm:p-4"><Stat label="Total" value={inr(data.totalInr)} sub={`Overhead ${inr(data.generalInr)} · Orders ${inr(data.orderCostsInr)}`} /></Card>
+              <Card className="p-4 sm:p-4"><Stat label="Total" value={inr(data.totalInr)} sub={`Unlinked ${inr(data.generalInr)} · Orders ${inr(data.orderCostsInr)}`} /></Card>
               {EXPENSE_CATEGORIES.map((c) => <Card key={c} className="p-4 sm:p-4"><Stat label={EXPENSE_CATEGORY_LABELS[c]} value={inr(data.summary[c])} /></Card>)}
             </div>
             {!data.items.length ? <EmptyState title={t('common.none')} /> : (

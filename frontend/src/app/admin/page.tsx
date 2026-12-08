@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '@rootslocker/shared';
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, OVERHEAD_CATEGORIES, OVERHEAD_CATEGORY_LABELS } from '@rootslocker/shared';
 import { Alert, Button, Card, ErrorState, Input, Loading, PageHeader, Stat } from '@/components/ui';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { useAdminApi } from '@/components/admin/common';
@@ -12,6 +12,7 @@ import { inr } from '@/lib/format';
 interface Dash {
   today: Record<string, number>;
   metrics: Record<string, number | object>;
+  overheads: { totalInr: number; gstInr: number; byCategory: Record<string, number> };
   expenses: { totalInr: number; generalInr: number; orderCostsInr: number; revenueInr: number; marginAfterOrderCostsInr: number; byCategory: Record<string, number> };
 }
 
@@ -60,9 +61,19 @@ export default function AdminDashboard() {
               {can('expenses:write') && <span className="flex gap-4 text-sm font-semibold"><Link href="/admin/expenses/" className="underline">Expenses</Link>{can('expenses:read') && <Link href="/admin/costing/" className="underline">Costing &amp; margin</Link>}</span>}
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.expenses.totalInr)} sub={`Overhead ${inr(data.expenses.generalInr)} · Orders ${inr(data.expenses.orderCostsInr)}`} /></Card>
+              <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.expenses.totalInr)} sub={`Unlinked ${inr(data.expenses.generalInr)} · Orders ${inr(data.expenses.orderCostsInr)}`} /></Card>
               {EXPENSE_CATEGORIES.map((c) => <Card key={c} className="p-4 sm:p-4"><Stat label={EXPENSE_CATEGORY_LABELS[c]} value={inr(data.expenses.byCategory[c] ?? 0)} /></Card>)}
               <Card className="p-4 sm:p-4"><Stat label="Revenue after order costs" value={inr(data.expenses.marginAfterOrderCostsInr)} sub={`Revenue ${inr(data.expenses.revenueInr)} − order costs`} /></Card>
+            </div>
+          </section>
+          <section aria-labelledby="overheads">
+            <div className="mb-3 flex items-baseline justify-between gap-4">
+              <h2 id="overheads" className="text-lg font-bold">Company overheads</h2>
+              {can('overheads:write') && <Link href="/admin/overheads/" className="text-sm font-semibold underline">Overheads</Link>}
+            </div>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.overheads.totalInr)} sub={`GST paid ${inr(data.overheads.gstInr)}`} /></Card>
+              {OVERHEAD_CATEGORIES.filter((c) => data.overheads.byCategory[c]).map((c) => <Card key={c} className="p-4 sm:p-4"><Stat label={OVERHEAD_CATEGORY_LABELS[c]} value={inr(data.overheads.byCategory[c] ?? 0)} /></Card>)}
             </div>
           </section>
         </div>

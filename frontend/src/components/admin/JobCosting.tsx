@@ -1,6 +1,6 @@
 'use client';
 
-import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, OVERHEAD_ONLY_CATEGORIES, type CostingFigures, type Expense, type ExpenseCategory, type ExpenseJobType } from '@rootslocker/shared';
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type CostingFigures, type Expense, type ExpenseCategory, type ExpenseJobType } from '@rootslocker/shared';
 import { useState } from 'react';
 import { useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
@@ -9,7 +9,7 @@ import { date, inr } from '@/lib/format';
 
 type Costing = CostingFigures & { entries: Expense[] };
 const todayIst = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-const JOB_CATEGORIES = EXPENSE_CATEGORIES.filter((c) => !OVERHEAD_ONLY_CATEGORIES.includes(c));
+const JOB_CATEGORIES = EXPENSE_CATEGORIES;
 
 /**
  * Internal costs against one job (shopping request, shipment or gift order), with income and margin for Finance.

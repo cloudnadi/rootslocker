@@ -19,6 +19,7 @@ import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as costing from '../services/costing';
+import * as overheads from '../services/overheads';
 import * as expenses from '../services/expenses';
 import * as gifts from '../services/gifts';
 import * as staff from '../services/staff';
@@ -49,6 +50,14 @@ export function adminRouter(deps: () => Deps) {
   // Staff expenses: anyone who records them sees their own; `expenses:read` sees everyone's.
   r.get('/admin/expenses', can('expenses:write', (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:read'), { ...range(req), category: req.query.category || undefined, scope: req.query.scope || undefined, jobType: req.query.jobType || undefined, jobId: req.query.jobId || undefined, customerId: req.query.customerId || undefined })));
   r.post('/admin/expenses', can('expenses:write', (req) => expenses.recordExpense(deps(), req.body, actor(req))), 201);
+  // Company overheads (packing materials, rent, ...): a separate ledger from order costs.
+  const seesAllOverheads = (req: Req) => req.auth.permissions.has('overheads:read');
+  r.get('/admin/overheads', can('overheads:write', (req) => overheads.listOverheads(deps(), adminActor(req.auth, req.ip), seesAllOverheads(req), { ...range(req), category: req.query.category || undefined, vendor: req.query.vendor || undefined, includeVoided: req.query.includeVoided === '1' })));
+  r.post('/admin/overheads', can('overheads:write', (req) => overheads.recordOverhead(deps(), req.body, actor(req))), 201);
+  r.post('/admin/overheads/{id}/void', can('overheads:write', (req) => overheads.voidOverhead(deps(), req.params.id!, req.body, actor(req), seesAllOverheads(req))));
+  r.post('/admin/overheads/{id}/receipts/presign', can('overheads:write', (req) => overheads.presignReceipt(deps(), req.params.id!, req.body, actor(req), seesAllOverheads(req))));
+  r.post('/admin/overheads/{id}/receipts', can('overheads:write', (req) => overheads.confirmReceipt(deps(), req.params.id!, req.body, actor(req), seesAllOverheads(req))), 201);
+
   // Order costing: income against cost for each job and customer. Finance view; never exposed to customers.
   r.get('/admin/costing', can('expenses:read', (req) => costing.costingOverview(deps(), range(req))));
   r.get('/admin/costing/{jobType}/{jobId}', can('expenses:read', (req) => costing.jobCosting(deps(), parse(z.enum(EXPENSE_JOB_TYPES), req.params.jobType), req.params.jobId!)));

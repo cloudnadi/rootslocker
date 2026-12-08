@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EXPENSE_CATEGORIES, EXPENSE_JOB_TYPES, OVERHEAD_ONLY_CATEGORIES, type Expense, type ExpenseJobType } from '@rootslocker/shared';
+import { EXPENSE_CATEGORIES, EXPENSE_JOB_TYPES, type Expense, type ExpenseJobType } from '@rootslocker/shared';
 import { badRequest, forbidden } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { isoDate, parse, requiredText, text } from '../lib/validation';
@@ -27,7 +27,6 @@ export async function recordExpense(deps: Deps, input: unknown, actor: AdminActo
   if (spentOn > today(deps)) throw badRequest('The date cannot be in the future');
   let job: Awaited<ReturnType<typeof resolveJob>> | undefined;
   if (body.jobType) {
-    if ((OVERHEAD_ONLY_CATEGORIES as readonly string[]).includes(body.category)) throw badRequest('Supplies are overhead: record them as a general expense, not against one order');
     job = await resolveJob(deps, body.jobType, body.jobId, body.jobNumber);
   } else if (body.jobId || body.jobNumber) {
     throw badRequest('Choose the job type');

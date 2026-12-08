@@ -116,6 +116,10 @@ export interface LockerItem extends BaseEntity {
   trackingNumber?: string;
   expectedDeliveryDate?: string;
   expectedPackageCount?: number;
+  /** Free-text reference of the pickup we arranged for this package (set when staff register it for the customer). */
+  pickupRef?: string;
+  /** Staff member who registered this package on the customer's behalf (source STAFF_REGISTERED). */
+  registeredBy?: string;
   /** Courier the seller is using (one of COURIERS), when the customer knows it. */
   courier?: string;
   /** Storage key of the purchase invoice the customer uploaded (PDF, JPG or PNG). */

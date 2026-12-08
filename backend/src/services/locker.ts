@@ -89,7 +89,7 @@ export async function getCustomerLocker(deps: Deps, userId: string) {
 
 /** Customer view of an item: strips internal notes and adds next action + restriction check. */
 export function toCustomerItem(item: LockerItem, config: PlatformConfig, country?: string, shipment?: Pick<Shipment, 'id' | 'shipmentNumber' | 'status'> & { itemIds?: string[] }) {
-  const { notes: _internal, storageLocation: _loc, photos, shipCheck, ...rest } = item;
+  const { notes: _internal, storageLocation: _loc, registeredBy: _staff, photos, shipCheck, ...rest } = item;
   // What the customer sees follows the item's shipment when it has one (see itemDisplay).
   const display = itemDisplay(item, shipment);
   return {
@@ -183,7 +183,7 @@ export async function getItemInvoiceUrl(deps: Deps, userId: string, id: string) 
  * Registers one or several expected packages in one submission: everything is checked first (the ship
  * check, the invoice keys), and nothing is created unless every package is valid.
  */
-export async function registerExpectedPackages(deps: Deps, userId: string, input: unknown, actor: Actor) {
+export async function registerExpectedPackages(deps: Deps, userId: string, input: unknown, actor: Actor, staff?: { pickupRef: string; notifyCustomer: boolean }) {
   const data = parse(expectedPackagesInput, input);
   const profile = await deps.repos.users.getOrThrow(userId, 'Profile');
   if (!profile.lockerId) throw badRequest('Locker not yet assigned');
@@ -212,7 +212,8 @@ export async function registerExpectedPackages(deps: Deps, userId: string, input
       id: newId(),
       lockerId: profile.lockerId,
       userId,
-      source: 'CUSTOMER_REGISTERED',
+      source: staff ? 'STAFF_REGISTERED' : 'CUSTOMER_REGISTERED',
+      ...(staff ? { pickupRef: staff.pickupRef, registeredBy: actor.id } : {}),
       status: 'EXPECTED',
       productName: p.productDescription,
       seller: p.seller,
@@ -232,11 +233,32 @@ export async function registerExpectedPackages(deps: Deps, userId: string, input
       version: 1,
     };
     await deps.repos.items.create(item);
-    await audit(deps, actor, 'package.expected.registered', { type: 'LOCKER_ITEM', id: item.id, userId }, undefined, item);
-    await notify(deps, userId, 'PACKAGE_EXPECTED', { item: item.productName }, `/account/locker/item/?id=${item.id}`);
+    await audit(deps, actor, staff ? 'package.expected.registered_on_behalf' : 'package.expected.registered', { type: 'LOCKER_ITEM', id: item.id, userId }, undefined, item);
+    if (!staff || staff.notifyCustomer) await notify(deps, userId, 'PACKAGE_EXPECTED', { item: item.productName }, `/account/locker/item/?id=${item.id}`);
     created.push(item);
   }
   return { items: created };
+}
+
+export const adminExpectedPackagesInput = z.object({
+  customerId: z.string().min(1),
+  /** Free text: the pickup we arranged (courier booking number, AWB, ticket...). Shared by every package of this submission. */
+  pickupRef: requiredText(100),
+  notifyCustomer: z.boolean().default(true),
+  packages: z.array(expectedPackageInput.omit({ invoiceKey: true })).min(1, 'Add at least one package').max(MAX_PACKAGES_PER_SUBMISSION, `At most ${MAX_PACKAGES_PER_SUBMISSION} packages at a time`),
+  acknowledgeShipCheck: z.boolean().optional(),
+});
+
+/**
+ * Staff registering expected packages for a customer, e.g. parcels we are picking up for them. Same checks as the
+ * customer's own form (ship check, courier list); the items are marked STAFF_REGISTERED and carry the pickup reference.
+ */
+export async function adminRegisterExpectedPackages(deps: Deps, input: unknown, actor: AdminActor) {
+  const { customerId, pickupRef, notifyCustomer, ...rest } = parse(adminExpectedPackagesInput, input);
+  const customer = await deps.repos.users.get(customerId);
+  if (!customer) throw badRequest('Choose an existing customer.');
+  if (customer.status === 'SUSPENDED') throw badRequest('This customer is suspended.');
+  return registerExpectedPackages(deps, customerId, rest, actor, { pickupRef, notifyCustomer });
 }
 
 /** One expected package (the single-package form and older clients). */
@@ -408,6 +430,8 @@ export const updateItemInput = z.object({
   /** Move the item to another locker (e.g. mis-labelled package). */
   moveToLockerId: z.string().regex(/^ROOTS-\d{6,}$/).optional(),
   notes: text(2000).optional(),
+  /** The pickup reference of a staff-registered package. */
+  pickupRef: text(100).optional(),
 });
 
 export async function adminUpdateItem(deps: Deps, id: string, input: unknown, actor: AdminActor) {

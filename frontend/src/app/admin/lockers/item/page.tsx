@@ -48,6 +48,7 @@ function ItemAdmin() {
           customerActionRequired: String(f.get('customerActionRequired') ?? ''),
           moveToLockerId: f.get('moveToLockerId') || undefined,
           notes: f.get('notes') || undefined,
+          pickupRef: f.get('pickupRef') || undefined,
         },
       });
       setMsg({ tone: 'success', text: 'Saved.' });
@@ -82,7 +83,7 @@ function ItemAdmin() {
           <DefinitionList rows={[
             ['Locker', <AdminLink key="l" href={`/admin/lockers/view/?id=${item.lockerId}`}>{item.lockerId}</AdminLink>],
             ['Customer', <AdminLink key="c" href={`/admin/customers/view/?id=${item.userId}`}>{item.userId.slice(0, 14)}…</AdminLink>],
-            ['Seller', item.seller], ['Order ref', item.orderReference], ['Tracking', item.trackingNumber],
+            ['Seller', item.seller], ['Pickup ref', item.pickupRef], ['Order ref', item.orderReference], ['Tracking', item.trackingNumber],
             ['Received', date(item.receivedAt, true)], ['Weight', weight(item.weightGrams)], ['Dimensions', dims(item.dimensions)],
             ['Storage deadline', date(item.storageDeadline)], ['Shipment', item.shipmentId ? <AdminLink key="s" href={`/admin/shipments/view/?id=${item.shipmentId}`}>View</AdminLink> : '—'],
           ]} />
@@ -124,6 +125,7 @@ function ItemAdmin() {
             <div className="md:col-span-3"><Input name="productName" label="Product" defaultValue={item.productName} required /></div>
             <Input name="weightGrams" type="number" label="Weight (g)" defaultValue={item.weightGrams} optional />
             <Input name="storageLocation" label="Storage location" defaultValue={item.storageLocation} optional />
+            <Input name="pickupRef" label="Pickup reference" defaultValue={item.pickupRef} optional />
             <Input name="moveToLockerId" label="Move to locker" placeholder="ROOTS-00xxxx" optional />
             <Input name="length" type="number" step="0.1" label="Length (cm)" defaultValue={item.dimensions?.lengthCm} optional />
             <Input name="width" type="number" step="0.1" label="Width (cm)" defaultValue={item.dimensions?.widthCm} optional />

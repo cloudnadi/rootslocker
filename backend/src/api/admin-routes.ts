@@ -81,6 +81,8 @@ export function adminRouter(deps: () => Deps) {
     const [photos, auditTrail] = await Promise.all([locker.getItemPhotoUrls(deps(), item), deps().repos.audit.forEntity('LOCKER_ITEM', item.id)]);
     return { ...item, photoUrls: photos, audit: auditTrail };
   }));
+  // Staff registering expected packages (e.g. a pickup we arranged) for a customer.
+  r.post('/admin/customers/{id}/packages', can('packages:create_on_behalf', (req) => locker.adminRegisterExpectedPackages(deps(), { ...(req.body as object), customerId: req.params.id }, actor(req))), 201);
   r.post('/admin/locker-items', can('lockers:write', (req) => locker.receivePackage(deps(), req.body, actor(req))), 201);
   r.patch('/admin/locker-items/{id}', can('lockers:write', (req) => locker.adminUpdateItem(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/locker-items/{id}/ship-check', can('lockers:write', (req) => locker.adminRecheckLockerItem(deps(), req.params.id!, actor(req))));

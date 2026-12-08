@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ensureProfile, createAddress } from '../services/profile';
-import { getCustomerLocker, receivePackage, adminUpdateItem, registerExpectedPackage, getCustomerItem } from '../services/locker';
+import { getCustomerLocker, receivePackage, adminUpdateItem, registerExpectedPackage, adminRegisterExpectedPackages, getCustomerItem } from '../services/locker';
 import { createShoppingRequest, adminUpdateRequest, getCustomerRequest } from '../services/shopping';
 import { approveQuotation, createQuotation, sendQuotation, getCustomerQuotation } from '../services/quotations';
 import { recordPayment, createRefund } from '../services/payments';
@@ -210,6 +210,33 @@ describe('expected packages & reminders', () => {
     expect((await sendStorageReminders(deps)).sent).toBe(1);
     expect((await sendStorageReminders(deps)).sent).toBe(0);
     expect(email.outbox.some((m) => m.subject === 'Free storage ends soon')).toBe(true);
+  });
+});
+
+describe('staff registering expected packages', () => {
+  it('registers for a customer with a pickup reference, notifies, and matches on receipt', async () => {
+    const { deps, email } = testDeps();
+    const u = await customer(deps, 'u1');
+    const { items } = await adminRegisterExpectedPackages(deps, { customerId: 'u1', pickupRef: 'PKP-1042', packages: [{ seller: 'Local shop', productDescription: 'Kurta', packageCount: 1 }] }, ADMIN);
+    expect(items[0]).toMatchObject({ userId: 'u1', source: 'STAFF_REGISTERED', status: 'EXPECTED', pickupRef: 'PKP-1042', registeredBy: ADMIN.id });
+    expect(email.outbox.some((m) => m.subject === 'We are expecting your package')).toBe(true);
+    const view = await getCustomerItem(deps, 'u1', items[0]!.id);
+    expect(view.pickupRef).toBe('PKP-1042');
+    expect(view).not.toHaveProperty('registeredBy');
+    const received = await receivePackage(deps, { lockerId: u.lockerId, noPhotosReason: 'test fixture', expectedItemId: items[0]!.id, productName: 'Kurta', weightGrams: 400, condition: 'GOOD' }, ADMIN);
+    expect(received.id).toBe(items[0]!.id);
+    expect(received.pickupRef).toBe('PKP-1042');
+    expect(received.status).toBe('STORED');
+  });
+
+  it('requires a pickup reference and an existing customer, and can skip the notification', async () => {
+    const { deps, email } = testDeps();
+    await customer(deps, 'u1');
+    const pkg = [{ seller: 'Shop', productDescription: 'Shoes', packageCount: 1 }];
+    await expect(adminRegisterExpectedPackages(deps, { customerId: 'u1', packages: pkg }, ADMIN)).rejects.toThrow();
+    await expect(adminRegisterExpectedPackages(deps, { customerId: 'nobody', pickupRef: 'X1', packages: pkg }, ADMIN)).rejects.toThrow(/existing customer/);
+    await adminRegisterExpectedPackages(deps, { customerId: 'u1', pickupRef: 'X1', notifyCustomer: false, packages: pkg }, ADMIN);
+    expect(email.outbox.some((m) => m.subject === 'We are expecting your package')).toBe(false);
   });
 });
 

@@ -15,7 +15,7 @@ export default function LockersPage() {
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string }>();
   return (
     <RequirePermission permission="lockers:read">
-      <PageHeader title={t('admin.nav.lockers')} actions={can('lockers:write') && <LinkButton href="/admin/lockers/receive/" variant="accent">{t('admin.nav.receive')}</LinkButton>} />
+      <PageHeader title={t('admin.nav.lockers')} actions={<>{can('packages:create_on_behalf') && <LinkButton href="/admin/packages/new/" variant="secondary">{t('admin.nav.packageNew')}</LinkButton>}{can('lockers:write') && <LinkButton href="/admin/lockers/receive/" variant="accent">{t('admin.nav.receive')}</LinkButton>}</>} />
       <div className="mb-6 flex gap-2" role="tablist">
         {(['items', 'lockers'] as const).map((x) => (
           <Button key={x} role="tab" aria-selected={tab === x} variant={tab === x ? 'primary' : 'secondary'} onClick={() => setTab(x)}>{x === 'items' ? 'Packages & items' : 'Lockers'}</Button>
@@ -30,7 +30,7 @@ export default function LockersPage() {
           head={['Item', 'Locker', t('common.status'), 'Weight', 'Location', 'Received', 'Restrictions']}
           row={(i) => (
             <>
-              <Td><AdminLink href={`/admin/lockers/item/?id=${i.id}`}>{i.productName}</AdminLink><p className="text-xs text-charcoal-600">{i.seller}</p></Td>
+              <Td><AdminLink href={`/admin/lockers/item/?id=${i.id}`}>{i.productName}</AdminLink><p className="text-xs text-charcoal-600">{i.seller}{i.pickupRef ? ` · Pickup ${i.pickupRef}` : ''}</p></Td>
               <Td className="font-mono">{i.lockerId}</Td>
               <Td><StatusBadge entity="lockerItem" status={i.status} /></Td>
               <Td>{weight(i.weightGrams)}</Td>

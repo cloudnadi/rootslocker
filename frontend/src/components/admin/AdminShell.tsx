@@ -25,6 +25,7 @@ const NAV: [string, string, Permission][] = [
   ['/admin/customers/', 'customers', 'customers:read'],
   ['/admin/lockers/', 'lockers', 'lockers:read'],
   ['/admin/lockers/receive/', 'receive', 'lockers:write'],
+  ['/admin/packages/new/', 'packageNew', 'packages:create_on_behalf'],
   ['/admin/shopping-requests/', 'shopping', 'shopping:read'],
   ['/admin/shopping-requests/new/', 'shoppingNew', 'shopping:create_on_behalf'],
   ['/admin/quotations/', 'quotations', 'quotations:write'],

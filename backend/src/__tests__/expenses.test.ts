@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { hasPermission } from '@rootslocker/shared';
 import { adminDashboard } from '../services/dashboard';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { costingOverview, jobCosting } from '../services/costing';
 import { deleteExpense, listExpenses, recordExpense } from '../services/expenses';
 import type { AdminActor } from '../services/context';
 import { customer, testDeps } from './helpers';
@@ -50,18 +53,60 @@ describe('staff expenses', () => {
     expect((await adminDashboard(deps, {})).expenses.totalInr).toBe(30000);
   });
 
-  it('separates general costs from costs bound to a customer', async () => {
+  it('links a cost to the job and takes the customer from it', async () => {
     const { deps } = testDeps();
     const c = await customer(deps, 'cust-1');
     const lockerId = (await deps.repos.lockers.listAllByOwner(c.userId))[0]!.lockerId;
-    const bound = await recordExpense(deps, { ...base, category: 'COURIER_PACKING_FEE', amountInr: 4000, customerLockerId: lockerId.toLowerCase() }, STAFF);
-    expect(bound).toMatchObject({ customerId: 'cust-1', customerLockerId: lockerId, customerName: 'Customer cust-1' });
+    const now = deps.clock.now().toISOString();
+    await deps.repos.shipments.create({ id: 'ship-1', shipmentNumber: 'SH-AAA111', userId: 'cust-1', createdAt: now, updatedAt: now, version: 1 } as never);
+    await deps.repos.shoppingRequests.create({ id: 'sr-1', requestNumber: 'SR-BBB222', userId: 'cust-1', status: 'PURCHASED', items: [], createdAt: now, updatedAt: now, version: 1 } as never);
+
+    const ship = await recordExpense(deps, { ...base, amountInr: 4000, jobType: 'SHIPMENT', jobNumber: 'sh-aaa111' }, STAFF);
+    expect(ship).toMatchObject({ jobType: 'SHIPMENT', jobId: 'ship-1', jobNumber: 'SH-AAA111', customerId: 'cust-1', customerLockerId: lockerId, customerName: 'Customer cust-1' });
+    await recordExpense(deps, { ...base, category: 'PERSONAL_SHOPPING', amountInr: 50000, jobType: 'SHOPPING_REQUEST', jobNumber: 'SR-BBB222' }, STAFF);
     await recordExpense(deps, { ...base, category: 'SUPPLIES', amountInr: 10000 }, STAFF);
-    await expect(recordExpense(deps, { ...base, customerLockerId: 'ROOTS-999999' }, STAFF)).rejects.toMatchObject({ statusCode: 400 });
-    expect(await listExpenses(deps, STAFF, true, {})).toMatchObject({ generalInr: 10000, customerInr: 4000 });
+
+    await expect(recordExpense(deps, { ...base, jobType: 'SHIPMENT', jobNumber: 'SH-NOPE' }, STAFF)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(recordExpense(deps, { ...base, jobNumber: 'SH-AAA111' }, STAFF)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(recordExpense(deps, { ...base, category: 'SUPPLIES', jobType: 'SHIPMENT', jobNumber: 'SH-AAA111' }, STAFF)).rejects.toMatchObject({ statusCode: 400 });
+
+    expect(await listExpenses(deps, STAFF, true, {})).toMatchObject({ generalInr: 10000, orderCostsInr: 54000 });
     expect((await listExpenses(deps, STAFF, true, { scope: 'GENERAL' })).items).toHaveLength(1);
-    expect((await listExpenses(deps, STAFF, true, { customerLockerId: lockerId })).items).toHaveLength(1);
-    expect((await adminDashboard(deps, {})).expenses).toMatchObject({ generalInr: 10000, customerInr: 4000 });
+    expect((await listExpenses(deps, STAFF, true, { jobType: 'SHIPMENT', jobId: 'ship-1' })).items).toHaveLength(1);
+    expect((await listExpenses(deps, STAFF, true, { customerId: 'cust-1' })).items).toHaveLength(2);
+    expect((await adminDashboard(deps, {})).expenses).toMatchObject({ generalInr: 10000, orderCostsInr: 54000 });
+  });
+
+  it('sets income against cost for each job and customer', async () => {
+    const { deps } = testDeps();
+    await customer(deps, 'cust-1');
+    const now = deps.clock.now().toISOString();
+    const stamp = { createdAt: now, updatedAt: now, version: 1 };
+    await deps.repos.shipments.create({ id: 'ship-1', shipmentNumber: 'SH-AAA111', userId: 'cust-1', ...stamp } as never);
+    await deps.repos.shipments.create({ id: 'ship-2', shipmentNumber: 'SH-CCC333', userId: 'cust-1', ...stamp } as never);
+    const order = (id: string, subjectId: string, status: string, baseAmountInr: number) =>
+      deps.repos.orders.create({ id, orderNumber: id, userId: 'cust-1', status, subjectType: 'SHIPMENT', subjectId, baseAmountInr, ...stamp } as never);
+    await order('o1', 'ship-1', 'PAID', 200000);
+    await order('o2', 'ship-1', 'PENDING_PAYMENT', 99999); // unpaid: not income
+    await order('o3', 'ship-2', 'COMPLETED', 100000);
+    await recordExpense(deps, { ...base, amountInr: 120000, jobType: 'SHIPMENT', jobNumber: 'SH-AAA111' }, STAFF);
+    await recordExpense(deps, { ...base, category: 'COURIER_PACKING_FEE', amountInr: 30000, jobType: 'SHIPMENT', jobNumber: 'SH-AAA111' }, STAFF);
+    await recordExpense(deps, { ...base, amountInr: 130000, jobType: 'SHIPMENT', jobNumber: 'SH-CCC333' }, STAFF);
+
+    expect(await jobCosting(deps, 'SHIPMENT', 'ship-1')).toMatchObject({ incomeInr: 200000, costInr: 150000, marginInr: 50000, marginPercent: 25 });
+    const o = await costingOverview(deps, {});
+    expect(o.jobs.map((j) => [j.jobNumber, j.marginInr])).toEqual([['SH-CCC333', -30000], ['SH-AAA111', 50000]]); // worst first
+    expect(o.customers).toEqual([expect.objectContaining({ customerId: 'cust-1', jobs: 2, incomeInr: 300000, costInr: 280000, marginInr: 20000 })]);
+    expect(o.total).toMatchObject({ incomeInr: 300000, costInr: 280000 });
+    expect((await costingOverview(deps, { from: '2026-09-01' })).jobs).toHaveLength(0);
+  });
+
+  it('never reads expenses from customer-facing code', () => {
+    const root = join(__dirname, '..');
+    const forbidden = /repos\.expenses|services\/(expenses|costing)|from '\.\/(expenses|costing)'/;
+    const allowed = new Set(['expenses.ts', 'costing.ts', 'dashboard.ts']);
+    const files = [join(root, 'api/customer-routes.ts'), join(root, 'api/public-routes.ts'), ...readdirSync(join(root, 'services')).filter((f) => !allowed.has(f)).map((f) => join(root, 'services', f))];
+    expect(files.filter((f) => statSync(f).isFile() && forbidden.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 
   it('is available to the staff who handle goods, and readable by Finance', () => {

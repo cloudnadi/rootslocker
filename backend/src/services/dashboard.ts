@@ -134,6 +134,6 @@ export async function adminDashboard(deps: Deps, range: { from?: string; to?: st
       shipmentVolume: shipmentsInPeriod,
       paidOrders: paidOrders.length,
     },
-    expenses: { range: period, ...spent },
+    expenses: { range: period, ...spent, revenueInr: paidOrders.reduce((s, o) => s + o.baseAmountInr, 0), marginAfterOrderCostsInr: paidOrders.reduce((s, o) => s + o.baseAmountInr, 0) - spent.orderCostsInr },
   };
 }

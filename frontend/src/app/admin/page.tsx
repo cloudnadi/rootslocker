@@ -12,7 +12,7 @@ import { inr } from '@/lib/format';
 interface Dash {
   today: Record<string, number>;
   metrics: Record<string, number | object>;
-  expenses: { totalInr: number; generalInr: number; customerInr: number; byCategory: Record<string, number> };
+  expenses: { totalInr: number; generalInr: number; orderCostsInr: number; revenueInr: number; marginAfterOrderCostsInr: number; byCategory: Record<string, number> };
 }
 
 const MONEY = new Set(['offerDiscountsInr', 'creditUsedInr', 'grossSalesInr', 'personalShopperPurchasesInr', 'expensesInr', 'revenueInr', 'serviceFeesInr', 'shippingRevenueInr', 'productSalesInr']);
@@ -57,11 +57,12 @@ export default function AdminDashboard() {
           <section aria-labelledby="expenses">
             <div className="mb-3 flex items-baseline justify-between gap-4">
               <h2 id="expenses" className="text-lg font-bold">Staff expenses</h2>
-              {can('expenses:write') && <Link href="/admin/expenses/" className="text-sm font-semibold underline">Record or view expenses</Link>}
+              {can('expenses:write') && <span className="flex gap-4 text-sm font-semibold"><Link href="/admin/expenses/" className="underline">Expenses</Link>{can('expenses:read') && <Link href="/admin/costing/" className="underline">Costing &amp; margin</Link>}</span>}
             </div>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-              <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.expenses.totalInr)} sub={`General ${inr(data.expenses.generalInr)} · Customer-specific ${inr(data.expenses.customerInr)}`} /></Card>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.expenses.totalInr)} sub={`Overhead ${inr(data.expenses.generalInr)} · Orders ${inr(data.expenses.orderCostsInr)}`} /></Card>
               {EXPENSE_CATEGORIES.map((c) => <Card key={c} className="p-4 sm:p-4"><Stat label={EXPENSE_CATEGORY_LABELS[c]} value={inr(data.expenses.byCategory[c] ?? 0)} /></Card>)}
+              <Card className="p-4 sm:p-4"><Stat label="Revenue after order costs" value={inr(data.expenses.marginAfterOrderCostsInr)} sub={`Revenue ${inr(data.expenses.revenueInr)} − order costs`} /></Card>
             </div>
           </section>
         </div>

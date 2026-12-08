@@ -284,12 +284,21 @@ Admin → **RootsLocker Credit**. Customers earn credit on our fees (1 credit = 
 
 See [benefits.md](benefits.md) for the full rules.
 
-## Staff expenses
+## Costs, income and margin (internal)
 
-**Admin → Expenses** lets Operations, Shopping Agents, Support and Finance record money spent for the business: *Personal shopping*, *Purchases* (tapes, packing materials and so on), *Courier fee* and *Courier packing fee*. Each entry has an amount, the date spent (not in the future), what it was for, and an optional reference (request or tracking number). An expense is either **general** (tapes, packing materials, stock) or **bound to a customer**: choose *A specific customer* and enter their locker ID. The list can be filtered by either, or by one customer's locker ID, and the dashboard splits the total into general and customer-specific.
+Costs are **staff-only records**: they are never shown to customers, never appear on quotations, invoices or notifications, and a test guards that customer-facing code never reads them.
 
-- Staff see their own entries; **Finance** and Super Admin (`expenses:read`) see everyone's and can remove any entry. Anyone can remove their own mistakes. Recording and removal are audited.
-- The **Dashboard** shows *Staff expenses* (total and per type) for the date range chosen there.
+**Two kinds of cost**
+- **Order costs** are tied to the shopping request, shipment or gift order they were incurred for: goods bought (*Personal shopping*), *Courier fee*, *Courier packing fee*, *Payment gateway fee*, *Other*. The customer comes from the order, so one customer's many requests and shipments each carry their own costs.
+- **Overheads** are general: *Purchases* such as tapes and packing materials. These are used across many orders, so they cannot be charged to one order.
+
+**Recording.** On a shopping request, shipment or gift order page, the **Costs and margin** card lists its costs and adds new ones. **Admin → Expenses** records any cost, general or for an order number, and lists them (by date, type, overhead or order).
+
+**Margin.** Income for an order is what the customer paid for it (after offers and credit) once paid; cost is what was recorded against it. **Admin → Costing & margin** (Finance, Super Admin) shows income, cost, margin and margin % for every costed order (worst first) and each customer. The Dashboard shows total costs split into overhead and order costs, and revenue after order costs, for the chosen dates.
+
+**Who.** Operations, Shopping Agents, Support and Finance can record costs (staff see their own entries). Finance and Super Admin (`expenses:read`) see everyone's, the margin figures, and can remove any entry. Recording and removal are audited.
+
+Not yet covered: staff claims (travel, fuel), payroll and a profit-and-loss view are planned as separate ledgers.
 
 ## Clearing test data (dev and staging only)
 

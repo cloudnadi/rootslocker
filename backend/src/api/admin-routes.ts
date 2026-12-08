@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Permission } from '@rootslocker/shared';
+import { EXPENSE_JOB_TYPES, type Permission } from '@rootslocker/shared';
 import { requirePermission, type AdminAuth } from '../auth/context';
 import { pageParams, Router, type Request } from '../lib/http';
 import { parse } from '../lib/validation';
@@ -18,6 +18,7 @@ import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
+import * as costing from '../services/costing';
 import * as expenses from '../services/expenses';
 import * as gifts from '../services/gifts';
 import * as staff from '../services/staff';
@@ -46,8 +47,11 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/dashboard', can('dashboard:read', (req) => adminDashboard(deps(), range(req))));
 
   // Staff expenses: anyone who records them sees their own; `expenses:read` sees everyone's.
-  r.get('/admin/expenses', can('expenses:write', (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:read'), { ...range(req), category: req.query.category || undefined, scope: req.query.scope || undefined, customerLockerId: req.query.locker || undefined })));
+  r.get('/admin/expenses', can('expenses:write', (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:read'), { ...range(req), category: req.query.category || undefined, scope: req.query.scope || undefined, jobType: req.query.jobType || undefined, jobId: req.query.jobId || undefined, customerId: req.query.customerId || undefined })));
   r.post('/admin/expenses', can('expenses:write', (req) => expenses.recordExpense(deps(), req.body, actor(req))), 201);
+  // Order costing: income against cost for each job and customer. Finance view; never exposed to customers.
+  r.get('/admin/costing', can('expenses:read', (req) => costing.costingOverview(deps(), range(req))));
+  r.get('/admin/costing/{jobType}/{jobId}', can('expenses:read', (req) => costing.jobCosting(deps(), parse(z.enum(EXPENSE_JOB_TYPES), req.params.jobType), req.params.jobId!)));
   r.delete('/admin/expenses/{id}', can('expenses:write', (req) => expenses.deleteExpense(deps(), req.params.id!, actor(req), req.auth.permissions.has('expenses:read'))));
 
   // Offers and discount codes (benefits module)

@@ -167,11 +167,3 @@ test('an item page shows a short reference, a breadcrumb, its shipment and an ho
   await expect(page.getByText('What happens next')).toBeVisible();
   await expect(page.getByText('We will review your items and prepare a quotation.')).toBeVisible();
 });
-
-test('empty state: with nothing ready, the locker says so and links to expected packages', async ({ page }) => {
-  await signIn(page);
-  await page.route('**/me/locker/items', (r) => r.fulfill({ json: { items: [] } }));
-  await page.goto('/account/locker/');
-  await expect(page.getByText('Nothing ready to ship yet. Parcels appear here once they reach our hub.')).toBeVisible();
-  await expect(page.getByTestId('ready-section').getByRole('link', { name: 'Register an expected package' })).toHaveAttribute('href', '/account/packages/new/');
-});

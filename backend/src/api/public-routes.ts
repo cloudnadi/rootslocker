@@ -1,3 +1,4 @@
+import { handleWebhook as handleWhatsAppWebhook, verifyWebhook as verifyWhatsAppWebhook } from '../services/promotions';
 import type { AnonymousAuth } from '../auth/context';
 import { Router } from '../lib/http';
 import { COUNTRIES, estimateInternationalShipping } from '@rootslocker/shared';
@@ -40,6 +41,9 @@ export function publicRouter(deps: () => Deps) {
   r.post('/public/gift-quote', (req) => previewGift(deps(), req.body));
   // Razorpay → us. Authenticated by the HMAC signature over the raw body, not by a user token.
   r.post('/public/webhooks/razorpay', (req) => handlePaymentWebhook(deps(), 'RAZORPAY', req.headers, req.rawBody));
+  // WhatsApp → us. GET is Meta's subscription handshake (verify token); POST is signed with the app secret (STOP replies).
+  r.get('/public/webhooks/whatsapp', (req) => verifyWhatsAppWebhook(deps(), req.query));
+  r.post('/public/webhooks/whatsapp', (req) => handleWhatsAppWebhook(deps(), req.headers, req.rawBody));
   // Forms (each one can send e-mail or create a ticket): honeypot, then per-IP limit (5 per 5 min), then bot check.
   r.post('/public/contact', async (req) => {
     await guardForm(deps(), 'contact', 'contact', req); // also the gift hamper form, which sends a contact message

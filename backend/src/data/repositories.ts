@@ -14,6 +14,7 @@ import {
   type Payment,
   type PlatformConfig,
   type Product,
+  type PromoCampaign,
   type Quotation,
   type Refund,
   type Shipment,
@@ -297,6 +298,12 @@ export class ConfigRepository {
   }
 }
 
+export class PromoCampaignRepository extends EntityRepository<PromoCampaign> {
+  constructor(store: Store) {
+    super(store, { type: 'PROMO_CAMPAIGN', prefix: 'PROMO', status: (c) => c.status });
+  }
+}
+
 export interface Repositories extends ShipCheckRepos {
   users: UserRepository;
   addresses: AddressRepository;
@@ -322,6 +329,7 @@ export interface Repositories extends ShipCheckRepos {
   offers: OfferRepository;
   credit: CreditRepository;
   referrals: ReferralRepository;
+  promoCampaigns: PromoCampaignRepository;
 }
 
 export function createRepositories(store: Store): Repositories {
@@ -349,6 +357,7 @@ export function createRepositories(store: Store): Repositories {
     offers: new OfferRepository(store),
     credit: new CreditRepository(store),
     referrals: new ReferralRepository(store),
+    promoCampaigns: new PromoCampaignRepository(store),
     ...createShipCheckRepos(store),
   };
 }

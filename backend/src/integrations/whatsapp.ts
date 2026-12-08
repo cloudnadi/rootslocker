@@ -19,6 +19,21 @@ import type { NotificationChannelSender } from '../services/notifications';
 export interface WhatsAppCredentials {
   accessToken: string;
   phoneNumberId: string;
+  /** Meta app secret: verifies the signature on inbound webhook calls (STOP replies). */
+  appSecret?: string;
+  /** Shared string we give Meta when subscribing the webhook; echoed back in its verification request. */
+  verifyToken?: string;
+}
+
+/** Template sending and webhook secrets, used by promotions and the inbound webhook. */
+export interface WhatsAppTemplateSender {
+  sendTemplate(params: {
+    to: string;
+    templateName: string;
+    languageCode: string;
+    parameters: string[];
+  }): Promise<void>;
+  webhookSecrets(): Promise<{ appSecret?: string; verifyToken?: string } | null>;
 }
 
 export interface WhatsAppOptions {
@@ -63,7 +78,7 @@ export function toWhatsAppNumber(phone: string | undefined): string | undefined 
 
 type Fetch = typeof fetch;
 
-export class WhatsAppCloudSender implements NotificationChannelSender {
+export class WhatsAppCloudSender implements NotificationChannelSender, WhatsAppTemplateSender {
   readonly channel = 'WHATSAPP' as const;
 
   constructor(
@@ -80,6 +95,33 @@ export class WhatsAppCloudSender implements NotificationChannelSender {
   }: Parameters<NotificationChannelSender['send']>[0]): Promise<void> {
     const to = toWhatsAppNumber(user.phone);
     if (!to) throw new Error('customer has no valid WhatsApp number');
+    await this.sendTemplate({
+      to,
+      templateName: this.options.templateName,
+      languageCode: this.options.languageCode,
+      parameters: [subject, body],
+      event,
+    });
+  }
+
+  async webhookSecrets() {
+    const creds = await this.credentials();
+    return creds ? { appSecret: creds.appSecret, verifyToken: creds.verifyToken } : null;
+  }
+
+  async sendTemplate({
+    to,
+    templateName,
+    languageCode,
+    parameters,
+    event,
+  }: {
+    to: string;
+    templateName: string;
+    languageCode: string;
+    parameters: string[];
+    event?: string;
+  }): Promise<void> {
     const creds = await this.credentials();
     // Not configured yet: `notify` logs this and carries on; it never breaks the business operation.
     if (!creds) throw new Error('WhatsApp is not configured');
@@ -96,14 +138,16 @@ export class WhatsAppCloudSender implements NotificationChannelSender {
           to,
           type: 'template',
           template: {
-            name: this.options.templateName,
-            language: { code: this.options.languageCode },
-            components: [
-              {
-                type: 'body',
-                parameters: [clean(subject), clean(body)].map((text) => ({ type: 'text', text })),
-              },
-            ],
+            name: templateName,
+            language: { code: languageCode },
+            components: parameters.length
+              ? [
+                  {
+                    type: 'body',
+                    parameters: parameters.map((p) => ({ type: 'text', text: clean(p) })),
+                  },
+                ]
+              : [],
           },
         }),
       },
@@ -132,8 +176,32 @@ function clean(text: string): string {
 }
 
 /** LOCAL DEVELOPMENT / TESTS: captures messages instead of calling Meta. */
-export class OutboxWhatsAppSender implements NotificationChannelSender {
+export class OutboxWhatsAppSender implements NotificationChannelSender, WhatsAppTemplateSender {
   readonly channel = 'WHATSAPP' as const;
+  readonly templates: Array<{
+    to: string;
+    templateName: string;
+    languageCode: string;
+    parameters: string[];
+  }> = [];
+  /** Numbers to reject, to exercise failure handling. */
+  readonly rejected = new Set<string>();
+  secrets: { appSecret?: string; verifyToken?: string } | null = {
+    appSecret: 'local-app-secret',
+    verifyToken: 'local-verify-token',
+  };
+  async sendTemplate(p: {
+    to: string;
+    templateName: string;
+    languageCode: string;
+    parameters: string[];
+  }) {
+    if (this.rejected.has(p.to)) throw new Error('WhatsApp API 400: recipient not on WhatsApp');
+    this.templates.push(p);
+  }
+  async webhookSecrets() {
+    return this.secrets;
+  }
   readonly outbox: Array<{ to: string; subject: string; body: string }> = [];
   async send({ user, subject, body }: { user: UserProfile; subject: string; body: string }) {
     const to = toWhatsAppNumber(user.phone);
@@ -155,6 +223,8 @@ export function whatsappCredentialLoader(
     const fromEnv = {
       accessToken: env.WHATSAPP_ACCESS_TOKEN ?? '',
       phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID ?? '',
+      appSecret: env.WHATSAPP_APP_SECRET || undefined,
+      verifyToken: env.WHATSAPP_VERIFY_TOKEN || undefined,
     };
     return async () => (isConfigured(fromEnv) ? fromEnv : null);
   }
@@ -182,20 +252,18 @@ export function whatsappCredentialLoader(
   };
 }
 
-/** Builds the channel list for the container: real sender when a credential source exists, local outbox when local. */
-export function buildWhatsAppChannels(
+/** The real sender when a credential source exists, the local outbox when running locally, otherwise none. */
+export function buildWhatsApp(
   env: NodeJS.ProcessEnv = process.env,
   isLocal = false,
-): NotificationChannelSender[] {
+): (NotificationChannelSender & WhatsAppTemplateSender) | undefined {
   const loader = whatsappCredentialLoader(env);
   if (loader) {
-    return [
-      new WhatsAppCloudSender(loader, {
-        ...DEFAULT_WHATSAPP_OPTIONS,
-        templateName: env.WHATSAPP_TEMPLATE_NAME || DEFAULT_WHATSAPP_OPTIONS.templateName,
-        languageCode: env.WHATSAPP_TEMPLATE_LANGUAGE || DEFAULT_WHATSAPP_OPTIONS.languageCode,
-      }),
-    ];
+    return new WhatsAppCloudSender(loader, {
+      ...DEFAULT_WHATSAPP_OPTIONS,
+      templateName: env.WHATSAPP_TEMPLATE_NAME || DEFAULT_WHATSAPP_OPTIONS.templateName,
+      languageCode: env.WHATSAPP_TEMPLATE_LANGUAGE || DEFAULT_WHATSAPP_OPTIONS.languageCode,
+    });
   }
-  return isLocal ? [new OutboxWhatsAppSender()] : [];
+  return isLocal ? new OutboxWhatsAppSender() : undefined;
 }

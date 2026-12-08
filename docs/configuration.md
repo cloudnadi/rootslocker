@@ -81,7 +81,7 @@ Created by Terraform per environment under `rootslocker-<env>/`, encrypted with 
 | --- | --- | --- |
 | `origin-verify` | Random string | Generated; do not edit. |
 | `payment-providers` | `{"razorpay": {"keyId", "keySecret", "webhookSecret"}}` | While any value contains `PLACEHOLDER` the app falls back to `MANUAL` payments. |
-| `whatsapp` | `{"accessToken": "…", "phoneNumberId": "…"}` | Set to enable WhatsApp status updates ([whatsapp.md](whatsapp.md)). |
+| `whatsapp` | `{"accessToken", "phoneNumberId", "appSecret", "verifyToken"}` | Set to enable WhatsApp status updates and promotions ([whatsapp.md](whatsapp.md)). |
 | `anthropic` | `{"apiKey": "…"}` | Set to enable HS-code suggestions. |
 | `turnstile` | `{"secretKey": "…"}` | Deploy the frontend with the site key first, then set this. |
 

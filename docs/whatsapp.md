@@ -28,10 +28,41 @@ Terraform (`stack/main.tf`, `modules/lambda`) creates the KMS-encrypted secret, 
 `public-api`, `customer-api`, `admin-api` and `scheduled-jobs` only, and sets `WHATSAPP_SECRET_ARN` and
 `WHATSAPP_TEMPLATE_NAME` (stack variable `whatsapp_template_name`, default `rootslocker_update`).
 
+## Promotions
+
+Admin → **WhatsApp promotions** (`promotions:manage`: super admin and content manager).
+
+1. In Meta Business Manager create a **Marketing** template per campaign (e.g. `diwali_offer`) and
+   wait for approval. Body parameters are `{{1}}`, `{{2}}`…; they are filled from the "Template
+   parameters" lines, in order. `{{name}}` inside a line becomes the customer's first name.
+2. Create the campaign (name, exact template name, language, optional country filter). The page shows
+   how many customers it would reach.
+3. **Send.** Only customers who are active, have a valid phone number and ticked **both** WhatsApp and
+   "News and festival offers" are messaged. Each send handles up to 200 customers; for a bigger audience
+   the status shows PARTIAL: press Send again for the next batch. Customers already messaged (or rejected,
+   e.g. number not on WhatsApp) are never retried or messaged twice. Sends are audit-logged.
+
+**Opt-out.** Customers can untick the preference in their profile, or reply **STOP** (also UNSUBSCRIBE,
+CANCEL, OPT OUT): the webhook switches their marketing preference off. Set it up once per environment in
+Meta → WhatsApp → Configuration:
+
+- Callback URL: `https://api.<domain>/public/webhooks/whatsapp`
+- Verify token: the `verifyToken` value in the secret
+- Subscribe to the **messages** field
+- Add the Meta **app secret** to the secret as `appSecret` (used to check each call's signature)
+
+```
+{"whatsapp": {"accessToken": "…", "phoneNumberId": "…", "appSecret": "…", "verifyToken": "<random string you choose>"}}
+```
+
+Terraform seeds all four keys as PLACEHOLDER only when the secret is first created; for an environment
+that already has the secret, include all four keys in your next `put-secret-value`.
+
+Known limits: sending is synchronous (batches of 200, five at a time); finding who sent a STOP scans all
+customers because there is no phone index (fine at current scale, add a lookup item later).
+
 ## Not built yet
 
-- **Promotions.** Meta requires a separate **Marketing** template per campaign and explicit opt-in;
-  we already store `notificationPreferences.marketing`, but promotions should only go to customers
-  with *both* `whatsapp` and `marketing` on. Needs an admin broadcast screen, an unsubscribe reply
-  (STOP) webhook, and rate/quality-rating monitoring.
-- **Delivery receipts and inbound replies** (Meta webhook → status per notification).
+- Delivery/read receipts and per-recipient status in the admin page.
+- Scheduling a campaign for later, and A/B variants.
+- Replying to customers' non-STOP messages (they are ignored; support stays on the existing WhatsApp button).

@@ -83,6 +83,8 @@ resource "aws_secretsmanager_secret_version" "whatsapp_placeholder" {
     whatsapp = {
       accessToken   = "PLACEHOLDER"
       phoneNumberId = "PLACEHOLDER"
+      appSecret     = "PLACEHOLDER"
+      verifyToken   = "PLACEHOLDER"
     }
   })
   lifecycle {

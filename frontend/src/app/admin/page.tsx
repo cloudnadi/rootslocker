@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, OVERHEAD_CATEGORIES, OVERHEAD_CATEGORY_LABELS } from '@rootslocker/shared';
+import { CLAIM_CATEGORIES, CLAIM_CATEGORY_LABELS, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, OVERHEAD_CATEGORIES, OVERHEAD_CATEGORY_LABELS } from '@rootslocker/shared';
 import { Alert, Button, Card, ErrorState, Input, Loading, PageHeader, Stat } from '@/components/ui';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { useAdminApi } from '@/components/admin/common';
@@ -12,6 +12,7 @@ import { inr } from '@/lib/format';
 interface Dash {
   today: Record<string, number>;
   metrics: Record<string, number | object>;
+  claims: { costInr: number; byCategory: Record<string, number>; awaitingApprovalCount: number; awaitingApprovalInr: number; toPayInr: number };
   overheads: { totalInr: number; gstInr: number; byCategory: Record<string, number> };
   expenses: { totalInr: number; generalInr: number; orderCostsInr: number; revenueInr: number; marginAfterOrderCostsInr: number; byCategory: Record<string, number> };
 }
@@ -74,6 +75,18 @@ export default function AdminDashboard() {
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.overheads.totalInr)} sub={`GST paid ${inr(data.overheads.gstInr)}`} /></Card>
               {OVERHEAD_CATEGORIES.filter((c) => data.overheads.byCategory[c]).map((c) => <Card key={c} className="p-4 sm:p-4"><Stat label={OVERHEAD_CATEGORY_LABELS[c]} value={inr(data.overheads.byCategory[c] ?? 0)} /></Card>)}
+            </div>
+          </section>
+          <section aria-labelledby="claims">
+            <div className="mb-3 flex items-baseline justify-between gap-4">
+              <h2 id="claims" className="text-lg font-bold">Staff claims</h2>
+              {can('claims:submit') && <Link href="/admin/claims/" className="text-sm font-semibold underline">Staff claims</Link>}
+            </div>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              <Card className="p-4 sm:p-4"><Stat label="Awaiting approval" value={String(data.claims.awaitingApprovalCount)} sub={inr(data.claims.awaitingApprovalInr)} /></Card>
+              <Card className="p-4 sm:p-4"><Stat label="Approved, to be paid" value={inr(data.claims.toPayInr)} /></Card>
+              <Card className="p-4 sm:p-4"><Stat label="Cost (period above)" value={inr(data.claims.costInr)} sub="Approved and paid" /></Card>
+              {CLAIM_CATEGORIES.filter((c) => data.claims.byCategory[c]).map((c) => <Card key={c} className="p-4 sm:p-4"><Stat label={CLAIM_CATEGORY_LABELS[c]} value={inr(data.claims.byCategory[c] ?? 0)} /></Card>)}
             </div>
           </section>
         </div>

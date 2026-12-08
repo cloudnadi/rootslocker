@@ -300,7 +300,18 @@ Costs are **staff-only records**: they are never shown to customers, never appea
 
 **Overheads in detail.** Each entry records the vendor, bill number, vendor GSTIN (validated), amount paid with GST included, the GST part (for input tax credit), the payment mode (cash, UPI, bank transfer, card) and the date. Attach the bill or receipt (JPEG, PNG, WebP or PDF, up to 10 MB, checked on upload) from the list. Entries are **never deleted**: *Void* one made in error and give a reason; it stays on record, shows as voided, and stops counting. *Download CSV* gives your accountant the filtered list. Operations and Finance can record overheads (they see their own); Finance and Super Admin (`overheads:read`) see everyone's and can void any entry. The Dashboard shows overhead totals, by type, with GST paid.
 
-Not yet covered: staff claims (travel, fuel), payroll and a profit-and-loss view are planned as separate ledgers.
+## Staff claims (travel, fuel and other out-of-pocket spend)
+
+**Admin → Staff claims.** Any staff member submits a claim for money they spent for the business: *Travel*, *Fuel*, *Accommodation*, *Food on duty*, *Phone & data* or *Other*, with the amount, date, what it was for, the distance (travel and fuel) and the bill or ticket. If it was for a customer's order (for example a pickup run), enter the order number: once approved, the claim counts towards that order's cost and margin.
+
+The flow is **Submitted → Approved → Paid**, or **Rejected** (a reason is required, and the claimant sees it). The claimant can withdraw a claim, and add bills, while it still awaits approval.
+
+- **Finance and Super Admin** (`claims:review`) see everyone's claims, approve or reject them, and mark them paid with the payment mode (cash, UPI, bank transfer) and reference.
+- **Nobody can approve, reject or pay their own claim.** A Finance claim needs another approver (for example the Super Admin).
+- Everyone else sees only their own claims.
+- Every step is audited. The Dashboard shows claims awaiting approval, approved amounts still to be paid, and the cost of approved and paid claims by type for the chosen dates.
+
+Not yet covered: payroll (salary and allowances) and a combined profit-and-loss view are planned next.
 
 ## Clearing test data (dev and staging only)
 

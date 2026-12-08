@@ -59,6 +59,10 @@ export const PERMISSIONS = [
   'overheads:write',
   /** See every overhead and void any entry. */
   'overheads:read',
+  /** Submit your own expense claims (travel, fuel, ...) and follow them. */
+  'claims:submit',
+  /** See everyone's claims, approve or reject them, and mark them paid. */
+  'claims:review',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -69,6 +73,7 @@ const ALL = [...PERMISSIONS];
 export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   SUPER_ADMIN: ALL,
   OPERATIONS: [
+    'claims:submit',
     'dashboard:read',
     'customers:read',
     'lockers:read',
@@ -86,6 +91,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'overheads:write',
   ],
   SHOPPING_AGENT: [
+    'claims:submit',
     'dashboard:read',
     'customers:read',
     'lockers:read',
@@ -98,6 +104,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'expenses:write',
   ],
   FINANCE: [
+    'claims:submit',
     'dashboard:read',
     'customers:read',
     'payments:read',
@@ -108,6 +115,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'config:read',
     'audit:read',
     'expenses:write',
+    'claims:review',
     'expenses:read',
     'overheads:write',
     'overheads:read',
@@ -116,8 +124,9 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'rewards:adjust',
     'rewards:adjust_large',
   ],
-  CONTENT_MANAGER: ['dashboard:read', 'catalog:write', 'content:write', 'config:read', 'shipcheck:manage', 'offers:read', 'offers:manage', 'rewards:read'],
+  CONTENT_MANAGER: ['claims:submit', 'dashboard:read', 'catalog:write', 'content:write', 'config:read', 'shipcheck:manage', 'offers:read', 'offers:manage', 'rewards:read'],
   SUPPORT: [
+    'claims:submit',
     'dashboard:read',
     'customers:read',
     'lockers:read',

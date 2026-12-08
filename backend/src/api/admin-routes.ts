@@ -19,6 +19,7 @@ import * as shipments from '../services/shipments';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as costing from '../services/costing';
+import * as claims from '../services/claims';
 import * as overheads from '../services/overheads';
 import * as expenses from '../services/expenses';
 import * as gifts from '../services/gifts';
@@ -50,6 +51,17 @@ export function adminRouter(deps: () => Deps) {
   // Staff expenses: anyone who records them sees their own; `expenses:read` sees everyone's.
   r.get('/admin/expenses', can('expenses:write', (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:read'), { ...range(req), category: req.query.category || undefined, scope: req.query.scope || undefined, jobType: req.query.jobType || undefined, jobId: req.query.jobId || undefined, customerId: req.query.customerId || undefined })));
   r.post('/admin/expenses', can('expenses:write', (req) => expenses.recordExpense(deps(), req.body, actor(req))), 201);
+  // Staff claims (travel, fuel, ...): everyone submits their own; reviewers approve, reject and mark paid.
+  const reviewsClaims = (req: Req) => req.auth.permissions.has('claims:review');
+  r.get('/admin/claims', can('claims:submit', (req) => claims.listClaims(deps(), adminActor(req.auth, req.ip), reviewsClaims(req), { status: req.query.status || undefined, claimantId: req.query.claimantId || undefined, ...range(req) })));
+  r.post('/admin/claims', can('claims:submit', (req) => claims.submitClaim(deps(), req.body, actor(req))), 201);
+  r.post('/admin/claims/{id}/cancel', can('claims:submit', (req) => claims.cancelClaim(deps(), req.params.id!, actor(req))));
+  r.post('/admin/claims/{id}/receipts/presign', can('claims:submit', (req) => claims.presignClaimReceipt(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/claims/{id}/receipts', can('claims:submit', (req) => claims.confirmClaimReceipt(deps(), req.params.id!, req.body, actor(req))), 201);
+  r.post('/admin/claims/{id}/approve', can('claims:review', (req) => claims.decideClaim(deps(), req.params.id!, 'APPROVED', req.body, actor(req))));
+  r.post('/admin/claims/{id}/reject', can('claims:review', (req) => claims.decideClaim(deps(), req.params.id!, 'REJECTED', req.body, actor(req))));
+  r.post('/admin/claims/{id}/pay', can('claims:review', (req) => claims.payClaim(deps(), req.params.id!, req.body, actor(req))));
+
   // Company overheads (packing materials, rent, ...): a separate ledger from order costs.
   const seesAllOverheads = (req: Req) => req.auth.permissions.has('overheads:read');
   r.get('/admin/overheads', can('overheads:write', (req) => overheads.listOverheads(deps(), adminActor(req.auth, req.ip), seesAllOverheads(req), { ...range(req), category: req.query.category || undefined, vendor: req.query.vendor || undefined, includeVoided: req.query.includeVoided === '1' })));

@@ -1,5 +1,6 @@
-import type { CostingFigures, Expense, ExpenseJobType, Order } from '@rootslocker/shared';
+import type { CostingFigures, Expense, ExpenseJobType, Order, StaffClaim } from '@rootslocker/shared';
 import { notFound } from '../lib/errors';
+import { costClaims } from './claims';
 import type { Deps } from './context';
 
 /** Income recognised for an order: what the customer paid (after offers and credit) once it is paid. */
@@ -12,18 +13,19 @@ export function figures(incomeInr: number, costInr: number): CostingFigures {
 
 const incomeOf = (orders: Order[]) => orders.filter((o) => EARNING.has(o.status)).reduce((s, o) => s + o.baseAmountInr, 0);
 const ordersForJob = (orders: Order[], jobType: ExpenseJobType, jobId: string) => orders.filter((o) => o.subjectType === jobType && o.subjectId === jobId);
-const sum = (xs: Expense[]) => xs.reduce((s, e) => s + e.amountInr, 0);
+const sum = (xs: Array<Pick<Expense, 'amountInr'>>) => xs.reduce((s, e) => s + e.amountInr, 0);
 
 async function allExpenses(deps: Deps) {
   return (await deps.repos.expenses.listAll({ limit: 1000 })).items;
 }
 
-/** One shopping request, shipment or gift order: what it brought in, what it cost, and the cost entries. */
+/** One shopping request, shipment or gift order: what it brought in, what it cost, and the cost entries (recorded costs and approved staff claims for it). */
 export async function jobCosting(deps: Deps, jobType: ExpenseJobType, jobId: string) {
   const entries = (await allExpenses(deps)).filter((e) => e.jobType === jobType && e.jobId === jobId).sort((a, b) => b.spentOn.localeCompare(a.spentOn));
-  const userId = entries[0]?.customerId ?? (await ownerOf(deps, jobType, jobId));
+  const claims = await costClaims(deps, { jobType, jobId });
+  const userId = entries[0]?.customerId ?? claims[0]?.customerId ?? (await ownerOf(deps, jobType, jobId));
   const orders = ordersForJob(await deps.repos.orders.listAllByOwner(userId), jobType, jobId);
-  return { jobType, jobId, ...figures(incomeOf(orders), sum(entries)), entries };
+  return { jobType, jobId, ...figures(incomeOf(orders), sum(entries) + sum(claims)), entries, claims };
 }
 
 async function ownerOf(deps: Deps, jobType: ExpenseJobType, jobId: string) {
@@ -39,7 +41,8 @@ async function ownerOf(deps: Deps, jobType: ExpenseJobType, jobId: string) {
 export async function costingOverview(deps: Deps, range: { from?: string; to?: string }) {
   const from = range.from?.slice(0, 10);
   const to = range.to?.slice(0, 10);
-  const linked = (await allExpenses(deps)).filter((e) => e.jobId && (!from || e.spentOn >= from) && (!to || e.spentOn <= to));
+  const asCost = (c: StaffClaim): Expense => ({ id: c.id, category: 'OTHER', amountInr: c.amountInr, spentOn: c.spentOn, description: c.description, jobType: c.jobType, jobId: c.jobId, jobNumber: c.jobNumber, customerId: c.customerId, customerLockerId: c.customerLockerId, customerName: c.customerName, recordedBy: c.claimantId, createdAt: c.createdAt, updatedAt: c.updatedAt, version: c.version });
+  const linked = [...(await allExpenses(deps)), ...(await costClaims(deps)).map(asCost)].filter((e) => e.jobId && (!from || e.spentOn >= from) && (!to || e.spentOn <= to));
   const byCustomer = new Map<string, Expense[]>();
   for (const e of linked) byCustomer.set(e.customerId!, [...(byCustomer.get(e.customerId!) ?? []), e]);
 

@@ -1,13 +1,13 @@
 'use client';
 
-import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type CostingFigures, type Expense, type ExpenseCategory, type ExpenseJobType } from '@rootslocker/shared';
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type CostingFigures, type Expense, type ExpenseCategory, type ExpenseJobType, type StaffClaim } from '@rootslocker/shared';
 import { useState } from 'react';
 import { useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, Input, Loading, Select, Stat } from '@/components/ui';
 import { date, inr } from '@/lib/format';
 
-type Costing = CostingFigures & { entries: Expense[] };
+type Costing = CostingFigures & { entries: Expense[]; claims: StaffClaim[] };
 const todayIst = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 const JOB_CATEGORIES = EXPENSE_CATEGORIES;
 
@@ -54,6 +54,11 @@ export function JobCosting({ jobType, jobId }: { jobType: ExpenseJobType; jobId:
               <Stat label="Margin" value={inr(costing.data.marginInr)} />
               <Stat label="Margin %" value={costing.data.marginPercent === undefined ? '—' : `${costing.data.marginPercent}%`} />
             </div>
+          )}
+          {(costing.data?.claims ?? []).length > 0 && (
+            <ul className="divide-y divide-charcoal-900/10 text-sm">
+              {costing.data!.claims.map((x) => <li key={x.id} className="flex justify-between gap-3 py-1.5"><span>{date(x.spentOn)} · Staff claim {x.claimNumber} · {x.description}</span><span className="font-semibold">{inr(x.amountInr)}</span></li>)}
+            </ul>
           )}
           {entries.length > 0 && (
             <ul className="divide-y divide-charcoal-900/10 text-sm">

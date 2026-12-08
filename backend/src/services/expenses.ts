@@ -77,7 +77,7 @@ const matchesScope = (e: Expense, q: { scope?: string; jobType?: string; jobId?:
   (!q.jobType || e.jobType === q.jobType) && (!q.jobId || e.jobId === q.jobId) && (!q.customerId || e.customerId === q.customerId);
 
 /** Finds the job (and its customer) a cost is for. Shopping requests and gift orders are found by number among recent ones. */
-async function resolveJob(deps: Deps, jobType: ExpenseJobType, jobId?: string, jobNumber?: string) {
+export async function resolveJob(deps: Deps, jobType: ExpenseJobType, jobId?: string, jobNumber?: string) {
   const number = jobNumber?.trim().toUpperCase();
   if (!jobId && !number) throw badRequest('Give the job number');
   let found: { id: string; number: string; userId: string } | undefined;

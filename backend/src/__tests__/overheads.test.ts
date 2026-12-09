@@ -78,8 +78,8 @@ describe('company overheads', () => {
     await recordOverhead(deps, { ...tape, spentOn: '2026-07-01' }, OPS);
     expect((await adminDashboard(deps, { from: '2026-08-01' })).overheads).toMatchObject({ totalInr: 118000, gstInr: 18000 });
     expect(hasPermission(['OPERATIONS'], 'overheads:write')).toBe(true);
-    expect(hasPermission(['OPERATIONS'], 'overheads:read')).toBe(false);
-    expect(hasPermission(['FINANCE'], 'overheads:read')).toBe(true);
+    expect(hasPermission(['OPERATIONS'], 'overheads:view')).toBe(false);
+    expect(hasPermission(['FINANCE'], 'overheads:view')).toBe(true);
     expect(hasPermission(['SHOPPING_AGENT'], 'overheads:write')).toBe(false);
   });
 });

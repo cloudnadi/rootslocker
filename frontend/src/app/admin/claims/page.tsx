@@ -88,7 +88,8 @@ function SubmitForm({ onSaved }: { onSaved: () => void }) {
 
 export default function Claims() {
   const { can, userId } = useAdmin();
-  const reviewer = can('claims:review');
+  const reviewer = can('claims:view');
+  const canReview = can('claims:review');
   const [status, setStatus] = useState(reviewer ? 'SUBMITTED' : '');
   const qs = new URLSearchParams(status ? { status } : {});
   const { data, error, loading, reload } = useAdminApi<Listing>(`/admin/claims?${qs}`);
@@ -116,10 +117,10 @@ export default function Claims() {
   }
 
   return (
-    <RequirePermission permission="claims:submit">
-      <PageHeader title={t('admin.nav.claims')} intro={reviewer ? 'Staff claims for travel, fuel and other money spent for the business. Review, approve and pay. You cannot decide your own.' : 'Money you spent for the business: submit it here and follow its progress.'} />
+    <RequirePermission permission={['claims:submit', 'claims:view']}>
+      <PageHeader title={t('admin.nav.claims')} intro={!can('claims:submit') ? 'A read-only view of every staff claim and where it stands.' : reviewer ? 'Staff claims for travel, fuel and other money spent for the business. Review, approve and pay. You cannot decide your own.' : 'Money you spent for the business: submit it here and follow its progress.'} />
       <div className="space-y-6">
-        <SubmitForm onSaved={reload} />
+        {can('claims:submit') && <SubmitForm onSaved={reload} />}
         <div className="max-w-xs">
           <Select label={t('common.status')} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">{t('common.all')}</option>
@@ -150,8 +151,8 @@ export default function Claims() {
                       <Td><Badge tone={TONE[c.status]}>{CLAIM_STATUS_LABELS[c.status]}</Badge>{c.decisionNote && <p className="text-xs text-charcoal-600">{c.decisionNote}</p>}{c.paymentReference && <p className="text-xs text-charcoal-600">Ref {c.paymentReference}</p>}</Td>
                       <Td>
                         <span className="flex flex-wrap gap-3 text-sm font-semibold">
-                          {reviewer && !own && c.status === 'SUBMITTED' && <><button className="underline" onClick={() => act(c, 'approve')}>Approve</button><button className="underline" onClick={() => act(c, 'reject')}>Reject</button></>}
-                          {reviewer && !own && c.status === 'APPROVED' && <button className="underline" onClick={() => act(c, 'pay')}>Mark paid</button>}
+                          {canReview && !own && c.status === 'SUBMITTED' && <><button className="underline" onClick={() => act(c, 'approve')}>Approve</button><button className="underline" onClick={() => act(c, 'reject')}>Reject</button></>}
+                          {canReview && !own && c.status === 'APPROVED' && <button className="underline" onClick={() => act(c, 'pay')}>Mark paid</button>}
                           {own && c.status === 'SUBMITTED' && <button className="underline" onClick={() => act(c, 'cancel')}>Withdraw</button>}
                         </span>
                       </Td>

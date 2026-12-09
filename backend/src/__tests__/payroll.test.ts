@@ -86,8 +86,8 @@ describe('profit and loss', () => {
 
     const r = await profitAndLoss(deps, { from: '2026-08-01', to: '2026-08-31' }, true);
     expect(r.total).toMatchObject({ incomeInr: 1000000, orderCostsInr: 400000, grossMarginInr: 600000, unlinkedCostsInr: 10000, overheadsInr: 118000, staffClaimsInr: 85000, payrollInr: 2540000, overheadGstInr: 18000 });
-    expect(r.total.totalCostsInr).toBe(400000 + 10000 + 118000 + 85000 + 2540000);
-    expect(r.total.netResultInr).toBe(1000000 - r.total.totalCostsInr);
+    expect(r.total.totalCostsInr!).toBe(400000 + 10000 + 118000 + 85000 + 2540000);
+    expect(r.total.netResultInr).toBe(1000000 - r.total.totalCostsInr!);
     expect(r.months).toHaveLength(1);
 
     const two = await profitAndLoss(deps, { from: '2026-07-01', to: '2026-08-31' }, true);

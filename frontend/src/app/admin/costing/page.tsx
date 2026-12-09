@@ -3,7 +3,7 @@
 import { EXPENSE_JOB_LABELS, type CostingFigures, type ExpenseJobType } from '@rootslocker/shared';
 import { useState } from 'react';
 import Link from 'next/link';
-import { RequirePermission } from '@/components/admin/AdminShell';
+import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Stat, Td } from '@/components/ui';
 import { t } from '@/i18n';
@@ -22,13 +22,17 @@ const pct = (f: CostingFigures) => (f.marginPercent === undefined ? '—' : `${f
 const tone = (f: CostingFigures) => (f.marginInr < 0 ? 'font-semibold text-red-700' : '');
 
 export default function Costing() {
+  const { can } = useAdmin();
+  // An auditor can read this page but not open the customer or order pages it points to, so those are plain text for them.
+  const canOpenOrders = can('shipments:read') && can('shopping:read');
+  const canOpenCustomers = can('customers:read');
   const [range, setRange] = useState({ from: '', to: '' });
   const [applied, setApplied] = useState(range);
   const qs = new URLSearchParams({ ...(applied.from ? { from: applied.from } : {}), ...(applied.to ? { to: applied.to } : {}) });
   const { data, error, loading, reload } = useAdminApi<Overview>(`/admin/costing?${qs}`);
 
   return (
-    <RequirePermission permission="expenses:read">
+    <RequirePermission permission="expenses:view">
       <PageHeader title={t('admin.nav.costing')} intro="Income against cost for every order that has costs recorded, worst margin first. Internal only — customers never see any of this." />
       <form className="mb-6 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setApplied(range); }}>
         <Input type="date" label={t('admin.from')} value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
@@ -40,7 +44,7 @@ export default function Costing() {
           {data.uncosted.orders > 0 && (
             <Alert tone="warning" title={`${data.uncosted.orders} paid ${data.uncosted.orders === 1 ? 'order has' : 'orders have'} no costs recorded`}>
               {inr(data.uncosted.incomeInr)} of income is not in the table below, so real margins are lower than they look until the costs are entered:{' '}
-              {data.uncosted.items.slice(0, 10).map((o, i) => <span key={o.jobId}>{i > 0 && ', '}<Link className="underline" href={`${VIEW[o.jobType]}?id=${o.jobId}`}>{o.orderNumber}</Link></span>)}
+              {data.uncosted.items.slice(0, 10).map((o, i) => <span key={o.jobId}>{i > 0 && ', '}{canOpenOrders ? <Link className="underline" href={`${VIEW[o.jobType]}?id=${o.jobId}`}>{o.orderNumber}</Link> : o.orderNumber}</span>)}
               {data.uncosted.items.length > 10 && ' and more'}.
             </Alert>
           )}
@@ -56,7 +60,7 @@ export default function Costing() {
               <DataTable head={['Order', 'Type', 'Customer', 'Income', 'Cost', 'Margin', 'Margin %']}>
                 {data.jobs.map((j) => (
                   <tr key={`${j.jobType}${j.jobId}`}>
-                    <Td><Link className="font-semibold underline" href={`${VIEW[j.jobType]}?id=${j.jobId}`}>{j.jobNumber}</Link></Td>
+                    <Td>{canOpenOrders ? <Link className="font-semibold underline" href={`${VIEW[j.jobType]}?id=${j.jobId}`}>{j.jobNumber}</Link> : j.jobNumber}</Td>
                     <Td>{EXPENSE_JOB_LABELS[j.jobType]}</Td>
                     <Td>{j.customerName}<p className="text-xs text-charcoal-600">{j.customerLockerId}</p></Td>
                     <Td>{inr(j.incomeInr)}</Td><Td>{inr(j.costInr)}</Td><Td className={tone(j)}>{inr(j.marginInr)}</Td><Td className={tone(j)}>{pct(j)}</Td>
@@ -71,7 +75,7 @@ export default function Costing() {
               <DataTable head={['Customer', 'Orders costed', 'Income', 'Cost', 'Margin', 'Margin %']}>
                 {data.customers.map((c) => (
                   <tr key={c.customerId}>
-                    <Td><Link className="font-semibold underline" href={`/admin/customers/view/?id=${c.customerId}`}>{c.customerName}</Link><p className="text-xs text-charcoal-600">{c.customerLockerId}</p></Td>
+                    <Td>{canOpenCustomers ? <Link className="font-semibold underline" href={`/admin/customers/view/?id=${c.customerId}`}>{c.customerName}</Link> : c.customerName}<p className="text-xs text-charcoal-600">{c.customerLockerId}</p></Td>
                     <Td>{c.jobs}</Td><Td>{inr(c.incomeInr)}</Td><Td>{inr(c.costInr)}</Td><Td className={tone(c)}>{inr(c.marginInr)}</Td><Td className={tone(c)}>{pct(c)}</Td>
                   </tr>
                 ))}

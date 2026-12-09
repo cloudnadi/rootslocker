@@ -59,7 +59,7 @@ export default function AdminDashboard() {
           <section aria-labelledby="expenses">
             <div className="mb-3 flex items-baseline justify-between gap-4">
               <h2 id="expenses" className="text-lg font-bold">Staff expenses</h2>
-              {can('expenses:write') && <span className="flex gap-4 text-sm font-semibold"><Link href="/admin/expenses/" className="underline">Expenses</Link>{can('expenses:read') && <Link href="/admin/costing/" className="underline">Costing &amp; margin</Link>}</span>}
+              {(can('expenses:write') || can('expenses:view')) && <span className="flex gap-4 text-sm font-semibold"><Link href="/admin/expenses/" className="underline">Expenses</Link>{can('expenses:view') && <Link href="/admin/costing/" className="underline">Costing &amp; margin</Link>}</span>}
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.expenses.totalInr)} sub={`Unlinked ${inr(data.expenses.generalInr)} · Orders ${inr(data.expenses.orderCostsInr)}`} /></Card>
@@ -70,7 +70,7 @@ export default function AdminDashboard() {
           <section aria-labelledby="overheads">
             <div className="mb-3 flex items-baseline justify-between gap-4">
               <h2 id="overheads" className="text-lg font-bold">Company overheads</h2>
-              {can('overheads:write') && <Link href="/admin/overheads/" className="text-sm font-semibold underline">Overheads</Link>}
+              {(can('overheads:write') || can('overheads:view')) && <Link href="/admin/overheads/" className="text-sm font-semibold underline">Overheads</Link>}
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               <Card className="p-4 sm:p-4"><Stat label="Total (period above)" value={inr(data.overheads.totalInr)} sub={`GST paid ${inr(data.overheads.gstInr)}`} /></Card>
@@ -80,7 +80,7 @@ export default function AdminDashboard() {
           <section aria-labelledby="claims">
             <div className="mb-3 flex items-baseline justify-between gap-4">
               <h2 id="claims" className="text-lg font-bold">Staff claims</h2>
-              {can('claims:submit') && <Link href="/admin/claims/" className="text-sm font-semibold underline">Staff claims</Link>}
+              {(can('claims:submit') || can('claims:view')) && <Link href="/admin/claims/" className="text-sm font-semibold underline">Staff claims</Link>}
             </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               <Card className="p-4 sm:p-4"><Stat label="Awaiting approval" value={String(data.claims.awaitingApprovalCount)} sub={inr(data.claims.awaitingApprovalInr)} /></Card>

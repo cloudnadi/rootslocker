@@ -20,7 +20,7 @@ export function useAdmin() {
 }
 
 /** Navigation is filtered by permission for usability only — the admin API enforces RBAC. */
-const NAV: [string, string, Permission][] = [
+const NAV: [string, string, Permission | Permission[]][] = [
   ['/admin/', 'dashboard', 'dashboard:read'],
   ['/admin/customers/', 'customers', 'customers:read'],
   ['/admin/lockers/', 'lockers', 'lockers:read'],
@@ -34,12 +34,12 @@ const NAV: [string, string, Permission][] = [
   ['/admin/gifts/', 'gifts', 'shipments:read'],
   ['/admin/payments/', 'payments', 'payments:read'],
   ['/admin/invoices/', 'invoices', 'payments:read'],
-  ['/admin/expenses/', 'expenses', 'expenses:write'],
+  ['/admin/expenses/', 'expenses', ['expenses:write', 'expenses:view']],
   ['/admin/profit-loss/', 'profitLoss', 'reports:finance'],
-  ['/admin/payroll/', 'payroll', 'payroll:manage'],
-  ['/admin/claims/', 'claims', 'claims:submit'],
-  ['/admin/overheads/', 'overheads', 'overheads:write'],
-  ['/admin/costing/', 'costing', 'expenses:read'],
+  ['/admin/payroll/', 'payroll', 'payroll:view'],
+  ['/admin/claims/', 'claims', ['claims:submit', 'claims:view']],
+  ['/admin/overheads/', 'overheads', ['overheads:write', 'overheads:view']],
+  ['/admin/costing/', 'costing', 'expenses:view'],
   ['/admin/offers/', 'offers', 'offers:read'],
   ['/admin/rewards/', 'rewards', 'rewards:read'],
   ['/admin/support/', 'support', 'support:read'],
@@ -65,7 +65,7 @@ function Guarded({ children }: { children: ReactNode }) {
   if (me.error) return <div className="p-8"><Alert tone="error" title={me.error.message}><button className="underline" onClick={async () => { await signOut(); router.replace('/admin/login/'); }}>{t('common.signOut')}</button></Alert></div>;
   if (loading || !session || !me.data) return <div className="p-8"><Loading /></div>;
   const admin = me.data;
-  const items = NAV.filter(([, , p]) => admin.permissions.includes(p));
+  const items = NAV.filter(([, , p]) => [p].flat().some((x) => admin.permissions.includes(x)));
   const isActive = (href: string) => (href === '/admin/' ? pathname === '/admin/' : pathname.startsWith(href) && !(href === '/admin/lockers/' && pathname.startsWith('/admin/lockers/receive')) && !(href === '/admin/shopping-requests/' && pathname.startsWith('/admin/shopping-requests/new')) && !(href === '/admin/shipments/' && pathname.startsWith('/admin/shipments/new')));
 
   return (
@@ -117,7 +117,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function RequirePermission({ permission, children }: { permission: Permission; children: ReactNode }) {
+/** Shows the page to anyone holding the permission (or any one of several). */
+export function RequirePermission({ permission, children }: { permission: Permission | Permission[]; children: ReactNode }) {
   const { can } = useAdmin();
-  return can(permission) ? <>{children}</> : <Alert tone="warning">{t('admin.noPermission')}</Alert>;
+  return [permission].flat().some(can) ? <>{children}</> : <Alert tone="warning">{t('admin.noPermission')}</Alert>;
 }

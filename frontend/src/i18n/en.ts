@@ -1366,7 +1366,7 @@ const en = {
       noRoles: 'No role — cannot sign in',
       statusValue: { INVITED: 'Invitation sent', ACTIVE: 'Active', RESET_REQUIRED: 'Password reset required', DISABLED: 'Disabled' },
       roleNames: {
-        SUPER_ADMIN: 'Super Admin', OPERATIONS: 'Operations', SHOPPING_AGENT: 'Shopping Agent', FINANCE: 'Finance', CONTENT_MANAGER: 'Content Manager', SUPPORT: 'Support',
+        SUPER_ADMIN: 'Super Admin', OPERATIONS: 'Operations', SHOPPING_AGENT: 'Shopping Agent', FINANCE: 'Finance', CONTENT_MANAGER: 'Content Manager', SUPPORT: 'Support', AUDITOR: 'Auditor (read-only)', PAYROLL_VIEWER: 'Payroll viewer (read-only add-on)',
       },
       roleHelp: {
         SUPER_ADMIN: 'Everything, including configuration and staff. Keep to as few people as possible.',
@@ -1375,6 +1375,8 @@ const en = {
         FINANCE: 'Payments, refunds and the audit log.',
         CONTENT_MANAGER: 'Products, legal pages and FAQ.',
         SUPPORT: 'Customers and support tickets.',
+        AUDITOR: 'For your CA or auditor: view-only access to costs, overheads, claims, payments, invoices, profit and loss and the audit log. Cannot change anything. No customer contact details, and no payroll.',
+        PAYROLL_VIEWER: 'Add-on: also lets an auditor see the payroll register, view-only. Give it only for the engagement, then remove it.',
       },
     },
     title: 'Operations overview',

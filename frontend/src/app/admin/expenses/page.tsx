@@ -87,10 +87,10 @@ export default function AdminExpenses() {
   }
 
   return (
-    <RequirePermission permission="expenses:write">
-      <PageHeader title={t('admin.nav.expenses')} intro={can('expenses:read') ? 'Everything staff have spent on the business. Totals also appear on the dashboard.' : 'Record what you spend on the business. You see your own entries; totals appear on the dashboard.'} />
+    <RequirePermission permission={['expenses:write', 'expenses:view']}>
+      <PageHeader title={t('admin.nav.expenses')} intro={!can('expenses:write') ? 'A read-only view of every order cost recorded by staff.' : can('expenses:view') ? 'Everything staff have spent on the business. Totals also appear on the dashboard.' : 'Record what you spend on the business. You see your own entries; totals appear on the dashboard.'} />
       <div className="space-y-6">
-        <AddForm onSaved={reload} />
+        {can('expenses:write') && <AddForm onSaved={reload} />}
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
           <Input type="date" label={t('admin.from')} value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
           <Input type="date" label={t('admin.to')} value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
@@ -122,7 +122,7 @@ export default function AdminExpenses() {
                     <Td>{e.jobId ? <>{e.jobNumber}<p className="text-xs text-charcoal-600">{e.customerName} · {e.customerLockerId}</p></> : 'General'}</Td>
                     <Td>{e.reference ?? '—'}</Td>
                     <Td>{e.recordedByEmail ?? e.recordedBy}</Td>
-                    <Td>{(e.recordedBy === userId || can('expenses:read')) && <button className="text-sm font-semibold underline" onClick={() => remove(e)}>Remove</button>}</Td>
+                    <Td>{can('expenses:write') && (e.recordedBy === userId || can('expenses:manage')) && <button className="text-sm font-semibold underline" onClick={() => remove(e)}>Remove</button>}</Td>
                   </tr>
                 ))}
               </DataTable>

@@ -23,6 +23,7 @@ export const LOCAL_PERSONAS = [
   { sub: 'local-admin-shopper', email: 'shopper@rootslocker.local', name: 'Shopping Agent', groups: ['SHOPPING_AGENT'], kind: 'admin' },
   { sub: 'local-admin-finance', email: 'finance@rootslocker.local', name: 'Finance', groups: ['FINANCE'], kind: 'admin' },
   { sub: 'local-admin-content', email: 'content@rootslocker.local', name: 'Content Manager', groups: ['CONTENT_MANAGER'], kind: 'admin' },
+  { sub: 'local-admin-auditor', email: 'auditor@rootslocker.local', name: 'Auditor', groups: ['AUDITOR'], kind: 'admin' },
   { sub: 'local-admin-support', email: 'support@rootslocker.local', name: 'Support', groups: ['SUPPORT'], kind: 'admin' },
 ] as const;
 

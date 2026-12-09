@@ -51,7 +51,7 @@ export async function recordExpense(deps: Deps, input: unknown, actor: AdminActo
   return expense;
 }
 
-/** Everyone's expenses for someone with `expenses:read`; otherwise only the caller's own. */
+/** Everyone's expenses for someone with `expenses:view`; otherwise only the caller's own. */
 export async function listExpenses(deps: Deps, actor: AdminActor, canSeeAll: boolean, q: { from?: string; to?: string; category?: string; scope?: string; jobType?: string; jobId?: string; customerId?: string; limit?: number }) {
   const all = canSeeAll
     ? (await deps.repos.expenses.listAll({ limit: 1000 })).items
@@ -63,7 +63,7 @@ export async function listExpenses(deps: Deps, actor: AdminActor, canSeeAll: boo
   return { items, totalInr: items.reduce((s, e) => s + e.amountInr, 0), summary: summarize(items), ...splitByScope(items) };
 }
 
-/** Removes an entry recorded by mistake: its author, or someone with `expenses:read`. */
+/** Removes an entry recorded by mistake: its author, or someone with `expenses:manage`. */
 export async function deleteExpense(deps: Deps, id: string, actor: AdminActor, canManageAll: boolean) {
   const e = await deps.repos.expenses.getOrThrow(id, 'Expense');
   if (e.recordedBy !== actor.id && !canManageAll) throw forbidden('You can only remove expenses you recorded');

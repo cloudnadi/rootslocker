@@ -92,7 +92,7 @@ function csv(rows: PayrollEntry[]) {
 }
 
 export default function Payroll() {
-  const { userId } = useAdmin();
+  const { userId, can } = useAdmin();
   const [f, setF] = useState({ from: '', to: '', includeVoided: false });
   const qs = new URLSearchParams({ ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}), ...(f.includeVoided ? { includeVoided: '1' } : {}) });
   const { data, error, loading, reload } = useAdminApi<Listing>(`/admin/payroll?${qs}`);
@@ -121,10 +121,10 @@ export default function Payroll() {
   }
 
   return (
-    <RequirePermission permission="payroll:manage">
-      <PageHeader title={t('admin.nav.payroll')} intro="A confidential record of salaries, bonuses and allowances paid. Visible to Super Admin and Finance only." />
+    <RequirePermission permission="payroll:view">
+      <PageHeader title={t('admin.nav.payroll')} intro={can('payroll:manage') ? 'A confidential record of salaries, bonuses and allowances paid. Visible to Super Admin and Finance only.' : 'A confidential, read-only record of salaries, bonuses and allowances paid.'} />
       <div className="space-y-6">
-        <AddForm onSaved={reload} />
+        {can('payroll:manage') && <AddForm onSaved={reload} />}
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
           <Input type="month" label="From month" value={f.from.slice(0, 7)} onChange={(e) => setF((x) => ({ ...x, from: e.target.value }))} />
           <Input type="month" label="To month" value={f.to.slice(0, 7)} onChange={(e) => setF((x) => ({ ...x, to: e.target.value }))} />
@@ -153,7 +153,7 @@ export default function Payroll() {
                     <Td>{inr(e.netPayInr)}</Td>
                     <Td>{inr(e.costInr)}</Td>
                     <Td>{date(e.paidOn)}<p className="text-xs text-charcoal-600">{MODES[e.paymentMode]}{e.paymentReference ? ` · ${e.paymentReference}` : ''}</p></Td>
-                    <Td>{e.status === 'ACTIVE' && e.staffId !== userId && <button className="text-sm font-semibold underline" onClick={() => voidIt(e)}>Void</button>}</Td>
+                    <Td>{can('payroll:manage') && e.status === 'ACTIVE' && e.staffId !== userId && <button className="text-sm font-semibold underline" onClick={() => voidIt(e)}>Void</button>}</Td>
                   </tr>
                 ))}
               </DataTable>

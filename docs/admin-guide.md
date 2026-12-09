@@ -36,6 +36,21 @@ Passwords are managed by Cognito — administrators can never see customer passw
 
 Never give every employee Super Admin.
 
+### Auditor (for your CA)
+
+Give an external accountant or auditor the **Auditor** role, not Finance. It is **view-only**: it cannot create, change, approve, pay or void anything, and it has no access to customer contact details, staff management or operations.
+
+**An auditor can view:** order costs and the costing and margin pages, company overheads with their bills, staff claims, payments and GST invoices, the profit and loss, the audit log, configuration (such as GST settings) and the dashboard.
+
+**Payroll is a separate switch.** An Auditor does **not** see payroll: the profit and loss shows a dash for payroll, total costs and the net result. For an engagement that needs it, also give the account the **Payroll viewer** add-on role (read-only), then remove it afterwards. One account can hold both roles.
+
+**Good practice**
+- Create a named account for the person (never share a Finance login: it breaks the audit trail), and disable it when the engagement ends (Staff → Disable).
+- Turn on MFA for the account.
+- Costing pages show customer names and locker IDs: ask the auditor to treat them as confidential.
+
+To add the roles in a deployed environment, the Cognito groups `AUDITOR` and `PAYROLL_VIEWER` must exist in the admin user pool (the Terraform stack creates them; apply it first).
+
 ## Opening the admin portal
 
 When the environment has a hidden admin entry path (`admin_entry_path`, set by whoever deploys), `/admin/` shows "not found" until you have opened the entry link once in that browser:
@@ -300,7 +315,7 @@ Costs are **staff-only records**: they are never shown to customers, never appea
 
 **Missing costs.** Income is counted for every paid order, but margin is only true once its costs are entered. The Costing & margin and Profit & loss pages warn when paid orders have no cost recorded, and list them.
 
-**Who.** Operations, Shopping Agents, Support and Finance can record costs (staff see their own entries). Finance and Super Admin (`expenses:read`) see everyone's, the margin figures, and can remove any entry. Recording and removal are audited.
+**Who.** Operations, Shopping Agents, Support and Finance can record costs (staff see their own entries). Finance and Super Admin (`expenses:view` and `expenses:manage`) see everyone's and the margin figures, and can remove any entry. An auditor (`expenses:view` only) sees them read-only. Recording and removal are audited.
 
 **Overheads in detail.** Each entry records the vendor, bill number, vendor GSTIN (validated), amount paid with GST included, the GST part (for input tax credit), the payment mode (cash, UPI, bank transfer, card) and the date. Attach the bill or receipt (JPEG, PNG, WebP or PDF, up to 10 MB, checked on upload) from the list. Entries are **never deleted**: *Void* one made in error and give a reason; it stays on record, shows as voided, and stops counting. *Download CSV* gives your accountant the filtered list. Operations and Finance can record overheads (they see their own); Finance and Super Admin (`overheads:read`) see everyone's and can void any entry. The Dashboard shows overhead totals, by type, with GST paid.
 
@@ -310,14 +325,14 @@ Costs are **staff-only records**: they are never shown to customers, never appea
 
 The flow is **Submitted → Approved → Paid**, or **Rejected** (a reason is required, and the claimant sees it). The claimant can withdraw a claim, and add bills, while it still awaits approval.
 
-- **Finance and Super Admin** (`claims:review`) see everyone's claims, approve or reject them, and mark them paid with the payment mode (cash, UPI, bank transfer) and reference.
+- **Finance and Super Admin** (`claims:view`, `claims:review`) see everyone's claims, approve or reject them, and mark them paid with the payment mode (cash, UPI, bank transfer) and reference.
 - **Nobody can approve, reject or pay their own claim.** A Finance claim needs another approver (for example the Super Admin).
 - Everyone else sees only their own claims.
 - Every step is audited. The Dashboard shows claims awaiting approval, approved amounts still to be paid, and the cost of approved and paid claims by type for the chosen dates.
 
 ## Payroll register (confidential)
 
-**Admin → Payroll** (Super Admin and Finance only, `payroll:manage`) is a **record of pay for the books, not a payroll calculator**. Work out PF, ESI and tax in your payroll tool or with your accountant, then enter the figures: the staff member, the month, basic salary, allowances (labelled: travel, phone, house rent…), deductions (advances recovered, employee PF/ESI, tax withheld), employer contributions, and how and when it was paid. *Bonus* and separate *Allowance* payments are recorded the same way.
+**Admin → Payroll** (Super Admin and Finance record it with `payroll:manage`; anyone with `payroll:view` can read it) is a **record of pay for the books, not a payroll calculator**. Work out PF, ESI and tax in your payroll tool or with your accountant, then enter the figures: the staff member, the month, basic salary, allowances (labelled: travel, phone, house rent…), deductions (advances recovered, employee PF/ESI, tax withheld), employer contributions, and how and when it was paid. *Bonus* and separate *Allowance* payments are recorded the same way.
 
 - **Gross** = basic + allowances. **Net pay** = gross − deductions. **Cost to the business** = gross + employer contributions.
 - One salary per person per month; to correct it, **void** it (with a reason) and record it again. Entries are never deleted and voided ones stop counting.

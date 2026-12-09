@@ -17,7 +17,7 @@ const JOB_CATEGORIES = EXPENSE_CATEGORIES;
  */
 export function JobCosting({ jobType, jobId }: { jobType: ExpenseJobType; jobId: string }) {
   const { can } = useAdmin();
-  const canSeeMargin = can('expenses:read');
+  const canSeeMargin = can('expenses:view');
   const costing = useAdminApi<Costing>(canSeeMargin ? `/admin/costing/${jobType}/${jobId}` : null);
   const own = useAdminApi<{ items: Expense[] }>(!canSeeMargin ? `/admin/expenses?jobType=${jobType}&jobId=${jobId}` : null);
   const entries = costing.data?.entries ?? own.data?.items ?? [];

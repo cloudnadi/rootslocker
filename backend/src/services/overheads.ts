@@ -51,7 +51,7 @@ export function overheadTotals(items: Overhead[]) {
   return { totalInr: live.reduce((s, o) => s + o.amountInr, 0), gstInr: live.reduce((s, o) => s + o.gstAmountInr, 0), byCategory };
 }
 
-/** Everyone's overheads for someone with `overheads:read`; otherwise only the caller's own. Voided entries are listed but not totalled. */
+/** Everyone's overheads for someone with `overheads:view`; otherwise only the caller's own. Voided entries are listed but not totalled. */
 export async function listOverheads(deps: Deps, actor: AdminActor, canSeeAll: boolean, q: { from?: string; to?: string; category?: string; vendor?: string; includeVoided?: boolean }) {
   const all = canSeeAll ? (await deps.repos.overheads.listAll({ limit: 1000 })).items : (await deps.repos.overheads.listByOwner(actor.id, { limit: 1000 })).items;
   const vendor = q.vendor?.trim().toLowerCase();
@@ -72,7 +72,7 @@ async function receiptLinks(deps: Deps, o: Overhead) {
   return Promise.all(o.receipts.map(async (r) => ({ ...r, url: await deps.storage.presignDownload(r.s3Key, undefined, safeDownload(r.s3Key)) })));
 }
 
-/** Voids an entry made in error. It stays on record with the reason and no longer counts. By its author, or someone with `overheads:read`. */
+/** Voids an entry made in error. It stays on record with the reason and no longer counts. By its author, or someone with `overheads:manage`. */
 export async function voidOverhead(deps: Deps, id: string, input: unknown, actor: AdminActor, canManageAll: boolean) {
   const { reason } = parse(z.object({ reason: requiredText(200) }), input);
   const o = await deps.repos.overheads.getOrThrow(id, 'Overhead');

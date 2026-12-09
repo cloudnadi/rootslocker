@@ -9,7 +9,9 @@ import { inr } from '@/lib/format';
 
 interface Figures {
   incomeInr: number; orderCostsInr: number; grossMarginInr: number; unlinkedCostsInr: number; overheadsInr: number;
-  staffClaimsInr: number; payrollInr: number; totalCostsInr: number; netResultInr: number; overheadGstInr: number;
+  staffClaimsInr: number; overheadGstInr: number;
+  /** null when your role may not see payroll: total costs and the net result then cannot be given. */
+  payrollInr: number | null; totalCostsInr: number | null; netResultInr: number | null;
 }
 interface Report { range: { from: string; to: string }; total: Figures; uncosted: { orders: number; incomeInr: number }; months?: (Figures & { month: string })[] }
 
@@ -24,13 +26,15 @@ const LINES: [keyof Figures, string, 'plus' | 'minus' | 'sum'][] = [
   ['netResultInr', 'Net result', 'sum'],
 ];
 
+/** A figure, or a dash where the viewer's role may not see it (payroll, and so the totals that include it). */
+const money = (v: number | null) => (v === null ? '—' : inr(v));
 const firstOfYear = () => `${new Date().getFullYear()}-01-01`;
 const today = () => new Date().toISOString().slice(0, 10);
 
 function csv(r: Report) {
   const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const cols = [{ label: 'Total', f: r.total }, ...(r.months ?? []).map((m) => ({ label: m.month, f: m }))];
-  const rows = [['Line', ...cols.map((c) => c.label)], ...LINES.map(([k, label]) => [label, ...cols.map((c) => (c.f[k] / 100).toFixed(2))]), ['GST paid on overheads (included above)', ...cols.map((c) => (c.f.overheadGstInr / 100).toFixed(2))]];
+  const rows = [['Line', ...cols.map((c) => c.label)], ...LINES.map(([k, label]) => [label, ...cols.map((c) => (c.f[k] === null ? 'not available' : (c.f[k]! / 100).toFixed(2)))]), ['GST paid on overheads (included above)', ...cols.map((c) => (c.f.overheadGstInr / 100).toFixed(2))]];
   return rows.map((row) => row.map(q).join(',')).join('\n');
 }
 
@@ -64,16 +68,16 @@ export default function ProfitLoss() {
           {data.uncosted.orders > 0 && <Alert tone="warning" title="The result is overstated">{data.uncosted.orders} paid {data.uncosted.orders === 1 ? 'order has' : 'orders have'} no costs recorded yet ({inr(data.uncosted.incomeInr)} of income). Enter their costs under Costing &amp; margin to see the true result.</Alert>}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <Card className="p-4 sm:p-4"><Stat label="Income" value={inr(data.total.incomeInr)} /></Card>
-            <Card className="p-4 sm:p-4"><Stat label="Total costs" value={inr(data.total.totalCostsInr)} /></Card>
+            <Card className="p-4 sm:p-4"><Stat label="Total costs" value={money(data.total.totalCostsInr)} sub={data.total.payrollInr === null ? 'Payroll not shown to your role' : undefined} /></Card>
             <Card className="p-4 sm:p-4"><Stat label="Gross margin" value={inr(data.total.grossMarginInr)} /></Card>
-            <Card className="p-4 sm:p-4"><Stat label="Net result" value={inr(data.total.netResultInr)} sub={data.total.netResultInr < 0 ? 'Loss' : 'Profit'} /></Card>
+            <Card className="p-4 sm:p-4"><Stat label="Net result" value={money(data.total.netResultInr)} sub={data.total.netResultInr === null ? undefined : data.total.netResultInr < 0 ? 'Loss' : 'Profit'} /></Card>
           </div>
           <DataTable head={['', 'Total', ...(data.months ?? []).map((m) => m.month)]}>
             {LINES.map(([k, label, kind]) => (
               <tr key={k} className={kind === 'sum' ? 'font-bold' : undefined}>
                 <Td>{label}</Td>
-                <Td>{inr(data.total[k])}</Td>
-                {(data.months ?? []).map((m) => <Td key={m.month}>{inr(m[k])}</Td>)}
+                <Td>{money(data.total[k])}</Td>
+                {(data.months ?? []).map((m) => <Td key={m.month}>{money(m[k])}</Td>)}
               </tr>
             ))}
           </DataTable>

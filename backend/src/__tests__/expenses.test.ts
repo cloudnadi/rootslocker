@@ -110,7 +110,7 @@ describe('staff expenses', () => {
 
   it('is available to the staff who handle goods, and readable by Finance', () => {
     for (const role of ['OPERATIONS', 'SHOPPING_AGENT', 'SUPPORT', 'FINANCE']) expect(hasPermission([role], 'expenses:write')).toBe(true);
-    expect(hasPermission(['FINANCE'], 'expenses:read')).toBe(true);
-    expect(hasPermission(['SHOPPING_AGENT'], 'expenses:read')).toBe(false);
+    expect(hasPermission(['FINANCE'], 'expenses:view')).toBe(true);
+    expect(hasPermission(['SHOPPING_AGENT'], 'expenses:view')).toBe(false);
   });
 });

@@ -44,18 +44,23 @@ export function adminRouter(deps: () => Deps) {
     requirePermission(req.auth, permission);
     return fn(req);
   };
+  /** A route open to anyone holding at least one of these permissions (e.g. to record costs, or to view them). */
+  const canAny = (permissions: Permission[], fn: (req: Req) => Promise<unknown>) => async (req: Req) => {
+    if (!permissions.some((p) => req.auth.permissions.has(p))) requirePermission(req.auth, permissions[0]!);
+    return fn(req);
+  };
   const actor = (req: Req) => adminActor(req.auth, req.ip);
   const range = (req: Req) => ({ from: req.query.from || undefined, to: req.query.to || undefined });
 
   r.get('/admin/me', async (req) => ({ userId: req.auth.userId, email: req.auth.email, roles: req.auth.roles, permissions: [...req.auth.permissions] }));
   r.get('/admin/dashboard', can('dashboard:read', (req) => adminDashboard(deps(), range(req))));
 
-  // Staff expenses: anyone who records them sees their own; `expenses:read` sees everyone's.
-  r.get('/admin/expenses', can('expenses:write', (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:read'), { ...range(req), category: req.query.category || undefined, scope: req.query.scope || undefined, jobType: req.query.jobType || undefined, jobId: req.query.jobId || undefined, customerId: req.query.customerId || undefined })));
+  // Order costs: anyone who records them sees their own; `expenses:view` (finance, auditor) sees everyone's, read-only; `expenses:manage` can remove any.
+  r.get('/admin/expenses', canAny(['expenses:write', 'expenses:view'], (req) => expenses.listExpenses(deps(), adminActor(req.auth, req.ip), req.auth.permissions.has('expenses:view'), { ...range(req), category: req.query.category || undefined, scope: req.query.scope || undefined, jobType: req.query.jobType || undefined, jobId: req.query.jobId || undefined, customerId: req.query.customerId || undefined })));
   r.post('/admin/expenses', can('expenses:write', (req) => expenses.recordExpense(deps(), req.body, actor(req))), 201);
   // Staff claims (travel, fuel, ...): everyone submits their own; reviewers approve, reject and mark paid.
-  const reviewsClaims = (req: Req) => req.auth.permissions.has('claims:review');
-  r.get('/admin/claims', can('claims:submit', (req) => claims.listClaims(deps(), adminActor(req.auth, req.ip), reviewsClaims(req), { status: req.query.status || undefined, claimantId: req.query.claimantId || undefined, ...range(req) })));
+  const seesAllClaims = (req: Req) => req.auth.permissions.has('claims:view');
+  r.get('/admin/claims', canAny(['claims:submit', 'claims:view'], (req) => claims.listClaims(deps(), adminActor(req.auth, req.ip), seesAllClaims(req), { status: req.query.status || undefined, claimantId: req.query.claimantId || undefined, ...range(req) })));
   r.post('/admin/claims', can('claims:submit', (req) => claims.submitClaim(deps(), req.body, actor(req))), 201);
   r.post('/admin/claims/{id}/cancel', can('claims:submit', (req) => claims.cancelClaim(deps(), req.params.id!, actor(req))));
   r.post('/admin/claims/{id}/receipts/presign', can('claims:submit', (req) => claims.presignClaimReceipt(deps(), req.params.id!, req.body, actor(req))));
@@ -66,25 +71,26 @@ export function adminRouter(deps: () => Deps) {
 
   // Payroll register (Super Admin and Finance): a record of pay, not a payroll calculator.
   r.get('/admin/payroll/staff', can('payroll:manage', () => payroll.payrollStaff(deps())));
-  r.get('/admin/payroll', can('payroll:manage', (req) => payroll.listPayroll(deps(), { period: req.query.period || undefined, staffId: req.query.staffId || undefined, ...range(req), includeVoided: req.query.includeVoided === '1' })));
+  r.get('/admin/payroll', can('payroll:view', (req) => payroll.listPayroll(deps(), { period: req.query.period || undefined, staffId: req.query.staffId || undefined, ...range(req), includeVoided: req.query.includeVoided === '1' })));
   r.post('/admin/payroll', can('payroll:manage', (req) => payroll.recordPayroll(deps(), req.body, actor(req))), 201);
   r.post('/admin/payroll/{id}/void', can('payroll:manage', (req) => payroll.voidPayroll(deps(), req.params.id!, req.body, actor(req))));
   // Profit and loss: income against all recorded costs, optionally month by month.
-  r.get('/admin/reports/profit-loss', can('reports:finance', (req) => profitAndLoss(deps(), range(req), req.query.byMonth === '1')));
+  r.get('/admin/reports/profit-loss', can('reports:finance', (req) => profitAndLoss(deps(), range(req), req.query.byMonth === '1', req.auth.permissions.has('payroll:view'))));
 
   // Company overheads (packing materials, rent, ...): a separate ledger from order costs.
-  const seesAllOverheads = (req: Req) => req.auth.permissions.has('overheads:read');
-  r.get('/admin/overheads', can('overheads:write', (req) => overheads.listOverheads(deps(), adminActor(req.auth, req.ip), seesAllOverheads(req), { ...range(req), category: req.query.category || undefined, vendor: req.query.vendor || undefined, includeVoided: req.query.includeVoided === '1' })));
+  const seesAllOverheads = (req: Req) => req.auth.permissions.has('overheads:view');
+  const managesOverheads = (req: Req) => req.auth.permissions.has('overheads:manage');
+  r.get('/admin/overheads', canAny(['overheads:write', 'overheads:view'], (req) => overheads.listOverheads(deps(), adminActor(req.auth, req.ip), seesAllOverheads(req), { ...range(req), category: req.query.category || undefined, vendor: req.query.vendor || undefined, includeVoided: req.query.includeVoided === '1' })));
   r.post('/admin/overheads', can('overheads:write', (req) => overheads.recordOverhead(deps(), req.body, actor(req))), 201);
-  r.post('/admin/overheads/{id}/void', can('overheads:write', (req) => overheads.voidOverhead(deps(), req.params.id!, req.body, actor(req), seesAllOverheads(req))));
-  r.post('/admin/overheads/{id}/receipts/presign', can('overheads:write', (req) => overheads.presignReceipt(deps(), req.params.id!, req.body, actor(req), seesAllOverheads(req))));
-  r.post('/admin/overheads/{id}/receipts', can('overheads:write', (req) => overheads.confirmReceipt(deps(), req.params.id!, req.body, actor(req), seesAllOverheads(req))), 201);
+  r.post('/admin/overheads/{id}/void', can('overheads:write', (req) => overheads.voidOverhead(deps(), req.params.id!, req.body, actor(req), managesOverheads(req))));
+  r.post('/admin/overheads/{id}/receipts/presign', can('overheads:write', (req) => overheads.presignReceipt(deps(), req.params.id!, req.body, actor(req), managesOverheads(req))));
+  r.post('/admin/overheads/{id}/receipts', can('overheads:write', (req) => overheads.confirmReceipt(deps(), req.params.id!, req.body, actor(req), managesOverheads(req))), 201);
 
   // Order costing: income against cost for each job and customer. Finance view; never exposed to customers.
-  r.get('/admin/costing', can('expenses:read', (req) => costing.costingOverview(deps(), range(req))));
-  r.get('/admin/customers/{id}/costing', can('expenses:read', (req) => costing.customerCosting(deps(), req.params.id!)));
-  r.get('/admin/costing/{jobType}/{jobId}', can('expenses:read', (req) => costing.jobCosting(deps(), parse(z.enum(EXPENSE_JOB_TYPES), req.params.jobType), req.params.jobId!)));
-  r.delete('/admin/expenses/{id}', can('expenses:write', (req) => expenses.deleteExpense(deps(), req.params.id!, actor(req), req.auth.permissions.has('expenses:read'))));
+  r.get('/admin/costing', can('expenses:view', (req) => costing.costingOverview(deps(), range(req))));
+  r.get('/admin/customers/{id}/costing', can('expenses:view', (req) => costing.customerCosting(deps(), req.params.id!)));
+  r.get('/admin/costing/{jobType}/{jobId}', can('expenses:view', (req) => costing.jobCosting(deps(), parse(z.enum(EXPENSE_JOB_TYPES), req.params.jobType), req.params.jobId!)));
+  r.delete('/admin/expenses/{id}', can('expenses:write', (req) => expenses.deleteExpense(deps(), req.params.id!, actor(req), req.auth.permissions.has('expenses:manage'))));
 
   // Offers and discount codes (benefits module)
   r.get('/admin/offers', can('offers:read', () => benefits.listOffers(deps())));

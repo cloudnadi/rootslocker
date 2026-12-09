@@ -71,7 +71,7 @@ function Customer() {
           )}
         </Card>
       </div>
-      {can('expenses:read') && <div className="mt-8"><CustomerCosting userId={p.userId} /></div>}
+      {can('expenses:view') && <div className="mt-8"><CustomerCosting userId={p.userId} /></div>}
       {can('rewards:read') && <div className="mt-8"><CustomerCredit userId={p.userId} /></div>}
       <h2 className="mb-3 mt-8 font-bold">Locker items</h2>
       <DataTable head={['Item', t('common.status'), 'Weight', 'Received']}>

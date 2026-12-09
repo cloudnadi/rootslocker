@@ -111,10 +111,10 @@ export default function Overheads() {
   }
 
   return (
-    <RequirePermission permission="overheads:write">
-      <PageHeader title={t('admin.nav.overheads')} intro={can('overheads:read') ? 'Everything the business spends that is not tied to one customer order. Totals also appear on the dashboard.' : 'Record running costs such as packing materials. You see your own entries; totals appear on the dashboard.'} />
+    <RequirePermission permission={['overheads:write', 'overheads:view']}>
+      <PageHeader title={t('admin.nav.overheads')} intro={!can('overheads:write') ? 'A read-only view of every company overhead, with its bills.' : can('overheads:view') ? 'Everything the business spends that is not tied to one customer order. Totals also appear on the dashboard.' : 'Record running costs such as packing materials. You see your own entries; totals appear on the dashboard.'} />
       <div className="space-y-6">
-        <AddForm onSaved={reload} />
+        {can('overheads:write') && <AddForm onSaved={reload} />}
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
           <Input type="date" label={t('admin.from')} value={f.from} onChange={(e) => setF((x) => ({ ...x, from: e.target.value }))} />
           <Input type="date" label={t('admin.to')} value={f.to} onChange={(e) => setF((x) => ({ ...x, to: e.target.value }))} />
@@ -143,9 +143,9 @@ export default function Overheads() {
                     <Td>{PAYMENT_MODE_LABELS[o.paymentMode]}<p className="text-xs text-charcoal-600">{o.recordedByEmail ?? o.recordedBy}</p></Td>
                     <Td>
                       {o.receipts.map((r, i) => <a key={r.id} className="mr-2 text-sm underline" href={r.url} target="_blank" rel="noopener noreferrer">Bill {i + 1}</a>)}
-                      {o.status === 'ACTIVE' && <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" aria-label={`Add bill for ${o.vendor}`} className="block max-w-[10rem] text-xs" onChange={(e) => void attach(o, e.currentTarget.files)} />}
+                      {o.status === 'ACTIVE' && can('overheads:write') && (o.recordedBy === userId || can('overheads:manage')) && <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" aria-label={`Add bill for ${o.vendor}`} className="block max-w-[10rem] text-xs" onChange={(e) => void attach(o, e.currentTarget.files)} />}
                     </Td>
-                    <Td>{o.status === 'ACTIVE' && (o.recordedBy === userId || can('overheads:read')) && <button className="text-sm font-semibold underline" onClick={() => voidIt(o)}>Void</button>}</Td>
+                    <Td>{o.status === 'ACTIVE' && can('overheads:write') && (o.recordedBy === userId || can('overheads:manage')) && <button className="text-sm font-semibold underline" onClick={() => voidIt(o)}>Void</button>}</Td>
                   </tr>
                 ))}
               </DataTable>

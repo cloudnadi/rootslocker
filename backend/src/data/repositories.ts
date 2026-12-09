@@ -4,6 +4,11 @@ import {
   type AppNotification,
   type AuditLogEntry,
   type Category,
+  type Expense,
+  type MonthClose,
+  type PayrollEntry,
+  type StaffClaim,
+  type Overhead,
   type GiftOrder,
   type ContentPage,
   type CustomerNote,
@@ -164,6 +169,36 @@ export class GiftOrderRepository extends EntityRepository<GiftOrder> {
   }
 }
 
+export class ExpenseRepository extends EntityRepository<Expense> {
+  constructor(store: Store) {
+    super(store, { type: 'EXPENSE', prefix: 'EXPENSE', owner: (e) => e.recordedBy, status: (e) => e.category });
+  }
+}
+
+export class OverheadRepository extends EntityRepository<Overhead> {
+  constructor(store: Store) {
+    super(store, { type: 'OVERHEAD', prefix: 'OVERHEAD', owner: (o) => o.recordedBy, status: (o) => o.status });
+  }
+}
+
+export class ClaimRepository extends EntityRepository<StaffClaim> {
+  constructor(store: Store) {
+    super(store, { type: 'CLAIM', prefix: 'CLAIM', owner: (c) => c.claimantId, status: (c) => c.status });
+  }
+}
+
+export class PayrollRepository extends EntityRepository<PayrollEntry> {
+  constructor(store: Store) {
+    super(store, { type: 'PAYROLL', prefix: 'PAYROLL', owner: (p) => p.staffId, status: (p) => p.status });
+  }
+}
+
+export class MonthCloseRepository extends EntityRepository<MonthClose> {
+  constructor(store: Store) {
+    super(store, { type: 'MONTH_CLOSE', prefix: 'MONTHCLOSE', status: (m) => m.status });
+  }
+}
+
 export class NotificationRepository extends EntityRepository<AppNotification> {
   constructor(store: Store) {
     super(store, { type: 'NOTIFICATION', prefix: 'NOTIF', owner: (n) => n.userId });
@@ -310,6 +345,11 @@ export interface Repositories extends ShipCheckRepos {
   refunds: RefundRepository;
   shipments: ShipmentRepository;
   giftOrders: GiftOrderRepository;
+  expenses: ExpenseRepository;
+  overheads: OverheadRepository;
+  claims: ClaimRepository;
+  payroll: PayrollRepository;
+  monthCloses: MonthCloseRepository;
   notifications: NotificationRepository;
   tickets: TicketRepository;
   products: ProductRepository;
@@ -338,6 +378,11 @@ export function createRepositories(store: Store): Repositories {
     refunds: new RefundRepository(store),
     shipments: new ShipmentRepository(store),
     giftOrders: new GiftOrderRepository(store),
+    expenses: new ExpenseRepository(store),
+    overheads: new OverheadRepository(store),
+    claims: new ClaimRepository(store),
+    payroll: new PayrollRepository(store),
+    monthCloses: new MonthCloseRepository(store),
     notifications: new NotificationRepository(store),
     tickets: new TicketRepository(store),
     products: new ProductRepository(store),

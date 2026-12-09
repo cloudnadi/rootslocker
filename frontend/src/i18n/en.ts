@@ -1211,7 +1211,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer', shipmentNew: 'Request shipment for customer', packageNew: 'Register expected package',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
     },
     shipCheck: {
       title: 'Can I Ship This? — rules',
@@ -1366,7 +1366,7 @@ const en = {
       noRoles: 'No role — cannot sign in',
       statusValue: { INVITED: 'Invitation sent', ACTIVE: 'Active', RESET_REQUIRED: 'Password reset required', DISABLED: 'Disabled' },
       roleNames: {
-        SUPER_ADMIN: 'Super Admin', OPERATIONS: 'Operations', SHOPPING_AGENT: 'Shopping Agent', FINANCE: 'Finance', CONTENT_MANAGER: 'Content Manager', SUPPORT: 'Support',
+        SUPER_ADMIN: 'Super Admin', OPERATIONS: 'Operations', SHOPPING_AGENT: 'Shopping Agent', FINANCE: 'Finance', CONTENT_MANAGER: 'Content Manager', SUPPORT: 'Support', AUDITOR: 'Auditor (read-only)', PAYROLL_VIEWER: 'Payroll viewer (read-only add-on)',
       },
       roleHelp: {
         SUPER_ADMIN: 'Everything, including configuration and staff. Keep to as few people as possible.',
@@ -1375,6 +1375,8 @@ const en = {
         FINANCE: 'Payments, refunds and the audit log.',
         CONTENT_MANAGER: 'Products, legal pages and FAQ.',
         SUPPORT: 'Customers and support tickets.',
+        AUDITOR: 'For your CA or auditor: view-only access to costs, overheads, claims, payments, invoices, profit and loss and the audit log. Cannot change anything. No customer contact details, and no payroll.',
+        PAYROLL_VIEWER: 'Add-on: also lets an auditor see the payroll register, view-only. Give it only for the engagement, then remove it.',
       },
     },
     title: 'Operations overview',
@@ -1386,7 +1388,7 @@ const en = {
     kpi: {
       newCustomers: 'New customers', newShoppingRequests: 'New shopping requests', packagesReceived: 'Packages received', packagesAwaitingInspection: 'Awaiting inspection',
       itemsInLockers: 'Items in lockers', consolidationRequests: 'Consolidation requests', pendingQuotations: 'Pending quotations', pendingPayments: 'Pending payments',
-      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue (after discounts)', offerDiscountsInr: 'Discounts given', creditUsedInr: 'Credit used', grossSalesInr: 'Gross sales (before discounts)', personalShopperPurchasesInr: 'Personal shopping purchases', serviceFeesInr: 'Service fees',
+      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue (after discounts)', offerDiscountsInr: 'Discounts given', creditUsedInr: 'Credit used', grossSalesInr: 'Gross sales (before discounts)', personalShopperPurchasesInr: 'Personal shopping purchases', expensesInr: 'Staff expenses', serviceFeesInr: 'Service fees',
       shippingRevenueInr: 'Shipping revenue', productSalesInr: 'Product sales', giftHamperSalesInr: 'Gift hamper sales', giftOrdersToPrepare: 'Gift orders to prepare', activeLockers: 'Active lockers', shipmentVolume: 'Shipment volume', paidOrders: 'Paid orders',
     },
     configWarnings: {

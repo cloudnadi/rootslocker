@@ -3,6 +3,7 @@
 import { SHOPPING_REQUEST_STATUSES, SHOPPING_REQUEST_TRANSITIONS, type AuditLogEntry, type Quotation, type ShoppingRequest, countryLabel, purchaseEntriesOf, purchaseTotalOf } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { JobCosting } from '@/components/admin/JobCosting';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminShipCheck } from '@/components/admin/AdminShipCheck';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
@@ -178,6 +179,7 @@ function RequestAdmin() {
     <>
       <PageHeader title={`Request ${r.requestNumber}`} intro={r.customer ? `${r.customer.fullName} · ${r.customer.email} · ${countryLabel(r.customer.country)}` : undefined} actions={<StatusBadge entity="shopping" status={r.status} />} />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+      <div className="mb-6"><JobCosting jobType="SHOPPING_REQUEST" jobId={r.id} /></div>
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-4">
           {r.requestSource && r.requestSource !== 'customer_portal' && (

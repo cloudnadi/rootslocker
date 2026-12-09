@@ -4,6 +4,7 @@ import { GIFT_ORDER_STATUSES, GIFT_ORDER_TRANSITIONS, type AuditLogEntry, type G
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { GiftCardPreview } from '@/components/account/GiftCardPreview';
+import { JobCosting } from '@/components/admin/JobCosting';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
@@ -46,6 +47,7 @@ function GiftAdmin() {
   return (
     <>
       <PageHeader title={`Gift ${g.giftOrderNumber}`} intro={`${g.mode === 'LOCAL' ? 'Delivery within India' : 'International'} · ordered by ${g.customer?.fullName ?? g.userId}`} actions={<StatusBadge entity="gift" status={g.status} />} />
+      <div className="mb-6"><JobCosting jobType="GIFT_ORDER" jobId={g.id} /></div>
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-6">

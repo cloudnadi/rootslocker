@@ -11,7 +11,7 @@ locals {
     Environment = var.environment
     ManagedBy   = "terraform"
   }, var.extra_tags)
-  admin_roles = ["SUPER_ADMIN", "OPERATIONS", "SHOPPING_AGENT", "FINANCE", "CONTENT_MANAGER", "SUPPORT"]
+  admin_roles = ["SUPER_ADMIN", "OPERATIONS", "SHOPPING_AGENT", "FINANCE", "CONTENT_MANAGER", "SUPPORT", "AUDITOR", "PAYROLL_VIEWER"]
 }
 
 module "kms" {

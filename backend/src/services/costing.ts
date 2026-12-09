@@ -88,3 +88,45 @@ export async function uncostedOrders(deps: Deps, range: { from?: string; to?: st
     items: orders.slice(0, 50).map((o) => ({ orderNumber: o.orderNumber, jobType: o.subjectType as ExpenseJobType, jobId: o.subjectId!, incomeInr: o.baseAmountInr })),
   };
 }
+
+/**
+ * One customer across everything they have bought: income from all their paid orders, the costs recorded against
+ * their shopping requests, shipments and gift orders, and the margin. Orders with no cost entered are listed with
+ * their income so the margin is not read as better than it is.
+ */
+export async function customerCosting(deps: Deps, customerId: string) {
+  await deps.repos.users.getOrThrow(customerId, 'Customer');
+  const [orders, expenses, claims] = await Promise.all([deps.repos.orders.listAllByOwner(customerId), allExpenses(deps), costClaims(deps)]);
+  const entries = [...expenses, ...claims].filter((e) => e.customerId === customerId && e.jobId);
+  const paid = orders.filter((o) => EARNING.has(o.status));
+
+  const byJob = new Map<string, { jobType: ExpenseJobType; jobId: string; jobNumber?: string; incomeInr: number; costInr: number }>();
+  const slot = (jobType: ExpenseJobType, jobId: string) => {
+    const key = `${jobType}:${jobId}`;
+    if (!byJob.has(key)) byJob.set(key, { jobType, jobId, incomeInr: 0, costInr: 0 });
+    return byJob.get(key)!;
+  };
+  for (const e of entries) { const j = slot(e.jobType!, e.jobId!); j.costInr += e.amountInr; j.jobNumber = e.jobNumber; }
+  for (const o of paid) if (o.subjectType && o.subjectId && COSTED_SUBJECTS.has(o.subjectType)) slot(o.subjectType as ExpenseJobType, o.subjectId).incomeInr += o.baseAmountInr;
+
+  const jobs = await Promise.all([...byJob.values()].map(async (j) => {
+    const costed = entries.some((e) => e.jobId === j.jobId && e.jobType === j.jobType);
+    const jobNumber = j.jobNumber ?? (await numberOf(deps, j.jobType, j.jobId));
+    return { ...j, jobNumber, costed, ...figures(j.incomeInr, j.costInr) };
+  }));
+  jobs.sort((a, b) => a.marginInr - b.marginInr);
+
+  const uncosted = jobs.filter((j) => !j.costed && j.incomeInr > 0);
+  return {
+    customerId,
+    ...figures(incomeOf(orders), sum(entries)),
+    jobs,
+    uncosted: { orders: uncosted.length, incomeInr: uncosted.reduce((s, j) => s + j.incomeInr, 0) },
+  };
+}
+
+async function numberOf(deps: Deps, jobType: ExpenseJobType, jobId: string) {
+  if (jobType === 'SHIPMENT') return (await deps.repos.shipments.get(jobId))?.shipmentNumber;
+  if (jobType === 'SHOPPING_REQUEST') return (await deps.repos.shoppingRequests.get(jobId))?.requestNumber;
+  return (await deps.repos.giftOrders.get(jobId))?.giftOrderNumber;
+}

@@ -296,6 +296,8 @@ Costs are **staff-only records**: they are never shown to customers, never appea
 
 **Margin.** Income for an order is what the customer paid for it (after offers and credit) once paid; cost is what was recorded against it. **Admin → Costing & margin** (Finance, Super Admin) shows income, cost, margin and margin % for every costed order (worst first) and each customer. The Dashboard shows total costs split into overhead and order costs, and revenue after order costs, for the chosen dates.
 
+**On a customer's page.** Finance and Super Admin see an *Income, costs and margin* section on the customer page: income from all their paid orders, the costs recorded against their orders, the margin, and a line for each shopping request, shipment and gift order. Paid orders with no cost entered are flagged, so the margin is not read as better than it is. Customers never see it.
+
 **Missing costs.** Income is counted for every paid order, but margin is only true once its costs are entered. The Costing & margin and Profit & loss pages warn when paid orders have no cost recorded, and list them.
 
 **Who.** Operations, Shopping Agents, Support and Finance can record costs (staff see their own entries). Finance and Super Admin (`expenses:read`) see everyone's, the margin figures, and can remove any entry. Recording and removal are audited.

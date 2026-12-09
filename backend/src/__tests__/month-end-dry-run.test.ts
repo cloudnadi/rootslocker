@@ -171,6 +171,18 @@ describe('month-end dry run: November 2026', () => {
     expect(byName['cust-ben']).toMatchObject({ jobs: 1, incomeInr: rs(5200), costInr: rs(6200), marginInr: rs(-1000) });
     expect(costing.total).toMatchObject({ incomeInr: rs(29500), costInr: rs(24816), marginInr: rs(4684) });
 
+    // A customer's page: lifetime income from all paid orders, the costs against their orders, and what has no cost yet
+    //   Aiko: income 14,500 + 9,800 = 24,300 · cost 11,490 + 6,746 + 380 = 18,616 · margin 5,684 (23.4%) · nothing uncosted
+    //   Ben:  income 5,200 + 7,000 = 12,200 (pending and refunded left out) · cost 6,200 · margin 6,000 (49.2%): flattered by the ₹7,000 order with no cost yet
+    const aiko = await ok('divya', 'GET', '/admin/customers/cust-aiko/costing');
+    expect(aiko).toMatchObject({ incomeInr: rs(24300), costInr: rs(18616), marginInr: rs(5684), marginPercent: 23.4, uncosted: { orders: 0, incomeInr: 0 } });
+    expect(aiko.jobs.map((j: { jobNumber: string; marginInr: number }) => [j.jobNumber, j.marginInr])).toEqual([['SH-AIKO01', rs(2674)], ['SR-AIKO01', rs(3010)]]);
+    const ben = await ok('divya', 'GET', '/admin/customers/cust-ben/costing');
+    expect(ben).toMatchObject({ incomeInr: rs(12200), costInr: rs(6200), marginInr: rs(6000), marginPercent: 49.2, uncosted: { orders: 1, incomeInr: rs(7000) } });
+    expect(ben.jobs.map((j: { jobNumber: string; costed: boolean; incomeInr: number }) => [j.jobNumber, j.costed, j.incomeInr])).toEqual([['SH-BEN001', true, rs(5200)], ['SH-BEN002', false, rs(7000)]]);
+    for (const who of ['meera', 'arun', 'sana'] as const) expect((await call(who, 'GET', '/admin/customers/cust-aiko/costing')).status).toBe(403);
+    expect((await call('divya', 'GET', '/admin/customers/nobody/costing')).status).toBe(404);
+
     // One order on its own, as seen from the job page
     const aikoShipment = await ok('divya', 'GET', '/admin/costing/SHIPMENT/sh-aiko');
     expect(aikoShipment).toMatchObject({ incomeInr: rs(9800), costInr: rs(7126), marginInr: rs(2674), entries: expect.any(Array), claims: [expect.objectContaining({ amountInr: rs(380) })] });

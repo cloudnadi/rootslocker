@@ -6,6 +6,7 @@ import { Suspense, useState } from 'react';
 import type { Address, AuditLogEntry, CustomerNote, Locker, LockerItem, Order, Payment, Quotation, Shipment, ShoppingRequest, SupportTicket, UserProfile } from '@rootslocker/shared';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
+import { CustomerCosting } from '@/components/admin/CustomerCosting';
 import { CustomerCredit } from '@/components/admin/CustomerCredit';
 import { Alert, Button, Card, DataTable, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge, Td, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
@@ -70,6 +71,7 @@ function Customer() {
           )}
         </Card>
       </div>
+      {can('expenses:read') && <div className="mt-8"><CustomerCosting userId={p.userId} /></div>}
       {can('rewards:read') && <div className="mt-8"><CustomerCredit userId={p.userId} /></div>}
       <h2 className="mb-3 mt-8 font-bold">Locker items</h2>
       <DataTable head={['Item', t('common.status'), 'Weight', 'Received']}>

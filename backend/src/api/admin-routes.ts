@@ -82,6 +82,7 @@ export function adminRouter(deps: () => Deps) {
 
   // Order costing: income against cost for each job and customer. Finance view; never exposed to customers.
   r.get('/admin/costing', can('expenses:read', (req) => costing.costingOverview(deps(), range(req))));
+  r.get('/admin/customers/{id}/costing', can('expenses:read', (req) => costing.customerCosting(deps(), req.params.id!)));
   r.get('/admin/costing/{jobType}/{jobId}', can('expenses:read', (req) => costing.jobCosting(deps(), parse(z.enum(EXPENSE_JOB_TYPES), req.params.jobType), req.params.jobId!)));
   r.delete('/admin/expenses/{id}', can('expenses:write', (req) => expenses.deleteExpense(deps(), req.params.id!, actor(req), req.auth.permissions.has('expenses:read'))));
 

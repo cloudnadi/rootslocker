@@ -6,6 +6,7 @@ import { newId } from '../lib/ids';
 import { isoDate, parse, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import type { AdminActor, Deps } from './context';
+import { assertMonthOpen } from './period-lock';
 import { REJECTED_MESSAGE, safeDownload, verifyStoredUpload } from './uploads';
 
 const overheadInput = z.object({
@@ -29,6 +30,7 @@ export async function recordOverhead(deps: Deps, input: unknown, actor: AdminAct
   const spentOn = body.spentOn.slice(0, 10);
   if (spentOn > deps.clock.now().toISOString().slice(0, 10)) throw badRequest('The date cannot be in the future');
   if (body.gstAmountInr > body.amountInr) throw badRequest('The GST amount cannot be more than the amount paid');
+  await assertMonthOpen(deps, spentOn, 'record an overhead');
   const now = deps.clock.now().toISOString();
   const overhead: Overhead = {
     id: newId(), status: 'ACTIVE', category: body.category, amountInr: body.amountInr, gstAmountInr: body.gstAmountInr, spentOn,
@@ -78,6 +80,7 @@ export async function voidOverhead(deps: Deps, id: string, input: unknown, actor
   const o = await deps.repos.overheads.getOrThrow(id, 'Overhead');
   if (o.recordedBy !== actor.id && !canManageAll) throw forbidden('You can only void overheads you recorded');
   if (o.status === 'VOIDED') throw badRequest('This entry is already voided');
+  await assertMonthOpen(deps, o.spentOn, 'void an overhead');
   const saved = await deps.repos.overheads.save({ ...o, status: 'VOIDED', voidedAt: deps.clock.now().toISOString(), voidedBy: actor.id, voidReason: reason });
   await audit(deps, actor, 'overhead.voided', { type: 'OVERHEAD', id }, { status: 'ACTIVE' }, { status: 'VOIDED', reason });
   return { ...saved, receipts: await receiptLinks(deps, saved) };

@@ -6,6 +6,7 @@ import { humanRef, newId } from '../lib/ids';
 import { isoDate, parse, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import type { AdminActor, Deps } from './context';
+import { assertMonthOpen } from './period-lock';
 import { resolveJob } from './expenses';
 import { REJECTED_MESSAGE, safeDownload, verifyStoredUpload } from './uploads';
 
@@ -30,6 +31,7 @@ export async function submitClaim(deps: Deps, input: unknown, actor: AdminActor)
   let job: Awaited<ReturnType<typeof resolveJob>> | undefined;
   if (body.jobType) job = await resolveJob(deps, body.jobType, body.jobId, body.jobNumber);
   else if (body.jobId || body.jobNumber) throw badRequest('Choose the order type');
+  await assertMonthOpen(deps, spentOn, 'submit a claim');
   const now = deps.clock.now().toISOString();
   const claim: StaffClaim = {
     id: newId(), claimNumber: humanRef('CLM'), status: 'SUBMITTED', claimantId: actor.id, claimantEmail: actor.email,
@@ -87,6 +89,8 @@ export async function decideClaim(deps: Deps, id: string, decision: 'APPROVED' |
   const c = await deps.repos.claims.getOrThrow(id, 'Claim');
   assertNotOwn(c, actor);
   if (c.status !== 'SUBMITTED') throw badRequest('Only a claim awaiting approval can be decided');
+  // Approving makes it a cost of the month it was spent in; rejecting changes no figures, so it stays possible.
+  if (decision === 'APPROVED') await assertMonthOpen(deps, c.spentOn, 'approve a claim');
   const saved = await deps.repos.claims.save({ ...c, status: decision, decidedBy: actor.id, decidedByEmail: actor.email, decidedAt: deps.clock.now().toISOString(), ...(note ? { decisionNote: note } : {}) });
   await audit(deps, actor, decision === 'APPROVED' ? 'claim.approved' : 'claim.rejected', { type: 'CLAIM', id }, { status: 'SUBMITTED' }, { status: decision, note });
   return { ...saved, receipts: await receiptLinks(deps, saved) };

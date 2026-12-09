@@ -22,7 +22,7 @@ describe('AUDITOR role', () => {
     expect([...ROLE_PERMISSIONS.AUDITOR].sort()).toEqual(['audit:read', 'claims:view', 'config:read', 'dashboard:read', 'expenses:view', 'overheads:view', 'payments:read', 'reports:finance'].sort());
     expect([...ROLE_PERMISSIONS.PAYROLL_VIEWER]).toEqual(['payroll:view']);
     // No way to create, change, approve, pay, void or manage, and no staff or customer data
-    const forbidden = PERMISSIONS.filter((p) => /:(write|manage|review|submit|adjust|adjust_large|create_on_behalf)$/.test(p) || p.startsWith('customers:') || p.startsWith('staff:'));
+    const forbidden = PERMISSIONS.filter((p) => /:(write|manage|review|submit|adjust|adjust_large|create_on_behalf|close|reopen)$/.test(p) || p.startsWith('customers:') || p.startsWith('staff:'));
     for (const p of forbidden) expect(hasPermission(['AUDITOR', 'PAYROLL_VIEWER'], p)).toBe(false);
   });
 

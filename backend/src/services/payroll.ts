@@ -5,6 +5,7 @@ import { newId } from '../lib/ids';
 import { isoDate, parse, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import type { AdminActor, Deps } from './context';
+import { assertMonthOpen } from './period-lock';
 
 const paise = z.number().int().nonnegative().max(1e11);
 const payrollInput = z.object({
@@ -34,6 +35,7 @@ export async function recordPayroll(deps: Deps, input: unknown, actor: AdminActo
   if (paidOn > deps.clock.now().toISOString().slice(0, 10)) throw badRequest('The payment date cannot be in the future');
   const member = (await deps.staff.list()).find((m) => m.id === body.staffId);
   if (!member) throw badRequest('Choose a staff member');
+  await assertMonthOpen(deps, body.period, 'record pay');
   const gross = body.basicInr + body.allowances.reduce((s, a) => s + a.amountInr, 0);
   if (body.deductionsInr > gross) throw badRequest('The deductions cannot be more than the gross pay');
   if (body.kind === 'SALARY') {
@@ -82,6 +84,7 @@ export async function voidPayroll(deps: Deps, id: string, input: unknown, actor:
   const e = await deps.repos.payroll.getOrThrow(id, 'Payroll entry');
   if (e.staffId === actor.id) throw forbidden('You cannot change your own pay record. Ask another approver.');
   if (e.status === 'VOIDED') throw badRequest('This entry is already voided');
+  await assertMonthOpen(deps, e.period, 'void pay');
   const saved = await deps.repos.payroll.save({ ...e, status: 'VOIDED', voidedAt: deps.clock.now().toISOString(), voidedBy: actor.id, voidReason: reason });
   await audit(deps, actor, 'payroll.voided', { type: 'PAYROLL', id }, { status: 'ACTIVE' }, { status: 'VOIDED', reason });
   return saved;

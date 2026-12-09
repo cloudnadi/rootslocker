@@ -79,6 +79,10 @@ export const PERMISSIONS = [
   'payroll:manage',
   /** Profit and loss, and other finance reports (payroll lines only with payroll:view). Read-only. */
   'reports:finance',
+  /** Close a month's books (locks the finance records dated in it) and see the month-end checks. */
+  'books:close',
+  /** Reopen a closed month for corrections. Super Admin only. */
+  'books:reopen',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -133,6 +137,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'expenses:write',
     'claims:view',
     'claims:review',
+    'books:close',
     'payroll:view',
     'payroll:manage',
     'reports:finance',

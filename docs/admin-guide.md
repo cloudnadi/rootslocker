@@ -345,6 +345,25 @@ The flow is **Submitted → Approved → Paid**, or **Rejected** (a reason is re
 
 It is a **management view, not a statutory profit and loss**: costs count on the day they were spent and income on the day the order was created; payroll counts for the months the period touches; GST collected, stock and depreciation are not separated. Use it to run the business and give the CSV to your accountant for the books.
 
+## Month-end close
+
+**Admin → Month-end close** locks a month's books once they are reported, so the figures your accountant holds cannot change underneath them. Everyone with `reports:finance` (Super Admin, Finance and the Auditor) can see which months are closed and what was recorded; **Finance and Super Admin can close** a month; only a **Super Admin can reopen** one.
+
+**What closing does.** From then on, nothing dated in that month can be added, removed, voided or changed in order costs, overheads, staff claims (approving a claim) or payroll. The month's profit and loss is saved with the close, together with who closed it, when and a note.
+
+**Before you can close**
+- The month must have **ended**. The current month cannot be closed.
+- Every staff claim dated in the month must be **approved or rejected**. Approving after the close would change the month, so pending claims block it.
+- If paid orders have **no costs recorded**, the screen warns that the margin is overstated. You can close over it, but you have to tick a box, and the close records how many orders it was.
+
+**Still allowed after a close.** Paying an already-approved claim, rejecting or withdrawing a claim, and attaching a bill or receipt, because none of these changes a figure.
+
+**Income can still drift.** Payments and orders are not locked, so a refund or a late payment can change a closed month's income. The month's page shows a check: *today's figures still match what was closed*, or the lines that differ. If they differ, tell your CA.
+
+**Reopening.** A Super Admin gives a reason; the month is unlocked for corrections and the action is audited (`books.month_reopened`). Correct what is wrong, then close it again. The page shows the month was closed more than once. An Auditor sees the same history.
+
+**Payroll** stays hidden from anyone without the payroll permission: the saved figures and the check show a dash for payroll, total costs and the net result.
+
 ## Clearing test data (dev and staging only)
 
 To remove the test locker items and test orders of named test accounts, run a dry run first (it lists what would be deleted and changes nothing):

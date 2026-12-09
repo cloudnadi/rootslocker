@@ -5,6 +5,7 @@ import { newId } from '../lib/ids';
 import { isoDate, parse, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import type { AdminActor, Deps } from './context';
+import { assertMonthOpen } from './period-lock';
 
 const expenseInput = z.object({
   category: z.enum(EXPENSE_CATEGORIES),
@@ -31,6 +32,7 @@ export async function recordExpense(deps: Deps, input: unknown, actor: AdminActo
   } else if (body.jobId || body.jobNumber) {
     throw badRequest('Choose the job type');
   }
+  await assertMonthOpen(deps, spentOn, 'record a cost');
   const now = deps.clock.now().toISOString();
   const expense: Expense = {
     id: newId(),
@@ -67,6 +69,7 @@ export async function listExpenses(deps: Deps, actor: AdminActor, canSeeAll: boo
 export async function deleteExpense(deps: Deps, id: string, actor: AdminActor, canManageAll: boolean) {
   const e = await deps.repos.expenses.getOrThrow(id, 'Expense');
   if (e.recordedBy !== actor.id && !canManageAll) throw forbidden('You can only remove expenses you recorded');
+  await assertMonthOpen(deps, e.spentOn, 'remove a cost');
   await deps.repos.expenses.delete(id);
   await audit(deps, actor, 'expense.deleted', { type: 'EXPENSE', id }, { category: e.category, amountInr: e.amountInr, spentOn: e.spentOn, recordedBy: e.recordedBy });
   return { ok: true };

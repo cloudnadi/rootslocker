@@ -20,6 +20,7 @@ import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as costing from '../services/costing';
 import * as claims from '../services/claims';
+import * as monthEnd from '../services/month-end';
 import * as payroll from '../services/payroll';
 import { profitAndLoss } from '../services/reports';
 import * as overheads from '../services/overheads';
@@ -85,6 +86,14 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/overheads/{id}/void', can('overheads:write', (req) => overheads.voidOverhead(deps(), req.params.id!, req.body, actor(req), managesOverheads(req))));
   r.post('/admin/overheads/{id}/receipts/presign', can('overheads:write', (req) => overheads.presignReceipt(deps(), req.params.id!, req.body, actor(req), managesOverheads(req))));
   r.post('/admin/overheads/{id}/receipts', can('overheads:write', (req) => overheads.confirmReceipt(deps(), req.params.id!, req.body, actor(req), managesOverheads(req))), 201);
+
+  // Month-end close: lock a month's finance records once it is reported. Viewing: anyone who sees the finance reports.
+  const seesPayroll = (req: Req) => req.auth.permissions.has('payroll:view');
+  r.get('/admin/books/months', can('reports:finance', (req) => monthEnd.listMonths(deps(), seesPayroll(req))));
+  r.get('/admin/books/months/{month}/check', can('reports:finance', (req) => monthEnd.checkMonth(deps(), req.params.month!, seesPayroll(req))));
+  r.get('/admin/books/months/{month}/preview', can('books:close', (req) => monthEnd.previewClose(deps(), req.params.month!)));
+  r.post('/admin/books/months/{month}/close', can('books:close', (req) => monthEnd.closeMonth(deps(), req.params.month!, req.body, actor(req))));
+  r.post('/admin/books/months/{month}/reopen', can('books:reopen', (req) => monthEnd.reopenMonth(deps(), req.params.month!, req.body, actor(req))));
 
   // Order costing: income against cost for each job and customer. Finance view; never exposed to customers.
   r.get('/admin/costing', can('expenses:view', (req) => costing.costingOverview(deps(), range(req))));

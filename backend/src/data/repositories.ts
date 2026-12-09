@@ -5,6 +5,7 @@ import {
   type AuditLogEntry,
   type Category,
   type Expense,
+  type MonthClose,
   type PayrollEntry,
   type StaffClaim,
   type Overhead,
@@ -192,6 +193,12 @@ export class PayrollRepository extends EntityRepository<PayrollEntry> {
   }
 }
 
+export class MonthCloseRepository extends EntityRepository<MonthClose> {
+  constructor(store: Store) {
+    super(store, { type: 'MONTH_CLOSE', prefix: 'MONTHCLOSE', status: (m) => m.status });
+  }
+}
+
 export class NotificationRepository extends EntityRepository<AppNotification> {
   constructor(store: Store) {
     super(store, { type: 'NOTIFICATION', prefix: 'NOTIF', owner: (n) => n.userId });
@@ -342,6 +349,7 @@ export interface Repositories extends ShipCheckRepos {
   overheads: OverheadRepository;
   claims: ClaimRepository;
   payroll: PayrollRepository;
+  monthCloses: MonthCloseRepository;
   notifications: NotificationRepository;
   tickets: TicketRepository;
   products: ProductRepository;
@@ -374,6 +382,7 @@ export function createRepositories(store: Store): Repositories {
     overheads: new OverheadRepository(store),
     claims: new ClaimRepository(store),
     payroll: new PayrollRepository(store),
+    monthCloses: new MonthCloseRepository(store),
     notifications: new NotificationRepository(store),
     tickets: new TicketRepository(store),
     products: new ProductRepository(store),

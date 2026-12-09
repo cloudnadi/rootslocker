@@ -21,6 +21,7 @@ Locally these come from `backend/.env.example`; in AWS Terraform sets them (`inf
 | `CUSTOMER_POOL_ISSUER`, `ADMIN_POOL_ISSUER`, `CUSTOMER_CLIENT_ID`, `ADMIN_CLIENT_ID`, `ADMIN_USER_POOL_ID` | Terraform | Cognito pool issuers, app clients and the admin pool used for staff management. |
 | `ACCEPT_ID_TOKENS` | Terraform (`authorizer_accept_id_tokens`) | Transition aid: also accept non-revocable ID tokens. Keep `false` except during a rollout ([bugfixes/BUG-001.md](bugfixes/BUG-001.md)). |
 | `PAYMENT_PROVIDER`, `RAZORPAY_CURRENCIES`, `PAYMENT_SECRET_ARN` | Terraform | Default provider (`MANUAL` or `RAZORPAY`), currencies charged through Razorpay, secret holding the keys ([payments.md](payments.md)). |
+| `WHATSAPP_SECRET_ARN` (or local `WHATSAPP_ACCESS_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID`), `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_LANGUAGE` | Terraform / local | WhatsApp Cloud API credentials and the approved template ([whatsapp.md](whatsapp.md)). Unset = WhatsApp off. |
 | `RAZORPAY_API_URL` | local only | Overrides the Razorpay endpoint for local testing. |
 | `ANTHROPIC_SECRET_ARN`, `ANTHROPIC_MODEL` | Terraform | HS-code suggestions for the "Can I ship this?" checker. A `PLACEHOLDER` key means every search shows "needs review". |
 | `ANTHROPIC_API_KEY`, `HS_CLASSIFIER` | local only | Use a real key locally; `HS_CLASSIFIER=keyword` forces the offline matcher. |
@@ -66,6 +67,7 @@ Defined in `infrastructure/stack/variables.tf` and passed through each environme
 | `payment_provider`, `razorpay_currencies` | Default provider and Razorpay currencies. |
 | `reserved_concurrency` | Optional per-function Lambda concurrency map. New accounts have a low quota; request an increase first. |
 | `log_retention_days` | CloudWatch log retention (stack default 90; staging sets its own). |
+| `whatsapp_template_name` | Approved WhatsApp template used for status updates. |
 | `anthropic_model` | Model used for HS-code suggestions. |
 | `extra_tags` | Additional tags on all resources. |
 
@@ -79,6 +81,7 @@ Created by Terraform per environment under `rootslocker-<env>/`, encrypted with 
 | --- | --- | --- |
 | `origin-verify` | Random string | Generated; do not edit. |
 | `payment-providers` | `{"razorpay": {"keyId", "keySecret", "webhookSecret"}}` | While any value contains `PLACEHOLDER` the app falls back to `MANUAL` payments. |
+| `whatsapp` | `{"accessToken", "phoneNumberId", "appSecret", "verifyToken"}` | Set to enable WhatsApp status updates and promotions ([whatsapp.md](whatsapp.md)). |
 | `anthropic` | `{"apiKey": "…"}` | Set to enable HS-code suggestions. |
 | `turnstile` | `{"secretKey": "…"}` | Deploy the frontend with the site key first, then set this. |
 

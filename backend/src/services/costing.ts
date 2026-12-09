@@ -60,8 +60,31 @@ export async function costingOverview(deps: Deps, range: { from?: string; to?: s
     const mine = jobs.filter((j) => j.customerId === customerId);
     customers.push({ customerId, customerName: entries[0]!.customerName, customerLockerId: entries[0]!.customerLockerId, jobs: mine.length, ...figures(mine.reduce((s, j) => s + j.incomeInr, 0), sum(entries)) });
   }
+  const uncosted = await uncostedOrders(deps, range);
   jobs.sort((a, b) => a.marginInr - b.marginInr);
   customers.sort((a, b) => a.marginInr - b.marginInr);
   const total = figures(jobs.reduce((s, j) => s + j.incomeInr, 0), jobs.reduce((s, j) => s + j.costInr, 0));
-  return { range, total, jobs, customers };
+  return { range, total, jobs, customers, uncosted };
+}
+
+const COSTED_SUBJECTS: ReadonlySet<string> = new Set(['SHOPPING_REQUEST', 'SHIPMENT', 'GIFT_ORDER']);
+
+/**
+ * Paid orders for a shopping request, shipment or gift order that have no cost recorded anywhere. Their income is in
+ * the margin and profit figures but their costs are not, so those figures read better than they are until the costs
+ * are entered. (Shop orders are not costed per order.)
+ */
+export async function uncostedOrders(deps: Deps, range: { from?: string; to?: string }) {
+  const [costs, claims, ...pages] = await Promise.all([
+    allExpenses(deps),
+    costClaims(deps),
+    ...['PAID', 'FULFILLING', 'COMPLETED'].map((s) => deps.repos.orders.listByStatus(s, { from: range.from, to: range.to, limit: 1000 })),
+  ]);
+  const costed = new Set([...costs, ...claims].filter((e) => e.jobId).map((e) => `${e.jobType}:${e.jobId}`));
+  const orders = pages.flatMap((p) => p.items).filter((o) => o.subjectType && o.subjectId && COSTED_SUBJECTS.has(o.subjectType) && !costed.has(`${o.subjectType}:${o.subjectId}`));
+  return {
+    orders: orders.length,
+    incomeInr: orders.reduce((s, o) => s + o.baseAmountInr, 0),
+    items: orders.slice(0, 50).map((o) => ({ orderNumber: o.orderNumber, jobType: o.subjectType as ExpenseJobType, jobId: o.subjectId!, incomeInr: o.baseAmountInr })),
+  };
 }

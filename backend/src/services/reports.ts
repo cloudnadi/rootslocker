@@ -1,5 +1,6 @@
 import { badRequest } from '../lib/errors';
 import type { Deps } from './context';
+import { uncostedOrders } from './costing';
 import { adminDashboard } from './dashboard';
 import { payrollCostFor } from './payroll';
 
@@ -61,6 +62,8 @@ export async function profitAndLoss(deps: Deps, range: { from?: string; to?: str
   return {
     range: { from, to },
     total: await run(from, to),
+    // Income from orders that have no cost entered yet: the result is overstated by roughly this much until they are.
+    uncosted: await uncostedOrders(deps, { from, to }),
     ...(byMonth ? { months: await Promise.all(list.map(async (m) => ({ month: m.label, ...(await run(m.from, m.to)) }))) } : {}),
   };
 }

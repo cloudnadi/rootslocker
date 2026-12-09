@@ -11,7 +11,7 @@ interface Figures {
   incomeInr: number; orderCostsInr: number; grossMarginInr: number; unlinkedCostsInr: number; overheadsInr: number;
   staffClaimsInr: number; payrollInr: number; totalCostsInr: number; netResultInr: number; overheadGstInr: number;
 }
-interface Report { range: { from: string; to: string }; total: Figures; months?: (Figures & { month: string })[] }
+interface Report { range: { from: string; to: string }; total: Figures; uncosted: { orders: number; incomeInr: number }; months?: (Figures & { month: string })[] }
 
 const LINES: [keyof Figures, string, 'plus' | 'minus' | 'sum'][] = [
   ['incomeInr', 'Income (paid orders)', 'plus'],
@@ -61,6 +61,7 @@ export default function ProfitLoss() {
       <div className="mb-6"><Alert tone="info">A management view, not a statutory profit and loss. Costs count on the day they were spent and income on the day the order was created. GST collected, stock and depreciation are not separated, so give the CSV to your accountant for the books.</Alert></div>
       {loading ? <Loading /> : error || !data ? <ErrorState error={error} onRetry={reload} /> : (
         <div className="space-y-8">
+          {data.uncosted.orders > 0 && <Alert tone="warning" title="The result is overstated">{data.uncosted.orders} paid {data.uncosted.orders === 1 ? 'order has' : 'orders have'} no costs recorded yet ({inr(data.uncosted.incomeInr)} of income). Enter their costs under Costing &amp; margin to see the true result.</Alert>}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <Card className="p-4 sm:p-4"><Stat label="Income" value={inr(data.total.incomeInr)} /></Card>
             <Card className="p-4 sm:p-4"><Stat label="Total costs" value={inr(data.total.totalCostsInr)} /></Card>

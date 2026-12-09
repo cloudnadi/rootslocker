@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { RequirePermission } from '@/components/admin/AdminShell';
 import { useAdminApi } from '@/components/admin/common';
-import { Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Stat, Td } from '@/components/ui';
+import { Alert, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Stat, Td } from '@/components/ui';
 import { t } from '@/i18n';
 import { inr } from '@/lib/format';
 
@@ -14,6 +14,7 @@ interface Overview {
   total: CostingFigures;
   jobs: (Row & { jobType: ExpenseJobType; jobId: string; jobNumber: string })[];
   customers: (Row & { jobs: number })[];
+  uncosted: { orders: number; incomeInr: number; items: { orderNumber: string; jobType: ExpenseJobType; jobId: string; incomeInr: number }[] };
 }
 
 const VIEW: Record<ExpenseJobType, string> = { SHOPPING_REQUEST: '/admin/shopping-requests/view/', SHIPMENT: '/admin/shipments/view/', GIFT_ORDER: '/admin/gifts/view/' };
@@ -36,6 +37,13 @@ export default function Costing() {
       </form>
       {loading ? <Loading /> : error || !data ? <ErrorState error={error} onRetry={reload} /> : (
         <div className="space-y-8">
+          {data.uncosted.orders > 0 && (
+            <Alert tone="warning" title={`${data.uncosted.orders} paid ${data.uncosted.orders === 1 ? 'order has' : 'orders have'} no costs recorded`}>
+              {inr(data.uncosted.incomeInr)} of income is not in the table below, so real margins are lower than they look until the costs are entered:{' '}
+              {data.uncosted.items.slice(0, 10).map((o, i) => <span key={o.jobId}>{i > 0 && ', '}<Link className="underline" href={`${VIEW[o.jobType]}?id=${o.jobId}`}>{o.orderNumber}</Link></span>)}
+              {data.uncosted.items.length > 10 && ' and more'}.
+            </Alert>
+          )}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <Card className="p-4 sm:p-4"><Stat label="Income" value={inr(data.total.incomeInr)} /></Card>
             <Card className="p-4 sm:p-4"><Stat label="Order costs" value={inr(data.total.costInr)} /></Card>

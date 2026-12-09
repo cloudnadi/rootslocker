@@ -4,7 +4,7 @@ test('a super admin invites a team member, changes their roles and disables them
   page.on('dialog', (d) => void d.accept());
   await page.goto('/dev-login/?realm=admin');
   await page.getByRole('button', { name: /^Super Admin/ }).click();
-  await page.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'Staff' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'Staff', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Staff' })).toBeVisible();
 
   const email = `new.agent.${Date.now()}@example.com`;

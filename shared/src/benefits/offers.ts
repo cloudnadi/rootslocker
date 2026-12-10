@@ -98,10 +98,14 @@ export interface OrderOffer {
   /** Line label on the order, receipt and invoice, e.g. "Offer WELCOMEHOME". */
   label: string;
   automatic: boolean;
-  /** Discount in INR paise. */
+  /** Discount in INR paise (before tax: it lowers the taxable value of the charges it applies to). */
   discountInr: number;
   /** The same discount in the order's currency (minor units). */
   discountAmount: number;
+  /** The charges the offer applies to (its discount is shared over them on the invoice). Absent on older orders. */
+  eligibleLineCodes?: OfferLineCode[];
+  /** GST no longer charged because the discount lowered the taxable value (INR paise); also off the amount payable. */
+  taxReliefInr?: number;
   /** Applied with a single-use personal code (`code` is that code). */
   personalCode?: boolean;
   /**
@@ -300,6 +304,8 @@ export type OfferCodeStatus =
 export interface OfferPreview {
   totalInr: number;
   discountInr: number;
+  /** GST taken off with the discount (quotations that charge GST line by line), already out of `payableInr`. */
+  taxReliefInr?: number;
   payableInr: number;
   applied?: { offerId: string; code?: string; name: string; description?: string; label: string; automatic: boolean; discountInr: number };
   /** Present when the customer entered a code. */

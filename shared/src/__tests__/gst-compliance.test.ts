@@ -168,7 +168,16 @@ describe('rule 3: concierge tasks for a customer abroad', () => {
 describe('rule 4: SAC mapping (proposal, pending CA)', () => {
   it('uses the proposed SAC codes by default', () => {
     const ctx: TaxContext = { customer: { country: 'IN', stateCode: '32' } };
-    const r = invoiceFor({ applyHandlingFee: true, applyPackagingFee: true, repack: true, applyShippingHandlingFee: true, internationalShippingInr: 100_000 }, ctx);
+    const r = computeInvoiceTax(
+      [
+        { code: 'HANDLING', description: 'Receiving fee', amount: 10_000 },
+        { code: 'PACKAGING', description: 'Forwarding & consolidation', amount: 10_000 },
+        { code: 'PACKAGING', description: 'Repacking', amount: 10_000 },
+        { code: 'HANDLING', description: 'Shipping handling fee', amount: 10_000 },
+      ],
+      g,
+      ctx,
+    );
     expect(line(r.lines, /receiving/i).sac).toBe('996719');
     expect(line(r.lines, /forwarding/i).sac).toBe('996713');
     expect(line(r.lines, /repacking/i).sac).toBe('998541');

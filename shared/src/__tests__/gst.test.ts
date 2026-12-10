@@ -88,8 +88,8 @@ describe('place of supply per line (tax adviser, Dec 2026)', () => {
     expect(r.lines[0]).toMatchObject({ description: `${PURE_AGENT_LABEL}: Saree`, sac: '', ratePct: 0, total: 1_000_000, placeOfSupply: '' });
     expect(r.lines[1]).toMatchObject({ sac: '998599', igst: 0, placeOfSupply: '96-Other Countries (Japan)' });
     expect(computeInvoiceTax([{ code: 'PRODUCT', description: 'Product price (incl. GST, as expected)', amount: 100 }], g, JP).lines[0]!.description).toBe(PURE_AGENT_LABEL);
-    expect(r.lines[2]!.sac).toBe('996799');
-    expect(r.lines[3]).toMatchObject({ sac: '998540', taxableValue: 10_000, cgst: 900, sgst: 900, placeOfSupply: '32-Kerala' });
+    expect(r.lines[2]!.sac).toBe('996713');
+    expect(r.lines[3]).toMatchObject({ sac: '998541', taxableValue: 10_000, cgst: 900, sgst: 900, placeOfSupply: '32-Kerala' });
     expect(r.lines[4]).toMatchObject({ sac: '996729', taxableValue: 20_000, cgst: 1_800, sgst: 1_800 });
     expect(r.lines[5]!.sac).toBe('996812');
     expect(r.supply).toBe('MIXED');
@@ -105,14 +105,16 @@ describe('place of supply per line (tax adviser, Dec 2026)', () => {
     expect(r).toMatchObject({ supply: 'INTRA_STATE', placeOfSupply: '32-Kerala', series: 'D' });
   });
 
-  it('customer in another state: fees IGST, storage Kerala, the carrier Kerala (unregistered) or IGST (registered there)', () => {
+  it('customer in another state: fees and storage IGST (proposal, pending CA), the carrier Kerala (unregistered) or IGST (registered there)', () => {
     const input: TaxInputLine[] = [
       { code: 'PACKAGING', description: 'Forwarding & consolidation', amount: 11_800 },
       { code: 'STORAGE', description: 'Storage', amount: 11_800 },
       { code: 'INTERNATIONAL_SHIPPING', description: 'Ship', amount: 11_800 },
     ];
     const r = computeInvoiceTax(input, g, MH);
-    expect(status(r)).toEqual(['INTER_STATE', 'INTRA_STATE', 'INTRA_STATE']);
+    expect(status(r)).toEqual(['INTER_STATE', 'INTER_STATE', 'INTRA_STATE']);
+    // The pending treatment lives in the GST settings: storage back to Kerala without a code change.
+    expect(status(computeInvoiceTax(input, { ...g, placeRules: { india: { STORAGE: 'SUPPLIER' } } }, MH))).toEqual(['INTER_STATE', 'INTRA_STATE', 'INTRA_STATE']);
     expect(r.lines[0]).toMatchObject({ igst: 1_800, placeOfSupply: '27-Maharashtra' });
     expect(r.series).toBe('D');
     const registered = computeInvoiceTax(input, g, { customer: { ...MH.customer, gstin: '27AAPFU0939F1ZV' } });
@@ -148,11 +150,11 @@ describe('place of supply per line (tax adviser, Dec 2026)', () => {
     expect(formatInvoiceNumber('RL', '2026-27', 1, 'E')).toBe('RL/26-27/E/00001');
     expect(formatInvoiceNumber('RL', '2026-27', 1, 'CN')).toBe('RL/26-27/CN/0001');
     expect(formatInvoiceNumber('RL', '2026-27', 9999, 'CN')).toBe('RL/26-27/CN/9999');
-    expect(formatInvoiceNumber('RL', '2026-27', 10000, 'CN')).toBe('RL/26-27/CN/A001');
-    expect(formatInvoiceNumber('RL', '2026-27', 10998, 'CN')).toBe('RL/26-27/CN/A999');
-    expect(formatInvoiceNumber('RL', '2026-27', 10999, 'CN')).toBe('RL/26-27/CN/B001');
+    expect(formatInvoiceNumber('RL', '2026-27', 10000, 'CN')).toBe('RL/26-27/CN/A000');
+    expect(formatInvoiceNumber('RL', '2026-27', 10999, 'CN')).toBe('RL/26-27/CN/A999');
+    expect(formatInvoiceNumber('RL', '2026-27', 11000, 'CN')).toBe('RL/26-27/CN/B000');
     expect(formatInvoiceNumber('RL', '2026-27', 10000, 'CN').length).toBe(16);
-    expect(() => formatInvoiceNumber('RL', '2026-27', 10000 + 26 * 999, 'CN')).toThrow();
+    expect(() => formatInvoiceNumber('RL', '2026-27', 10000 + 26 * 1000, 'CN')).toThrow();
     expect(formatInvoiceNumber('RLG', '2026-27', 1, 'E').length).toBe(16);
   });
 
@@ -163,10 +165,10 @@ describe('place of supply per line (tax adviser, Dec 2026)', () => {
 });
 
 describe('tax split', () => {
-  it('splits intra-state tax into equal CGST and SGST (SGST takes the odd paisa)', () => {
+  it('splits intra-state tax into exactly equal CGST and SGST', () => {
     const odd = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 10_001 }], g, KL).lines[0]!;
     expect(odd.cgst + odd.sgst).toBe(odd.total - odd.taxableValue);
-    expect(odd.sgst - odd.cgst).toBeLessThanOrEqual(1);
+    expect(odd.sgst).toBe(odd.cgst);
   });
   it('uses per-line rates and a rate of 0 for nil-rated lines', () => {
     const r = computeInvoiceTax([{ code: 'INTERNATIONAL_SHIPPING', description: 'Ship', amount: 500_000 }, { code: 'SERVICE_FEE', description: 'Fee', amount: 70_000 }], { ...g, rateByCode: { INTERNATIONAL_SHIPPING: 5, SERVICE_FEE: 0 } }, MH);
@@ -194,11 +196,21 @@ describe('tax split', () => {
     expect(r.totals.cgst + r.totals.sgst).toBe(1801);
     expect(r.totals.total).toBe(10_000 + 1801);
   });
-  it('shows a discount without GST: the tax was charged on the amounts before it', () => {
+  it('deducts a discount from the line it applies to, and charges GST on the value after it', () => {
+    const r = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 10_000 }, { code: 'TAX', description: 'GST', amount: 1_440 }, { code: 'DISCOUNT', description: 'Offer', amount: -2_000 }], g, KL);
+    expect(r.lines).toHaveLength(1);
+    expect(r.lines[0]).toMatchObject({ taxableValue: 8_000, discount: 2_000, discountLabel: 'Offer', cgst: 720, sgst: 720, ratePct: 18 });
+    expect(r.totals).toMatchObject({ taxable: 8_000, total: 9_440 });
+  });
+  it('an older order whose tax was charged before the discount still adds up to what was paid', () => {
     const r = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 10_000 }, { code: 'TAX', description: 'GST', amount: 1_800 }, { code: 'DISCOUNT', description: 'Offer', amount: -2_000 }], g, KL);
-    expect(r.lines[1]).toMatchObject({ taxStatus: 'NOT_TAXED', taxableValue: -2_000, cgst: 0, sgst: 0 });
-    expect(r.lines[0]).toMatchObject({ cgst: 900, sgst: 900 });
+    expect(r.lines[0]).toMatchObject({ taxableValue: 8_000, discount: 2_000, cgst: 900, sgst: 900 });
     expect(r.totals.total).toBe(9_800);
+  });
+  it('keeps RootsLocker Credit as its own line, outside the taxable value', () => {
+    const r = computeInvoiceTax([{ code: 'SERVICE_FEE', description: 'Fee', amount: 10_000 }, { code: 'TAX', description: 'GST', amount: 1_800 }, { code: 'DISCOUNT', description: 'RootsLocker Credit', amount: -500, apportion: false }], g, KL);
+    expect(r.lines[1]).toMatchObject({ description: 'RootsLocker Credit', taxStatus: 'NOT_TAXED', taxableValue: -500 });
+    expect(r.totals).toMatchObject({ taxable: 10_000, cgst: 900, total: 11_300 });
   });
   it('GST switched off for carrier charges: none on the carrier line for a customer in India', () => {
     const noCarrier = { ...g, applyTo: { serviceCharges: true, carrierCharges: false, domesticShipping: true, productPrice: false } };

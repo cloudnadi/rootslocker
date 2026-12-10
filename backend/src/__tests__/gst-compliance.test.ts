@@ -122,6 +122,10 @@ describe('(e) WELCOMEHOME coupon on case (a)', () => {
     const taxable = domestic!.totals.taxable;
     expect(taxable).toBe(STORAGE + repack - discountOn(domestic!));
     expect(domestic!.totals.cgst).toBe(domestic!.totals.sgst);
+    expect(domestic!.totals.cgst).toBe(domestic!.lines.reduce((s, l) => s + Math.round((l.taxableValue * 9) / 100), 0));
+    // The GST on the discount came off at checkout, so the two invoices add up to what the customer paid.
+    expect(order.offer!.taxReliefInr).toBeGreaterThan(0);
+    expect(domestic!.totals.total + exp!.totals.total).toBe(order.baseAmountInr);
   });
 });
 

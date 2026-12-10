@@ -4,6 +4,20 @@ Reviewed against the company's rule set (ROOTSLOCKER GLOBAL PRIVATE LIMITED, GST
 Code at `main` after PR #167 (`d58ff31`). Items the rules mark **pending CA** are treated as unsettled: the finding is
 that they are hard-coded, not that the current choice is wrong.
 
+## Status (fixes in this PR)
+
+Fixed, with tests: F1.1 (discounts deducted per line before tax; the GST on a checkout offer comes off the amount
+payable), F1.2, F1.3 and F1.4 (place-of-supply rules now live in `GstSettings.placeRules`, editable in Admin → GST, with
+the proposal as defaults), F1.5 (new kinds CONCIERGE, CONCIERGE_ON_GOODS, DELAYED_COLLECTION, CANCELLATION), F1.6,
+F2.1 (mixed orders get an E invoice and a D invoice, linked), F2.2 (endorsement, "EXPORT INVOICE", destination country),
+F2.4, F2.5, F2.6, F2.7 (reimbursements in their own block, out of the taxable value), F2.8, F2.10 (proposed SAC
+defaults, per-product HSN, and an invoice with a blank SAC/HSN on a GST or export line is refused and staff alerted),
+F3.6 (an issue claim per payment, so no number is burnt).
+
+Still open: F1.7 (state as a code at sign-up), F1.8 (GST added automatically to every quotation), F2.3 (customer GSTIN),
+F2.9 (structured bank details and terms), F3.1 to F3.5 (credit notes on refunds, immutable corrections, receipt
+vouchers, GSTR-1 export, reconciliation links). F1.4 for RootsLocker Credit (discount or payment) needs the CA.
+
 The tests that go with this review are `shared/src/__tests__/gst-compliance.test.ts` (pure tax and numbering rules) and
 `backend/src/__tests__/gst-compliance.test.ts` (whole invoice flow). Against the current code, 22 of 29 fail. Each
 failing test maps to a finding below.

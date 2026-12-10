@@ -4,6 +4,7 @@ import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, EXPENSE_JOB_LABELS, EXPENS
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
+import { ClosedMonthNotice, MonthClosedBadge, useClosedMonths } from '@/components/admin/closed-months';
 import { Alert, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Select, Stat, Td } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inr } from '@/lib/format';
@@ -13,11 +14,13 @@ interface Listing { items: Expense[]; totalInr: number; generalInr: number; orde
 const todayIst = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
 function AddForm({ onSaved }: { onSaved: () => void }) {
-  const blank = { category: 'SUPPLIES' as ExpenseCategory, amount: '', spentOn: todayIst(), description: '', reference: '', forOrder: false, jobType: 'SHOPPING_REQUEST' as ExpenseJobType, jobNumber: '' };
+  const blank = { category: EXPENSE_CATEGORIES[0] as ExpenseCategory, amount: '', spentOn: todayIst(), description: '', reference: '', forOrder: false, jobType: 'SHOPPING_REQUEST' as ExpenseJobType, jobNumber: '' };
   const [d, setD] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
+  const isClosed = useClosedMonths();
+  const locked = isClosed(d.spentOn);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -62,7 +65,8 @@ function AddForm({ onSaved }: { onSaved: () => void }) {
           )}
         </div>
         <Input label="What was it for?" value={d.description} maxLength={200} required onChange={(e) => set({ description: e.target.value })} />
-        <Button type="submit" disabled={busy}>{busy ? t('common.saving') : 'Save expense'}</Button>
+        {locked && <ClosedMonthNotice date={d.spentOn} />}
+        <Button type="submit" disabled={busy || locked}>{busy ? t('common.saving') : 'Save expense'}</Button>
       </form>
     </Card>
   );
@@ -74,6 +78,7 @@ export default function AdminExpenses() {
   const qs = new URLSearchParams(Object.fromEntries(Object.entries(range).filter(([, v]) => v)));
   const { data, error, loading, reload } = useAdminApi<Listing>(`/admin/expenses?${qs}`);
   const [removeError, setRemoveError] = useState<string>();
+  const isClosed = useClosedMonths();
 
   async function remove(e: Expense) {
     if (!window.confirm(`Remove this expense (${inr(e.amountInr)}, ${e.description})?`)) return;
@@ -122,7 +127,7 @@ export default function AdminExpenses() {
                     <Td>{e.jobId ? <>{e.jobNumber}<p className="text-xs text-charcoal-600">{e.customerName} · {e.customerLockerId}</p></> : 'General'}</Td>
                     <Td>{e.reference ?? '—'}</Td>
                     <Td>{e.recordedByEmail ?? e.recordedBy}</Td>
-                    <Td>{can('expenses:write') && (e.recordedBy === userId || can('expenses:manage')) && <button className="text-sm font-semibold underline" onClick={() => remove(e)}>Remove</button>}</Td>
+                    <Td>{isClosed(e.spentOn) ? <MonthClosedBadge /> : can('expenses:write') && (e.recordedBy === userId || can('expenses:manage')) && <button className="text-sm font-semibold underline" onClick={() => remove(e)}>Remove</button>}</Td>
                   </tr>
                 ))}
               </DataTable>

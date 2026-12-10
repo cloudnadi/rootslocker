@@ -40,6 +40,12 @@ export async function listMonths(deps: Deps, canSeePayroll: boolean) {
   return { currentMonth: now, items };
 }
 
+/** Just the closed months (YYYY-MM), for the ledger pages. Carries no figures, so anyone who records or views a ledger may see it. */
+export async function closedMonths(deps: Deps) {
+  const closes = (await deps.repos.monthCloses.listAll({ limit: 500 })).items;
+  return { months: closes.filter((c) => c.status === 'CLOSED').map((c) => c.id).sort() };
+}
+
 /** What closing a month would lock in, and anything that should be dealt with first. */
 export async function previewClose(deps: Deps, month: string) {
   monthParam(month);

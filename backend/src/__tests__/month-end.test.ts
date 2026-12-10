@@ -176,6 +176,11 @@ describe('month-end close through the API', () => {
     expect((await call(['AUDITOR', 'PAYROLL_VIEWER'], 'GET', '/admin/books/months')).json.items.find((m: { month: string }) => m.month === '2026-10').close.snapshot).toMatchObject(OCT);
     expect((await call(['AUDITOR'], 'GET', '/admin/books/months/2026-10/check')).json).toMatchObject({ matches: true });
 
+    // Anyone who works a ledger can see which months are closed (no figures), so their pages can mark locked entries
+    expect((await call(['OPERATIONS'], 'GET', '/admin/books/closed-months')).json).toEqual({ months: ['2026-10'] });
+    expect((await call(['AUDITOR'], 'GET', '/admin/books/closed-months')).status).toBe(200);
+    expect((await call([], 'GET', '/admin/books/closed-months')).status).toBe(403);
+
     // The lock applies through the API too
     const blocked = await call(['OPERATIONS'], 'POST', '/admin/expenses', { category: 'OTHER', amountInr: 100, spentOn: '2026-10-25', description: 'late' }, 'ops-1');
     expect(blocked.status).toBe(409);

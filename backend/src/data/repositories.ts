@@ -126,6 +126,40 @@ export class InvoiceRepository extends EntityRepository<Invoice> {
   nextSequence(financialYear: string, series?: 'D' | 'E' | 'CN') {
     return this.store.increment(`COUNTER#INVOICE#${financialYear}${series ? `#${series}` : ''}`, 'COUNTER', 'value');
   }
+
+  /**
+   * Claims the right to issue a payment's invoices, so two requests at once (the payment webhook and a download) never
+   * both take numbers. A claim older than `staleMs` (a crashed attempt) is taken over. False when another request holds it.
+   */
+  async claimIssue(paymentId: string, now: Date, staleMs = 60_000): Promise<boolean> {
+    const pk = `INVOICE_ISSUE#${paymentId}`;
+    try {
+      await this.store.put({ PK: pk, SK: 'LOCK', _type: 'INVOICE_ISSUE_LOCK', at: now.toISOString() }, { mustNotExist: true });
+      return true;
+    } catch (err) {
+      if ((err as Error).name !== 'VersionConflictError') throw err;
+      const held = await this.store.get(pk, 'LOCK');
+      if (held && now.getTime() - Date.parse(String(held.at)) < staleMs) return false;
+      await this.store.delete(pk, 'LOCK');
+      return this.claimIssue(paymentId, now, staleMs);
+    }
+  }
+
+  /** Gives up a claim (the attempt failed before anything was issued), so the next attempt can issue. */
+  releaseIssue(paymentId: string) {
+    return this.store.delete(`INVOICE_ISSUE#${paymentId}`, 'LOCK');
+  }
+
+  /** Creates a payment's invoices together: all or none. */
+  createAll(invoices: Invoice[]) {
+    return this.store.transactWrite(invoices.map((i) => this.createOp(i)));
+  }
+
+  /** A payment's invoices: one, or the export invoice and the domestic invoice (`<paymentId>-D`) of a mixed order. */
+  async forPayment(paymentId: string): Promise<Invoice[]> {
+    const found = await Promise.all([this.get(paymentId), this.get(`${paymentId}-D`)]);
+    return found.filter((i): i is Invoice => !!i);
+  }
 }
 
 export class RefundRepository extends EntityRepository<Refund> {

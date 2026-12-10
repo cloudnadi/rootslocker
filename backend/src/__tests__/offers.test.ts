@@ -18,7 +18,7 @@ import type { Deps } from '../services/context';
 import { ADMIN, customer, event, testDeps, addShippingAddress } from './helpers';
 
 const actor = (id: string) => ({ type: 'CUSTOMER' as const, id });
-const GST = { gstin: '32AAAAA0000A1ZB', stateCode: '32', invoicePrefix: 'RL', defaultRatePct: 18, rateByCode: {}, sacByCode: { DEFAULT: '998599' }, exportZeroRated: true };
+const GST = { gstin: '32AAAAA0000A1ZB', stateCode: '32', invoicePrefix: 'RL', defaultRatePct: 18, rateByCode: {}, sacByCode: { DEFAULT: '998599' }, sacByKind: { GOODS: '50079090' }, exportZeroRated: true };
 const WELCOME = { name: 'Welcome offer', code: 'WELCOMEHOME', automatic: true, benefit: { type: 'PERCENT', percent: 10, maxDiscountInr: 50_000 }, firstOrderOnly: true };
 
 async function setup() {
@@ -65,7 +65,9 @@ describe('offers at quotation approval', () => {
     expect(paidOrder.offer?.status).toBe('REDEEMED');
 
     const invoice = await issueInvoiceForPayment(deps, await deps.repos.payments.getOrThrow(payment.id));
-    expect(invoice.lines.at(-1)).toMatchObject({ description: 'Offer WELCOMEHOME', taxableValue: -expected });
+    // Deducted from the fee it applies to (the taxable value is net of it), never from the product cost.
+    expect(invoice.lines.find((l) => l.kind === 'PERSONAL_SHOPPING_FEE')).toMatchObject({ taxableValue: fee - expected, discount: expected, discountLabel: 'Offer WELCOMEHOME' });
+    expect(invoice.lines.find((l) => l.taxStatus === 'PURE_AGENT')?.discount).toBeUndefined();
     expect(invoice.totals.total).toBe(paidOrder.baseAmountInr); // the invoice adds up to what was paid
     expect(receiptLines(paidOrder, q).at(-1)).toEqual({ description: 'Offer WELCOMEHOME', amountInr: -expected, tax: false });
   });

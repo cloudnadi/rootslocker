@@ -20,6 +20,7 @@ export const productInput = z.object({
   origin: text(120).optional(),
   ingredients: text(2000).optional(),
   weightGrams: z.number().int().positive().max(100_000).optional(),
+  hsnCode: z.string().trim().regex(/^\d{4,8}$/, 'An HSN code has 4 to 8 digits').optional(),
   priceInr: z.number().int().nonnegative().max(1e10),
   stock: z.number().int().min(0).max(1e6).default(0),
   status: z.enum(PRODUCT_STATUSES).default('DRAFT'),

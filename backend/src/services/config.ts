@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS, PLACE_RULES } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { parse, text } from '../lib/validation';
@@ -114,6 +114,8 @@ const gstSchema = z
     lutNumber: text(60).optional(),
     invoiceNotes: text(600).optional(),
     applyTo: z.object({ serviceCharges: z.boolean(), carrierCharges: z.boolean(), domesticShipping: z.boolean(), productPrice: z.boolean() }).optional(),
+    // Place of supply per kind of charge (pending CA treatments live here, not in code).
+    placeRules: z.object({ abroad: z.partialRecord(z.enum(CHARGE_KINDS), z.enum(PLACE_RULES)).optional(), india: z.partialRecord(z.enum(CHARGE_KINDS), z.enum(PLACE_RULES)).optional() }).strict().optional(),
   })
   .refine((g) => g.gstin === '' || g.stateCode === '' || g.gstin.slice(0, 2) === g.stateCode, { message: 'The first two digits of the GSTIN must match the state code', path: ['stateCode'] });
 

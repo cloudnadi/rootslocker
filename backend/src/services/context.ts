@@ -13,12 +13,15 @@ import type { CustomerIdentity } from '../integrations/customer-identity';
 import type { FileStorage } from '../integrations/storage';
 import type { Clock } from '../lib/clock';
 import type { NotificationChannelSender } from './notifications';
+import type { WhatsAppTemplateSender } from '../integrations/whatsapp';
 
 export interface Deps {
   repos: Repositories;
   storage: FileStorage;
   email: EmailSender;
   extraChannels: NotificationChannelSender[];
+  /** WhatsApp template sending for promotions and the inbound webhook; absent until WhatsApp is configured. */
+  whatsapp?: WhatsAppTemplateSender;
   payments: PaymentProviderRegistry;
   carriers: CarrierRegistry;
   /** Exchange-rate source for the daily update. */

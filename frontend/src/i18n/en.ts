@@ -1211,7 +1211,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer', shipmentNew: 'Request shipment for customer', packageNew: 'Register expected package',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', promotions: 'WhatsApp promotions', rewards: 'RootsLocker Credit',
     },
     shipCheck: {
       title: 'Can I Ship This? — rules',

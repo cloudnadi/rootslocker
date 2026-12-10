@@ -49,6 +49,8 @@ export const PERMISSIONS = [
   'offers:read',
   /** Create, change and pause offers and discount codes. */
   'offers:manage',
+  /** WhatsApp promotion campaigns: create and send them to opted-in customers. */
+  'promotions:manage',
   /** RootsLocker Credit: balances, ledgers, referrals and reports. */
   'rewards:read',
   /** Add or remove a customer's credit by hand, up to the configured limit; review referrals. */
@@ -151,7 +153,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'rewards:adjust',
     'rewards:adjust_large',
   ],
-  CONTENT_MANAGER: ['claims:submit', 'dashboard:read', 'catalog:write', 'content:write', 'config:read', 'shipcheck:manage', 'offers:read', 'offers:manage', 'rewards:read'],
+  CONTENT_MANAGER: ['claims:submit', 'dashboard:read', 'catalog:write', 'content:write', 'config:read', 'shipcheck:manage', 'offers:read', 'offers:manage', 'promotions:manage', 'rewards:read'],
   SUPPORT: [
     'claims:submit',
     'dashboard:read',

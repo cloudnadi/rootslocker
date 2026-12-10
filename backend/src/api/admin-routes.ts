@@ -32,6 +32,7 @@ import * as shipAdmin from '../services/ship-check-admin';
 import * as shoppingList from '../services/shopping-list';
 import { updateExchangeRates } from '../services/exchange-rates';
 import * as benefits from '../benefits';
+import * as promotions from '../services/promotions';
 
 type Req = Request<AdminAuth>;
 
@@ -100,6 +101,13 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/customers/{id}/costing', can('expenses:view', (req) => costing.customerCosting(deps(), req.params.id!)));
   r.get('/admin/costing/{jobType}/{jobId}', can('expenses:view', (req) => costing.jobCosting(deps(), parse(z.enum(EXPENSE_JOB_TYPES), req.params.jobType), req.params.jobId!)));
   r.delete('/admin/expenses/{id}', can('expenses:write', (req) => expenses.deleteExpense(deps(), req.params.id!, actor(req), req.auth.permissions.has('expenses:manage'))));
+
+  // WhatsApp promotions: only customers who opted in to WhatsApp and marketing are ever messaged.
+  r.get('/admin/promotions', can('promotions:manage', () => promotions.listCampaigns(deps())));
+  r.get('/admin/promotions/audience', can('promotions:manage', (req) => promotions.previewAudience(deps(), (req.query.countries ?? '').split(',').filter(Boolean))));
+  r.get('/admin/promotions/{id}', can('promotions:manage', (req) => promotions.getCampaign(deps(), req.params.id!)));
+  r.post('/admin/promotions', can('promotions:manage', (req) => promotions.createCampaign(deps(), req.body, actor(req))), 201);
+  r.post('/admin/promotions/{id}/send', can('promotions:manage', (req) => promotions.sendCampaign(deps(), req.params.id!, actor(req))));
 
   // Offers and discount codes (benefits module)
   r.get('/admin/offers', can('offers:read', () => benefits.listOffers(deps())));

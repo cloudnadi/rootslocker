@@ -31,7 +31,7 @@ export default function ProfilePage() {
           phone: f.get('phone') || undefined,
           country: f.get('country'),
           preferredCurrency: f.get('currency'),
-          notificationPreferences: { email: f.get('email') === 'on', marketing: f.get('marketing') === 'on' },
+          notificationPreferences: { email: f.get('email') === 'on', whatsapp: f.get('whatsapp') === 'on', marketing: f.get('marketing') === 'on' },
         },
       });
       await reload();
@@ -60,7 +60,7 @@ export default function ProfilePage() {
               <Checkbox name="email" label={t('profile.email')} defaultChecked={profile.notificationPreferences.email} />
               <Checkbox label={t('profile.inApp')} checked disabled readOnly />
               <Checkbox label={t('profile.sms')} disabled />
-              <Checkbox label={t('profile.whatsapp')} disabled />
+              <Checkbox name="whatsapp" label={t('profile.whatsapp')} defaultChecked={profile.notificationPreferences.whatsapp} />
               <Checkbox name="marketing" label={t('profile.marketing')} defaultChecked={profile.notificationPreferences.marketing} />
             </fieldset>
             {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}

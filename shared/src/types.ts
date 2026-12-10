@@ -606,3 +606,26 @@ export interface Invoice extends BaseEntity {
   lutNumber?: string;
   notes?: string;
 }
+
+/** A WhatsApp promotion sent to customers who opted in to both WhatsApp and marketing messages. */
+export const PROMO_CAMPAIGN_STATUSES = ['DRAFT', 'SENDING', 'PARTIAL', 'SENT'] as const;
+export type PromoCampaignStatus = (typeof PROMO_CAMPAIGN_STATUSES)[number];
+
+export interface PromoCampaign extends BaseEntity {
+  name: string;
+  /** Name of the approved MARKETING template in Meta Business Manager. */
+  templateName: string;
+  languageCode: string;
+  /** Body parameters, in order. `{{name}}` is replaced with the customer's first name. */
+  params: string[];
+  /** Only customers living in these countries (ISO codes); empty = everyone who opted in. */
+  countries: string[];
+  status: PromoCampaignStatus;
+  createdBy: string;
+  /** Customers the message was accepted for. */
+  delivered: string[];
+  /** Customers Meta rejected (e.g. number not on WhatsApp), with the reason. Not retried. */
+  failed: Array<{ userId: string; reason: string }>;
+  sendingSince?: string;
+  lastSentAt?: string;
+}

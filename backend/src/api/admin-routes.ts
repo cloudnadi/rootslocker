@@ -89,6 +89,8 @@ export function adminRouter(deps: () => Deps) {
 
   // Month-end close: lock a month's finance records once it is reported. Viewing: anyone who sees the finance reports.
   const seesPayroll = (req: Req) => req.auth.permissions.has('payroll:view');
+  // Which months are closed, so the ledger pages can mark locked entries before anyone tries to change them. No figures.
+  r.get('/admin/books/closed-months', canAny(['reports:finance', 'expenses:write', 'expenses:view', 'overheads:write', 'overheads:view', 'claims:submit', 'claims:view', 'payroll:view', 'payroll:manage'], () => monthEnd.closedMonths(deps())));
   r.get('/admin/books/months', can('reports:finance', (req) => monthEnd.listMonths(deps(), seesPayroll(req))));
   r.get('/admin/books/months/{month}/check', can('reports:finance', (req) => monthEnd.checkMonth(deps(), req.params.month!, seesPayroll(req))));
   r.get('/admin/books/months/{month}/preview', can('books:close', (req) => monthEnd.previewClose(deps(), req.params.month!)));

@@ -4,6 +4,7 @@ import { PAYROLL_KINDS, PAYROLL_KIND_LABELS, type PayrollEntry, type PayrollKind
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
+import { ClosedMonthNotice, MonthClosedBadge, useClosedMonths } from '@/components/admin/closed-months';
 import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Select, Stat, Td } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inr } from '@/lib/format';
@@ -21,6 +22,8 @@ function AddForm({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
+  const isClosed = useClosedMonths();
+  const locked = isClosed(d.period);
   const gross = paise(d.basic) + d.allowances.reduce((s, a) => s + paise(a.amount), 0);
 
   async function save(e: React.FormEvent) {
@@ -77,7 +80,8 @@ function AddForm({ onSaved }: { onSaved: () => void }) {
           <Input label="Note" value={d.note} maxLength={300} optional onChange={(e) => set({ note: e.target.value })} />
         </div>
         <p className="text-sm">Gross <strong>{inr(gross)}</strong> · Net pay <strong>{inr(Math.max(0, gross - paise(d.deductions)))}</strong> · Cost to business <strong>{inr(gross + paise(d.employer))}</strong></p>
-        <Button type="submit" disabled={busy}>{busy ? t('common.saving') : 'Save'}</Button>
+        {locked && <ClosedMonthNotice date={d.period} />}
+        <Button type="submit" disabled={busy || locked}>{busy ? t('common.saving') : 'Save'}</Button>
       </form>
     </Card>
   );
@@ -96,6 +100,7 @@ export default function Payroll() {
   const [f, setF] = useState({ from: '', to: '', includeVoided: false });
   const qs = new URLSearchParams({ ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}), ...(f.includeVoided ? { includeVoided: '1' } : {}) });
   const { data, error, loading, reload } = useAdminApi<Listing>(`/admin/payroll?${qs}`);
+  const isClosed = useClosedMonths();
   const [msg, setMsg] = useState<string>();
 
   async function voidIt(e: PayrollEntry) {
@@ -153,7 +158,7 @@ export default function Payroll() {
                     <Td>{inr(e.netPayInr)}</Td>
                     <Td>{inr(e.costInr)}</Td>
                     <Td>{date(e.paidOn)}<p className="text-xs text-charcoal-600">{MODES[e.paymentMode]}{e.paymentReference ? ` · ${e.paymentReference}` : ''}</p></Td>
-                    <Td>{can('payroll:manage') && e.status === 'ACTIVE' && e.staffId !== userId && <button className="text-sm font-semibold underline" onClick={() => voidIt(e)}>Void</button>}</Td>
+                    <Td>{e.status === 'ACTIVE' && isClosed(e.period) ? <MonthClosedBadge /> : can('payroll:manage') && e.status === 'ACTIVE' && e.staffId !== userId && <button className="text-sm font-semibold underline" onClick={() => voidIt(e)}>Void</button>}</Td>
                   </tr>
                 ))}
               </DataTable>

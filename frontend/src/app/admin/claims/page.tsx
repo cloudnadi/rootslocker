@@ -4,6 +4,7 @@ import { CLAIM_CATEGORIES, CLAIM_CATEGORY_LABELS, CLAIM_STATUSES, CLAIM_STATUS_L
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
+import { ClosedMonthNotice, MonthClosedBadge, useClosedMonths } from '@/components/admin/closed-months';
 import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Select, Stat, Td } from '@/components/ui';
 import { uploadToPresignedUrl } from '@/lib/api';
 import { t } from '@/i18n';
@@ -22,6 +23,8 @@ function SubmitForm({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
+  const isClosed = useClosedMonths();
+  const locked = isClosed(d.spentOn);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -80,7 +83,8 @@ function SubmitForm({ onSaved }: { onSaved: () => void }) {
         <label className="block text-sm font-semibold">Bill or ticket (optional)
           <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="mt-1 block text-sm font-normal" onChange={(e) => setFiles(Array.from(e.currentTarget.files ?? []))} />
         </label>
-        <Button type="submit" disabled={busy}>{busy ? t('common.saving') : 'Submit claim'}</Button>
+        {locked && <ClosedMonthNotice date={d.spentOn} />}
+        <Button type="submit" disabled={busy || locked}>{busy ? t('common.saving') : 'Submit claim'}</Button>
       </form>
     </Card>
   );
@@ -93,6 +97,7 @@ export default function Claims() {
   const [status, setStatus] = useState(reviewer ? 'SUBMITTED' : '');
   const qs = new URLSearchParams(status ? { status } : {});
   const { data, error, loading, reload } = useAdminApi<Listing>(`/admin/claims?${qs}`);
+  const isClosed = useClosedMonths();
   const [msg, setMsg] = useState<string>();
 
   async function act(c: Row, action: 'approve' | 'reject' | 'pay' | 'cancel') {
@@ -151,7 +156,7 @@ export default function Claims() {
                       <Td><Badge tone={TONE[c.status]}>{CLAIM_STATUS_LABELS[c.status]}</Badge>{c.decisionNote && <p className="text-xs text-charcoal-600">{c.decisionNote}</p>}{c.paymentReference && <p className="text-xs text-charcoal-600">Ref {c.paymentReference}</p>}</Td>
                       <Td>
                         <span className="flex flex-wrap gap-3 text-sm font-semibold">
-                          {canReview && !own && c.status === 'SUBMITTED' && <><button className="underline" onClick={() => act(c, 'approve')}>Approve</button><button className="underline" onClick={() => act(c, 'reject')}>Reject</button></>}
+                          {canReview && !own && c.status === 'SUBMITTED' && <>{isClosed(c.spentOn) ? <MonthClosedBadge /> : <button className="underline" onClick={() => act(c, 'approve')}>Approve</button>}<button className="underline" onClick={() => act(c, 'reject')}>Reject</button></>}
                           {canReview && !own && c.status === 'APPROVED' && <button className="underline" onClick={() => act(c, 'pay')}>Mark paid</button>}
                           {own && c.status === 'SUBMITTED' && <button className="underline" onClick={() => act(c, 'cancel')}>Withdraw</button>}
                         </span>

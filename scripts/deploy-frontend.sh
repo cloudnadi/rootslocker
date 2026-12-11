@@ -36,6 +36,13 @@ esac
 export NEXT_PUBLIC_GTM_ID="${GTM_ID:-$DEFAULT_GTM_ID}"
 if [ -n "$NEXT_PUBLIC_GTM_ID" ]; then echo "Google Tag Manager: $NEXT_PUBLIC_GTM_ID"; else echo "Google Tag Manager: off"; fi
 
+# Release shown at the bottom of the admin sidebar (docs/releases.md). APP_VERSION / COMMIT_SHA override it. `git describe`
+# gives the release tag (v1.4.0) when HEAD is tagged, or v1.4.0-3-gabc1234 for a build 3 commits after it. The checkout needs
+# its tags (actions/checkout with fetch-depth: 0); without any, the build is labelled "untagged".
+export NEXT_PUBLIC_COMMIT_SHA="${COMMIT_SHA:-$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)}"
+export NEXT_PUBLIC_APP_VERSION="${APP_VERSION:-$(git -C "$ROOT" describe --tags --match 'v[0-9]*' 2>/dev/null || echo untagged)}"
+echo "Release: $NEXT_PUBLIC_APP_VERSION ($NEXT_PUBLIC_COMMIT_SHA) on $ENV"
+
 npm run build --workspace frontend
 # The local-dev persona picker is inert outside local builds; do not publish it at all.
 rm -rf "$ROOT/frontend/out/dev-login"

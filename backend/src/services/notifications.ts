@@ -2,6 +2,7 @@ import type { AppNotification, NotificationChannel, NotificationEvent, UserProfi
 import { newId } from '../lib/ids';
 import { logger } from '../lib/logger';
 import type { Deps } from './context';
+import { notificationEmail, welcomeEmail } from './emails';
 import { DEFAULT_TEMPLATES, render } from './notification-templates';
 
 /**
@@ -47,11 +48,14 @@ export async function notify(
   // Delivery failures must never break the business operation that triggered them.
   if (prefs.email && user.email) {
     try {
-      await deps.email.send({
-        to: user.email,
-        subject: title,
-        text: `${body}\n\n${link ? `${deps.settings.appUrl}${link}\n\n` : ''}— RootsLocker`,
-      });
+      const appUrl = deps.settings.appUrl;
+      // The welcome email has its own layout unless an administrator replaced its copy in Configuration.
+      const custom = Boolean(config.notificationTemplates[event]);
+      await deps.email.send(
+        event === 'ACCOUNT_CREATED' && !custom
+          ? welcomeEmail({ appUrl, to: user.email, name: user.fullName, lockerId: user.lockerId, link })
+          : notificationEmail({ appUrl, to: user.email, subject: title, body, link }),
+      );
       channels.push('EMAIL');
     } catch (err) {
       logger.error('email notification failed', { event, err });

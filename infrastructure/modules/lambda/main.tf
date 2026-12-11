@@ -42,6 +42,7 @@ locals {
     LOG_LEVEL                           = var.log_level
     PAYMENT_PROVIDER                    = var.payment_provider
     RAZORPAY_CURRENCIES                 = join(",", var.razorpay_currencies)
+    EMAIL_RECIPIENT_ALLOWLIST           = join(",", var.email_recipient_allowlist)
     NODE_OPTIONS                        = "--enable-source-maps"
     AWS_NODEJS_CONNECTION_REUSE_ENABLED = "1"
   }
@@ -470,6 +471,11 @@ variable "payment_provider" {
 variable "razorpay_currencies" {
   type    = list(string)
   default = ["INR"]
+}
+variable "email_recipient_allowlist" {
+  description = "Non-production only: the only addresses (or @domains) the app emails. Empty sends to anyone. Ignored in production."
+  type        = list(string)
+  default     = []
 }
 variable "admin_pool_arn" { type = string }
 variable "customer_pool_arn" {

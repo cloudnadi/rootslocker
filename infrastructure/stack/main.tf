@@ -5,7 +5,10 @@
 locals {
   prefix        = "rootslocker-${var.environment}"
   is_production = var.environment == "production"
-  web_origin    = "https://${var.web_domain}"
+  # Outside production, email shows the environment in the sender name and subject (matches backend senderAddress).
+  env_label    = local.is_production ? "" : upper(var.environment)
+  email_sender = local.is_production ? "RootsLocker <${var.email_from}>" : "RootsLocker ${local.env_label} <${var.email_from}>"
+  web_origin   = "https://${var.web_domain}"
   tags = merge({
     Project     = "rootslocker"
     Environment = var.environment
@@ -160,8 +163,10 @@ module "lambda" {
   anthropic_model       = var.anthropic_model
   razorpay_currencies   = var.razorpay_currencies
   log_retention_days    = var.log_retention_days
-  reserved_concurrency  = var.reserved_concurrency
-  tags                  = local.tags
+  # Production never filters recipients, whatever is set.
+  email_recipient_allowlist = local.is_production ? [] : var.email_recipient_allowlist
+  reserved_concurrency      = var.reserved_concurrency
+  tags                      = local.tags
 
   # Security audit 2026-12-01 (F4): created by infrastructure/bootstrap; turn on per environment (rollout step 2).
   permissions_boundary_arn = var.use_permissions_boundary ? "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/rootslocker-workload-boundary" : null
@@ -179,7 +184,9 @@ module "cognito_customer" {
   post_confirmation_lambda_arn = module.lambda.post_confirmation_arn
   use_ses_email                = var.cognito_email_via_ses
   ses_identity_arn             = module.ses.identity_arn
-  email_from                   = var.email_from
+  email_from                   = local.email_sender
+  environment_label            = local.env_label
+  app_url                      = local.web_origin
   access_token_minutes         = var.access_token_minutes
   id_token_minutes             = var.id_token_minutes
   tags                         = local.tags
@@ -198,7 +205,9 @@ module "cognito_admin" {
   id_token_minutes     = var.id_token_minutes
   use_ses_email        = var.cognito_email_via_ses
   ses_identity_arn     = module.ses.identity_arn
-  email_from           = var.email_from
+  email_from           = local.email_sender
+  environment_label    = local.env_label
+  app_url              = local.web_origin
   tags                 = local.tags
 }
 

@@ -13,9 +13,10 @@ records = [
   # TXT: verification tokens, SPF, DKIM, DMARC (plain text; split text over 255 characters into several quoted strings)
   { zone = "rootslocker.com", name = "@", type = "TXT", values = ["google-site-verification=aPP3eA0uDUNTlFaE-MCKiQ3aZA_VWE6t1fZ-m4YqwXI", "v=spf1 include:_spf.google.com ~all"] },
   { zone = "rootslocker.com", name = "google._domainkey", type = "TXT", values = ["v=DKIM1;k=rsa;p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCT0QPneT64drQ9z5cm68E3xbfjSjW6bYm3HROLfB3gRDF3M4GWb12PFj9YG4zDNIGMm2gDo+s7qgIkjcsXm//2qjT/7Yyzz+PhaSZQAuYY/BH33U68lAE4m5sU24Hj+rFh7N12kQa+cq+Ron6W/AWbj7Php+DSm/7PFVdP6mDvDQIDAQAB"] },
-  # DMARC step 1 of 3 (security audit 2026-12-01, F5): still p=none, so delivery does not change; the daily aggregate
-  # reports show every service sending as @rootslocker.com. After 2-4 weeks of clean reports: p=quarantine, then p=reject.
-  { zone = "rootslocker.com", name = "_dmarc", type = "TXT", values = ["v=DMARC1; p=none; rua=mailto:dmarc-reports@rootslocker.com"] },
+  # DMARC step 2 of 3 (security audit 2026-12-01, F5), stage 1: p=quarantine for 25% of failing mail (pct=25), relaxed alignment,
+  # failure reports on any SPF or DKIM failure (fo=1). Raise pct to 100 once the aggregate reports stay clean, then p=reject.
+  # TTL 300 while the policy is being changed; raise it once it is final.
+  { zone = "rootslocker.com", name = "_dmarc", type = "TXT", ttl = 300, values = ["v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc-reports@rootslocker.com; adkim=r; aspf=r; fo=1"] },
   { zone = "rootslocker.com", name = "openai-business-profile.beta", type = "TXT", values = ["openai-business-profile=ZemB8iH87-KwUzTlBNEbF_vP3s6IDOqEQ9pc230OAHs"] },
   { zone = "rootslocker.com", name = "openai-business-profile", type = "TXT", values = ["openai-business-profile=oyIWm7x0iF_dh8Q173f06gbpFbBcVGzA-D1XA_fockY"] },
 

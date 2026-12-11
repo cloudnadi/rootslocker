@@ -14,6 +14,10 @@ admin_allowed_cidrs = []
 # First apply: keep false. After SES shows the domain as verified, set true and apply again.
 cognito_email_via_ses = true
 
+# Staging emails are labelled [STAGING] and sent from "RootsLocker STAGING". To stop staging emailing anyone outside
+# the team, list the allowed addresses or @domains (CI deploys use TF_VARS: keep the two in step).
+# email_recipient_allowlist = ["@rootslocker.com"]
+
 # Payments: set to "RAZORPAY" after adding keys to the <prefix>/payment-providers secret (see docs/payments.md).
 payment_provider    = "RAZORPAY"
 razorpay_currencies = ["INR"]

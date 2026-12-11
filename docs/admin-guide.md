@@ -165,8 +165,11 @@ the audit log. Without `EMAIL_FROM` the customer gets the in-app notification on
 
 ### Staff (Super Admin only)
 Invite team members, choose their roles, disable accounts and email new temporary passwords.
-- **Invite:** enter name, work email and at least one role. Cognito emails a temporary password
-  (valid 3 days); at first sign-in the person sets a password and an authenticator app.
+- **Invite:** enter name, work email and at least one role. The person gets a RootsLocker-branded
+  email with their sign-in email, a temporary password (valid 3 days), their roles, a link to the
+  admin portal and the next steps; at first sign-in they set a password and an authenticator app.
+  If that email cannot be sent, the account is still created and you see an error: use **Email new
+  temporary password** once email works again.
 - **Roles** take effect at the person's next sign-in.
 - **Disable** signs the person out everywhere and blocks sign-in. An already-issued session token
   can remain valid for up to an hour. Disable rather than delete, so the audit log keeps naming them.
@@ -176,8 +179,9 @@ Invite team members, choose their roles, disable accounts and email new temporar
   active Super Admin cannot be demoted or disabled.
 - Every change is recorded in the audit log (`staff.invited`, `staff.roles_changed`,
   `staff.disabled`, `staff.enabled`, `staff.invite_resent`, `staff.password_reset`).
-- Until SES is enabled for Cognito (`cognito_email_via_ses`), Cognito sends invitations itself
-  and is limited to about 50 emails a day.
+- Invitations and temporary passwords are sent by the app through SES. Password-reset codes are
+  sent by Cognito; until SES is enabled for Cognito (`cognito_email_via_ses`), Cognito is limited
+  to about 50 emails a day.
 
 ### Configuration
 **Exchange rates** update automatically every day at 09:00 IST from the European Central Bank's

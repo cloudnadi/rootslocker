@@ -16,7 +16,7 @@ import {
   type AttributeType,
   type UserType,
 } from '@aws-sdk/client-cognito-identity-provider';
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { ADMIN_ROLES, isAdminRole, type AdminRole } from '@rootslocker/shared';
 import { conflict, notFound } from '../lib/errors';
 
@@ -41,17 +41,46 @@ export interface StaffMember {
 export interface StaffDirectory {
   list(): Promise<StaffMember[]>;
   get(id: string): Promise<StaffMember>;
-  /** Creates the account and emails a temporary password. */
-  invite(input: { email: string; name: string }): Promise<StaffMember>;
   /**
-   * Emails a new temporary password (re-sending the invitation). The person must choose a new
-   * password at their next sign-in; their authenticator app stays enrolled.
+   * Creates the account with a temporary password and returns it. Cognito sends nothing: the caller emails the
+   * branded invitation (services/staff.ts), so every staff email uses the same layout and environment label.
    */
-  sendTemporaryPassword(id: string): Promise<void>;
+  invite(input: { email: string; name: string }): Promise<IssuedPassword>;
+  /**
+   * Gives the account a new temporary password (re-sending an invitation or resetting a forgotten password) and
+   * returns it for the caller to email. The person must choose a new password at their next sign-in; an active
+   * account is signed out everywhere first. Their authenticator app stays enrolled.
+   */
+  issueTemporaryPassword(id: string): Promise<IssuedPassword>;
   addRole(id: string, role: AdminRole): Promise<void>;
   removeRole(id: string, role: AdminRole): Promise<void>;
   /** Disabling also signs the person out everywhere (refresh tokens are revoked). */
   setEnabled(id: string, enabled: boolean): Promise<void>;
+}
+
+/** A temporary password and the account it belongs to. Never logged, stored or audited: it is only emailed. */
+export interface IssuedPassword {
+  member: StaffMember;
+  temporaryPassword: string;
+}
+
+// No look-alike characters (0/O, 1/l/I), so the password can be typed from a phone screen.
+const LETTERS_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const LETTERS_LOWER = 'abcdefghijkmnpqrstuvwxyz';
+const DIGITS = '23456789';
+const ALPHABET = LETTERS_UPPER + LETTERS_LOWER + DIGITS;
+
+/**
+ * A random temporary password such as "Hq7d-Km3x-Pa9w-Rt4e": 16 characters from a 56-letter alphabet (about 93 bits)
+ * in four groups. The hyphens are the symbol, so it always meets the pool policy (12+ characters, upper, lower,
+ * digit, symbol).
+ */
+export function generateTemporaryPassword(): string {
+  for (;;) {
+    const groups = Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''));
+    const p = groups.join('-');
+    if (/[A-Z]/.test(p) && /[a-z]/.test(p) && /\d/.test(p)) return p;
+  }
 }
 
 const attr = (attrs: AttributeType[] | undefined, name: string) => attrs?.find((a) => a.Name === name)?.Value ?? '';
@@ -123,13 +152,15 @@ export class CognitoStaffDirectory implements StaffDirectory {
     return this.member(u, (groups.Groups ?? []).map((g) => g.GroupName ?? '').filter(isAdminRole));
   }
 
-  async invite(input: { email: string; name: string }): Promise<StaffMember> {
+  async invite(input: { email: string; name: string }): Promise<IssuedPassword> {
+    const temporaryPassword = generateTemporaryPassword();
     const res = await this.rethrow(
       this.client.send(
         new AdminCreateUserCommand({
           UserPoolId: this.poolId,
           Username: input.email,
-          DesiredDeliveryMediums: ['EMAIL'],
+          TemporaryPassword: temporaryPassword,
+          MessageAction: 'SUPPRESS', // our own branded email carries the password (services/staff.ts)
           UserAttributes: [
             { Name: 'email', Value: input.email },
             { Name: 'email_verified', Value: 'true' },
@@ -138,19 +169,16 @@ export class CognitoStaffDirectory implements StaffDirectory {
         }),
       ),
     );
-    return this.member(res.User!, []);
+    return { member: this.member(res.User!, []), temporaryPassword };
   }
 
-  async sendTemporaryPassword(id: string): Promise<void> {
+  async issueTemporaryPassword(id: string): Promise<IssuedPassword> {
     const member = await this.get(id);
-    // Cognito only re-sends invitations to accounts awaiting a password change, so an active
-    // account is first given a random temporary password (never shown to anyone) and signed out.
-    if (member.status !== 'INVITED') {
-      const temporary = `Rl1!${randomBytes(18).toString('base64url')}`;
-      await this.rethrow(this.client.send(new AdminSetUserPasswordCommand({ UserPoolId: this.poolId, Username: id, Password: temporary, Permanent: false })));
-      await this.rethrow(this.client.send(new AdminUserGlobalSignOutCommand({ UserPoolId: this.poolId, Username: id })));
-    }
-    await this.rethrow(this.client.send(new AdminCreateUserCommand({ UserPoolId: this.poolId, Username: member.email, MessageAction: 'RESEND', DesiredDeliveryMediums: ['EMAIL'] })));
+    const temporaryPassword = generateTemporaryPassword();
+    // Permanent: false puts the account in FORCE_CHANGE_PASSWORD, as a new invitation would.
+    await this.rethrow(this.client.send(new AdminSetUserPasswordCommand({ UserPoolId: this.poolId, Username: id, Password: temporaryPassword, Permanent: false })));
+    if (member.status !== 'INVITED') await this.rethrow(this.client.send(new AdminUserGlobalSignOutCommand({ UserPoolId: this.poolId, Username: id })));
+    return { member: { ...member, status: 'INVITED' }, temporaryPassword };
   }
 
   async addRole(id: string, role: AdminRole): Promise<void> {
@@ -196,19 +224,20 @@ export class MemoryStaffDirectory implements StaffDirectory {
     return { ...m, roles: [...m.roles] };
   }
 
-  async invite(input: { email: string; name: string }) {
+  async invite(input: { email: string; name: string }): Promise<IssuedPassword> {
     const email = input.email.toLowerCase();
     if ([...this.members.values()].some((m) => m.email === email)) throw conflict('A staff account with this email already exists');
     const m: StaffMember = { id: `local-staff-${++this.seq}`, email, name: input.name, roles: [], status: 'INVITED', enabled: true, createdAt: new Date().toISOString() };
     this.members.set(m.id, m);
     this.invitesSent.push(email);
-    return { ...m };
+    return { member: { ...m }, temporaryPassword: generateTemporaryPassword() };
   }
 
-  async sendTemporaryPassword(id: string) {
+  async issueTemporaryPassword(id: string): Promise<IssuedPassword> {
     const m = this.find(id);
     m.status = 'INVITED';
     this.invitesSent.push(m.email);
+    return { member: { ...m, roles: [...m.roles] }, temporaryPassword: generateTemporaryPassword() };
   }
 
   async addRole(id: string, role: AdminRole) {
@@ -234,7 +263,7 @@ export class UnconfiguredStaffDirectory implements StaffDirectory {
   list = async () => this.fail();
   get = async () => this.fail();
   invite = async () => this.fail();
-  sendTemporaryPassword = async () => this.fail();
+  issueTemporaryPassword = async () => this.fail();
   addRole = async () => this.fail();
   removeRole = async () => this.fail();
   setEnabled = async () => this.fail();

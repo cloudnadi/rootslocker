@@ -15,7 +15,8 @@ Locally these come from `backend/.env.example`; in AWS Terraform sets them (`inf
 | `SERVICE_NAME` | Terraform | Service name in logs. |
 | `TABLE_NAME` | Terraform | DynamoDB table. |
 | `UPLOADS_BUCKET` | Terraform | Private bucket for customer uploads (pre-signed URLs only). |
-| `EMAIL_FROM`, `SES_CONFIGURATION_SET` | Terraform | Sender address and SES configuration set. |
+| `EMAIL_FROM`, `SES_CONFIGURATION_SET` | Terraform | Sender address and SES configuration set. The From name is "RootsLocker" in production and "RootsLocker STAGING" (etc.) elsewhere. |
+| `EMAIL_RECIPIENT_ALLOWLIST` | Terraform (`email_recipient_allowlist`) | Non-production only. Comma-separated addresses (`qa@example.com`) and domains (`@rootslocker.com`); when set, the app emails nobody else and logs what it skipped. Empty sends to anyone. Ignored in production. |
 | `APP_URL` | Terraform | Public site origin, used in e-mails and links. |
 | `ORIGIN_VERIFY_SECRET` | Terraform | Shared secret CloudFront adds to API requests; Lambdas reject requests without it. Also keys the abuse-control hashes. |
 | `CUSTOMER_POOL_ISSUER`, `ADMIN_POOL_ISSUER`, `CUSTOMER_CLIENT_ID`, `ADMIN_CLIENT_ID`, `ADMIN_USER_POOL_ID` | Terraform | Cognito pool issuers, app clients and the admin pool used for staff management. |
@@ -103,3 +104,25 @@ No AWS access keys are stored in GitHub. No GitHub secrets are needed at all. `s
 | `TF_STATE_BUCKET`, `TF_LOCK_TABLE` | `tf-state-doctor.sh` | Override the state bucket and lock table (the lock table only matters for a backend that still has `dynamodb_table`). |
 | `BACKEND_HCL`, `TF_VARS_FILE` | `decommission-environment.sh` | Use different backend and variable files than the committed ones. |
 | `DYNAMODB_ENDPOINT` | integration tests | Run against DynamoDB Local. |
+
+## Emails and environments
+
+Every email the app sends uses one branded layout (`backend/src/lib/email-layout.ts`): an HTML part
+built for email clients plus a plain-text part with the same content. The logo is
+`frontend/public/brand/rootslocker-logo-email.png`, loaded from the environment's own `APP_URL`.
+The transactional emails themselves (sign-up code, welcome, staff invitation and password reset,
+customer notifications) are in `backend/src/services/emails.ts`. Customer notification copy can
+still be changed in Configuration; a changed welcome text is shown in the same layout.
+
+Staging and production mail are kept apart:
+
+- **Production** sends every email unchanged, from "RootsLocker <no-reply@rootslocker.com>".
+- **Any other stage** (staging, dev) sends from "RootsLocker STAGING <no-reply@stg.rootslocker.com>",
+  prefixes every subject with `[STAGING]` and puts an "environment" banner at the top of the text
+  and HTML parts, so a test email cannot be mistaken for a real one. Links and the logo point at
+  that environment's site.
+- Setting `email_recipient_allowlist` (staging/dev Terraform variable) limits who a non-production
+  environment can email at all, e.g. `["@rootslocker.com", "qa.tester@gmail.com"]`.
+- Cognito's own codes (forgot password, changed email address) use the same look via
+  `infrastructure/modules/cognito/verification-email.html.tftpl`, with the same subject prefix and
+  banner outside production.

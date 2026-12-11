@@ -44,6 +44,7 @@ The site is a static export, so these are baked in at build time. `scripts/deplo
 | `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_CUSTOMER_POOL_ID`, `NEXT_PUBLIC_CUSTOMER_CLIENT_ID`, `NEXT_PUBLIC_ADMIN_POOL_ID`, `NEXT_PUBLIC_ADMIN_CLIENT_ID` | Cognito settings (cognito mode only). |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public Turnstile key. Empty means no bot check on forms. `deploy-frontend.sh` reads it from `TURNSTILE_SITE_KEY`, else uses the staging/production key from [turnstile.md](turnstile.md). |
 | `NEXT_PUBLIC_GTM_ID` | Google Tag Manager container (public). Empty means no tag manager or analytics. `deploy-frontend.sh` reads it from `GTM_ID`, else production uses `GTM-T3N5Z7PN` and other environments none. The loader sets Consent Mode defaults (no ad cookies anywhere; no analytics cookies in the EEA, UK and Switzerland) and skips `/admin/`. A tag in the container from a host other than Google's is blocked until that host is added to the CSP in `infrastructure/modules/cdn/main.tf`. |
+| `NEXT_PUBLIC_OPENAI_PIXEL_ID`, `NEXT_PUBLIC_OPENAI_PIXEL_DEBUG` | OpenAI (ChatGPT ads) measurement Pixel id (public) and its `debug` console logging (`true`/`false`). Empty id means no Pixel. `deploy-frontend.sh` reads them from `OPENAI_PIXEL_ID` / `OPENAI_PIXEL_DEBUG`, else production uses `GHogzFSPF4WNAEqHaFRJTW` with debug on and other environments no Pixel. The loader skips `/admin/` and denies consent (no pings, no cookies) for browsers in a European time zone or sending Global Privacy Control. A completed sign-up sends `lead_created` (`type: customer_action`) to the Pixel along with the Google sign-up conversion. |
 | `NEXT_PUBLIC_HERO_IMAGE` | Optional licensed hero photo path; empty uses the built-in illustration. |
 | `NEXT_PUBLIC_ANALYTICS_ENABLED` | `true` turns on the analytics hook (a provider must also be wired up). |
 | `NEXT_PUBLIC_PAYMENT_PROVIDER` | Label shown on the site (default `Razorpay`). |
@@ -100,6 +101,7 @@ No AWS access keys are stored in GitHub. No GitHub secrets are needed at all. `s
 | --- | --- | --- |
 | `TURNSTILE_SITE_KEY` | `scripts/deploy-frontend.sh` | Public Turnstile key baked into the build. |
 | `GTM_ID` | `scripts/deploy-frontend.sh` | Overrides the Google Tag Manager container baked into the build (e.g. `GTM_ID=GTM-T3N5Z7PN` to check tags on staging). |
+| `OPENAI_PIXEL_ID`, `OPENAI_PIXEL_DEBUG` | `scripts/deploy-frontend.sh` | Override the OpenAI Pixel id baked into the build (e.g. `OPENAI_PIXEL_ID=GHogzFSPF4WNAEqHaFRJTW` to check it on staging) and its debug logging (`false` to turn it off). |
 | `AWS_REGION` | `tf-state-doctor.sh`, `decommission-environment.sh` | Region (default `ap-south-1`). |
 | `TF_STATE_BUCKET`, `TF_LOCK_TABLE` | `tf-state-doctor.sh` | Override the state bucket and lock table (the lock table only matters for a backend that still has `dynamodb_table`). |
 | `BACKEND_HCL`, `TF_VARS_FILE` | `decommission-environment.sh` | Use different backend and variable files than the committed ones. |

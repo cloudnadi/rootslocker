@@ -14,6 +14,10 @@ export const env = {
   turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '',
   /** Google Tag Manager container (public). Empty = no tag manager or analytics. Set per environment in deploy-frontend.sh. */
   gtmId: (process.env.NEXT_PUBLIC_GTM_ID ?? '').trim(),
+  /** OpenAI (ChatGPT ads) measurement Pixel id (public). Empty = no Pixel. Set per environment in deploy-frontend.sh. */
+  openAiPixelId: (process.env.NEXT_PUBLIC_OPENAI_PIXEL_ID ?? '').trim(),
+  /** Pixel `debug` option: logs the Pixel's activity to the browser console. */
+  openAiPixelDebug: process.env.NEXT_PUBLIC_OPENAI_PIXEL_DEBUG === 'true',
 };
 
 export const isLocalDevAuth = env.authMode === 'local-dev';

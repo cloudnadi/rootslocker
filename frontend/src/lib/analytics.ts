@@ -34,4 +34,20 @@ export function trackSignupConversion() {
   } catch {
     // Analytics must never break the page.
   }
+  trackOpenAiLead();
+}
+
+/**
+ * OpenAI (ChatGPT ads) Pixel conversion: `oaiq("measure", "lead_created", { type: "customer_action" })`, sent with the
+ * Google sign-up conversion. `oaiq` exists only where the Pixel loader ran (production builds with a pixel id, not on
+ * /admin/); it queues the call until the SDK loads and drops it when consent was denied. Carries no personal data.
+ */
+export function trackOpenAiLead() {
+  if (typeof window === 'undefined') return;
+  try {
+    const oaiq = (window as unknown as { oaiq?: (...args: unknown[]) => void }).oaiq;
+    oaiq?.('measure', 'lead_created', { type: 'customer_action' });
+  } catch {
+    // Analytics must never break the page.
+  }
 }

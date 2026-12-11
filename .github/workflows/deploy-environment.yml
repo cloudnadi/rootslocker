@@ -84,6 +84,9 @@ jobs:
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           # Optional: overrides the per-environment Google Tag Manager container in deploy-frontend.sh.
           GTM_ID: ${{ vars.GTM_ID }}
+          # Optional: override the OpenAI (ChatGPT ads) Pixel id and its debug logging in deploy-frontend.sh.
+          OPENAI_PIXEL_ID: ${{ vars.OPENAI_PIXEL_ID }}
+          OPENAI_PIXEL_DEBUG: ${{ vars.OPENAI_PIXEL_DEBUG }}
         run: scripts/deploy-frontend.sh "$ENV_NAME"
       - name: Smoke tests
         run: |

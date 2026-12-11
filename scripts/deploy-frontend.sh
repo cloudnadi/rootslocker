@@ -36,6 +36,17 @@ esac
 export NEXT_PUBLIC_GTM_ID="${GTM_ID:-$DEFAULT_GTM_ID}"
 if [ -n "$NEXT_PUBLIC_GTM_ID" ]; then echo "Google Tag Manager: $NEXT_PUBLIC_GTM_ID"; else echo "Google Tag Manager: off"; fi
 
+# OpenAI (ChatGPT ads) measurement Pixel (public id). OPENAI_PIXEL_ID overrides it. Production only by default, so staging
+# visits do not count as ad conversions; to check it on staging, deploy with OPENAI_PIXEL_ID=GHogzFSPF4WNAEqHaFRJTW.
+# OPENAI_PIXEL_DEBUG=true|false sets the Pixel's console logging (default: on, as in the snippet from Ads Manager).
+case "$ENV" in
+  production) DEFAULT_OPENAI_PIXEL_ID="GHogzFSPF4WNAEqHaFRJTW" ;;
+  *) DEFAULT_OPENAI_PIXEL_ID="" ;;
+esac
+export NEXT_PUBLIC_OPENAI_PIXEL_ID="${OPENAI_PIXEL_ID:-$DEFAULT_OPENAI_PIXEL_ID}"
+export NEXT_PUBLIC_OPENAI_PIXEL_DEBUG="${OPENAI_PIXEL_DEBUG:-true}"
+if [ -n "$NEXT_PUBLIC_OPENAI_PIXEL_ID" ]; then echo "OpenAI Pixel: $NEXT_PUBLIC_OPENAI_PIXEL_ID (debug $NEXT_PUBLIC_OPENAI_PIXEL_DEBUG)"; else echo "OpenAI Pixel: off"; fi
+
 # Release shown at the bottom of the admin sidebar (docs/releases.md). APP_VERSION / COMMIT_SHA override it. `git describe`
 # gives the release tag (v1.4.0) when HEAD is tagged, or v1.4.0-3-gabc1234 for a build 3 commits after it. The checkout needs
 # its tags (actions/checkout with fetch-depth: 0); without any, the build is labelled "untagged".

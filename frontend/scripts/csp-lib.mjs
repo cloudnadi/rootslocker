@@ -10,7 +10,13 @@ import { createHash } from 'node:crypto';
 
 // Keep in step with `script-src` in infrastructure/modules/cdn/main.tf (a unit test compares them).
 // Google Tag Manager: the container (gtm.js) and the Google Analytics tag it loads (gtag/js) come from www.googletagmanager.com.
-export const SCRIPT_SRC_HOSTS = ['https://checkout.razorpay.com', 'https://challenges.cloudflare.com', 'https://www.googletagmanager.com'];
+// OpenAI (ChatGPT ads) Pixel: the SDK (oaiq.min.js) comes from bzrcdn.openai.com.
+export const SCRIPT_SRC_HOSTS = [
+  'https://checkout.razorpay.com',
+  'https://challenges.cloudflare.com',
+  'https://www.googletagmanager.com',
+  'https://bzrcdn.openai.com',
+];
 
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 

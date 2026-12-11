@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
 import { GoogleTagManager } from '@/components/layout/GoogleTagManager';
+import { OpenAiPixel } from '@/components/layout/OpenAiPixel';
 import { LocalModeBanner } from '@/components/layout/LocalModeBanner';
 import { WhatsAppButton } from '@/components/layout/WhatsAppButton';
 import { env } from '@/lib/env';
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-screen font-sans">
         <GoogleTagManager />
+        <OpenAiPixel />
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-navy-800 focus:px-4 focus:py-2 focus:text-mist-50">
           {t('common.skipToContent')}
         </a>

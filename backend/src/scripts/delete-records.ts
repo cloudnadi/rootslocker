@@ -31,6 +31,7 @@ import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 import type { LockerItem, Quotation, Shipment } from '@rootslocker/shared';
 import { createDeps } from '../container';
+import type { EmailSender } from '../integrations/email';
 import type { FileStorage } from '../integrations/storage';
 import { audit } from '../services/audit';
 import type { AdminActor, Deps } from '../services/context';
@@ -228,7 +229,8 @@ async function cli() {
     throw new Error('TABLE_NAME is not set, so this would use an empty in-memory table and find nothing. Set STAGE, TABLE_NAME and your AWS credentials (see docs/admin-guide.md), or add --local to use the in-memory table on purpose.');
   }
   const unused = (what: string) => new Proxy({}, { get: () => () => { throw new Error(`${what} is not available in this script`); } });
-  const deps = createDeps({ storage: unused('File storage') as FileStorage });
+  // Deleting never uploads or sends, so neither UPLOADS_BUCKET nor EMAIL_FROM is needed.
+  const deps = createDeps({ storage: unused('File storage') as FileStorage, email: unused('Email') as EmailSender });
   const ask = async (question: string) => {
     const rl = createInterface({ input: process.stdin, output: process.stderr });
     try {

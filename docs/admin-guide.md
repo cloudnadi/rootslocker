@@ -409,6 +409,20 @@ npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --p
 - A shipment keeps the weight it was made with, so fixing an item does not change a shipment: fix both. A shipment's weight can only be corrected before the customer is asked to pay; after that, reopen or cancel it, or credit the customer.
 - The shop bill keeps the allowed-difference rule (add `--customer-approved` if the customer agreed to more). Once the difference is on an approved shipping quotation it is refused: add a manual credit adjustment or refund the difference.
 
+### Deleting a duplicate shipment request or package
+
+The screens can only cancel a shipment. When a request or a locker item was created by mistake (two shipment requests for one order, a package registered twice), `npm run records:delete` removes it. The dry run lists every record it would touch; nothing changes without `--apply`, and then you type `DELETE` to confirm.
+
+```bash
+npm run records:delete -- --by you@rootslocker.com --shipment SH-ABC123 --shipment SH-DEF456 --reason "two requests for one order"           # dry run
+npm run records:delete -- --by you@rootslocker.com --item <locker item id> --reason "registered twice"                                     # dry run
+npm run records:delete -- --by you@rootslocker.com --shipment SH-ABC123 --shipment SH-DEF456 --reason "two requests for one order" --apply
+```
+
+- A shipment goes with its tracking events, tracking-number lookup, unapproved quotations and the notifications linking to it. Its items go back to the locker as STORED, ready for a new shipment.
+- Refused once money is involved (an order, a payment, an approved quotation, or a status from PAID onwards): cancel or refund in Admin → Shipments instead. Refused for an item inside a shipment that stays.
+- Each deleted record is written in full to the audit log (`shipment.deleted`, `locker_item.deleted`). Uploaded photos stay in S3.
+
 ## Creating a shopping request for a customer
 
 For customers who contact us by WhatsApp, e-mail, phone or social media: **Shopping Requests → Create request for customer** (Super Admin, Shopping Agent, Support).

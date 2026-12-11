@@ -1401,6 +1401,7 @@ const en = {
       NO_EXCHANGE_RATES: 'No exchange rates configured — quotations can only be issued in INR.',
     },
     noPermission: 'Your role does not include access to this area.',
+    build: { version: 'Deployed release and environment', commit: 'Deployed commit' },
   },
 } as const;
 

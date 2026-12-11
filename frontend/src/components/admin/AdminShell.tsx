@@ -8,6 +8,7 @@ import { LogoMark } from '@/components/brand/Logo';
 import { Alert, Badge, Loading, cx } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
+import { buildInfo, buildLabel } from '@/lib/build-info';
 import { AuthProvider, useAuth } from '@/lib/auth/AuthProvider';
 
 interface AdminMe { userId: string; email: string; roles: string[]; permissions: Permission[] }
@@ -72,12 +73,13 @@ function Guarded({ children }: { children: ReactNode }) {
   return (
     <AdminContext.Provider value={admin}>
       <div className="flex min-h-screen bg-mist-100">
-        <aside className="hidden w-60 shrink-0 bg-navy-950 text-mist-200 md:block">
-          <div className="flex items-center gap-2 px-5 py-5">
+        {/* Sticky, full-height column: the menu scrolls inside it so the deployed version stays pinned at the bottom left. */}
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-navy-950 text-mist-200 md:flex">
+          <div className="flex shrink-0 items-center gap-2 px-5 py-5">
             <LogoMark tone="dark" className="h-9 w-auto" />
             <span className="text-sm font-extrabold tracking-[0.18em] text-mist-50">ADMIN</span>
           </div>
-          <nav aria-label="Admin">
+          <nav aria-label="Admin" className="min-h-0 flex-1 overflow-y-auto pb-3">
             <ul className="space-y-0.5 px-3">
               {items.map(([href, key]) => (
                 <li key={href}>
@@ -88,6 +90,7 @@ function Guarded({ children }: { children: ReactNode }) {
               ))}
             </ul>
           </nav>
+          <BuildFooter />
         </aside>
         <div className="min-w-0 flex-1">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-charcoal-900/10 bg-white px-4 py-3 sm:px-6">
@@ -106,6 +109,16 @@ function Guarded({ children }: { children: ReactNode }) {
         </div>
       </div>
     </AdminContext.Provider>
+  );
+}
+
+/** The release, commit and environment this admin was deployed from (set by scripts/deploy-frontend.sh). */
+function BuildFooter() {
+  return (
+    <div className="shrink-0 border-t border-white/10 px-5 py-3 text-xs text-mist-200/70" data-testid="admin-build-info">
+      <p className="font-semibold text-mist-100" title={t('admin.build.version')}>{buildLabel(buildInfo)}</p>
+      {buildInfo.commit && <p className="font-mono" title={t('admin.build.commit')}>{buildInfo.commit}</p>}
+    </div>
   );
 }
 

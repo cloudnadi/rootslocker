@@ -17,6 +17,7 @@ records = [
   # reports show every service sending as @rootslocker.com. After 2-4 weeks of clean reports: p=quarantine, then p=reject.
   { zone = "rootslocker.com", name = "_dmarc", type = "TXT", values = ["v=DMARC1; p=none; rua=mailto:dmarc-reports@rootslocker.com"] },
   { zone = "rootslocker.com", name = "openai-business-profile.beta", type = "TXT", values = ["openai-business-profile=ZemB8iH87-KwUzTlBNEbF_vP3s6IDOqEQ9pc230OAHs"] },
+  { zone = "rootslocker.com", name = "openai-business-profile", type = "TXT", values = ["openai-business-profile=oyIWm7x0iF_dh8Q173f06gbpFbBcVGzA-D1XA_fockY"] },
 
   # NS: delegate a subdomain to another account's zone (never the apex)
   { zone = "rootslocker.com", name = "stg", type = "NS", ttl = 172800, values = ["ns-365.awsdns-45.com", "ns-1785.awsdns-31.co.uk", "ns-764.awsdns-31.net", "ns-1211.awsdns-23.org"] },

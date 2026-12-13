@@ -30,6 +30,12 @@ describe('BUG-012: customer sign-up goes through the RootsLocker API, never Cogn
     expect(posts).toEqual([{ path: '/public/sign-up/verify', body: { email: 'aiko@example.com', code: '123456', password: 'Abcdefghij1!', fullName: 'Aiko Tanaka', country: 'JP', currency: 'JPY' } }]);
   });
 
+  it('confirmSignUp sends the phone from the registration form, so the new profile keeps it', async () => {
+    const { c, posts } = client();
+    await c.confirmSignUp({ ...details, phone: ' +81 90 0000 0000 ' }, '123456');
+    expect(posts[0].body).toMatchObject({ phone: '+81 90 0000 0000' });
+  });
+
   it('makes no call to Cognito for sign-up', async () => {
     const fetchSpy = vi.fn(async () => new Response('{}', { status: 202 }));
     vi.stubGlobal('fetch', fetchSpy);

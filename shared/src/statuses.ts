@@ -203,6 +203,8 @@ export const NOTIFICATION_EVENTS = [
   'CREDIT_EARNED',
   'CREDIT_EXPIRING',
   'SHOPPING_REQUEST_REGISTERED',
+  'ID_VERIFIED',
+  'ID_REJECTED',
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 

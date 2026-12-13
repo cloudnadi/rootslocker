@@ -76,6 +76,10 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/consolidations` | `{itemIds, addressId, repack, notes?, acknowledgeWarnings}` → shipment (or `requiresAcknowledgement`) |
 | GET | `/me/shipments` · `/{id}` | Shipments · detail with items, events, milestone timeline, carrier tracking URL |
 | GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?,offerCode?,expectedDiscountInr?}` — LOCAL returns order + payment (offers as for quotation approval; an order an offer makes free is paid at once); INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
+| GET | `/me/identity` | Profile verification with a government ID: the latest submission `{verification}` (status, document type, masked number, rejection reason) or `null`. Never returns storage keys |
+| POST | `/me/identity/uploads` | `{contentType, contentLength}` → pre-signed PUT under `customers/identity/<userId>/` (409 while a submission is pending or the profile is verified) |
+| POST | `/me/identity` | `{documentType: AADHAAR\|PAN\|PASSPORT\|DRIVING_LICENCE\|VOTER_ID, issuingCountry, nameOnDocument, documentNumber, files: [{key, side: FRONT\|BACK}], consent: true}` → `PENDING`. The number is format-checked and only its last 4 characters are stored (Aadhaar: only the last 4 digits are accepted). Files are magic-number checked; one submission at a time |
+| POST | `/me/identity/withdraw` | Withdraws a pending submission; its files are deleted |
 | POST | `/me/uploads/verify` | `{key}` — after the browser's PUT to an upload URL: checks the file's real first bytes (JPEG, PNG, WebP, PDF) and size. A file that is not what it claims is **deleted** and answered `400 UPLOAD_REJECTED`; unknown key → 404. Shopping requests only accept reference images that pass this check |
 | POST | `/me/gift-orders/custom-request` | Signed-in custom hamper request `{occasion,budget?:{amount,currency},hamperName?,recipient,preferredDeliveryDate,details?,giftMessage?,senderName,consent:true}` → gift order in status `REQUESTED` (shown in My gifts; no payment). The team is e-mailed like a contact message and the customer gets an acknowledgement |
 | GET | `/me/gift-orders/{id}` | Detail with quotations and next action |
@@ -94,6 +98,9 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/me` | any admin role |
 | GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
 | GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
+| GET | `/admin/identity-verifications?status=&customerId=` | `identity:review` — the queue, without document links; `pendingCount` |
+| GET | `/admin/identity-verifications/{id}` | `identity:review` — with 2-minute document links (served as attachments with the verified type); each call writes an `identity.documents.viewed` audit entry |
+| POST | `/admin/identity-verifications/{id}/approve` · `/reject` | `identity:review` — `{}` · `{reason}` (required, shown to the customer). Rejecting deletes the files at once. The customer is notified |
 | POST | `/admin/customers/{id}/suspend` · `/reactivate` · `/notes` | `customers:write` |
 | POST | `/admin/customers/{id}/packages` | `packages:create_on_behalf` — register 1–10 expected packages for a customer, e.g. a pickup we arranged: `{pickupRef, notifyCustomer?, packages:[…as `/me/packages`, without `invoiceKey`], acknowledgeShipCheck?}`. Items get source `STAFF_REGISTERED` and the `pickupRef`; follow their status (`EXPECTED` → `STORED` …) in `/admin/locker-items`. `pickupRef` can be edited with `PATCH /admin/locker-items/{id}` |
 | GET | `/admin/lockers` · `/admin/lockers/{id}` | `lockers:read` |

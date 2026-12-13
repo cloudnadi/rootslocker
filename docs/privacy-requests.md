@@ -8,6 +8,7 @@ Customers can ask to see, correct or delete their personal data (under India's D
 | --- | --- | --- |
 | Sign-in identity (e-mail, password hash, MFA) | Cognito customer pool | Not in DynamoDB. Deleted with `admin-delete-user`. |
 | Profile (name, phone, country, currency, language, notification preferences), addresses | DynamoDB `UserProfile`, `Address` | |
+| Government-ID documents (profile verification) | DynamoDB `IdentityVerification` (masked number only); files in S3 under `customers/identity/<userId>/` | Kept while pending and after approval; deleted when rejected or withdrawn (old versions expire after 1 day). Include in export and deletion. |
 | Locker items and photos | DynamoDB `LockerItem`; photos in the S3 uploads bucket (versioned) | Photos can show people and addresses on parcels. |
 | Shopping requests, reference images, quotations, orders | DynamoDB; images in S3 | |
 | Shipments, tracking events, recipients (name, address, phone) | DynamoDB | Includes third-party personal data (recipients). |

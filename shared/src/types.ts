@@ -1,6 +1,7 @@
 import type { CurrencyCode, Money } from './currency';
 import type { ItemShipCheck } from './ship-check';
 import type { OrderCredit, OrderEarning, OrderOffer } from './benefits';
+import type { ProfileIdentityVerification } from './identity';
 import type {
   AddressType,
   GiftDeliveryMode,
@@ -65,6 +66,8 @@ export interface UserProfile extends BaseEntity {
   status: UserStatus;
   notificationPreferences: NotificationPreferences;
   onboardingCompleted: boolean;
+  /** Government-ID verification summary; absent until the customer submits an ID. Set only by the identity service. */
+  identityVerification?: ProfileIdentityVerification;
 }
 
 export interface Address extends BaseEntity {

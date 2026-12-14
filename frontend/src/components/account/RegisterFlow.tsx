@@ -67,7 +67,7 @@ export function RegisterFlow() {
     setError(undefined);
     try {
       try {
-        await client.confirmSignUp({ email: form.email, password: form.password, fullName: form.fullName, country: form.country, currency: form.currency }, code);
+        await client.confirmSignUp({ email: form.email, password: form.password, fullName: form.fullName, country: form.country, currency: form.currency, phone: form.phone }, code);
       } catch (err) {
         return setError(codeErrorMessage(err));
       }
@@ -117,7 +117,7 @@ export function RegisterFlow() {
       <form onSubmit={submitDetails} className="mt-6 grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><Input label={t('auth.fullName')} value={form.fullName} onChange={set('fullName')} autoComplete="name" required maxLength={120} /></div>
         <Input label={t('auth.email')} type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
-        <Input label={t('auth.phone')} {...PHONE_INPUT} value={form.phone} onChange={set('phone')} optional />
+        <Input label={t('auth.phone')} {...PHONE_INPUT} value={form.phone} onChange={set('phone')} required />
         <CountrySelect residence label={t('auth.country')} value={form.country} onChange={set('country')} hint={t('auth.indiaResidentNote')} required />
         <Select label={t('auth.currency')} value={form.currency} onChange={set('currency')} required>
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}

@@ -32,6 +32,7 @@ test('customer registers, verifies email and completes onboarding', async () => 
   await customer.getByLabel('Full name').fill('Priya E2E');
   await customer.getByLabel('Email').fill(email);
   await customer.getByLabel('Country you live in').selectOption('JP');
+  await customer.getByLabel('Phone number').fill('+81 90 5555 0000');
   await customer.getByLabel('Password', { exact: true }).fill(password);
   await customer.getByLabel('Confirm password').fill(password);
   await customer.getByLabel(/I agree to the Terms/).check();

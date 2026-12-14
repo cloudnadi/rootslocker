@@ -31,6 +31,7 @@ async function newCustomer(browser: Browser, name: string, email: string) {
   await page.getByLabel('Full name').fill(name);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Country you live in').selectOption('JP');
+  await page.getByLabel('Phone number').fill('+81 90 5555 0000');
   await page.getByLabel('Password', { exact: true }).fill('Credit-Test-1!');
   await page.getByLabel('Confirm password').fill('Credit-Test-1!');
   await page.getByLabel(/I agree to the Terms/).check();

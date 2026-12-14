@@ -1,6 +1,6 @@
 'use client';
 
-import { countryLabel } from '@rootslocker/shared';
+import { ID_DOCUMENT_LABELS, ID_VERIFICATION_STATUS_LABELS, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { Address, AuditLogEntry, CustomerNote, Locker, LockerItem, Order, Payment, Quotation, Shipment, ShoppingRequest, SupportTicket, UserProfile } from '@rootslocker/shared';
@@ -8,7 +8,7 @@ import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { CustomerCosting } from '@/components/admin/CustomerCosting';
 import { CustomerCredit } from '@/components/admin/CustomerCredit';
-import { Alert, Button, Card, DataTable, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge, Td, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Card, DataTable, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge, Td, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inCurrency, money, weight } from '@/lib/format';
 
@@ -54,6 +54,13 @@ function Customer() {
             [t('common.status'), <StatusBadge key="s" entity="user" status={p.status} />],
             ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', p.phone], ['Joined', date(p.createdAt)],
             ['Locker', data.locker ? <AdminLink key="l" href={`/admin/lockers/view/?id=${data.locker.lockerId}`}>{data.locker.lockerId}</AdminLink> : '—'],
+            ['ID verification', p.identityVerification ? (
+              <span key="idv" className="flex flex-wrap items-center gap-2">
+                <Badge tone={p.identityVerification.status === 'VERIFIED' ? 'green' : p.identityVerification.status === 'PENDING' ? 'accent' : p.identityVerification.status === 'EXPIRED' ? 'neutral' : 'red'}>{ID_VERIFICATION_STATUS_LABELS[p.identityVerification.status]}</Badge>
+                <span className="text-xs text-charcoal-600">{ID_DOCUMENT_LABELS[p.identityVerification.documentType]}{p.identityVerification.expiresOn ? `, expires ${date(p.identityVerification.expiresOn)}` : ''}</span>
+                {can('identity:review') && <AdminLink href={`/admin/identity/?id=${p.identityVerification.verificationId}`}>Open</AdminLink>}
+              </span>
+            ) : 'Not submitted'],
           ]} />
           <h3 className="mb-2 mt-5 text-sm font-bold">Addresses</h3>
           <ul className="space-y-1 text-sm">{data.addresses.map((a) => <li key={a.id}>{a.type}: {a.name}, {a.line1}, {a.city} {a.postalCode}, {countryLabel(a.country)}</li>)}</ul>

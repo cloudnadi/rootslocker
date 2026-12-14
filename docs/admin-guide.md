@@ -334,6 +334,17 @@ The flow is **Submitted → Approved → Paid**, or **Rejected** (a reason is re
 - Everyone else sees only their own claims.
 - Every step is audited. The Dashboard shows claims awaiting approval, approved amounts still to be paid, and the cost of approved and paid claims by type for the chosen dates.
 
+## Profile verification with a government ID
+
+**Admin → ID verification** (`identity:review`: Super Admin, Operations and Support). Customers can verify their profile, optionally, by uploading one government photo ID in *Profile & Addresses*: Aadhaar (masked), PAN, passport, driving licence or voter ID. Verification does not gate any order today.
+
+- Open a submission to see the document (links last 2 minutes; *Reload* for fresh ones). **Every opening is recorded in the audit log.** Do not save, screenshot or forward a document.
+- Check that the photo is clear with every corner visible, the name matches the profile, the last 4 characters match, the document is in date, and an Aadhaar is masked (first 8 digits hidden). Rejecting an unmasked Aadhaar is correct: we must not keep one.
+- **Approve** marks the profile *Verified* (shown on the customer page and to the customer). **Reject** needs a reason, which the customer sees, and the customer can upload another. **Either way the files are deleted straight away**; only the masked record (document type, last 4 characters, name, expiry date, who decided) is kept.
+- **Passports and driving licences expire.** The customer enters the expiry date; check it against the document and correct it before approving if needed. An expired document cannot be approved. 30 days before the date the customer is reminded and can upload the renewed document (their profile stays verified while it is checked). The day after, the daily job marks the verification *Expired* and asks the customer for a current document. Aadhaar, PAN and voter ID do not expire.
+- The customer cannot change their name while an ID is pending or verified; change it for them only after checking why.
+- We never hold the full ID number: only the last 4 characters.
+
 ## Payroll register (confidential)
 
 **Admin → Payroll** (Super Admin and Finance record it with `payroll:manage`; anyone with `payroll:view` can read it) is a **record of pay for the books, not a payroll calculator**. Work out PF, ESI and tax in your payroll tool or with your accountant, then enter the figures: the staff member, the month, basic salary, allowances (labelled: travel, phone, house rent…), deductions (advances recovered, employee PF/ESI, tax withheld), employer contributions, and how and when it was paid. *Bonus* and separate *Allowance* payments are recorded the same way.

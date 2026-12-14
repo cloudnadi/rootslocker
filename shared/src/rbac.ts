@@ -83,6 +83,8 @@ export const PERMISSIONS = [
   'books:close',
   /** Reopen a closed month for corrections. Super Admin only. */
   'books:reopen',
+  /** Review customers' government-ID uploads (view the documents, approve or reject). Every view is audited. */
+  'identity:review',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -109,6 +111,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'shipcheck:manage',
     'expenses:write',
     'overheads:write',
+    'identity:review',
   ],
   SHOPPING_AGENT: [
     'claims:submit',
@@ -168,6 +171,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'offers:read',
     'rewards:read',
     'rewards:adjust',
+    'identity:review',
   ],
   AUDITOR: [
     'dashboard:read',

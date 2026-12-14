@@ -76,6 +76,18 @@ resource "aws_s3_bucket_lifecycle_configuration" "uploads" {
       days_after_initiation = 1
     }
   }
+  # Government-ID documents (profile verification): when one is rejected or withdrawn the API deletes it, and the
+  # old version must not linger for 90 days. Where rules overlap, S3 applies the shorter expiry.
+  rule {
+    id     = "expire-noncurrent-identity-documents"
+    status = "Enabled"
+    filter {
+      prefix = "customers/identity/"
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+  }
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "logs" {

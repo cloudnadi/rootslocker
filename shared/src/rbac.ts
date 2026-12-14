@@ -83,6 +83,8 @@ export const PERMISSIONS = [
   'books:close',
   /** Reopen a closed month for corrections. Super Admin only. */
   'books:reopen',
+  /** Delete a shipment request or locker item created by mistake (before any payment). Super Admin only. */
+  'records:delete',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;

@@ -411,7 +411,9 @@ npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --p
 
 ### Deleting a duplicate shipment request or package
 
-The screens can only cancel a shipment. When a request or a locker item was created by mistake (two shipment requests for one order, a package registered twice), `npm run records:delete` removes it. The dry run lists every record it would touch; nothing changes without `--apply`, and then you type `DELETE` to confirm.
+When a shipment request or a locker item was created by mistake (two shipment requests for one order, a package registered twice), a **Super Admin** can delete it from its page: **Delete this shipment request** on the shipment page, **Delete this package** on the locker item page. **Check what would be deleted** shows the items going back to the locker, the tracking events, quotations and notifications that go with it, and, for a package, the other copies that stay. Enter a reason and type the shipment number (or `DELETE` for a package) to confirm. Other roles do not see the panel and the API refuses them (permission `records:delete`). Use **Cancel** for a real request the customer no longer wants.
+
+The same is available from a terminal as `npm run records:delete`, for several records at once. The dry run lists every record it would touch; nothing changes without `--apply`, and then you type `DELETE` to confirm.
 
 ```bash
 npm run records:delete -- --by you@rootslocker.com --shipment SH-ABC123 --shipment SH-DEF456 --reason "two requests for one order"           # dry run

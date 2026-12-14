@@ -29,42 +29,17 @@
  */
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
-import type { LockerItem, Quotation, Shipment } from '@rootslocker/shared';
+import type { Shipment } from '@rootslocker/shared';
 import { createDeps } from '../container';
 import type { EmailSender } from '../integrations/email';
 import type { FileStorage } from '../integrations/storage';
-import { audit } from '../services/audit';
 import type { AdminActor, Deps } from '../services/context';
+import { applyDeletion, planDeletion } from '../services/record-deletion';
 
 export interface DeleteIo {
   out: (line?: string) => void;
   ask: (question: string) => Promise<string>;
   env: Record<string, string | undefined>;
-}
-
-/** Shipment statuses before any money changes hands: the request can be removed without touching payments. */
-const DELETABLE_SHIPMENT = ['CONSOLIDATION_REQUESTED', 'PREPARING', 'QUOTATION_PENDING', 'PAYMENT_PENDING', 'CANCELLED'];
-/** Item statuses that a deleted shipment request returns to the locker (anything later means it was packed). */
-const RETURNABLE_ITEM = ['CONSOLIDATION_REQUESTED', 'STORED'];
-const DELETABLE_ITEM = ['EXPECTED', 'RECEIVED', 'INSPECTION_PENDING', 'STORED', 'CONSOLIDATION_REQUESTED'];
-
-interface ShipmentPlan {
-  shipment: Shipment;
-  items: LockerItem[];
-  missingItemIds: string[];
-  events: number;
-  quotations: Quotation[];
-  notificationIds: string[];
-  blockers: string[];
-}
-
-interface ItemPlan {
-  item: LockerItem;
-  siblings: LockerItem[];
-  requestNumber?: string;
-  requestStatus?: string;
-  notificationIds: string[];
-  blockers: string[];
 }
 
 export async function run(deps: Deps, args: string[], io: DeleteIo) {
@@ -87,87 +62,31 @@ export async function run(deps: Deps, args: string[], io: DeleteIo) {
   const actor: AdminActor = { type: 'ADMIN', id: `script:records-delete:${by}`, email: by };
   out(`Stage: ${io.env.STAGE ?? 'local'}   Table: ${io.env.TABLE_NAME ?? '(in-memory)'}`);
 
-  // ---- look everything up first; nothing is changed until every record has passed its checks --------------------------
   const shipments: Shipment[] = [];
   for (const no of shipmentNumbers) {
     const s = await deps.repos.shipments.findByNumber(no);
     if (!s) throw new Error(`No shipment ${no}. If it exists, this script is not connected to your real table (check STAGE and TABLE_NAME).`);
     shipments.push(s);
   }
-  const deletedShipmentIds = new Set(shipments.map((s) => s.id));
+  const plan = await planDeletion(deps, { shipments, itemIds });
   const deletedItemIds = new Set(itemIds);
-  const notificationsOf = async (userId: string, id: string) =>
-    (await deps.repos.notifications.listAllByOwner(userId)).filter((n) => n.link?.includes(`id=${id}`)).map((n) => n.id);
+  const deletedShipmentIds = new Set(shipments.map((s) => s.id));
 
-  const shipmentPlans: ShipmentPlan[] = [];
-  for (const s of shipments) {
-    const blockers: string[] = [];
-    if (!DELETABLE_SHIPMENT.includes(s.status)) blockers.push(`status is ${s.status}: payment has been taken or the parcel is packed. Use Admin → Shipments (cancel / refund) instead.`);
-    const [quotes, orders, payments] = await Promise.all([
-      deps.repos.quotations.listAllByOwner(s.userId),
-      deps.repos.orders.listAllByOwner(s.userId),
-      deps.repos.payments.listAllByOwner(s.userId),
-    ]);
-    const quotations = quotes.filter((q) => q.subjectType === 'SHIPMENT' && q.subjectId === s.id);
-    for (const q of quotations) if (q.status === 'APPROVED') blockers.push(`quotation ${q.quotationNumber} is APPROVED (the customer accepted a price).`);
-    const linkedOrders = orders.filter((o) => o.id === s.orderId || (o.subjectType === 'SHIPMENT' && o.subjectId === s.id));
-    for (const o of linkedOrders) {
-      blockers.push(`order ${o.orderNumber} (${o.status}) is linked to it.`);
-      for (const p of payments.filter((x) => x.orderId === o.id)) blockers.push(`payment ${p.paymentId ?? p.id} (${p.status}) on order ${o.orderNumber}.`);
-    }
-    if (s.orderId && !linkedOrders.length) blockers.push(`it points at order ${s.orderId}.`);
-    const items: LockerItem[] = [];
-    const missingItemIds: string[] = [];
-    for (const id of s.itemIds) {
-      const item = await deps.repos.items.get(id);
-      if (!item) { missingItemIds.push(id); continue; }
-      items.push(item);
-      if (item.shipmentId === s.id && !deletedItemIds.has(item.id) && !RETURNABLE_ITEM.includes(item.status)) {
-        blockers.push(`item "${item.productName}" is ${item.status}, not waiting in the locker.`);
-      }
-    }
-    const events = (await deps.repos.shipments.events.list(s.id)).length;
-    shipmentPlans.push({ shipment: s, items, missingItemIds, events, quotations, notificationIds: await notificationsOf(s.userId, s.id), blockers });
-  }
-
-  const itemPlans: ItemPlan[] = [];
-  for (const id of itemIds) {
-    const item = await deps.repos.items.get(id);
-    if (!item) {
-      const sr = await deps.repos.shoppingRequests.get(id);
-      if (sr) throw new Error(`${id} is shopping request ${sr.requestNumber}, not a locker item. This script deletes locker items (packages) only.`);
-      throw new Error(`No locker item with id ${id}.`);
-    }
-    const blockers: string[] = [];
-    if (!DELETABLE_ITEM.includes(item.status)) blockers.push(`status is ${item.status}: it has left the warehouse or been packed.`);
-    if (item.shipmentId && !deletedShipmentIds.has(item.shipmentId)) {
-      const s = await deps.repos.shipments.get(item.shipmentId);
-      if (s && s.status !== 'CANCELLED') blockers.push(`it is in shipment ${s.shipmentNumber} (${s.status}). Add --shipment ${s.shipmentNumber} to delete that too, or remove the item from it first.`);
-    }
-    const owned = await deps.repos.items.listAllByOwner(item.userId);
-    const siblings = item.shoppingRequestId
-      ? owned.filter((o) => o.id !== item.id && o.shoppingRequestId === item.shoppingRequestId && (!item.shoppingRequestItemId || o.shoppingRequestItemId === item.shoppingRequestItemId))
-      : [];
-    const sr = item.shoppingRequestId ? await deps.repos.shoppingRequests.get(item.shoppingRequestId) : undefined;
-    itemPlans.push({ item, siblings, requestNumber: sr?.requestNumber, requestStatus: sr?.status, notificationIds: await notificationsOf(item.userId, item.id), blockers });
-  }
-
-  // ---- show the plan ------------------------------------------------------------------------------------------------
-  for (const p of shipmentPlans) {
+  for (const p of plan.shipments) {
     const s = p.shipment;
     out('');
     out(`SHIPMENT ${s.shipmentNumber}  (id ${s.id})  status ${s.status}  customer ${s.userId}  locker ${s.lockerId}  created ${s.createdAt}${s.requestSource ? `  source ${s.requestSource}` : ''}`);
     out(`  to ${[s.destinationAddress.name, s.destinationAddress.city, s.destinationAddress.country].filter(Boolean).join(', ')}  weight ${s.totalWeightGrams ?? '?'} g`);
-    out(`  ${p.items.length} item(s) go back to the locker as STORED:`);
+    out(`  ${p.items.filter((i) => i.returnsToLocker).length} item(s) go back to the locker as STORED:`);
     for (const i of p.items) {
-      const note = deletedItemIds.has(i.id) ? '  (deleted too, see below)' : i.shipmentId !== s.id ? `  (left as is: now in ${i.shipmentId ?? 'no shipment'})` : '';
+      const note = deletedItemIds.has(i.id) ? '  (deleted too, see below)' : !i.returnsToLocker ? `  (left as is: now in ${i.shipmentId ?? 'no shipment'})` : '';
       out(`    ${i.id}  ${i.status.padEnd(24)} ${i.productName}${note}`);
     }
     for (const id of p.missingItemIds) out(`    ${id}  (item no longer exists)`);
-    out(`  deletes: ${p.events} tracking event(s), the tracking-number lookup, ${p.quotations.length} quotation(s)${p.quotations.length ? ` [${p.quotations.map((q) => `${q.quotationNumber} ${q.status}`).join(', ')}]` : ''}, ${p.notificationIds.length} notification(s)`);
+    out(`  deletes: ${p.trackingEvents} tracking event(s), the tracking-number lookup, ${p.quotations.length} quotation(s)${p.quotations.length ? ` [${p.quotations.map((q) => `${q.quotationNumber} ${q.status}`).join(', ')}]` : ''}, ${p.notificationIds.length} notification(s)`);
     for (const b of p.blockers) out(`  BLOCKED: ${b}`);
   }
-  for (const p of itemPlans) {
+  for (const p of plan.items) {
     const i = p.item;
     out('');
     out(`LOCKER ITEM ${i.id}  "${i.productName}"  status ${i.status}  source ${i.source}  locker ${i.lockerId}  created ${i.createdAt}`);
@@ -176,50 +95,23 @@ export async function run(deps: Deps, args: string[], io: DeleteIo) {
     if (p.siblings.length) {
       out(`  other locker item(s) for the same request${i.shoppingRequestItemId ? ' line' : ''} (these stay):`);
       for (const o of p.siblings) out(`    ${o.id}  ${o.status.padEnd(24)} ${o.productName}  created ${o.createdAt}${deletedItemIds.has(o.id) ? '  (ALSO BEING DELETED)' : ''}`);
-      if (p.siblings.every((o) => deletedItemIds.has(o.id))) out('  WARNING: every locker item for this request line is being deleted.');
-    } else if (i.shoppingRequestId) out('  WARNING: no other locker item exists for this request line, so this is not a duplicate of one.');
-    const files = i.photos.length + (i.invoiceKey ? 1 : 0);
-    out(`  deletes: the item, ${p.notificationIds.length} notification(s)${files ? `; ${files} uploaded file(s) stay in S3` : ''}`);
+    }
+    for (const w of p.warnings) out(`  WARNING: ${w}`);
+    out(`  deletes: the item, ${p.notificationIds.length} notification(s)${p.filesLeftInStorage ? `; ${p.filesLeftInStorage} uploaded file(s) stay in S3` : ''}`);
     for (const b of p.blockers) out(`  BLOCKED: ${b}`);
   }
   out('');
 
-  const blocked = [...shipmentPlans, ...itemPlans].some((p) => p.blockers.length);
-  if (blocked) throw new Error('Nothing was deleted: fix or drop the BLOCKED records above and run again.');
+  if (plan.blocked) throw new Error('Nothing was deleted: fix or drop the BLOCKED records above and run again.');
   if (!apply) return out('DRY RUN: nothing was changed. Add --apply to delete the records above.');
   if (!flag('yes')) {
-    const answer = (await io.ask(`About to DELETE ${shipmentPlans.length} shipment(s) and ${itemPlans.length} locker item(s) on stage ${io.env.STAGE ?? 'local'}.\nType DELETE to confirm: `)).trim();
+    const answer = (await io.ask(`About to DELETE ${plan.shipments.length} shipment(s) and ${plan.items.length} locker item(s) on stage ${io.env.STAGE ?? 'local'}.\nType DELETE to confirm: `)).trim();
     if (answer !== 'DELETE') return out('Not confirmed. Nothing was deleted.');
   }
-
-  // ---- delete ---------------------------------------------------------------------------------------------------------
-  for (const p of shipmentPlans) {
-    const s = p.shipment;
-    for (const i of p.items) {
-      if (deletedItemIds.has(i.id) || i.shipmentId !== s.id) continue;
-      const fresh = await deps.repos.items.getOrThrow(i.id, 'Item');
-      await deps.repos.items.save({ ...fresh, status: 'STORED', shipmentId: undefined });
-    }
-    for (const q of p.quotations) await deps.repos.quotations.delete(q.id);
-    for (const id of p.notificationIds) await deps.repos.notifications.delete(id);
-    const events = await deps.repos.shipments.events.deleteAll(s.id);
-    await deps.repos.shipments.deleteWithLookup(s);
-    await audit(deps, actor, 'shipment.deleted', { type: 'SHIPMENT', id: s.id, userId: s.userId }, { shipment: s, quotations: p.quotations }, {
-      reason, itemsReturnedToLocker: p.items.filter((i) => !deletedItemIds.has(i.id) && i.shipmentId === s.id).map((i) => i.id), trackingEvents: events, notifications: p.notificationIds.length,
-    });
-    out(`DELETED shipment ${s.shipmentNumber}.`);
-  }
-  for (const p of itemPlans) {
-    const i = p.item;
-    for (const id of p.notificationIds) await deps.repos.notifications.delete(id);
-    await deps.repos.items.delete(i.id);
-    await audit(deps, actor, 'locker_item.deleted', { type: 'LOCKER_ITEM', id: i.id, userId: i.userId }, i, { reason, notifications: p.notificationIds.length });
-    out(`DELETED locker item ${i.id} ("${i.productName}").`);
-    if (p.requestStatus === 'PURCHASED' && i.status === 'EXPECTED') {
-      const stillExpected = (await deps.repos.items.listAllByOwner(i.userId)).some((o) => o.shoppingRequestId === i.shoppingRequestId && o.status === 'EXPECTED');
-      if (!stillExpected) out(`NOTE: request ${p.requestNumber} is PURCHASED and has no expected packages left; if all have arrived, move it to RECEIVED in Admin → Shopping requests.`);
-    }
-  }
+  const notes = await applyDeletion(deps, plan, actor, reason);
+  for (const p of plan.shipments) out(`DELETED shipment ${p.shipment.shipmentNumber}.`);
+  for (const p of plan.items) out(`DELETED locker item ${p.item.id} ("${p.item.productName}").`);
+  for (const n of notes) out(`NOTE: ${n}`);
   out('Done.');
 }
 

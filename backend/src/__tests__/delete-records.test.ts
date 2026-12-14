@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { adminRouter } from '../api/admin-routes';
+import { resolveAdminAuth } from '../auth/context';
+import { createHttpHandler } from '../lib/http';
 import { run, type DeleteIo } from '../scripts/delete-records';
 import { adminUpdateItem, receivePackage } from '../services/locker';
 import { createAddress } from '../services/profile';
 import { requestConsolidation } from '../services/shipments';
-import { ADMIN, customer, testDeps } from './helpers';
+import { ADMIN, customer, event, testDeps } from './helpers';
 
 const actor = (id: string) => ({ type: 'CUSTOMER' as const, id });
 const BASE = ['--by', 'ops@rootslocker.com', '--reason', 'two requests for one order'];
@@ -97,8 +100,8 @@ describe('records:delete', () => {
     await deps.repos.orders.create({ id: 'o1', orderNumber: 'OR-1', userId: 'u1', status: 'PAID', subjectType: 'SHIPMENT', subjectId: shipments[1]!.id, ...stamp } as never);
     const r = io('DELETE');
     await expect(run(deps, [...BASE, '--shipment', numbers[0]!, '--shipment', numbers[1]!, '--apply'], r.out)).rejects.toThrow('Nothing was deleted');
-    expect(r.text()).toContain('BLOCKED: quotation QT-1 is APPROVED');
-    expect(r.text()).toContain('BLOCKED: order OR-1');
+    expect(r.text()).toContain('BLOCKED: Quotation QT-1 is APPROVED');
+    expect(r.text()).toContain('BLOCKED: Order OR-1');
     expect(await deps.repos.shipments.get(shipments[0]!.id)).toBeTruthy();
   });
 
@@ -117,5 +120,62 @@ describe('records:delete', () => {
     await expect(run(deps, ['--by', 'a@b.c', '--shipment', numbers[0]!], io().out)).rejects.toThrow('--reason');
     await expect(run(deps, BASE, io().out)).rejects.toThrow('Nothing to delete');
     await expect(run(deps, [...BASE, '--shipment', 'SH-NOPE00'], io().out)).rejects.toThrow('No shipment');
+  });
+});
+
+describe('admin screens: delete a shipment request or package', () => {
+  const as = (groups: string[]) => ({ sub: 'staff-1', email: 'staff@rootslocker.com', 'cognito:groups': groups });
+
+  it('only Super Admin can preview or delete; Operations gets 403', async () => {
+    const { deps, shipments } = await setup();
+    const api = createHttpHandler({ name: 'a', router: adminRouter(() => deps), resolveAuth: resolveAdminAuth });
+    const id = shipments[0]!.id;
+    expect((await api(event('GET', `/admin/shipments/${id}/deletion-preview`, { claims: as(['OPERATIONS']) }))).statusCode).toBe(403);
+    expect((await api(event('POST', `/admin/shipments/${id}/delete`, { claims: as(['OPERATIONS']), body: { reason: 'dup', confirm: shipments[0]!.shipmentNumber } }))).statusCode).toBe(403);
+    expect((await api(event('POST', '/admin/locker-items/pkg-dup/delete', { claims: as(['OPERATIONS']), body: { reason: 'dup', confirm: 'DELETE' } }))).statusCode).toBe(403);
+    const preview = await api(event('GET', `/admin/shipments/${id}/deletion-preview`, { claims: as(['SUPER_ADMIN']) }));
+    expect(preview.statusCode).toBe(200);
+    expect(JSON.parse(preview.body)).toMatchObject({ blockers: [], trackingEvents: 1, items: [expect.objectContaining({ returnsToLocker: true })] });
+  });
+
+  it('deletes a shipment once its number is typed, with the actor in the audit log', async () => {
+    const { deps, shipments, stored } = await setup();
+    const api = createHttpHandler({ name: 'a', router: adminRouter(() => deps), resolveAuth: resolveAdminAuth });
+    const s = shipments[0]!;
+    const wrong = await api(event('POST', `/admin/shipments/${s.id}/delete`, { claims: as(['SUPER_ADMIN']), body: { reason: 'duplicate request', confirm: 'SH-WRONG1' } }));
+    expect(wrong.statusCode).toBe(400);
+    expect(await deps.repos.shipments.get(s.id)).toBeTruthy();
+    const ok = await api(event('POST', `/admin/shipments/${s.id}/delete`, { claims: as(['SUPER_ADMIN']), body: { reason: 'duplicate request', confirm: s.shipmentNumber.toLowerCase() } }));
+    expect(ok.statusCode).toBe(200);
+    expect(JSON.parse(ok.body)).toMatchObject({ deleted: true, itemsReturnedToLocker: 1 });
+    expect(await deps.repos.shipments.get(s.id)).toBeUndefined();
+    expect((await deps.repos.items.getOrThrow(stored[0]!.id)).status).toBe('STORED');
+    const entry = (await deps.repos.audit.forEntity('SHIPMENT', s.id)).find((a) => a.action === 'shipment.deleted');
+    expect(entry?.actorId).toBe('staff-1');
+  });
+
+  it('refuses a shipment with an approved quotation, and an item inside a shipment', async () => {
+    const { deps, shipments, stored } = await setup();
+    const api = createHttpHandler({ name: 'a', router: adminRouter(() => deps), resolveAuth: resolveAdminAuth });
+    const stamp = { createdAt: '2026-09-01T09:00:00.000Z', updatedAt: '2026-09-01T09:00:00.000Z', version: 1 };
+    await deps.repos.quotations.create({ id: 'q1', quotationNumber: 'QT-1', userId: 'u1', status: 'APPROVED', subjectType: 'SHIPMENT', subjectId: shipments[0]!.id, ...stamp } as never);
+    const preview = JSON.parse((await api(event('GET', `/admin/shipments/${shipments[0]!.id}/deletion-preview`, { claims: as(['SUPER_ADMIN']) }))).body);
+    expect(preview.blockers[0]).toContain('APPROVED');
+    const res = await api(event('POST', `/admin/shipments/${shipments[0]!.id}/delete`, { claims: as(['SUPER_ADMIN']), body: { reason: 'duplicate', confirm: shipments[0]!.shipmentNumber } }));
+    expect(res.statusCode).toBe(400);
+    expect(await deps.repos.shipments.get(shipments[0]!.id)).toBeTruthy();
+    const item = await api(event('POST', `/admin/locker-items/${stored[1]!.id}/delete`, { claims: as(['SUPER_ADMIN']), body: { reason: 'duplicate', confirm: 'DELETE' } }));
+    expect(item.statusCode).toBe(400);
+  });
+
+  it('deletes a duplicate package, showing the copy that stays in the preview', async () => {
+    const { deps } = await setup();
+    const api = createHttpHandler({ name: 'a', router: adminRouter(() => deps), resolveAuth: resolveAdminAuth });
+    const preview = JSON.parse((await api(event('GET', '/admin/locker-items/pkg-dup/deletion-preview', { claims: as(['SUPER_ADMIN']) }))).body);
+    expect(preview.siblings.map((x: { id: string }) => x.id)).toEqual(['pkg-original']);
+    const res = await api(event('POST', '/admin/locker-items/pkg-dup/delete', { claims: as(['SUPER_ADMIN']), body: { reason: 'registered twice', confirm: 'DELETE' } }));
+    expect(res.statusCode).toBe(200);
+    expect(await deps.repos.items.get('pkg-dup')).toBeUndefined();
+    expect(await deps.repos.items.get('pkg-original')).toBeTruthy();
   });
 });

@@ -4,6 +4,7 @@ import { ITEM_CONDITIONS, LOCKER_ITEM_STATUSES, LOCKER_ITEM_TRANSITIONS, PHOTO_K
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
+import { DeleteRecordPanel } from '@/components/admin/DeleteRecordPanel';
 import { AdminShipCheck } from '@/components/admin/AdminShipCheck';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
@@ -142,6 +143,7 @@ function ItemAdmin() {
           </form>
         </Card>
       )}
+      {can('records:delete') && <div className="mt-6"><DeleteRecordPanel kind="item" id={item.id} productName={item.productName} lockerId={item.lockerId} /></div>}
       <h2 className="mb-3 mt-8 font-bold">Audit trail</h2>
       <DataTable head={['When', 'Actor', 'Action', 'Before', 'After']}>
         {item.audit.map((a) => <tr key={a.id}><Td>{date(a.timestamp, true)}</Td><Td>{a.actorEmail ?? a.actorType}</Td><Td>{a.action}</Td><Td><JsonDiff value={a.previousValue} /></Td><Td><JsonDiff value={a.newValue} /></Td></tr>)}

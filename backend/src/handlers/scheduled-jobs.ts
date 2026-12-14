@@ -6,6 +6,7 @@ import { alertMissingPhotos, sendStorageReminders } from '../services/jobs';
 import { releaseExpiredOfferHolds } from '../services/offer-holds';
 import { alertCreditIssued, expireCredit, reconcileCredit } from '../benefits';
 import { catchUpEarnings } from '../services/rewards-hooks';
+import { expireIdentityVerifications } from '../services/identity';
 
 async function offerHolds(deps: ReturnType<typeof getDeps>, results: Record<string, unknown>) {
   try {
@@ -45,6 +46,13 @@ export const handler = async (event?: { jobs?: string[] }) => {
   } catch (err) {
     logger.error('storage reminders failed', { err });
     results.storageReminders = { error: true };
+  }
+  try {
+    results.identityExpiry = await expireIdentityVerifications(deps);
+    logger.info('identity expiry', results.identityExpiry as Record<string, unknown>);
+  } catch (err) {
+    logger.error('identity expiry failed', { err });
+    results.identityExpiry = { error: true };
   }
   try {
     results.missingPhotos = await alertMissingPhotos(deps);

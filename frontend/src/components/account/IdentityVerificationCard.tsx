@@ -1,28 +1,37 @@
 'use client';
 
-import { ID_DOCUMENT_HAS_BACK, ID_DOCUMENT_LABELS, ID_DOCUMENT_TYPES, INDIA_ONLY_ID_DOCUMENTS, idNumberHint, idNumberProblem, type IdDocumentType, type IdVerificationStatus } from '@rootslocker/shared';
+import { ID_DOCUMENT_EXPIRES, ID_DOCUMENT_HAS_BACK, ID_DOCUMENT_LABELS, ID_DOCUMENT_TYPES, INDIA_ONLY_ID_DOCUMENTS, idNumberHint, idNumberProblem, type IdDocumentType, type IdVerificationStatus } from '@rootslocker/shared';
 import { useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Input, Loading, Select } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { t } from '@/i18n';
 import { api, ApiError, uploadToPresignedUrl, useApi } from '@/lib/api';
+import { date } from '@/lib/format';
 
 interface MyVerification {
   id: string;
   status: IdVerificationStatus;
   documentType: IdDocumentType;
   documentNumberMasked: string;
+  expiresOn?: string;
   rejectionReason?: string;
 }
+interface Mine { verification: MyVerification | null; verifiedWith?: MyVerification; canRenew: boolean }
 
+const varsOf = (v: MyVerification) => ({ document: ID_DOCUMENT_LABELS[v.documentType], number: v.documentNumberMasked, reason: v.rejectionReason, expires: v.expiresOn && date(v.expiresOn) });
+
+ /** Tomorrow's date (YYYY-MM-DD): a document must still be valid. */
+const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf';
 
 /** Profile verification with a government ID: upload, then follow the review. Optional. */
 export function IdentityVerificationCard({ onChanged }: { onChanged: () => void }) {
-  const mine = useApi<{ verification: MyVerification | null }>('/me/identity');
+  const mine = useApi<Mine>('/me/identity');
   const [showForm, setShowForm] = useState(false);
   const v = mine.data?.verification;
-  const vars = v ? { document: ID_DOCUMENT_LABELS[v.documentType], number: v.documentNumberMasked, reason: v.rejectionReason } : undefined;
+  // During a renewal the latest record is pending while the profile stays verified with the earlier one.
+  const verified = v?.status === 'VERIFIED' ? v : mine.data?.verifiedWith;
+  const vars = v ? varsOf(v) : undefined;
 
   async function withdraw() {
     if (!window.confirm(t('identity.withdrawConfirm'))) return;
@@ -31,31 +40,33 @@ export function IdentityVerificationCard({ onChanged }: { onChanged: () => void 
     onChanged();
   }
 
-  const canSubmit = !v || v.status === 'REJECTED' || v.status === 'WITHDRAWN';
+  const canSubmit = !v || v.status === 'REJECTED' || v.status === 'WITHDRAWN' || v.status === 'EXPIRED' || (v.status === 'VERIFIED' && !!mine.data?.canRenew);
   return (
     <Card>
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-bold">{t('identity.title')}</h2>
-        {v?.status === 'VERIFIED' && <Badge tone="green">{t('identity.badge')}</Badge>}
-        {v?.status === 'PENDING' && <Badge tone="accent">{t('identity.pendingBadge')}</Badge>}
+        {verified && <Badge tone="green">{t('identity.badge')}</Badge>}
+        {v?.status === 'PENDING' && !verified && <Badge tone="accent">{t('identity.pendingBadge')}</Badge>}
       </div>
       {mine.loading ? <Loading /> : (
         <div className="space-y-4" data-testid="identity-verification">
-          {v?.status === 'VERIFIED' && <Alert tone="success">{t('identity.verified', vars)}</Alert>}
+          {verified && <Alert tone="success">{t(verified.expiresOn ? 'identity.verifiedUntil' : 'identity.verified', varsOf(verified))}</Alert>}
+          {v?.status === 'VERIFIED' && mine.data?.canRenew && <Alert tone="warning">{t('identity.expiringSoon', vars)}</Alert>}
+          {v?.status === 'EXPIRED' && <Alert tone="warning">{t('identity.expired', vars)}</Alert>}
           {v?.status === 'PENDING' && (
             <Alert tone="info">
-              {t('identity.pending', vars)}{' '}
+              {verified ? t('identity.renewalPending') : t('identity.pending', vars)}{' '}
               <button className="font-semibold underline" onClick={withdraw}>{t('identity.withdraw')}</button>
             </Alert>
           )}
           {v?.status === 'REJECTED' && <Alert tone="warning">{t('identity.rejected', vars)}</Alert>}
           {canSubmit && (
             <>
-              <p className="text-sm text-charcoal-600">{t('identity.intro')}</p>
+              {!v && <p className="text-sm text-charcoal-600">{t('identity.intro')}</p>}
               {showForm ? (
                 <SubmitForm onDone={async () => { setShowForm(false); await mine.reload(); onChanged(); }} onCancel={() => setShowForm(false)} />
               ) : (
-                <Button variant="secondary" onClick={() => setShowForm(true)}>{v ? t('identity.uploadAgain') : t('identity.submit')}</Button>
+                <Button variant="secondary" onClick={() => setShowForm(true)}>{v?.status === 'VERIFIED' ? t('identity.renew') : v ? t('identity.uploadAgain') : t('identity.submit')}</Button>
               )}
             </>
           )}
@@ -92,7 +103,7 @@ function SubmitForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       if (back && ID_DOCUMENT_HAS_BACK[type]) files.push({ key: await upload(back), side: 'BACK' });
       await api('/me/identity', {
         method: 'POST',
-        body: { documentType: type, issuingCountry: indiaOnly ? 'IN' : f.get('issuingCountry'), nameOnDocument: f.get('nameOnDocument'), documentNumber: number, files, consent: f.get('consent') === 'on' },
+        body: { documentType: type, issuingCountry: indiaOnly ? 'IN' : f.get('issuingCountry'), nameOnDocument: f.get('nameOnDocument'), documentNumber: number, ...(ID_DOCUMENT_EXPIRES[type] ? { expiresOn: f.get('expiresOn') } : {}), files, consent: f.get('consent') === 'on' },
       });
       onDone();
     } catch (err) {
@@ -123,6 +134,7 @@ function SubmitForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           error={numberProblem}
           required
         />
+        {ID_DOCUMENT_EXPIRES[type] && <Input key={type} name="expiresOn" type="date" min={tomorrow()} label={t('identity.expiresOn')} hint={t('identity.expiresHint')} required />}
       </div>
       <label className="block text-sm font-semibold">{t('identity.front')}
         <input type="file" accept={ACCEPT} required className="mt-1 block text-sm font-normal" onChange={(e) => setFront(e.currentTarget.files?.[0])} />

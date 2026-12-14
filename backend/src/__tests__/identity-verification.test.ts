@@ -15,6 +15,7 @@ import {
 } from '../services/identity';
 import { updateProfile } from '../services/profile';
 import { ADMIN, customer, event, testDeps } from './helpers';
+import { expireIdentityVerifications } from '../services/identity';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
 const EXE = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00]);
@@ -112,7 +113,7 @@ describe('profile verification with a government ID', () => {
     await expect(submitIdentityVerification(deps, 'u1', { documentType: 'PAN', nameOnDocument: 'x', documentNumber: 'ABCDE1234F', files: [{ key: 'customers/identity/u1/x.jpg', side: 'FRONT' }], consent: true }, me('u1'))).rejects.toThrow(/already verified/);
   });
 
-  it('approves: profile verified, customer told, documents kept and every view audited', async () => {
+  it('approves: profile verified, customer told, every view audited, and the documents deleted', async () => {
     const { deps, submit, bucket } = await setup();
     const v = await submit();
     const queue = await listIdentityVerifications(deps, { status: 'PENDING' });
@@ -128,7 +129,10 @@ describe('profile verification with a government ID', () => {
     await decideIdentityVerification(deps, v.id, 'VERIFIED', {}, ADMIN);
     const profile = await deps.repos.users.get('u1');
     expect(profile?.identityVerification).toMatchObject({ status: 'VERIFIED', verifiedAt: expect.any(String) });
-    expect(bucket.objects.size).toBe(1);
+    // Only the masked record is kept once staff have decided.
+    expect(bucket.objects.size).toBe(0);
+    expect((await deps.repos.identityVerifications.get(v.id))?.filesDeletedAt).toBeDefined();
+    expect((await getIdentityVerification(deps, v.id, ADMIN)).files).toEqual([]);
     const notes = await deps.repos.notifications.listByOwner('u1', { limit: 20 });
     expect(notes.items.some((n) => n.event === 'ID_VERIFIED')).toBe(true);
     await expect(decideIdentityVerification(deps, v.id, 'REJECTED', { reason: 'late' }, ADMIN)).rejects.toThrow(/awaiting review/);
@@ -174,5 +178,67 @@ describe('profile verification with a government ID', () => {
     expect(finance.statusCode).toBe(403);
     const support = await handler(event('GET', '/admin/identity-verifications', { claims: { sub: 's1', email: 's@test', 'cognito:groups': ['SUPPORT'] } }));
     expect(support.statusCode).toBe(200);
+  });
+});
+
+describe('documents that expire', () => {
+  // testDeps starts on 2026-09-01 (IST).
+  const passport = (expiresOn?: string) => ({ documentType: 'PASSPORT', documentNumber: 'Z1234567', ...(expiresOn ? { expiresOn } : {}) });
+
+  it('asks for the expiry date of a passport or licence and refuses an expired one', async () => {
+    const { submit } = await setup();
+    await expect(submit('u1', passport())).rejects.toMatchObject({ details: expect.arrayContaining([expect.objectContaining({ path: 'expiresOn' })]) });
+    await expect(submit('u1', passport('2026-09-01'))).rejects.toThrow(/expired/);
+    const v = await submit('u1', passport('2030-01-31'));
+    expect(v.expiresOn).toBe('2030-01-31');
+  });
+
+  it('lets staff correct the date, and will not approve an expired document', async () => {
+    const { deps, submit } = await setup();
+    const v = await submit('u1', passport('2030-01-31'));
+    await expect(decideIdentityVerification(deps, v.id, 'VERIFIED', { expiresOn: '2026-08-01' }, ADMIN)).rejects.toThrow(/expired/);
+    await decideIdentityVerification(deps, v.id, 'VERIFIED', { expiresOn: '2029-12-31' }, ADMIN);
+    expect((await deps.repos.users.get('u1'))?.identityVerification).toMatchObject({ status: 'VERIFIED', expiresOn: '2029-12-31' });
+  });
+
+  it('reminds 30 days before, expires the verification after the date, and asks for a new upload', async () => {
+    const { deps, submit, advance } = await setup();
+    const v = await submit('u1', passport('2026-10-15'));
+    await decideIdentityVerification(deps, v.id, 'VERIFIED', {}, ADMIN);
+    expect(await expireIdentityVerifications(deps)).toEqual({ reminded: 0, expired: 0 });
+    advance(15); // 2026-09-16: 29 days left
+    expect(await expireIdentityVerifications(deps)).toEqual({ reminded: 1, expired: 0 });
+    expect(await expireIdentityVerifications(deps)).toEqual({ reminded: 0, expired: 0 }); // once only
+    advance(30); // 2026-10-16: the day after expiry
+    expect(await expireIdentityVerifications(deps)).toEqual({ reminded: 0, expired: 1 });
+    expect((await deps.repos.users.get('u1'))?.identityVerification?.status).toBe('EXPIRED');
+    expect((await myIdentityVerification(deps, 'u1')).verification?.status).toBe('EXPIRED');
+    const events = (await deps.repos.notifications.listByOwner('u1', { limit: 50 })).items.map((n) => n.event);
+    expect(events).toEqual(expect.arrayContaining(['ID_EXPIRING', 'ID_EXPIRED']));
+    // The name unlocks, and a new document can be uploaded.
+    await expect(updateProfile(deps, 'u1', { fullName: 'New Name' }, me('u1'))).resolves.toBeDefined();
+    expect((await submit('u1', passport('2036-10-15'))).status).toBe('PENDING');
+  });
+
+  it('keeps the profile verified while a renewal is checked, then switches to the new document', async () => {
+    const { deps, submit, advance } = await setup();
+    const old = await submit('u1', passport('2026-10-15'));
+    await decideIdentityVerification(deps, old.id, 'VERIFIED', {}, ADMIN);
+    await expect(submit('u1', passport('2036-10-15'))).rejects.toThrow(/already verified/);
+    advance(20); // inside the 30-day window
+    expect((await myIdentityVerification(deps, 'u1')).canRenew).toBe(true);
+    const renewal = await submit('u1', passport('2036-10-15'));
+    expect((await deps.repos.users.get('u1'))?.identityVerification).toMatchObject({ status: 'VERIFIED', verificationId: old.id });
+    expect((await myIdentityVerification(deps, 'u1')).verifiedWith?.id).toBe(old.id);
+    // A rejected renewal leaves the earlier verification alone.
+    await decideIdentityVerification(deps, renewal.id, 'REJECTED', { reason: 'Blurred.' }, ADMIN);
+    expect((await deps.repos.users.get('u1'))?.identityVerification).toMatchObject({ status: 'VERIFIED', verificationId: old.id });
+    const second = await submit('u1', passport('2036-10-15'));
+    await decideIdentityVerification(deps, second.id, 'VERIFIED', {}, ADMIN);
+    expect((await deps.repos.users.get('u1'))?.identityVerification).toMatchObject({ status: 'VERIFIED', verificationId: second.id, expiresOn: '2036-10-15' });
+    advance(30);
+    // The replaced document expires quietly: no notice, and the profile stays verified.
+    expect(await expireIdentityVerifications(deps)).toEqual({ reminded: 0, expired: 1 });
+    expect((await deps.repos.users.get('u1'))?.identityVerification?.status).toBe('VERIFIED');
   });
 });

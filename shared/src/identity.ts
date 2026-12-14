@@ -6,8 +6,11 @@
  * - The full document number is never stored. Aadhaar: the customer gives only the last 4 digits and is asked to
  *   upload a masked Aadhaar (first 8 digits hidden), as UIDAI asks of anyone keeping a copy. Other documents: the
  *   number is checked for format and only a masked form (last 4 characters) is kept.
- * - Files live under customers/identity/<userId>/ in the private uploads bucket and are deleted as soon as a
- *   submission is rejected or withdrawn.
+ * - Files live under customers/identity/<userId>/ in the private uploads bucket only until staff decide: they are
+ *   deleted once a submission is approved, rejected or withdrawn. What stays is the masked record.
+ *
+ * Expiry: a passport or driving licence has an expiry date. When it passes, the verification expires and the customer
+ * is asked to upload a current document (reminded 30 days before). Aadhaar, PAN and voter ID do not expire.
  */
 import type { BaseEntity } from './types';
 
@@ -28,13 +31,20 @@ export const INDIA_ONLY_ID_DOCUMENTS: readonly IdDocumentType[] = ['AADHAAR', 'P
 /** Whether the document normally has information on both sides, so the back is asked for too. */
 export const ID_DOCUMENT_HAS_BACK: Record<IdDocumentType, boolean> = { AADHAAR: true, PAN: false, PASSPORT: true, DRIVING_LICENCE: true, VOTER_ID: true };
 
-export const ID_VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED', 'WITHDRAWN'] as const;
+/** Documents with an expiry date, which the customer enters and staff check. */
+export const ID_DOCUMENT_EXPIRES: Record<IdDocumentType, boolean> = { AADHAAR: false, PAN: false, PASSPORT: true, DRIVING_LICENCE: true, VOTER_ID: false };
+
+/** Days before the expiry date when the customer is reminded, and may already upload a current document. */
+export const ID_EXPIRY_REMINDER_DAYS = 30;
+
+export const ID_VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED', 'WITHDRAWN', 'EXPIRED'] as const;
 export type IdVerificationStatus = (typeof ID_VERIFICATION_STATUSES)[number];
 export const ID_VERIFICATION_STATUS_LABELS: Record<IdVerificationStatus, string> = {
   PENDING: 'Awaiting review',
   VERIFIED: 'Verified',
   REJECTED: 'Rejected',
   WITHDRAWN: 'Withdrawn',
+  EXPIRED: 'Expired',
 };
 
 export const ID_FILE_SIDES = ['FRONT', 'BACK'] as const;
@@ -62,8 +72,12 @@ export interface IdentityVerification extends BaseEntity {
   nameOnDocument: string;
   /** Only the last 4 characters are kept, e.g. "XXXX XXXX 1234". */
   documentNumberMasked: string;
+  /** YYYY-MM-DD, for documents that expire (passport, driving licence). Entered by the customer; staff may correct it. */
+  expiresOn?: string;
+  /** When the "your ID expires soon" reminder went out, so it is sent once. */
+  expiryReminderSentAt?: string;
   files: IdDocumentFile[];
-  /** Set when the files were deleted from storage (rejected or withdrawn); the record itself is kept. */
+  /** Set when the files were deleted from storage (after the decision, or on withdrawal); the record itself is kept. */
   filesDeletedAt?: string;
   status: IdVerificationStatus;
   decidedBy?: string;
@@ -80,6 +94,8 @@ export interface ProfileIdentityVerification {
   documentType: IdDocumentType;
   submittedAt: string;
   verifiedAt?: string;
+  /** YYYY-MM-DD: the verification lapses after this day. */
+  expiresOn?: string;
 }
 
 export const isProfileVerified = (p: { identityVerification?: ProfileIdentityVerification }) => p.identityVerification?.status === 'VERIFIED';
@@ -89,6 +105,7 @@ export const ID_REJECTION_REASONS = [
   'The photo is blurred, cropped or too dark to read.',
   'The name does not match the name on your profile.',
   'The document has expired.',
+  'The expiry date you entered does not match the document.',
   'Part of the document is missing (for example the back side).',
   'The Aadhaar number is not masked. Please upload a masked Aadhaar.',
   'The document type does not match the one you selected.',

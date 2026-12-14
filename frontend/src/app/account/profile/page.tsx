@@ -19,7 +19,7 @@ export default function ProfilePage() {
   const hasShipping = !!addresses.data?.items.some((a) => a.type === 'SHIPPING');
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
-  const nameLocked = !!profile.identityVerification && profile.identityVerification.status !== 'REJECTED';
+  const nameLocked = !!profile.identityVerification && !['REJECTED', 'EXPIRED'].includes(profile.identityVerification.status);
 
   async function saveProfile(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

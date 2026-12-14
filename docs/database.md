@@ -37,7 +37,7 @@ Child collections live in the parent's partition: `PK=<PARENT>#<id>`, `SK=<CHILD
 | Shipment | `SHIPMENT#<id>` / `META` | ✓ | ✓ | consolidation → delivery |
 | GiftOrder | `GIFT#<id>` / `META` | ✓ | ✓ | hamper, quantity, LOCAL/INTERNATIONAL, recipient address, gift message, hide-prices flag, carrier/tracking |
 | ShipmentTrackingEvent | `SHIPMENT#<id>` / `EVENT#<ts>#<id>` | — | — | milestone mapping for timeline |
-| IdentityVerification | `IDV#<id>` / `META` | ✓ | `ID_VERIFICATION#STATUS#PENDING\|VERIFIED\|REJECTED\|WITHDRAWN` | government-ID submission: document type, issuing country, name on document, **masked** number (last 4 only), S3 keys of the files (deleted on rejection or withdrawal). The profile carries a summary (`identityVerification`), written in the same transaction |
+| IdentityVerification | `IDV#<id>` / `META` | ✓ | `ID_VERIFICATION#STATUS#PENDING\|VERIFIED\|REJECTED\|WITHDRAWN\|EXPIRED` | government-ID submission: document type, issuing country, name on document, **masked** number (last 4 only), expiry date (passport, licence), S3 keys of the files (deleted once decided or withdrawn). The daily job expires `VERIFIED` records past their date. The profile carries a summary (`identityVerification`), written in the same transaction |
 | Notification | `NOTIF#<id>` / `META` | ✓ | — | in-app inbox |
 | SupportTicket | `TICKET#<id>` / `META` | ✓ | ✓ | guest tickets have no owner |
 | SupportMessage | `TICKET#<id>` / `MSG#<ts>#<id>` | — | — | `internal` notes hidden from customers |

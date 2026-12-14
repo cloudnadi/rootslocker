@@ -1,11 +1,11 @@
 'use client';
 
-import { ID_DOCUMENT_LABELS, ID_REJECTION_REASONS, ID_VERIFICATION_STATUSES, ID_VERIFICATION_STATUS_LABELS, countryLabel, type IdentityVerification, type IdVerificationStatus } from '@rootslocker/shared';
+import { ID_DOCUMENT_EXPIRES, ID_DOCUMENT_LABELS, ID_REJECTION_REASONS, ID_VERIFICATION_STATUSES, ID_VERIFICATION_STATUS_LABELS, countryLabel, type IdentityVerification, type IdVerificationStatus } from '@rootslocker/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission } from '@/components/admin/AdminShell';
 import { AdminLink, adminApi, errorText, useAdminApi } from '@/components/admin/common';
-import { Alert, Badge, Button, Card, DataTable, DefinitionList, EmptyState, ErrorState, Loading, PageHeader, Select, Td, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Card, DataTable, DefinitionList, EmptyState, ErrorState, Input, Loading, PageHeader, Select, Td, Textarea } from '@/components/ui';
 import { RawImage } from '@/components/ui/RawImage';
 import { t } from '@/i18n';
 import { date } from '@/lib/format';
@@ -18,11 +18,12 @@ type Detail = Omit<Row, 'files'> & {
   profile?: { fullName: string; email: string; country: string; phone?: string; lockerId?: string; status: string };
 };
 
-const TONE: Record<IdVerificationStatus, 'neutral' | 'accent' | 'green' | 'red'> = { PENDING: 'accent', VERIFIED: 'green', REJECTED: 'red', WITHDRAWN: 'neutral' };
+const TONE: Record<IdVerificationStatus, 'neutral' | 'accent' | 'green' | 'red'> = { PENDING: 'accent', VERIFIED: 'green', REJECTED: 'red', WITHDRAWN: 'neutral', EXPIRED: 'neutral' };
 
 function Review({ id, onDecided }: { id: string; onDecided: () => void }) {
   const { data, error, loading, reload } = useAdminApi<Detail>(`/admin/identity-verifications/${id}`);
   const [reason, setReason] = useState('');
+  const [expiresOn, setExpiresOn] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string>();
   if (loading) return <Loading />;
@@ -34,7 +35,7 @@ function Review({ id, onDecided }: { id: string; onDecided: () => void }) {
     setBusy(true);
     setMsg(undefined);
     try {
-      await adminApi(`/admin/identity-verifications/${id}/${action}`, { body: action === 'reject' ? { reason } : {} });
+      await adminApi(`/admin/identity-verifications/${id}/${action}`, { body: action === 'reject' ? { reason } : expiresOn ? { expiresOn } : {} });
       onDecided();
     } catch (err) {
       setMsg(errorText(err));
@@ -59,13 +60,14 @@ function Review({ id, onDecided }: { id: string; onDecided: () => void }) {
             ['Issued by', countryLabel(data.issuingCountry)],
             ['Name on document', data.nameOnDocument],
             ['Number (last 4)', data.documentNumberMasked],
+            ...(data.expiresOn ? [['Expires', date(data.expiresOn)] as [string, string]] : []),
             ['Submitted', date(data.createdAt, true)],
             ...(data.decidedAt ? [['Decided', `${date(data.decidedAt, true)}${data.decidedByEmail ? ` by ${data.decidedByEmail}` : ''}`] as [string, string]] : []),
             ...(data.rejectionReason ? [['Reason given', data.rejectionReason] as [string, string]] : []),
           ]} />
           {nameDiffers && <Alert tone="warning">The name on the document is not exactly the name on the profile ({data.profile!.fullName}). Check it is the same person before approving.</Alert>}
           <Alert tone="info">
-            Check that: the photo is clear and every corner is visible; the name matches the profile; the last 4 characters match; the document has not expired; an Aadhaar is masked (first 8 digits hidden). Do not save, screenshot or forward the document. Opening it is recorded in the audit log.
+            Check that: the photo is clear and every corner is visible; the name matches the profile; the last 4 characters match; the document has not expired and the expiry date matches; an Aadhaar is masked (first 8 digits hidden). The files are deleted as soon as you approve or reject. Do not save, screenshot or forward the document. Opening it is recorded in the audit log.
           </Alert>
         </div>
         <div className="space-y-3">
@@ -83,6 +85,9 @@ function Review({ id, onDecided }: { id: string; onDecided: () => void }) {
       {data.status === 'PENDING' && (
         <div className="mt-6 space-y-3 border-t border-charcoal-900/10 pt-4">
           {msg && <Alert tone="error">{msg}</Alert>}
+          {ID_DOCUMENT_EXPIRES[data.documentType] && (
+            <div className="max-w-xs"><Input type="date" label="Expiry date (correct it if it differs from the document)" value={expiresOn ?? data.expiresOn ?? ''} onChange={(e) => setExpiresOn(e.target.value)} /></div>
+          )}
           <Select label="Reason (if rejecting)" value={ID_REJECTION_REASONS.includes(reason as never) ? reason : ''} onChange={(e) => setReason(e.target.value)}>
             <option value="">Choose a reason, or write one below</option>
             {ID_REJECTION_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -107,7 +112,7 @@ function Queue() {
 
   return (
     <>
-      <PageHeader title={t('admin.nav.identity')} intro="Customers who uploaded a government ID to verify their profile. Open one to view the document, then approve or reject it. A rejected document is deleted straight away." />
+      <PageHeader title={t('admin.nav.identity')} intro="Customers who uploaded a government ID to verify their profile. Open one to view the document, then approve or reject it. The document is deleted once you decide; only the masked record is kept. Passports and licences expire on their date and the customer is asked for a new one." />
       <div className="space-y-6">
         {selected && (
           <div className="space-y-2">

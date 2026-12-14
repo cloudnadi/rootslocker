@@ -56,8 +56,8 @@ function Customer() {
             ['Locker', data.locker ? <AdminLink key="l" href={`/admin/lockers/view/?id=${data.locker.lockerId}`}>{data.locker.lockerId}</AdminLink> : '—'],
             ['ID verification', p.identityVerification ? (
               <span key="idv" className="flex flex-wrap items-center gap-2">
-                <Badge tone={p.identityVerification.status === 'VERIFIED' ? 'green' : p.identityVerification.status === 'PENDING' ? 'accent' : 'red'}>{ID_VERIFICATION_STATUS_LABELS[p.identityVerification.status]}</Badge>
-                <span className="text-xs text-charcoal-600">{ID_DOCUMENT_LABELS[p.identityVerification.documentType]}</span>
+                <Badge tone={p.identityVerification.status === 'VERIFIED' ? 'green' : p.identityVerification.status === 'PENDING' ? 'accent' : p.identityVerification.status === 'EXPIRED' ? 'neutral' : 'red'}>{ID_VERIFICATION_STATUS_LABELS[p.identityVerification.status]}</Badge>
+                <span className="text-xs text-charcoal-600">{ID_DOCUMENT_LABELS[p.identityVerification.documentType]}{p.identityVerification.expiresOn ? `, expires ${date(p.identityVerification.expiresOn)}` : ''}</span>
                 {can('identity:review') && <AdminLink href={`/admin/identity/?id=${p.identityVerification.verificationId}`}>Open</AdminLink>}
               </span>
             ) : 'Not submitted'],

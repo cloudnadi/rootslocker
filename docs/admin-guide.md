@@ -334,6 +334,17 @@ The flow is **Submitted → Approved → Paid**, or **Rejected** (a reason is re
 - Everyone else sees only their own claims.
 - Every step is audited. The Dashboard shows claims awaiting approval, approved amounts still to be paid, and the cost of approved and paid claims by type for the chosen dates.
 
+## Profile verification with a government ID
+
+**Admin → ID verification** (`identity:review`: Super Admin, Operations and Support). Customers can verify their profile, optionally, by uploading one government photo ID in *Profile & Addresses*: Aadhaar (masked), PAN, passport, driving licence or voter ID. Verification does not gate any order today.
+
+- Open a submission to see the document (links last 2 minutes; *Reload* for fresh ones). **Every opening is recorded in the audit log.** Do not save, screenshot or forward a document.
+- Check that the photo is clear with every corner visible, the name matches the profile, the last 4 characters match, the document is in date, and an Aadhaar is masked (first 8 digits hidden). Rejecting an unmasked Aadhaar is correct: we must not keep one.
+- **Approve** marks the profile *Verified* (shown on the customer page and to the customer). **Reject** needs a reason, which the customer sees, and the customer can upload another. **Either way the files are deleted straight away**; only the masked record (document type, last 4 characters, name, expiry date, who decided) is kept.
+- **Passports and driving licences expire.** The customer enters the expiry date; check it against the document and correct it before approving if needed. An expired document cannot be approved. 30 days before the date the customer is reminded and can upload the renewed document (their profile stays verified while it is checked). The day after, the daily job marks the verification *Expired* and asks the customer for a current document. Aadhaar, PAN and voter ID do not expire.
+- The customer cannot change their name while an ID is pending or verified; change it for them only after checking why.
+- We never hold the full ID number: only the last 4 characters.
+
 ## Payroll register (confidential)
 
 **Admin → Payroll** (Super Admin and Finance record it with `payroll:manage`; anyone with `payroll:view` can read it) is a **record of pay for the books, not a payroll calculator**. Work out PF, ESI and tax in your payroll tool or with your accountant, then enter the figures: the staff member, the month, basic salary, allowances (labelled: travel, phone, house rent…), deductions (advances recovered, employee PF/ESI, tax withheld), employer contributions, and how and when it was paid. *Bonus* and separate *Allowance* payments are recorded the same way.
@@ -408,6 +419,22 @@ npm run records:fix -- --by you@rootslocker.com --request SR-ABC123 --line 1 --p
 
 - A shipment keeps the weight it was made with, so fixing an item does not change a shipment: fix both. A shipment's weight can only be corrected before the customer is asked to pay; after that, reopen or cancel it, or credit the customer.
 - The shop bill keeps the allowed-difference rule (add `--customer-approved` if the customer agreed to more). Once the difference is on an approved shipping quotation it is refused: add a manual credit adjustment or refund the difference.
+
+### Deleting a duplicate shipment request or package
+
+When a shipment request or a locker item was created by mistake (two shipment requests for one order, a package registered twice), a **Super Admin** can delete it from its page: **Delete this shipment request** on the shipment page, **Delete this package** on the locker item page. **Check what would be deleted** shows the items going back to the locker, the tracking events, quotations and notifications that go with it, and, for a package, the other copies that stay. Enter a reason and type the shipment number (or `DELETE` for a package) to confirm. Other roles do not see the panel and the API refuses them (permission `records:delete`). Use **Cancel** for a real request the customer no longer wants.
+
+The same is available from a terminal as `npm run records:delete`, for several records at once. The dry run lists every record it would touch; nothing changes without `--apply`, and then you type `DELETE` to confirm.
+
+```bash
+npm run records:delete -- --by you@rootslocker.com --shipment SH-ABC123 --shipment SH-DEF456 --reason "two requests for one order"           # dry run
+npm run records:delete -- --by you@rootslocker.com --item <locker item id> --reason "registered twice"                                     # dry run
+npm run records:delete -- --by you@rootslocker.com --shipment SH-ABC123 --shipment SH-DEF456 --reason "two requests for one order" --apply
+```
+
+- A shipment goes with its tracking events, tracking-number lookup, unapproved quotations and the notifications linking to it. Its items go back to the locker as STORED, ready for a new shipment.
+- Refused once money is involved (an order, a payment, an approved quotation, or a status from PAID onwards): cancel or refund in Admin → Shipments instead. Refused for an item inside a shipment that stays.
+- Each deleted record is written in full to the audit log (`shipment.deleted`, `locker_item.deleted`). Uploaded photos stay in S3.
 
 ## Creating a shopping request for a customer
 

@@ -4,6 +4,7 @@ import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, type Qu
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
+import { DeleteRecordPanel } from '@/components/admin/DeleteRecordPanel';
 import { JobCosting } from '@/components/admin/JobCosting';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
@@ -160,6 +161,7 @@ function ShipmentAdmin() {
             <h2 className="mb-3 font-bold">Events</h2>
             <ul className="space-y-2 text-xs">{s.events.map((e) => <li key={e.id}>{date(e.occurredAt, true)} — {e.description} {e.location && `(${e.location})`}</li>)}</ul>
           </Card>
+          {can('records:delete') && <DeleteRecordPanel kind="shipment" id={s.id} shipmentNumber={s.shipmentNumber} />}
         </div>
       </div>
     </>

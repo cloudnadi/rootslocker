@@ -28,6 +28,10 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> 
   GIFT_DELIVERED: { subject: 'Your gift has been delivered', body: 'Gift order {{giftOrderNumber}} was delivered to {{recipient}}.' },
   SHOPPING_REQUEST_REGISTERED: { subject: 'We registered your shopping request {{requestNumber}}', body: 'Hi {{name}}, as you asked, our team has registered shopping request {{requestNumber}} for you ({{itemCount}}). You can follow it in your account.' },
   WELCOME_OFFER: { subject: 'A welcome gift for your first order', body: 'Hi {{name}}, use code {{code}} for {{offer}} on your first order. It works until {{expires}}.' },
+  ID_VERIFIED: { subject: 'Your profile is verified', body: 'Hi {{name}}, we checked your {{document}} and your RootsLocker profile is now verified. We have deleted the copy you uploaded.' },
+  ID_REJECTED: { subject: 'We could not verify your ID', body: 'Hi {{name}}, we could not verify your {{document}}: {{reason}} The file has been deleted. You can upload a new one in Profile & Addresses.' },
+  ID_EXPIRING: { subject: 'Your ID expires soon', body: 'Hi {{name}}, the {{document}} you verified your profile with expires on {{expires}}. Upload your renewed document in Profile & Addresses to stay verified.' },
+  ID_EXPIRED: { subject: 'Your ID has expired', body: 'Hi {{name}}, the {{document}} you verified your profile with expired on {{expires}}, so your profile is no longer verified. Please upload a current document in Profile & Addresses.' },
   SUPPORT_REPLY: { subject: 'Reply to your ticket {{ticketNumber}}', body: 'Our team replied to "{{subject}}". Sign in to read it.' },
 };
 

@@ -4,6 +4,7 @@ import { CURRENCIES, type Address } from '@rootslocker/shared';
 import { useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
 import { AddressForm } from '@/components/account/AddressForm';
+import { IdentityVerificationCard } from '@/components/account/IdentityVerificationCard';
 import { Alert, Badge, Button, Card, Checkbox, Input, Loading, PageHeader, Select } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { t } from '@/i18n';
@@ -20,6 +21,7 @@ export default function ProfilePage() {
   const billingPhone = addresses.data?.items.find((a) => a.type === 'BILLING')?.phone;
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
+  const nameLocked = !!profile.identityVerification && !['REJECTED', 'EXPIRED'].includes(profile.identityVerification.status);
 
   async function saveProfile(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -50,7 +52,10 @@ export default function ProfilePage() {
         <Card>
           <h2 className="mb-4 text-lg font-bold">{t('profile.details')}</h2>
           <form onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2" onChange={() => setSaved(false)}>
-            <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required />
+            {/* Locked while an ID is pending or verified: the name is what staff check against it. */}
+            {nameLocked
+              ? <Input name="fullName" label={t('auth.fullName')} value={profile.fullName} readOnly hint={t('identity.nameLocked')} />
+              : <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required />}
             <Input label={t('auth.email')} value={profile.email} readOnly disabled />
             <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone ?? billingPhone} required key={profile.phone ?? billingPhone ?? ''} />
             <CountrySelect residence name="country" label={t('auth.country')} defaultValue={profile.country} />
@@ -111,6 +116,7 @@ export default function ProfilePage() {
             </ul>
           )}
         </Card>
+        <IdentityVerificationCard onChanged={() => void reload()} />
       </div>
     </>
   );

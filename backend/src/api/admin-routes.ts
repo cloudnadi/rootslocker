@@ -21,6 +21,7 @@ import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as costing from '../services/costing';
 import * as claims from '../services/claims';
+import * as identity from '../services/identity';
 import * as monthEnd from '../services/month-end';
 import * as payroll from '../services/payroll';
 import { profitAndLoss } from '../services/reports';
@@ -119,6 +120,11 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/offers/{id}/codes', can('offers:manage', (req) => benefits.generatePersonalCodes(deps(), req.params.id!, req.body, actor(req))), 201);
 
   // Customers
+  // Customers' government-ID uploads: the review queue. Opening one returns short-lived document links and is audited.
+  r.get('/admin/identity-verifications', can('identity:review', (req) => identity.listIdentityVerifications(deps(), { status: req.query.status || undefined, customerId: req.query.customerId || undefined })));
+  r.get('/admin/identity-verifications/{id}', can('identity:review', (req) => identity.getIdentityVerification(deps(), req.params.id!, actor(req))));
+  r.post('/admin/identity-verifications/{id}/approve', can('identity:review', (req) => identity.decideIdentityVerification(deps(), req.params.id!, 'VERIFIED', req.body, actor(req))));
+  r.post('/admin/identity-verifications/{id}/reject', can('identity:review', (req) => identity.decideIdentityVerification(deps(), req.params.id!, 'REJECTED', req.body, actor(req))));
   r.get('/admin/customers', can('customers:read', (req) => customers.searchCustomers(deps(), { q: req.query.q, ...pageParams(req.query) })));
   r.get('/admin/customers/{id}', can('customers:read', (req) => customers.getCustomer360(deps(), req.params.id!)));
   r.post('/admin/customers/{id}/suspend', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'SUSPENDED', req.body, actor(req))));

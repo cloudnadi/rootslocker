@@ -85,6 +85,8 @@ export const PERMISSIONS = [
   'books:reopen',
   /** Delete a shipment request or locker item created by mistake (before any payment). Super Admin only. */
   'records:delete',
+  /** Review customers' government-ID uploads (view the documents, approve or reject). Every view is audited. */
+  'identity:review',
   /** Invite staff, change roles, disable accounts. SUPER_ADMIN only. */
   'staff:manage',
 ] as const;
@@ -111,6 +113,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'shipcheck:manage',
     'expenses:write',
     'overheads:write',
+    'identity:review',
   ],
   SHOPPING_AGENT: [
     'claims:submit',
@@ -170,6 +173,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'offers:read',
     'rewards:read',
     'rewards:adjust',
+    'identity:review',
   ],
   AUDITOR: [
     'dashboard:read',

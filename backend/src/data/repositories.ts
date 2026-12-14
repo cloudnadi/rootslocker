@@ -8,6 +8,7 @@ import {
   type MonthClose,
   type PayrollEntry,
   type StaffClaim,
+  type IdentityVerification,
   type Overhead,
   type GiftOrder,
   type ContentPage,
@@ -35,7 +36,7 @@ import { OfferRepository } from '../benefits/repository';
 import { CreditRepository } from '../benefits/credit-repository';
 import { ReferralRepository } from '../benefits/referral-repository';
 import { createShipCheckRepos, type ShipCheckRepos } from './ship-check-repos';
-import type { Store } from './store';
+import type { Store, WriteOp } from './store';
 
 export class UserRepository extends EntityRepository<UserProfile> {
   constructor(store: Store) {
@@ -227,6 +228,17 @@ export class ClaimRepository extends EntityRepository<StaffClaim> {
   }
 }
 
+export class IdentityVerificationRepository extends EntityRepository<IdentityVerification> {
+  constructor(store: Store) {
+    super(store, { type: 'ID_VERIFICATION', prefix: 'IDV', owner: (v) => v.userId, status: (v) => v.status });
+  }
+
+  /** Writes a submission together with the customer's profile summary, all or nothing (both version-checked). */
+  writeWithProfile(ops: WriteOp[]) {
+    return this.store.transactWrite(ops);
+  }
+}
+
 export class PayrollRepository extends EntityRepository<PayrollEntry> {
   constructor(store: Store) {
     super(store, { type: 'PAYROLL', prefix: 'PAYROLL', owner: (p) => p.staffId, status: (p) => p.status });
@@ -388,6 +400,7 @@ export interface Repositories extends ShipCheckRepos {
   expenses: ExpenseRepository;
   overheads: OverheadRepository;
   claims: ClaimRepository;
+  identityVerifications: IdentityVerificationRepository;
   payroll: PayrollRepository;
   monthCloses: MonthCloseRepository;
   notifications: NotificationRepository;
@@ -421,6 +434,7 @@ export function createRepositories(store: Store): Repositories {
     expenses: new ExpenseRepository(store),
     overheads: new OverheadRepository(store),
     claims: new ClaimRepository(store),
+    identityVerifications: new IdentityVerificationRepository(store),
     payroll: new PayrollRepository(store),
     monthCloses: new MonthCloseRepository(store),
     notifications: new NotificationRepository(store),

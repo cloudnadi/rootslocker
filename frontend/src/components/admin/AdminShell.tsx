@@ -45,6 +45,7 @@ const NAV: [string, string, Permission | Permission[]][] = [
   ['/admin/offers/', 'offers', 'offers:read'],
   ['/admin/rewards/', 'rewards', 'rewards:read'],
   ['/admin/support/', 'support', 'support:read'],
+  ['/admin/identity/', 'identity', 'identity:review'],
   ['/admin/products/', 'products', 'catalog:write'],
   ['/admin/content/', 'content', 'content:write'],
   ['/admin/ship-check/', 'shipCheck', 'shipcheck:manage'],

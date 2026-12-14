@@ -7,6 +7,7 @@ import { logger } from '../lib/logger';
 import { parse } from '../lib/validation';
 import { limitByIp } from './abuse';
 import type { Deps } from './context';
+import { existingAccountEmail, signUpCodeEmail, SIGN_UP_CODE_MINUTES } from './emails';
 import { ensureProfile, profileInput } from './profile';
 import { serverSecret } from '../lib/server-secret';
 
@@ -21,7 +22,7 @@ import { serverSecret } from '../lib/server-secret';
  *     code, and a code for an email that has an account, all get the same 400 CODE_INVALID.
  */
 
-const CODE_TTL_S = 15 * 60;
+const CODE_TTL_S = SIGN_UP_CODE_MINUTES * 60;
 const MAX_ATTEMPTS = 5;
 /** Emails per address per 15 minutes; more are dropped silently, so the answer stays the same. */
 const MAX_EMAILS = 3;
@@ -57,38 +58,13 @@ export async function startSignUp(deps: Deps, input: unknown, ip: string | undef
   if ((await deps.repos.shipCheckCounters.hit(`SIGNUP_EMAIL#${key}`, CODE_TTL_S, now)) > MAX_EMAILS) return { sent: true };
 
   const status = await deps.identity.status(email);
-  const login = `${deps.settings.appUrl}/login/`;
-  const reset = `${deps.settings.appUrl}/forgot-password/`;
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   // Written for both kinds of address so they take the same time; for a taken one it is a hash nothing can match.
   const codeHash = status === 'EXISTS' ? keyed('signup-none', `${email}:${randomInt(0, 2 ** 47)}`) : keyed('signup-code', `${email}:${code}`);
   await deps.repos.signUpCodes.put(key, { codeHash, attempts: 0, expiresAt: epoch(now) + CODE_TTL_S });
   try {
-    if (status === 'EXISTS') {
-      await deps.email.send({
-        to: email,
-        subject: 'Your RootsLocker account',
-        text: [
-          'Someone asked to create a RootsLocker account with this email address. You already have an account, so no new one was made.',
-          '',
-          `Sign in: ${login}`,
-          `Forgot your password? Reset it: ${reset}`,
-          '',
-          'If this was not you, you can ignore this email. Your account has not changed.',
-        ].join('\n'),
-      });
-    } else {
-      await deps.email.send({
-        to: email,
-        subject: 'Your RootsLocker verification code',
-        text: [
-          `Your RootsLocker verification code is ${code}`,
-          '',
-          'Enter it on the sign-up page within 15 minutes to finish creating your account.',
-          'If you did not ask to create a RootsLocker account, you can ignore this email.',
-        ].join('\n'),
-      });
-    }
+    const appUrl = deps.settings.appUrl;
+    await deps.email.send(status === 'EXISTS' ? existingAccountEmail({ appUrl, to: email }) : signUpCodeEmail({ appUrl, to: email, code }));
   } catch (err) {
     // Same answer either way; the person can ask for a new code.
     logger.error('sign-up email failed', { err, existing: status === 'EXISTS' });

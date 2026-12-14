@@ -114,7 +114,7 @@ export async function updateOffer(deps: Deps, id: string, input: unknown, actor:
   const { expectedVersion, ...data } = parse(offerUpdateInput, input);
   checkRules(data);
   const prev = await deps.repos.offers.getOrThrow(id, 'Offer');
-  if (prev.system) throw badRequest('This offer is run by the platform. Change it in its own settings (Admin → RootsLocker Credit → Referrals).');
+  if (prev.system) throw badRequest(`This offer is run by the platform. Change it in its own settings (${prev.system === 'WELCOME' ? 'Admin → Offers & codes → Welcome offer' : 'Admin → RootsLocker Credit → Referrals'}).`);
   if (prev.version !== expectedVersion) throw badRequest('This offer was changed by someone else. Reload it and try again.');
   const saved = await deps.repos.offers.saveWithCode(prev, { ...prev, ...editable(data) }, deps.clock.now().toISOString());
   await audit(deps, actor, 'offer.updated', { type: 'OFFER', id }, prev, saved);
@@ -136,6 +136,7 @@ export async function generatePersonalCodes(deps: Deps, offerId: string, input: 
   const { count, prefix } = parse(personalCodesInput, input);
   const offer = await deps.repos.offers.getOrThrow(offerId, 'Offer');
   if (!offer.personalCodes) throw badRequest('Turn on personal codes for this offer first.');
+  if (offer.system === 'WELCOME') throw badRequest('Welcome codes are made for each customer when their welcome reminder is sent.');
   const now = deps.clock.now().toISOString();
   const batchId = newId();
   const created: PersonalOfferCode[] = [];

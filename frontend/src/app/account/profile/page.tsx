@@ -4,6 +4,7 @@ import { CURRENCIES, type Address } from '@rootslocker/shared';
 import { useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
 import { AddressForm } from '@/components/account/AddressForm';
+import { IdentityVerificationCard } from '@/components/account/IdentityVerificationCard';
 import { Alert, Badge, Button, Card, Checkbox, Input, Loading, PageHeader, Select } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { t } from '@/i18n';
@@ -16,8 +17,11 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState<Address | 'new' | null>(null);
   const hasBilling = !!addresses.data?.items.some((a) => a.type === 'BILLING');
   const hasShipping = !!addresses.data?.items.some((a) => a.type === 'SHIPPING');
+  // An older account may have no phone in its details yet: offer the billing address's number, which is always set.
+  const billingPhone = addresses.data?.items.find((a) => a.type === 'BILLING')?.phone;
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
+  const nameLocked = !!profile.identityVerification && !['REJECTED', 'EXPIRED'].includes(profile.identityVerification.status);
 
   async function saveProfile(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -28,7 +32,7 @@ export default function ProfilePage() {
         method: 'PATCH',
         body: {
           fullName: f.get('fullName'),
-          phone: f.get('phone') || undefined,
+          phone: f.get('phone'),
           country: f.get('country'),
           preferredCurrency: f.get('currency'),
           notificationPreferences: { email: f.get('email') === 'on', whatsapp: f.get('whatsapp') === 'on', marketing: f.get('marketing') === 'on' },
@@ -48,9 +52,12 @@ export default function ProfilePage() {
         <Card>
           <h2 className="mb-4 text-lg font-bold">{t('profile.details')}</h2>
           <form onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2" onChange={() => setSaved(false)}>
-            <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required />
+            {/* Locked while an ID is pending or verified: the name is what staff check against it. */}
+            {nameLocked
+              ? <Input name="fullName" label={t('auth.fullName')} value={profile.fullName} readOnly hint={t('identity.nameLocked')} />
+              : <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required />}
             <Input label={t('auth.email')} value={profile.email} readOnly disabled />
-            <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone} optional />
+            <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone ?? billingPhone} required key={profile.phone ?? billingPhone ?? ''} />
             <CountrySelect residence name="country" label={t('auth.country')} defaultValue={profile.country} />
             <Select name="currency" label={t('auth.currency')} defaultValue={profile.preferredCurrency}>
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
@@ -109,6 +116,7 @@ export default function ProfilePage() {
             </ul>
           )}
         </Card>
+        <IdentityVerificationCard onChanged={() => void reload()} />
       </div>
     </>
   );

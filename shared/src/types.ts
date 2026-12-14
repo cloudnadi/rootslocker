@@ -1,6 +1,7 @@
 import type { CurrencyCode, Money } from './currency';
 import type { ItemShipCheck } from './ship-check';
 import type { OrderCredit, OrderEarning, OrderOffer } from './benefits';
+import type { ProfileIdentityVerification } from './identity';
 import type {
   AddressType,
   GiftDeliveryMode,
@@ -65,6 +66,8 @@ export interface UserProfile extends BaseEntity {
   status: UserStatus;
   notificationPreferences: NotificationPreferences;
   onboardingCompleted: boolean;
+  /** Government-ID verification summary; absent until the customer submits an ID. Set only by the identity service. */
+  identityVerification?: ProfileIdentityVerification;
 }
 
 export interface Address extends BaseEntity {
@@ -317,6 +320,10 @@ export interface OrderItem {
   description: string;
   quantity: number;
   unitPriceInr: number;
+  /** The product's HSN code when the order was placed (goods we sell). */
+  hsnCode?: string;
+  /** The kind of line (absent = PRODUCT), e.g. DOMESTIC_SHIPPING for a hamper's delivery within India. */
+  code?: QuotationLineCode;
 }
 
 export interface PaymentNextAction {
@@ -467,6 +474,8 @@ export interface Product extends BaseEntity {
   ingredients?: string;
   weightGrams?: number;
   priceInr: number;
+  /** HSN code printed on the GST invoice for this product (goods we sell: Shop products, hampers). */
+  hsnCode?: string;
   stock: number;
   status: ProductStatus;
   imageKeys: string[];
@@ -605,6 +614,8 @@ export interface Invoice extends BaseEntity {
   exchangeRate: number;
   lutNumber?: string;
   notes?: string;
+  /** The other invoice(s) for the same order and payment: an order with domestic and export lines gets one of each. */
+  linkedInvoiceNumbers?: string[];
 }
 
 /** A WhatsApp promotion sent to customers who opted in to both WhatsApp and marketing messages. */

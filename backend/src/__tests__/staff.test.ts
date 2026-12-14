@@ -13,17 +13,29 @@ function setup() {
   ]);
   const t = testDeps();
   const deps = { ...t.deps, staff };
-  return { deps, staff };
+  return { deps, staff, email: t.email };
 }
 
 const auditActions = async (deps: ReturnType<typeof setup>['deps']) => (await deps.repos.audit.recent({ limit: 50 })).items.map((a) => a.action);
 
 describe('staff management', () => {
   it('invites a person with roles and audits it', async () => {
-    const { deps, staff } = setup();
+    const { deps, staff, email } = setup();
     const m = await inviteStaff(deps, { email: ' New.Person@Example.com ', name: 'New Person', roles: ['FINANCE', 'SUPPORT'] }, SUPER);
     expect(m).toMatchObject({ email: 'new.person@example.com', roles: ['FINANCE', 'SUPPORT'], status: 'INVITED' });
     expect(staff.invitesSent).toEqual(['new.person@example.com']);
+    // One branded email with the sign-in details, the roles and the admin portal link.
+    expect(email.outbox).toHaveLength(1);
+    const sent = email.outbox[0]!;
+    expect(sent).toMatchObject({ to: 'new.person@example.com', subject: 'You have been added to the RootsLocker team' });
+    const password = /Temporary password: (\S+)/.exec(sent.text)?.[1];
+    expect(password).toMatch(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}$/);
+    expect(sent.text).toContain('Roles: Finance, Support');
+    expect(sent.text).toContain('/admin/');
+    expect(sent.html).toContain(password);
+    expect(sent.html).toContain('rootslocker-logo-email.png');
+    // The password goes only into the email, never the audit log.
+    expect(JSON.stringify((await deps.repos.audit.recent({ limit: 50 })).items)).not.toContain(password);
     expect((await staff.get(m.id)).roles).toEqual(['FINANCE', 'SUPPORT']);
     expect(await auditActions(deps)).toContain('staff.invited');
   });
@@ -66,9 +78,11 @@ describe('staff management', () => {
   });
 
   it('emails a new temporary password to someone else, never to yourself', async () => {
-    const { deps, staff } = setup();
+    const { deps, staff, email } = setup();
     await sendStaffTemporaryPassword(deps, 'ops-1', SUPER);
     expect(staff.invitesSent).toEqual(['ops@example.com']);
+    expect(email.outbox.map((m) => [m.to, m.subject])).toEqual([['ops@example.com', 'Your RootsLocker staff password was reset']]);
+    expect(email.outbox[0]!.text).toMatch(/Temporary password: \S{12,}/);
     expect((await staff.get('ops-1')).status).toBe('INVITED');
     await expect(sendStaffTemporaryPassword(deps, 'super-1', SUPER)).rejects.toMatchObject({ statusCode: 400 });
     expect(await auditActions(deps)).toContain('staff.password_reset');
@@ -109,18 +123,34 @@ describe('Cognito staff directory', () => {
     ]);
   });
 
-  it('resets an active account with a random temporary password, signs it out and re-sends the invitation', async () => {
+  it('creates an account with its own temporary password and no Cognito email', async () => {
+    const { client, calls } = fakeClient({ AdminCreateUserCommand: () => ({ User: user('u9', 'new@x.com', 'FORCE_CHANGE_PASSWORD') }) });
+    const { member, temporaryPassword } = await new CognitoStaffDirectory('pool', client).invite({ email: 'new@x.com', name: 'New' });
+    expect(member).toMatchObject({ id: 'u9', status: 'INVITED' });
+    expect(calls[0]!.input).toMatchObject({ Username: 'new@x.com', MessageAction: 'SUPPRESS', TemporaryPassword: temporaryPassword });
+    expect(temporaryPassword).toMatch(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}$/);
+  });
+
+  it('resets an active account with a random temporary password and signs it out', async () => {
     const { client, calls } = fakeClient({
       AdminGetUserCommand: () => ({ ...user('u1', 'a@x.com'), UserAttributes: user('u1', 'a@x.com').Attributes }),
       AdminListGroupsForUserCommand: () => ({ Groups: [{ GroupName: 'SUPPORT' }] }),
     });
-    await new CognitoStaffDirectory('pool', client).sendTemporaryPassword('u1');
+    const { temporaryPassword, member } = await new CognitoStaffDirectory('pool', client).issueTemporaryPassword('u1');
     const names = calls.map((c) => c.name);
-    expect(names.slice(2)).toEqual(['AdminSetUserPasswordCommand', 'AdminUserGlobalSignOutCommand', 'AdminCreateUserCommand']);
+    expect(names.slice(2)).toEqual(['AdminSetUserPasswordCommand', 'AdminUserGlobalSignOutCommand']);
     const set = calls.find((c) => c.name === 'AdminSetUserPasswordCommand')!.input;
-    expect(set).toMatchObject({ UserPoolId: 'pool', Username: 'u1', Permanent: false });
-    expect(String(set.Password)).toMatch(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}$/);
-    expect(calls.at(-1)!.input).toMatchObject({ Username: 'a@x.com', MessageAction: 'RESEND' });
+    expect(set).toMatchObject({ UserPoolId: 'pool', Username: 'u1', Permanent: false, Password: temporaryPassword });
+    expect(temporaryPassword).toMatch(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}$/);
+    expect(member).toMatchObject({ email: 'a@x.com', roles: ['SUPPORT'], status: 'INVITED' });
+  });
+
+  it('gives an invited account a new temporary password without signing it out', async () => {
+    const { client, calls } = fakeClient({
+      AdminGetUserCommand: () => ({ ...user('u2', 'b@x.com', 'FORCE_CHANGE_PASSWORD'), UserAttributes: user('u2', 'b@x.com').Attributes }),
+    });
+    await new CognitoStaffDirectory('pool', client).issueTemporaryPassword('u2');
+    expect(calls.map((c) => c.name).slice(2)).toEqual(['AdminSetUserPasswordCommand']);
   });
 
   it('disabling also revokes sessions', async () => {

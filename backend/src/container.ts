@@ -4,7 +4,7 @@ import { DynamoStore } from './data/dynamo-store';
 import { MemoryStore } from './data/memory-store';
 import type { Store } from './data/store';
 import { CarrierRegistry } from './integrations/carriers';
-import { OutboxEmailSender, SesEmailSender, type EmailSender } from './integrations/email';
+import { EnvironmentEmailSender, OutboxEmailSender, SesEmailSender, parseAllowlist, senderAddress, type EmailSender } from './integrations/email';
 import { FrankfurterFxProvider } from './integrations/fx';
 import { AnthropicHsClassifier, KeywordHsClassifier, UnconfiguredHsClassifier, anthropicKeyLoader, type HsClassifier } from './integrations/hs-classifier';
 import { HttpProductPageReader, OfflineProductPageReader } from './integrations/product-page';
@@ -49,7 +49,15 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
   } else {
     // Only built when not supplied, so maintenance scripts that never upload or send need neither setting.
     storage = overrides.storage ?? new S3FileStorage(required('UPLOADS_BUCKET'));
-    email = overrides.email ?? new SesEmailSender(required('EMAIL_FROM'), process.env.SES_CONFIGURATION_SET);
+    // Outside production every email is labelled with the environment and, when EMAIL_RECIPIENT_ALLOWLIST is set,
+    // only goes to the addresses on it (integrations/email.ts). Production sends unchanged.
+    email =
+      overrides.email ??
+      new EnvironmentEmailSender(
+        new SesEmailSender(senderAddress(required('EMAIL_FROM'), stage), process.env.SES_CONFIGURATION_SET),
+        stage,
+        parseAllowlist(process.env.EMAIL_RECIPIENT_ALLOWLIST),
+      );
   }
 
   // Only the admin API is given the admin pool id (and IAM access to it).

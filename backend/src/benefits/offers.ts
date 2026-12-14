@@ -9,13 +9,17 @@ import {
   type Offer,
   type OfferCandidate,
   type OfferCodeStatus,
+  type OfferRejection,
   type OfferPreview,
   type OfferUsage,
   type Order,
   type OrderOffer,
   type PersonalOfferCode,
+  type PlatformConfig,
   type QuotationLine,
+  type TaxContext,
   type TransactionType,
+  discountTaxReliefInr,
 } from '@rootslocker/shared';
 import type { WriteOp } from '../data/store';
 import { AppError, conflict } from '../lib/errors';
@@ -30,7 +34,9 @@ import { isReferralCode, referralCandidate, referralCreateOp, referrerFor } from
 export interface OfferCheckout {
   userId: string;
   orderType: TransactionType;
-  lines: Pick<QuotationLine, 'code' | 'amount'>[];
+  lines: (Pick<QuotationLine, 'code' | 'amount'> & { label?: string })[];
+  /** Who the order is for, for GST: with it, a discount on a quotation that charges GST also takes off the GST on it. */
+  tax?: TaxContext;
   /** Customer's country (ISO code). */
   destination?: string;
   /** The latest the offer may be held for an unpaid order (e.g. the quotation's validity). */
@@ -77,8 +83,16 @@ async function resolve(deps: Deps, ctx: OfferCheckout, code?: string): Promise<R
       codeCandidate = await evaluate(found.offer);
       if (found.personal) {
         // A personal code works once: held by an unpaid order or spent on a paid one, it no longer applies.
-        if (found.personal.status !== 'AVAILABLE' || !found.offer.personalCodes) codeCandidate = { offer: found.offer, evaluation: { ok: false, reason: found.personal.status !== 'AVAILABLE' ? 'CODE_USED' : 'NOT_ACTIVE' } };
-        else personal = found.personal;
+        const p = found.personal;
+        // A code sent to one customer (welcome codes) works only for them, and only until its own expiry.
+        const blocked: OfferRejection | undefined =
+          p.assignedTo && p.assignedTo !== ctx.userId ? 'NOT_YOURS'
+          : p.status !== 'AVAILABLE' ? 'CODE_USED'
+          : !found.offer.personalCodes ? 'NOT_ACTIVE'
+          : p.expiresAt && now.toISOString() > p.expiresAt ? 'CODE_EXPIRED'
+          : undefined;
+        if (blocked) codeCandidate = { offer: found.offer, evaluation: { ok: false, reason: blocked } };
+        else personal = p;
       }
     }
   }
@@ -117,16 +131,25 @@ async function resolve(deps: Deps, ctx: OfferCheckout, code?: string): Promise<R
 
 const discountOf = (c?: OfferCandidate) => (c?.evaluation.ok ? c.evaluation.discountInr : 0);
 
+/** The GST the discount takes off: GST is charged on the value after the discount (only where the lines charge GST). */
+function taxReliefOf(config: Pick<PlatformConfig, 'gst'>, ctx: OfferCheckout, best: OfferCandidate | undefined, discountInr: number): number {
+  if (!best || !discountInr || !ctx.tax) return 0;
+  const lines = ctx.lines.map((l) => ({ code: l.code, description: l.label ?? '', amount: l.amount }));
+  return discountTaxReliefInr(lines, { code: 'DISCOUNT', description: labelFor(best.offer), amount: -discountInr, appliesTo: best.offer.eligibleLineCodes }, config.gst, ctx.tax);
+}
+
 /** What the customer will pay: shown on the quotation and checkout screens before they confirm. */
 export async function previewOffer(deps: Deps, ctx: OfferCheckout, code?: string): Promise<OfferPreview> {
   const { best, codeStatus, personal } = await resolve(deps, ctx, code);
   const totalInr = orderTotalInr(ctx.lines);
   const discountInr = discountOf(best);
+  const taxReliefInr = taxReliefOf(await deps.repos.config.get(), ctx, best, discountInr);
   const shownCode = personal ? personal.code : best?.offer.code;
   return {
     totalInr,
     discountInr,
-    payableInr: totalInr - discountInr,
+    ...(taxReliefInr ? { taxReliefInr } : {}),
+    payableInr: totalInr - discountInr - taxReliefInr,
     ...(best ? { applied: { offerId: best.offer.id, code: shownCode, name: best.offer.name, description: best.offer.description, label: personal ? `Offer ${personal.code}` : labelFor(best.offer), automatic: !(codeStatus?.ok && !codeStatus.betterOfferApplied), discountInr } } : {}),
     ...(codeStatus ? { codeStatus } : {}),
   };
@@ -147,10 +170,11 @@ export interface CheckoutCredit {
  */
 export function withOffer(order: Order, draft: OfferDraft | undefined): Order {
   if (!draft) return order;
-  const discountAmount = Math.min(order.amount.amount, convertFromInr(draft.discountInr, order.amount.currency, order.exchangeRate));
+  const offInr = draft.discountInr + (draft.taxReliefInr ?? 0);
+  const discountAmount = Math.min(order.amount.amount, convertFromInr(offInr, order.amount.currency, order.exchangeRate));
   return {
     ...order,
-    baseAmountInr: order.baseAmountInr - draft.discountInr,
+    baseAmountInr: order.baseAmountInr - offInr,
     amount: { ...order.amount, amount: order.amount.amount - discountAmount },
     offer: { ...draft, discountAmount, status: 'RESERVED' },
   };
@@ -182,10 +206,12 @@ export async function placeOrderWithOffer<R extends { order: Order }>(
     }
     const nowDate = deps.clock.now();
     const holdUntil = [new Date(nowDate.getTime() + config.offerHoldHours * 3_600_000).toISOString(), ...(ctx.holdEndsBy && ctx.holdEndsBy > nowDate.toISOString() ? [ctx.holdEndsBy] : [])].sort()[0]!;
+    const taxReliefInr = taxReliefOf(config, ctx, best, discountInr);
+    const gst = best ? { eligibleLineCodes: best.offer.eligibleLineCodes, ...(taxReliefInr ? { taxReliefInr } : {}) } : {};
     const draft: OfferDraft | undefined = best
       ? personal
-        ? { offerId: best.offer.id, code: personal.code, name: best.offer.name, label: `Offer ${personal.code}`, automatic: false, personalCode: true, discountInr, holdUntil }
-        : { offerId: best.offer.id, code: best.offer.code, name: best.offer.name, label: labelFor(best.offer), automatic: !(codeStatus?.ok && !codeStatus.betterOfferApplied), discountInr, holdUntil }
+        ? { offerId: best.offer.id, code: personal.code, name: best.offer.name, label: `Offer ${personal.code}`, automatic: false, personalCode: true, discountInr, holdUntil, ...gst }
+        : { offerId: best.offer.id, code: best.offer.code, name: best.offer.name, label: labelFor(best.offer), automatic: !(codeStatus?.ok && !codeStatus.betterOfferApplied), discountInr, holdUntil, ...gst }
       : undefined;
     // RootsLocker Credit comes off after the offer, on what is left of the eligible charges.
     const credit = await planCredit(deps, ctx, discountInr, opts.creditInr ?? 0, deps.clock.now().toISOString());

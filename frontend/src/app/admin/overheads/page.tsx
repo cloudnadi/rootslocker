@@ -4,6 +4,7 @@ import { OVERHEAD_CATEGORIES, OVERHEAD_CATEGORY_LABELS, PAYMENT_MODES, PAYMENT_M
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
+import { ClosedMonthNotice, MonthClosedBadge, useClosedMonths } from '@/components/admin/closed-months';
 import { Alert, Badge, Button, Card, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, Select, Stat, Td } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inr } from '@/lib/format';
@@ -21,6 +22,8 @@ function AddForm({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
+  const isClosed = useClosedMonths();
+  const locked = isClosed(d.spentOn);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -54,7 +57,8 @@ function AddForm({ onSaved }: { onSaved: () => void }) {
           <Select label="Paid by" value={d.paymentMode} onChange={(e) => set({ paymentMode: e.target.value as PaymentMode })}>{PAYMENT_MODES.map((m) => <option key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</option>)}</Select>
         </div>
         <Input label="What was it for?" value={d.description} maxLength={200} required onChange={(e) => set({ description: e.target.value })} />
-        <Button type="submit" disabled={busy}>{busy ? t('common.saving') : 'Save overhead'}</Button>
+        {locked && <ClosedMonthNotice date={d.spentOn} />}
+        <Button type="submit" disabled={busy || locked}>{busy ? t('common.saving') : 'Save overhead'}</Button>
       </form>
     </Card>
   );
@@ -72,6 +76,7 @@ export default function Overheads() {
   const [f, setF] = useState({ from: '', to: '', category: '', vendor: '', includeVoided: false });
   const qs = new URLSearchParams({ ...Object.fromEntries(Object.entries({ from: f.from, to: f.to, category: f.category, vendor: f.vendor }).filter(([, v]) => v)), ...(f.includeVoided ? { includeVoided: '1' } : {}) });
   const { data, error, loading, reload } = useAdminApi<Listing>(`/admin/overheads?${qs}`);
+  const isClosed = useClosedMonths();
   const [msg, setMsg] = useState<string>();
 
   async function attach(o: Row, files: FileList | null) {
@@ -145,7 +150,7 @@ export default function Overheads() {
                       {o.receipts.map((r, i) => <a key={r.id} className="mr-2 text-sm underline" href={r.url} target="_blank" rel="noopener noreferrer">Bill {i + 1}</a>)}
                       {o.status === 'ACTIVE' && can('overheads:write') && (o.recordedBy === userId || can('overheads:manage')) && <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" aria-label={`Add bill for ${o.vendor}`} className="block max-w-[10rem] text-xs" onChange={(e) => void attach(o, e.currentTarget.files)} />}
                     </Td>
-                    <Td>{o.status === 'ACTIVE' && can('overheads:write') && (o.recordedBy === userId || can('overheads:manage')) && <button className="text-sm font-semibold underline" onClick={() => voidIt(o)}>Void</button>}</Td>
+                    <Td>{o.status === 'ACTIVE' && isClosed(o.spentOn) ? <MonthClosedBadge /> : o.status === 'ACTIVE' && can('overheads:write') && (o.recordedBy === userId || can('overheads:manage')) && <button className="text-sm font-semibold underline" onClick={() => voidIt(o)}>Void</button>}</Td>
                   </tr>
                 ))}
               </DataTable>

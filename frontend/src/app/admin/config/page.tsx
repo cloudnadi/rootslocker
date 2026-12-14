@@ -1,6 +1,6 @@
 'use client';
 
-import { CHARGE_KINDS, CHARGE_KIND_LABELS, COUNTRIES, DEFAULT_SAC_BY_KIND, GST_CATEGORIES, GST_STATES, PLACE_RULE_OF, gstApplyTo, gstTreatmentOf, withGstTreatment, type GstApplyTo, type GstCategory, type GstTreatment, type PlaceRule, type PlatformConfig } from '@rootslocker/shared';
+import { CHARGE_KINDS, CHARGE_KIND_LABELS, COUNTRIES, DEFAULT_PLACE_RULES, DEFAULT_SAC_BY_KIND, GST_CATEGORIES, GST_STATES, gstApplyTo, gstTreatmentOf, withGstTreatment, type GstApplyTo, type GstCategory, type GstTreatment, type PlaceRule, type PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
@@ -153,8 +153,9 @@ const PLACE_RULE_TEXT: Record<PlaceRule, string> = {
   NONE: 'No GST',
 };
 
-/** How each kind of charge is taxed (tax adviser, Dec 2026): read-only, so staff can see why a line is taxed as it is. */
-function GstPlaceRules() {
+/** How each kind of charge is taxed, for customers abroad and in India, with the saved overrides applied. */
+function GstPlaceRules({ gst }: { gst: PlatformConfig['gst'] }) {
+  const rule = (where: 'abroad' | 'india', k: (typeof CHARGE_KINDS)[number]) => gst.placeRules?.[where]?.[k] ?? DEFAULT_PLACE_RULES[where][k];
   return (
     <details className="md:col-span-3 rounded-xl border border-line p-4" data-testid="gst-place-rules">
       <summary className="cursor-pointer text-sm font-semibold text-charcoal-900">Place of supply by kind of charge</summary>
@@ -163,13 +164,14 @@ function GstPlaceRules() {
           {CHARGE_KINDS.map((k) => (
             <tr key={k} className="border-t border-line">
               <td className="py-1.5 pr-4 font-medium">{CHARGE_KIND_LABELS[k]}</td>
-              <td className="py-1.5 pr-4 text-charcoal-700">{PLACE_RULE_TEXT[PLACE_RULE_OF[k]]}</td>
-              <td className="py-1.5 font-mono text-xs text-charcoal-600">{DEFAULT_SAC_BY_KIND[k]}</td>
+              <td className="py-1.5 pr-4 text-charcoal-700">Abroad: {PLACE_RULE_TEXT[rule('abroad', k)]}</td>
+              <td className="py-1.5 pr-4 text-charcoal-700">India: {PLACE_RULE_TEXT[rule('india', k)]}</td>
+              <td className="py-1.5 font-mono text-xs text-charcoal-600">{gst.sacByKind?.[k] ?? DEFAULT_SAC_BY_KIND[k]}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-3 text-xs text-charcoal-600">Receiving fee, other charges (concierge) and the domestic courier are not covered by the adviser’s memo; they use the rule shown. One invoice can carry lines with different treatments.</p>
+      <p className="mt-3 text-xs text-charcoal-600">Treatments pending the CA’s written confirmation (hub services for customers in another state, forwarding, shipping handling) are changed in “Place of supply rules” below, without a code change. An order with domestic and export lines gets two invoices.</p>
     </details>
   );
 }
@@ -222,6 +224,7 @@ export default function ConfigPage() {
         lutNumber: String(f.get('lutNumber')).trim() || undefined,
         invoiceNotes: String(f.get('invoiceNotes')).trim() || undefined,
         applyTo: Object.fromEntries(GST_CATEGORIES.map((k) => [k, f.get(`gstOn:${k}`) === 'on'])) as unknown as GstApplyTo,
+        placeRules: gstJson('gstPlaceRules', 'Place of supply rules'),
       };
       for (const [k, label] of JSON_FIELDS) {
         try {
@@ -315,9 +318,10 @@ export default function ConfigPage() {
                 <Checkbox name="gstExportZeroRated" defaultChecked={data.gst.exportZeroRated} label="Show services to customers outside India as zero-rated exports" />
               </div>
               <GstSwitches key={data.version} initial={gstApplyTo(data.gst)} />
-              <GstPlaceRules />
+              <GstPlaceRules gst={data.gst} />
               <div className="md:col-span-3"><Textarea name="invoiceNotes" label="Text at the bottom of every invoice" defaultValue={data.gst.invoiceNotes ?? ''} optional rows={3} hint="For example bank details or a declaration." /></div>
               <div className="md:col-span-3 grid gap-4 md:grid-cols-2">
+                <Textarea name="gstPlaceRules" label="Place of supply rules (JSON)" defaultValue={JSON.stringify({ abroad: { ...DEFAULT_PLACE_RULES.abroad, ...(data.gst.placeRules?.abroad ?? {}) }, india: { ...DEFAULT_PLACE_RULES.india, ...(data.gst.placeRules?.india ?? {}) } }, null, 2)} rows={10} className="font-mono" hint="Per kind of charge, for customers abroad and in India: SUPPLIER (Kerala), CUSTOMER (customer’s location), CARRIER, GOODS (delivery address), PURE_AGENT or NONE." />
                 <Textarea name="gstSacByKind" label="SAC / HSN code by kind of charge (JSON)" defaultValue={JSON.stringify({ ...DEFAULT_SAC_BY_KIND, ...(data.gst.sacByKind ?? {}) }, null, 2)} rows={10} className="font-mono" hint="The tax adviser’s codes are filled in. Enter the hamper HSN (highest-rate item) for GOODS. PURE_AGENT and DISCOUNT carry no code." />
                 <input type="hidden" name="gstSacByCode" value={JSON.stringify(data.gst.sacByCode)} />
                 <Textarea name="gstRateByCode" label="GST rate (%) by line type (JSON)" defaultValue={JSON.stringify(data.gst.rateByCode, null, 2)} rows={6} className="font-mono" hint="Only lines that differ from the default rate, for example { &quot;PRODUCT&quot;: 0 }." />

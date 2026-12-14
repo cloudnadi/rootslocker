@@ -26,6 +26,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | POST | `/public/quote-requests` | Shipping calculator "Request a Confirmed Quote" → validated, stored as a `SHIPPING_QUOTE` ticket (honeypot `website`). See [website](website.md) |
 | POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
 | POST | `/public/track` | `{shipmentNumber,postalCode}` → public shipment progress (status, milestones, customer-visible events, carrier tracking link). Both must match; no personal data returned. 20 lookups per IP per 10 min |
+| POST | `/public/welcome-offer/opt-out` | `{u, t}` from the signed "Stop welcome offer emails" link → stops the customer's welcome-offer reminders (their code keeps working). 20 per IP per 10 min |
 | POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
 | POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |
 | GET | `/public/ship-check/options` | Countries (EU members by name), categories, WhatsApp number |
@@ -77,6 +78,10 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/consolidations` | `{itemIds, addressId, repack, notes?, acknowledgeWarnings}` → shipment (or `requiresAcknowledgement`) |
 | GET | `/me/shipments` · `/{id}` | Shipments · detail with items, events, milestone timeline, carrier tracking URL |
 | GET / POST | `/me/gift-orders` | List / create a gift order `{productId,quantity,mode,recipient,occasion?,giftMessage?,senderName,hidePrices,preferredDeliveryDate?,specialInstructions?,acknowledgeWarnings,confirm:true,expectedTotalInr?,offerCode?,expectedDiscountInr?}` — LOCAL returns order + payment (offers as for quotation approval; an order an offer makes free is paid at once); INTERNATIONAL returns `QUOTATION_PENDING` (no payment) |
+| GET | `/me/identity` | Profile verification with a government ID: the latest submission `{verification}` (status, document type, masked number, rejection reason) or `null`, `verifiedWith` (the earlier document while a renewal is checked) and `canRenew` (within 30 days of expiry). Never returns storage keys |
+| POST | `/me/identity/uploads` | `{contentType, contentLength}` → pre-signed PUT under `customers/identity/<userId>/` (409 while a submission is pending, or the profile is verified and not within 30 days of expiry) |
+| POST | `/me/identity` | `{documentType: AADHAAR\|PAN\|PASSPORT\|DRIVING_LICENCE\|VOTER_ID, issuingCountry, nameOnDocument, documentNumber, files: [{key, side: FRONT\|BACK}], expiresOn?, consent: true}` → `PENDING`. `expiresOn` (YYYY-MM-DD, in the future) is required for a passport or driving licence. The number is format-checked and only its last 4 characters are stored (Aadhaar: only the last 4 digits are accepted). Files are magic-number checked; one submission at a time |
+| POST | `/me/identity/withdraw` | Withdraws a pending submission; its files are deleted |
 | POST | `/me/uploads/verify` | `{key}` — after the browser's PUT to an upload URL: checks the file's real first bytes (JPEG, PNG, WebP, PDF) and size. A file that is not what it claims is **deleted** and answered `400 UPLOAD_REJECTED`; unknown key → 404. Shopping requests only accept reference images that pass this check |
 | POST | `/me/gift-orders/custom-request` | Signed-in custom hamper request `{occasion,budget?:{amount,currency},hamperName?,recipient,preferredDeliveryDate,details?,giftMessage?,senderName,consent:true}` → gift order in status `REQUESTED` (shown in My gifts; no payment). The team is e-mailed like a contact message and the customer gets an acknowledgement |
 | GET | `/me/gift-orders/{id}` | Detail with quotations and next action |
@@ -95,6 +100,9 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/me` | any admin role |
 | GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
 | GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
+| GET | `/admin/identity-verifications?status=&customerId=` | `identity:review` — the queue, without document links; `pendingCount` |
+| GET | `/admin/identity-verifications/{id}` | `identity:review` — with 2-minute document links (served as attachments with the verified type); each call writes an `identity.documents.viewed` audit entry |
+| POST | `/admin/identity-verifications/{id}/approve` · `/reject` | `identity:review` — `{expiresOn?}` (staff correction for a passport or licence; an expired document cannot be approved) · `{reason}` (required, shown to the customer). Either decision deletes the files at once. The customer is notified |
 | POST | `/admin/customers/{id}/suspend` · `/reactivate` · `/notes` | `customers:write` |
 | POST | `/admin/customers/{id}/packages` | `packages:create_on_behalf` — register 1–10 expected packages for a customer, e.g. a pickup we arranged: `{pickupRef, notifyCustomer?, packages:[…as `/me/packages`, without `invoiceKey`], acknowledgeShipCheck?}`. Items get source `STAFF_REGISTERED` and the `pickupRef`; follow their status (`EXPECTED` → `STORED` …) in `/admin/locker-items`. `pickupRef` can be edited with `PATCH /admin/locker-items/{id}` |
 | GET | `/admin/lockers` · `/admin/lockers/{id}` | `lockers:read` |
@@ -126,6 +134,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/rewards/report?from=&to=` | `rewards:read` (outstanding credit by expiry month, pending, reserved, monthly movements) |
 | GET | `/admin/offers/{id}/codes` | `offers:read` (the offer's personal single-use codes with status AVAILABLE · RESERVED · REDEEMED) |
 | POST | `/admin/offers/{id}/codes` | `offers:manage` (generate a batch `{count: 1-1000, prefix: 2-10 letters/digits}` → `{batchId, items}`; the offer must have `personalCodes` on) |
+| GET | `/admin/welcome-offer` | `offers:read` (welcome offer settings, codes sent and used, every customer's series with a pre-filled WhatsApp link) |
+| POST | `/admin/welcome-offer/existing` | `offers:manage` (`{dryRun: true}` (default) counts customers who signed up earlier and have not ordered; `{dryRun: false}` sends them the first reminder now, 100 per call → `{started, failed, remaining}`) |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
 | GET | `/admin/payment-issues` | `payments:read` (unpaid orders with no payment or a failed latest payment: order, customer, quotation, latest attempt, `canReopen`) |
 | POST | `/admin/orders/{id}/start-payment` | `payments:write` (starts a payment for an unpaid order; 400 if one is already waiting; comes back `FAILED` if the provider still fails) |

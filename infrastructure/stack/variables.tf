@@ -150,6 +150,16 @@ variable "razorpay_currencies" {
   default     = ["INR"]
 }
 
+variable "email_recipient_allowlist" {
+  description = "Non-production only: the app emails only these addresses (\"qa@example.com\") or domains (\"@rootslocker.com\"). Empty sends to anyone. Ignored in production."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for e in var.email_recipient_allowlist : can(regex("^([^@\\s,]+)?@[^@\\s,]+\\.[^@\\s,]+$", e))])
+    error_message = "Each entry must be an email address or an @domain."
+  }
+}
+
 variable "anthropic_model" {
   description = "Claude model used for \"Can I ship this?\" HS-code suggestions."
   type        = string

@@ -165,13 +165,15 @@ resource "aws_cloudfront_response_headers_policy" "web" {
       # Google Tag Manager / Analytics (Google's CSP guidance for GA4): scripts from www.googletagmanager.com, hits to
       # *.google-analytics.com and *.analytics.google.com. Tags from other vendors added in the GTM container are blocked
       # until their hosts are added here.
+      # OpenAI (ChatGPT ads) Pixel (OpenAI's CSP guidance): SDK script and per-pixel config from bzrcdn.openai.com, events to
+      # bzr.openai.com by fetch/sendBeacon, with an image fallback.
       content_security_policy = join("; ", [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com https://www.googletagmanager.com",
+        "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://challenges.cloudflare.com https://www.googletagmanager.com https://bzrcdn.openai.com",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: https://${var.uploads_bucket_regional_domain} https://*.razorpay.com https://*.google-analytics.com https://*.googletagmanager.com",
+        "img-src 'self' data: https://${var.uploads_bucket_regional_domain} https://*.razorpay.com https://*.google-analytics.com https://*.googletagmanager.com https://bzr.openai.com",
         "font-src 'self'",
-        "connect-src 'self' https://${var.api_domain} https://cognito-idp.${var.region}.amazonaws.com https://${var.uploads_bucket_regional_domain} https://api.razorpay.com https://lumberjack.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+        "connect-src 'self' https://${var.api_domain} https://cognito-idp.${var.region}.amazonaws.com https://${var.uploads_bucket_regional_domain} https://api.razorpay.com https://lumberjack.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://bzr.openai.com https://bzrcdn.openai.com",
         "frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com",
         "frame-ancestors 'none'",
         "base-uri 'self'",

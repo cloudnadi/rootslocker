@@ -2,6 +2,7 @@ import { DEFAULT_COURIERS, type CourierConfig } from './couriers';
 import { DEFAULT_GST, type GstSettings } from './gst';
 import { DEFAULT_REWARDS_SETTINGS, type RewardsSettings } from './benefits/credit';
 import { DEFAULT_REFERRAL_SETTINGS, type ReferralSettings } from './benefits/referrals';
+import { DEFAULT_WELCOME_OFFER_SETTINGS, type WelcomeOfferSettings } from './benefits/welcome';
 import { DEFAULT_REPACK_EFFECTS, type RepackEffects } from './repack';
 import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
@@ -164,6 +165,8 @@ export interface PlatformConfig {
   rewards: RewardsSettings;
   /** Referrals (Customer Benefits, Phase 2). */
   referrals: ReferralSettings;
+  /** Welcome offer for customers who signed up but have not ordered yet (Admin → Offers & codes → Welcome offer). */
+  welcomeOffer: WelcomeOfferSettings;
   /** Restriction flags that block shipping to specific countries. */
   countryRestrictions: Record<string, RestrictionFlag[]>;
   notificationTemplates: Partial<Record<NotificationEvent, NotificationTemplate>>;
@@ -263,6 +266,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   gst: DEFAULT_GST,
   rewards: DEFAULT_REWARDS_SETTINGS,
   referrals: DEFAULT_REFERRAL_SETTINGS,
+  welcomeOffer: DEFAULT_WELCOME_OFFER_SETTINGS,
   countryRestrictions: {},
   notificationTemplates: {},
   business: {

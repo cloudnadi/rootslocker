@@ -58,10 +58,15 @@ resource "aws_cognito_user_pool" "this" {
     }
   }
 
+  # Codes Cognito sends itself (forgot password, a changed email address): the branded layout of the app's own
+  # emails (backend/src/lib/email-layout.ts), with the environment in the subject and a banner outside production.
   verification_message_template {
     default_email_option = "CONFIRM_WITH_CODE"
-    email_subject        = "Your RootsLocker verification code"
-    email_message        = "Your RootsLocker verification code is {####}"
+    email_subject        = "${var.environment_label != "" ? "[${var.environment_label}] " : ""}Your RootsLocker verification code"
+    email_message = templatefile("${path.module}/verification-email.html.tftpl", {
+      environment_label = var.environment_label
+      app_url           = trimsuffix(var.app_url, "/")
+    })
   }
 
   schema {
@@ -184,6 +189,16 @@ variable "use_ses_email" {
   description = "Send Cognito e-mails through SES (requires ses_identity_arn and email_from)."
   type        = bool
   default     = false
+}
+variable "environment_label" {
+  description = "Shown in the subject and a banner of Cognito's emails outside production (e.g. STAGING). Empty in production."
+  type        = string
+  default     = ""
+}
+variable "app_url" {
+  description = "Website origin: links and the logo in Cognito's emails."
+  type        = string
+  default     = "https://rootslocker.com"
 }
 variable "post_confirmation_lambda_arn" {
   type    = string

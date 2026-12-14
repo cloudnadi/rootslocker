@@ -15,7 +15,8 @@ Locally these come from `backend/.env.example`; in AWS Terraform sets them (`inf
 | `SERVICE_NAME` | Terraform | Service name in logs. |
 | `TABLE_NAME` | Terraform | DynamoDB table. |
 | `UPLOADS_BUCKET` | Terraform | Private bucket for customer uploads (pre-signed URLs only). |
-| `EMAIL_FROM`, `SES_CONFIGURATION_SET` | Terraform | Sender address and SES configuration set. |
+| `EMAIL_FROM`, `SES_CONFIGURATION_SET` | Terraform | Sender address and SES configuration set. The From name is "RootsLocker" in production and "RootsLocker STAGING" (etc.) elsewhere. |
+| `EMAIL_RECIPIENT_ALLOWLIST` | Terraform (`email_recipient_allowlist`) | Non-production only. Comma-separated addresses (`qa@example.com`) and domains (`@rootslocker.com`); when set, the app emails nobody else and logs what it skipped. Empty sends to anyone. Ignored in production. |
 | `APP_URL` | Terraform | Public site origin, used in e-mails and links. |
 | `ORIGIN_VERIFY_SECRET` | Terraform | Shared secret CloudFront adds to API requests; Lambdas reject requests without it. Also keys the abuse-control hashes. |
 | `CUSTOMER_POOL_ISSUER`, `ADMIN_POOL_ISSUER`, `CUSTOMER_CLIENT_ID`, `ADMIN_CLIENT_ID`, `ADMIN_USER_POOL_ID` | Terraform | Cognito pool issuers, app clients and the admin pool used for staff management. |
@@ -44,6 +45,7 @@ The site is a static export, so these are baked in at build time. `scripts/deplo
 | `NEXT_PUBLIC_AWS_REGION`, `NEXT_PUBLIC_CUSTOMER_POOL_ID`, `NEXT_PUBLIC_CUSTOMER_CLIENT_ID`, `NEXT_PUBLIC_ADMIN_POOL_ID`, `NEXT_PUBLIC_ADMIN_CLIENT_ID` | Cognito settings (cognito mode only). |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public Turnstile key. Empty means no bot check on forms. `deploy-frontend.sh` reads it from `TURNSTILE_SITE_KEY`, else uses the staging/production key from [turnstile.md](turnstile.md). |
 | `NEXT_PUBLIC_GTM_ID` | Google Tag Manager container (public). Empty means no tag manager or analytics. `deploy-frontend.sh` reads it from `GTM_ID`, else production uses `GTM-T3N5Z7PN` and other environments none. The loader sets Consent Mode defaults (no ad cookies anywhere; no analytics cookies in the EEA, UK and Switzerland) and skips `/admin/`. A tag in the container from a host other than Google's is blocked until that host is added to the CSP in `infrastructure/modules/cdn/main.tf`. |
+| `NEXT_PUBLIC_OPENAI_PIXEL_ID`, `NEXT_PUBLIC_OPENAI_PIXEL_DEBUG` | OpenAI (ChatGPT ads) measurement Pixel id (public) and its `debug` console logging (`true`/`false`). Empty id means no Pixel. `deploy-frontend.sh` reads them from `OPENAI_PIXEL_ID` / `OPENAI_PIXEL_DEBUG`, else production uses `GHogzFSPF4WNAEqHaFRJTW` with debug on and other environments no Pixel. The loader skips `/admin/` and denies consent (no pings, no cookies) for browsers in a European time zone or sending Global Privacy Control. A completed sign-up sends `lead_created` (`type: customer_action`) to the Pixel along with the Google sign-up conversion. |
 | `NEXT_PUBLIC_HERO_IMAGE` | Optional licensed hero photo path; empty uses the built-in illustration. |
 | `NEXT_PUBLIC_ANALYTICS_ENABLED` | `true` turns on the analytics hook (a provider must also be wired up). |
 | `NEXT_PUBLIC_PAYMENT_PROVIDER` | Label shown on the site (default `Razorpay`). |
@@ -102,7 +104,30 @@ No AWS access keys are stored in GitHub. No GitHub secrets are needed at all. `s
 | --- | --- | --- |
 | `TURNSTILE_SITE_KEY` | `scripts/deploy-frontend.sh` | Public Turnstile key baked into the build. |
 | `GTM_ID` | `scripts/deploy-frontend.sh` | Overrides the Google Tag Manager container baked into the build (e.g. `GTM_ID=GTM-T3N5Z7PN` to check tags on staging). |
+| `OPENAI_PIXEL_ID`, `OPENAI_PIXEL_DEBUG` | `scripts/deploy-frontend.sh` | Override the OpenAI Pixel id baked into the build (e.g. `OPENAI_PIXEL_ID=GHogzFSPF4WNAEqHaFRJTW` to check it on staging) and its debug logging (`false` to turn it off). |
 | `AWS_REGION` | `tf-state-doctor.sh`, `decommission-environment.sh` | Region (default `ap-south-1`). |
 | `TF_STATE_BUCKET`, `TF_LOCK_TABLE` | `tf-state-doctor.sh` | Override the state bucket and lock table (the lock table only matters for a backend that still has `dynamodb_table`). |
 | `BACKEND_HCL`, `TF_VARS_FILE` | `decommission-environment.sh` | Use different backend and variable files than the committed ones. |
 | `DYNAMODB_ENDPOINT` | integration tests | Run against DynamoDB Local. |
+
+## Emails and environments
+
+Every email the app sends uses one branded layout (`backend/src/lib/email-layout.ts`): an HTML part
+built for email clients plus a plain-text part with the same content. The logo is
+`frontend/public/brand/rootslocker-logo-email.png`, loaded from the environment's own `APP_URL`.
+The transactional emails themselves (sign-up code, welcome, staff invitation and password reset,
+customer notifications) are in `backend/src/services/emails.ts`. Customer notification copy can
+still be changed in Configuration; a changed welcome text is shown in the same layout.
+
+Staging and production mail are kept apart:
+
+- **Production** sends every email unchanged, from "RootsLocker <no-reply@rootslocker.com>".
+- **Any other stage** (staging, dev) sends from "RootsLocker STAGING <no-reply@stg.rootslocker.com>",
+  prefixes every subject with `[STAGING]` and puts an "environment" banner at the top of the text
+  and HTML parts, so a test email cannot be mistaken for a real one. Links and the logo point at
+  that environment's site.
+- Setting `email_recipient_allowlist` (staging/dev Terraform variable) limits who a non-production
+  environment can email at all, e.g. `["@rootslocker.com", "qa.tester@gmail.com"]`.
+- Cognito's own codes (forgot password, changed email address) use the same look via
+  `infrastructure/modules/cognito/verification-email.html.tftpl`, with the same subject prefix and
+  banner outside production.

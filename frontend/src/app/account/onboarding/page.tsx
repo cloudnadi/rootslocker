@@ -39,7 +39,7 @@ export default function OnboardingPage() {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             try {
-              await api('/auth/profile', { body: { fullName: f.get('fullName'), phone: f.get('phone') || undefined, country, preferredCurrency: f.get('currency'), preferredLanguage: 'en' } });
+              await api('/auth/profile', { body: { fullName: f.get('fullName'), phone: f.get('phone'), country, preferredCurrency: f.get('currency'), preferredLanguage: 'en' } });
               window.location.reload();
             } catch (err) {
               setError((err as Error).message);
@@ -51,7 +51,7 @@ export default function OnboardingPage() {
           <Select name="currency" label={t('auth.currency')} key={country} defaultValue={country ? getCountry(country)?.defaultCurrency : 'USD'}>
             {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
           </Select>
-          <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} optional />
+          <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} required />
           {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
           <div className="sm:col-span-2"><Button type="submit">{t('common.next')}</Button></div>
         </form>

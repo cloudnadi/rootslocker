@@ -8,6 +8,7 @@ import {
   type MonthClose,
   type PayrollEntry,
   type StaffClaim,
+  type IdentityVerification,
   type Overhead,
   type GiftOrder,
   type ContentPage,
@@ -35,8 +36,9 @@ import { ChildCollection, EntityRepository, stripKeys } from './repository';
 import { OfferRepository } from '../benefits/repository';
 import { CreditRepository } from '../benefits/credit-repository';
 import { ReferralRepository } from '../benefits/referral-repository';
+import { WelcomeCampaignRepository } from '../benefits/welcome-repository';
 import { createShipCheckRepos, type ShipCheckRepos } from './ship-check-repos';
-import type { Store } from './store';
+import type { Store, WriteOp } from './store';
 
 export class UserRepository extends EntityRepository<UserProfile> {
   constructor(store: Store) {
@@ -127,6 +129,40 @@ export class InvoiceRepository extends EntityRepository<Invoice> {
   nextSequence(financialYear: string, series?: 'D' | 'E' | 'CN') {
     return this.store.increment(`COUNTER#INVOICE#${financialYear}${series ? `#${series}` : ''}`, 'COUNTER', 'value');
   }
+
+  /**
+   * Claims the right to issue a payment's invoices, so two requests at once (the payment webhook and a download) never
+   * both take numbers. A claim older than `staleMs` (a crashed attempt) is taken over. False when another request holds it.
+   */
+  async claimIssue(paymentId: string, now: Date, staleMs = 60_000): Promise<boolean> {
+    const pk = `INVOICE_ISSUE#${paymentId}`;
+    try {
+      await this.store.put({ PK: pk, SK: 'LOCK', _type: 'INVOICE_ISSUE_LOCK', at: now.toISOString() }, { mustNotExist: true });
+      return true;
+    } catch (err) {
+      if ((err as Error).name !== 'VersionConflictError') throw err;
+      const held = await this.store.get(pk, 'LOCK');
+      if (held && now.getTime() - Date.parse(String(held.at)) < staleMs) return false;
+      await this.store.delete(pk, 'LOCK');
+      return this.claimIssue(paymentId, now, staleMs);
+    }
+  }
+
+  /** Gives up a claim (the attempt failed before anything was issued), so the next attempt can issue. */
+  releaseIssue(paymentId: string) {
+    return this.store.delete(`INVOICE_ISSUE#${paymentId}`, 'LOCK');
+  }
+
+  /** Creates a payment's invoices together: all or none. */
+  createAll(invoices: Invoice[]) {
+    return this.store.transactWrite(invoices.map((i) => this.createOp(i)));
+  }
+
+  /** A payment's invoices: one, or the export invoice and the domestic invoice (`<paymentId>-D`) of a mixed order. */
+  async forPayment(paymentId: string): Promise<Invoice[]> {
+    const found = await Promise.all([this.get(paymentId), this.get(`${paymentId}-D`)]);
+    return found.filter((i): i is Invoice => !!i);
+  }
 }
 
 export class RefundRepository extends EntityRepository<Refund> {
@@ -158,6 +194,12 @@ export class ShipmentRepository extends EntityRepository<Shipment> {
     await this.store.put(this.numberLookupItem(s));
   }
 
+  /** Deletes the shipment record and its number lookup (tracking events are removed separately via `events`). */
+  async deleteWithLookup(s: Pick<Shipment, 'id' | 'shipmentNumber'>) {
+    await this.store.delete(`SHIPMENTNO#${s.shipmentNumber.toUpperCase()}`, 'LOOKUP');
+    await this.delete(s.id);
+  }
+
   async findByNumber(shipmentNumber: string): Promise<Shipment | undefined> {
     const lookup = await this.store.get(`SHIPMENTNO#${shipmentNumber.toUpperCase()}`, 'LOOKUP');
     return lookup ? this.get(String(lookup.shipmentId)) : undefined;
@@ -185,6 +227,17 @@ export class OverheadRepository extends EntityRepository<Overhead> {
 export class ClaimRepository extends EntityRepository<StaffClaim> {
   constructor(store: Store) {
     super(store, { type: 'CLAIM', prefix: 'CLAIM', owner: (c) => c.claimantId, status: (c) => c.status });
+  }
+}
+
+export class IdentityVerificationRepository extends EntityRepository<IdentityVerification> {
+  constructor(store: Store) {
+    super(store, { type: 'ID_VERIFICATION', prefix: 'IDV', owner: (v) => v.userId, status: (v) => v.status });
+  }
+
+  /** Writes a submission together with the customer's profile summary, all or nothing (both version-checked). */
+  writeWithProfile(ops: WriteOp[]) {
+    return this.store.transactWrite(ops);
   }
 }
 
@@ -355,6 +408,7 @@ export interface Repositories extends ShipCheckRepos {
   expenses: ExpenseRepository;
   overheads: OverheadRepository;
   claims: ClaimRepository;
+  identityVerifications: IdentityVerificationRepository;
   payroll: PayrollRepository;
   monthCloses: MonthCloseRepository;
   notifications: NotificationRepository;
@@ -370,6 +424,7 @@ export interface Repositories extends ShipCheckRepos {
   credit: CreditRepository;
   referrals: ReferralRepository;
   promoCampaigns: PromoCampaignRepository;
+  welcomeCampaigns: WelcomeCampaignRepository;
 }
 
 export function createRepositories(store: Store): Repositories {
@@ -389,6 +444,7 @@ export function createRepositories(store: Store): Repositories {
     expenses: new ExpenseRepository(store),
     overheads: new OverheadRepository(store),
     claims: new ClaimRepository(store),
+    identityVerifications: new IdentityVerificationRepository(store),
     payroll: new PayrollRepository(store),
     monthCloses: new MonthCloseRepository(store),
     notifications: new NotificationRepository(store),
@@ -403,6 +459,7 @@ export function createRepositories(store: Store): Repositories {
     credit: new CreditRepository(store),
     referrals: new ReferralRepository(store),
     promoCampaigns: new PromoCampaignRepository(store),
+    welcomeCampaigns: new WelcomeCampaignRepository(store),
     ...createShipCheckRepos(store),
   };
 }

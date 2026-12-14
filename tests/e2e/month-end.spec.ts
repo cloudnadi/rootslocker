@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { adminNavLink } from './admin-nav';
 
 /**
  * Month-end close end to end: Finance closes a finished month, the ledger pages then mark its entries as locked and
@@ -34,7 +35,7 @@ test('Finance closes a month, the ledgers lock it, and only a Super Admin can re
   await expect(row.getByRole('button', { name: 'Remove' })).toBeVisible();
 
   // Close it on the Month-end page
-  await page.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'Month-end close', exact: true }).click();
+  await (await adminNavLink(page, 'Month-end close')).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Month-end close' })).toBeVisible();
   const monthRow = page.getByRole('row').filter({ hasText: monthName });
   await expect(monthRow.getByText('Open', { exact: true })).toBeVisible();

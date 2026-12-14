@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { adminNavLink } from './admin-nav';
 
 test('a super admin invites a team member, changes their roles and disables them', async ({ page }) => {
   page.on('dialog', (d) => void d.accept());
   await page.goto('/dev-login/?realm=admin');
   await page.getByRole('button', { name: /^Super Admin/ }).click();
-  await page.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'Staff', exact: true }).click();
+  await (await adminNavLink(page, 'Staff')).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Staff' })).toBeVisible();
 
   const email = `new.agent.${Date.now()}@example.com`;

@@ -21,6 +21,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | GET | `/public/products?category=&collection=&country=&kind=HAMPER&occasion=` | Published products with availability and restriction check for `country` |
 | GET | `/public/products/{slug}?country=` | Product detail |
 | GET | `/public/categories` | Categories and collections |
+| GET / POST | `/public/webhooks/whatsapp` | WhatsApp webhook. GET is Meta's subscription handshake (`hub.verify_token`); POST carries customer replies, authenticated by `X-Hub-Signature-256` (HMAC of the raw body with the app secret). A STOP reply switches that customer's marketing preference off. See [whatsapp](whatsapp.md) |
 | POST | `/public/webhooks/razorpay` | Razorpay webhook (`payment.captured`, `order.paid`, `payment.failed`). Authenticated by `X-Razorpay-Signature` (HMAC of the raw body), not a token. See [payments](payments.md) |
 | POST | `/public/quote-requests` | Shipping calculator "Request a Confirmed Quote" → validated, stored as a `SHIPPING_QUOTE` ticket (honeypot `website`). See [website](website.md) |
 | POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
@@ -123,6 +124,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH | `/admin/gift-orders/{id}` (status, carrier, tracking) | `shipments:write` |
 | GET | `/admin/payments?status=` · `/admin/orders` | `payments:read` |
 | GET | `/admin/invoices` · `/admin/invoices/{id}/pdf` | `payments:read` (GST invoices, newest first · one invoice as a PDF) |
+| GET / POST | `/admin/promotions` · GET `/admin/promotions/audience?countries=IN,JP` · GET `/admin/promotions/{id}` · POST `/admin/promotions/{id}/send` | `promotions:manage` (WhatsApp promotion campaigns: list / create `{name,templateName,languageCode?,params?,countries?}` · audience size · one campaign · send the next batch of up to 200) |
 | GET | `/admin/offers` · `/admin/offers/{id}` | `offers:read` (offers and discount codes with usage · one offer with its audit trail) |
 | POST · PUT | `/admin/offers` · `/admin/offers/{id}` | `offers:manage` (create · replace the editable fields, with `expectedVersion`; 409 when the code is already used). Fields include `personalCodes` (single-use codes can be generated) and `returnOnRefund` (default true) |
 | GET | `/admin/customers/{id}/rewards` | `rewards:read` (account totals, lots, ledger) |

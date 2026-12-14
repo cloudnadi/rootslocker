@@ -171,3 +171,9 @@ variable "security_log_retention_days" {
   type        = number
   default     = 365
 }
+
+variable "whatsapp_template_name" {
+  description = "Name of the approved WhatsApp Utility template used for status updates (see docs/whatsapp.md)."
+  type        = string
+  default     = "rootslocker_update"
+}

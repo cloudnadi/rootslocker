@@ -10,19 +10,19 @@
 locals {
   functions = {
     # `ai`: reads the Anthropic key ("Can I ship this?"). Timeouts allow for an AI call (API Gateway max 29 s).
-    "public-api"                = { memory = 512, timeout = 25, write = true, s3 = "read", email = true, staff = false, payments = true, ai = true }
-    "customer-api"              = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = false, payments = true, ai = true }
-    "admin-api"                 = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = true, payments = true, ai = true }
-    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
-    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false }
+    "public-api"                = { memory = 512, timeout = 25, write = true, s3 = "read", email = true, staff = false, payments = true, ai = true, whatsapp = true }
+    "customer-api"              = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = false, payments = true, ai = true, whatsapp = true }
+    "admin-api"                 = { memory = 1024, timeout = 28, write = true, s3 = "readwrite", email = true, staff = true, payments = true, ai = true, whatsapp = true }
+    "cognito-post-confirmation" = { memory = 512, timeout = 10, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false, whatsapp = false }
+    "scheduled-jobs"            = { memory = 512, timeout = 300, write = true, s3 = "none", email = true, staff = false, payments = false, ai = false, whatsapp = true }
     # API Gateway Lambda authorizer for /me, /auth and /admin: verifies the access token and asks Cognito
     # (GetUser, which needs no IAM permission) whether it was revoked. No table, bucket, e-mail or secret access.
     # S3 ObjectCreated trigger for customer uploads (customers/…): reads the first bytes of each object and deletes
     # it when they do not match the type it claims to be. Reads and deletes in the uploads bucket only.
-    "upload-verifier" = { memory = 256, timeout = 30, write = false, s3 = "read", email = false, staff = false, payments = false, ai = false }
-    "authorizer"      = { memory = 256, timeout = 10, write = false, s3 = "none", email = false, staff = false, payments = false, ai = false }
+    "upload-verifier" = { memory = 256, timeout = 30, write = false, s3 = "read", email = false, staff = false, payments = false, ai = false, whatsapp = false }
+    "authorizer"      = { memory = 256, timeout = 10, write = false, s3 = "none", email = false, staff = false, payments = false, ai = false, whatsapp = false }
     # Background "Can I ship this?" checks (shopping list), fed by the ship-check SQS queue.
-    "ship-check-worker" = { memory = 512, timeout = 60, write = true, s3 = "none", email = false, staff = false, payments = false, ai = true }
+    "ship-check-worker" = { memory = 512, timeout = 60, write = true, s3 = "none", email = false, staff = false, payments = false, ai = true, whatsapp = false }
   }
   # Functions that queue background checks.
   queue_senders = ["customer-api", "admin-api"]
@@ -132,6 +132,16 @@ data "aws_iam_policy_document" "fn" {
       sid       = "PaymentProviderSecret"
       actions   = ["secretsmanager:GetSecretValue"]
       resources = [var.payment_secret_arn]
+    }
+  }
+
+  # WhatsApp Business Cloud API credentials — read-only, one secret.
+  dynamic "statement" {
+    for_each = each.value.whatsapp ? [1] : []
+    content {
+      sid       = "WhatsAppSecret"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = [var.whatsapp_secret_arn]
     }
   }
 
@@ -284,6 +294,9 @@ resource "aws_lambda_function" "fn" {
       ACCEPT_ID_TOKENS   = tostring(var.accept_id_tokens)
       } : {}, each.value.payments ? {
       PAYMENT_SECRET_ARN = var.payment_secret_arn
+      } : {}, each.value.whatsapp ? {
+      WHATSAPP_SECRET_ARN    = var.whatsapp_secret_arn
+      WHATSAPP_TEMPLATE_NAME = var.whatsapp_template_name
       } : {}, each.value.ai ? {
       ANTHROPIC_SECRET_ARN = var.anthropic_secret_arn
       ANTHROPIC_MODEL      = var.anthropic_model
@@ -459,6 +472,8 @@ variable "accept_id_tokens" {
 variable "admin_pool_id" { type = string }
 variable "payment_secret_arn" { type = string }
 variable "anthropic_secret_arn" { type = string }
+variable "whatsapp_secret_arn" { type = string }
+variable "whatsapp_template_name" { type = string }
 variable "turnstile_secret_arn" { type = string }
 variable "anthropic_model" {
   type    = string

@@ -89,6 +89,24 @@ The list shows uses (paid, and awaiting payment) and the discount given. Changes
 
 **Launch:** create the **WELCOMEHOME** offer in each environment (local development seeds a sample: 10% off fees on a first order, up to ₹500, also automatic).
 
+## Welcome offer
+
+A gesture for customers who signed up but have not placed a shopping request, shipping request, gift order or Shop order yet. Each gets a **personal single-use code** (`WELCOME-7KQ2M9XA`) for their first order, sent in a short series of reminders. Settings are in **Admin → Welcome offer** (stored in the configuration as `welcomeOffer`, so no deployment is needed):
+
+| Setting | Default |
+| --- | --- |
+| Switched on | **Off**: nothing is sent until an admin turns it on |
+| Discount | 25% off RootsLocker fees, up to ₹500 (percentage or fixed amount; any charges can be ticked) |
+| Code works for | 30 days from the first reminder, to the end of that day in India |
+| Reminder days after sign-up | 2, 7, 14 (up to 5). The first carries the code, the last says it is the last reminder |
+| Who gets it | Every customer with email notifications on, or only those who ticked offers and news |
+
+- **New customers** are picked up by the daily job (`welcomeOffers`, scheduled-jobs Lambda, 09:00 IST) once they reach the first reminder day. If they are picked up late, missed reminders are skipped, never sent together.
+- **Customers who signed up earlier**: *Check who would get it* lists them; *Send now* emails the first reminder straight away (100 per press) and the rest follow at the same gaps (5 and 12 days later with the defaults).
+- **It stops** as soon as the customer places any request or order, uses the code, is suspended, or follows *Stop welcome offer emails* in the email footer (a signed link, no sign-in; `/offers/stop/`). The code itself keeps working until it expires.
+- **Channels**: a branded email (replies go to support), an in-app notification, and any extra channel registered in `notifications.ts` that the customer opted in to. There is no WhatsApp Business API sender yet, so the admin page gives each customer a **WhatsApp** button that opens a chat with their message and code filled in, for staff to send by hand.
+- **The code** belongs to the platform-run *Welcome offer* (`welcome-first-order`, `system: WELCOME`): first paid order only, one use, only for the customer it was sent to (`NOT_YOURS` for anyone else), and refused after its own expiry (`CODE_EXPIRED`). A refunded order does not give the use back. It is applied like any other offer, so the discount is a line on the order, receipt and GST invoice and lowers the taxable value of the charges it covers (see [Invoices and receipts](#invoices-and-receipts)). Changing the discount applies to every unused code from the next daily run or send.
+
 ## RootsLocker Credit
 
 The rewards wallet, shown to customers in rupees: **1 credit = ₹1**. Credit is earned only. It can't be bought, topped up, withdrawn or transferred, which keeps it a loyalty programme and not a prepaid payment instrument (the accountant and RBI position to confirm before it is switched on in production).

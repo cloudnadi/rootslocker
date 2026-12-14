@@ -116,6 +116,8 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/referrals', can('rewards:read', () => benefits.listReferrals(deps())));
   r.post('/admin/referrals/{id}/review', can('rewards:adjust', (req) => benefits.reviewReferral(deps(), req.params.id!, req.body, actor(req))));
   r.get('/admin/rewards/report', can('rewards:read', (req) => benefits.creditReport(deps(), String(req.query.from ?? '2000-01-01'), String(req.query.to ?? '9999-12-31'))));
+  r.get('/admin/welcome-offer', can('offers:read', () => benefits.welcomeOverview(deps())));
+  r.post('/admin/welcome-offer/existing', can('offers:manage', (req) => benefits.startWelcomeForExisting(deps(), req.body, actor(req))));
   r.get('/admin/offers/{id}/codes', can('offers:read', (req) => benefits.listPersonalCodes(deps(), req.params.id!)));
   r.post('/admin/offers/{id}/codes', can('offers:manage', (req) => benefits.generatePersonalCodes(deps(), req.params.id!, req.body, actor(req))), 201);
 

@@ -16,6 +16,7 @@ import { handlePaymentWebhook } from '../services/payments';
 import { createQuoteRequest } from '../services/quote-requests';
 import * as shipCheck from '../services/ship-check';
 import { trackShipmentPublic } from '../services/public-tracking';
+import * as benefits from '../benefits';
 
 /** Public tracking lookups per IP: enough for a person checking a few parcels, too few to guess shipment numbers. */
 const TRACK_LIMIT = { max: 20, windowSeconds: 600 } as const;
@@ -60,6 +61,11 @@ export function publicRouter(deps: () => Deps) {
     return shipCheck.classifyProduct(deps(), req.body, [{ kind: 'ip', ip: req.ip }]);
   });
   // Public tracking: shipment number + destination postcode (POST, so the postcode never sits in a URL or log line).
+  // "Stop welcome offer emails" link: signed per customer, so no sign-in is needed.
+  r.post('/public/welcome-offer/opt-out', async (req) => {
+    await limitByIp(deps(), { scope: 'welcome-opt-out', ...TRACK_LIMIT }, req.ip);
+    return benefits.optOutOfWelcome(deps(), req.body);
+  });
   r.post('/public/track', async (req) => {
     await limitByIp(deps(), { scope: 'track', ...TRACK_LIMIT }, req.ip);
     return trackShipmentPublic(deps(), req.body);

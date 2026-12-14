@@ -824,6 +824,14 @@ const en = {
     changeConfirm: 'Cancel this unpaid order and go back to approval?',
     changeCancel: 'Keep this order',
   },
+  welcomeOptOut: {
+    title: 'Stop welcome offer emails',
+    intro: 'We will stop sending you reminders about your welcome offer.',
+    confirm: 'Stop these emails',
+    done: 'Done. We won’t send you any more welcome offer reminders. If you have a welcome code, it still works until its expiry date.',
+    invalid: 'This link doesn’t look right. Sign in and change your email settings in your profile instead.',
+    other: 'Order updates and account emails are not affected. You can change all email settings in your profile.',
+  },
   referral: {
     landingTitle: 'A friend invited you to RootsLocker',
     landingIntro: 'Shop from India and ship anywhere. Sign up with your friend’s code for a discount on your first order.',
@@ -1245,7 +1253,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer', shipmentNew: 'Request shipment for customer', packageNew: 'Register expected package',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', identity: 'ID verification', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', identity: 'ID verification', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', welcomeOffer: 'Welcome offer', rewards: 'RootsLocker Credit',
     },
     shipCheck: {
       title: 'Can I Ship This? — rules',

@@ -43,6 +43,7 @@ const NAV: [string, string, Permission | Permission[]][] = [
   ['/admin/overheads/', 'overheads', ['overheads:write', 'overheads:view']],
   ['/admin/costing/', 'costing', 'expenses:view'],
   ['/admin/offers/', 'offers', 'offers:read'],
+  ['/admin/welcome-offer/', 'welcomeOffer', 'offers:read'],
   ['/admin/rewards/', 'rewards', 'rewards:read'],
   ['/admin/support/', 'support', 'support:read'],
   ['/admin/identity/', 'identity', 'identity:review'],

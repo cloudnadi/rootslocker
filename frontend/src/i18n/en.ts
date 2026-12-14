@@ -1255,6 +1255,7 @@ const en = {
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
       config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', identity: 'ID verification', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', welcomeOffer: 'Welcome offer', rewards: 'RootsLocker Credit',
     },
+    navGroups: { operations: 'Operations', customers: 'Customers', finance: 'Finance', marketing: 'Marketing', settings: 'Settings' },
     shipCheck: {
       title: 'Can I Ship This? — rules',
       intro: 'Rules behind the “Can I ship this?” checker and the shopping list. A rule that is not verified always shows customers “We’ll check this for you”. Every change re-checks the affected shopping-list items.',

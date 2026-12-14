@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { adminNavLink } from './admin-nav';
 
 /** Phase 6: GST invoices, courier master data, the new logo and favicon. Local seed data only (sample GSTIN, test-mode Razorpay stand-in). */
 
@@ -57,7 +58,7 @@ test.describe('courier master data', () => {
   test('an admin adds, orders and switches off couriers, and customers see exactly the enabled list', async ({ browser }) => {
     const admin = await (await browser.newContext()).newPage();
     await adminLogin(admin);
-    await admin.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'Couriers' }).click();
+    await (await adminNavLink(admin, 'Couriers')).click();
     await expect(admin.getByRole('heading', { level: 1, name: 'Couriers' })).toBeVisible();
     const list = admin.getByTestId('courier-list');
     // A retry after a failed attempt finds that attempt's changes still saved: put the list back first.
@@ -189,7 +190,7 @@ test.describe('GST settings and invoices', () => {
 
     const admin = await (await browser.newContext()).newPage();
     await adminLogin(admin);
-    await admin.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'GST Invoices' }).click();
+    await (await adminNavLink(admin, 'GST Invoices')).click();
     await expect(admin.getByRole('heading', { level: 1, name: 'GST Invoices' })).toBeVisible();
     const row = admin.getByRole('row').filter({ hasText: /RL\/\d{2}-\d{2}\/[DE]\/\d{5}/ }).first();
     await expect(row).toContainText('Rahul');

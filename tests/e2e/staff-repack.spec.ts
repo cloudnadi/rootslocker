@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { adminNavLink } from './admin-nav';
 
 /**
  * Runs after locker-ship.spec.ts, which requests a shipment with "Remove seller boxes" and "Gift preparation":
@@ -7,7 +8,7 @@ import { expect, test } from '@playwright/test';
 test('staff see the repacking the customer chose and the quotation lines follow it', async ({ page }) => {
   await page.goto('/dev-login/?realm=admin');
   await page.getByRole('button', { name: /^Super Admin/ }).click();
-  await page.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'Shipments' }).click();
+  await (await adminNavLink(page, 'Shipments')).click();
   await page.getByRole('link', { name: /^SH-/ }).first().click();
   await expect(page.getByText('Remove seller boxes · Gift preparation')).toBeVisible();
   await expect(page.getByText(/customer was shown ₹449\.00/)).toBeVisible();

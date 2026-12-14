@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { adminNavLink } from './admin-nav';
 
 /**
  * "Can I ship this?" — runs with the offline keyword classifier (HS_CLASSIFIER=keyword) and the
@@ -23,7 +24,7 @@ async function adminPage(browser: Browser) {
   const admin = await browser.newPage();
   await admin.goto('/dev-login/?realm=admin');
   await admin.getByRole('button', { name: /^Super Admin/ }).click();
-  await admin.getByRole('navigation', { name: 'Admin' }).first().getByRole('link', { name: 'Can I Ship rules' }).click();
+  await (await adminNavLink(admin, 'Can I Ship rules')).click();
   await expect(admin.getByRole('heading', { level: 1, name: /Can I Ship This\?/ })).toBeVisible();
   return admin;
 }

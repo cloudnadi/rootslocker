@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { adminNavLink } from './admin-nav';
 
 test('account and admin areas redirect anonymous visitors to login', async ({ page }) => {
   await page.goto('/account/locker/');
@@ -11,7 +12,7 @@ test('a support agent does not see configuration, catalog or audit navigation', 
   await page.goto('/dev-login/?realm=admin');
   await page.getByRole('button', { name: /^Support/ }).click();
   const nav = page.getByRole('navigation', { name: 'Admin' }).first();
-  await expect(nav.getByRole('link', { name: 'Support' })).toBeVisible();
+  await expect(await adminNavLink(page, 'Support')).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Configuration' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Products' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Audit Log' })).toHaveCount(0);

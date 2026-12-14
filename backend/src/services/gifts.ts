@@ -279,7 +279,7 @@ export async function createGiftOrder(deps: Deps, userId: string, input: unknown
       amount: { amount: converted.amount, currency },
       baseAmountInr: totalInr,
       exchangeRate: converted.rate,
-      items: lines.map((l) => ({ productId: l.code === 'PRODUCT' ? p.id : undefined, description: l.label, quantity: 1, unitPriceInr: l.amount })),
+      items: lines.map((l) => ({ productId: l.code === 'PRODUCT' ? p.id : undefined, description: l.label, quantity: 1, unitPriceInr: l.amount, ...(l.code !== 'PRODUCT' ? { code: l.code } : {}), ...(l.code === 'PRODUCT' && p.hsnCode ? { hsnCode: p.hsnCode } : {}) })),
       createdAt: now,
       updatedAt: now,
       version: 1,

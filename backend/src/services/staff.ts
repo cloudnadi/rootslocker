@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { ADMIN_ROLES, type AdminRole } from '@rootslocker/shared';
 import type { StaffMember } from '../integrations/staff-directory';
-import { badRequest, conflict } from '../lib/errors';
+import { AppError, badRequest, conflict } from '../lib/errors';
+import { logger } from '../lib/logger';
 import { parse, requiredText } from '../lib/validation';
 import { audit } from './audit';
 import type { AdminActor, Deps } from './context';
+import { staffAccessEmail, type StaffAccessReason } from './emails';
 
 const roles = z.array(z.enum(ADMIN_ROLES)).min(1, 'Choose at least one role').max(ADMIN_ROLES.length);
 
@@ -35,12 +37,28 @@ export async function listStaff(deps: Deps) {
   return { items: items.sort((a, b) => a.email.localeCompare(b.email)), roles: ADMIN_ROLES };
 }
 
+/**
+ * Emails sign-in details. A failure is logged (never the password) and reported to the admin, who can use "Send new
+ * temporary password" once the problem is fixed; the account change itself has already happened and stays.
+ */
+async function emailAccess(deps: Deps, member: StaffMember, temporaryPassword: string, reason: StaffAccessReason, actor: AdminActor) {
+  try {
+    await deps.email.send(
+      staffAccessEmail({ appUrl: deps.settings.appUrl, to: member.email, name: member.name, roles: member.roles, temporaryPassword, reason, invitedBy: actor.email }),
+    );
+  } catch (err) {
+    logger.error('staff sign-in email failed', { err, staffId: member.id, reason });
+    throw new AppError(502, 'EMAIL_FAILED', 'The account was updated, but the email with the sign-in details could not be sent. Try "Send new temporary password" in a few minutes.');
+  }
+}
+
 export async function inviteStaff(deps: Deps, input: unknown, actor: AdminActor) {
   const data = parse(inviteInput, input);
-  const created = await deps.staff.invite({ email: data.email, name: data.name });
+  const { member: created, temporaryPassword } = await deps.staff.invite({ email: data.email, name: data.name });
   for (const role of data.roles) await deps.staff.addRole(created.id, role);
   const member = { ...created, roles: [...data.roles] };
   await audit(deps, actor, 'staff.invited', { type: 'STAFF', id: member.id }, undefined, snapshot(member));
+  await emailAccess(deps, member, temporaryPassword, 'INVITED', actor);
   return member;
 }
 
@@ -77,7 +95,9 @@ export async function sendStaffTemporaryPassword(deps: Deps, staffId: string, ac
   if (staffId === actor.id) throw badRequest('You cannot reset your own password here.');
   const current = await deps.staff.get(staffId);
   if (!current.enabled) throw badRequest('Enable the account first.');
-  await deps.staff.sendTemporaryPassword(staffId);
-  await audit(deps, actor, current.status === 'INVITED' ? 'staff.invite_resent' : 'staff.password_reset', { type: 'STAFF', id: staffId });
+  const { temporaryPassword } = await deps.staff.issueTemporaryPassword(staffId);
+  const invited = current.status === 'INVITED';
+  await audit(deps, actor, invited ? 'staff.invite_resent' : 'staff.password_reset', { type: 'STAFF', id: staffId });
+  await emailAccess(deps, current, temporaryPassword, invited ? 'INVITE_RESENT' : 'PASSWORD_RESET', actor);
   return { ok: true };
 }

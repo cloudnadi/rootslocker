@@ -27,6 +27,8 @@ export interface ReceiptData {
 export function receiptLines(order: Order, quotation?: Quotation): { description: string; amountInr: number; tax: boolean }[] {
   const offer = [
     ...(order.offer && order.offer.status !== 'RELEASED' ? [{ description: order.offer.label, amountInr: -order.offer.discountInr, tax: false }] : []),
+    // GST is charged on the value after the discount, so the GST on the discount comes off too.
+    ...(order.offer && order.offer.status !== 'RELEASED' && order.offer.taxReliefInr ? [{ description: 'GST on the discount', amountInr: -order.offer.taxReliefInr, tax: true }] : []),
     ...(order.credit && order.credit.status !== 'RELEASED' ? [{ description: 'RootsLocker Credit', amountInr: -order.credit.amountInr, tax: false }] : []),
   ];
   if (quotation) return [...quotation.lines.map((l) => ({ description: l.label, amountInr: l.amount, tax: l.code === 'TAX' })), ...offer];

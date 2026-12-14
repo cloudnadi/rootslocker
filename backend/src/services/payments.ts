@@ -260,7 +260,7 @@ export async function createStoreOrder(deps: Deps, userId: string, input: unknow
     if (!check.canProceed) throw badRequest(`"${p.name}" cannot be shipped to your country`);
     check.warningKeys.forEach((w) => warnings.add(w));
     totalInr += p.priceInr * line.quantity;
-    items.push({ productId: p.id, description: p.name, quantity: line.quantity, unitPriceInr: p.priceInr });
+    items.push({ productId: p.id, description: p.name, quantity: line.quantity, unitPriceInr: p.priceInr, ...(p.hsnCode ? { hsnCode: p.hsnCode } : {}) });
   }
   if (warnings.size && !data.acknowledgeWarnings) {
     return { requiresAcknowledgement: true, warningKeys: [...warnings] };

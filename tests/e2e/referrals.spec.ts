@@ -59,6 +59,7 @@ test('a new customer signs up from a referral link and gets the referral discoun
   await friend.getByLabel('Full name').fill('Meera Referred');
   await friend.getByLabel('Email').fill(`meera.${stamp}@example.com`);
   await friend.getByLabel('Country you live in').selectOption('JP');
+  await friend.getByLabel('Phone number').fill('+81 90 5555 0000');
   await friend.getByLabel('Password', { exact: true }).fill('Referral-Test-1!');
   await friend.getByLabel('Confirm password').fill('Referral-Test-1!');
   await friend.getByLabel(/I agree to the Terms/).check();

@@ -67,6 +67,7 @@ module "stack" {
   authorizer_cache_ttl_seconds = var.authorizer_cache_ttl_seconds
   payment_provider             = var.payment_provider
   razorpay_currencies          = var.razorpay_currencies
+  email_recipient_allowlist    = var.email_recipient_allowlist
 }
 
 variable "region" {
@@ -145,6 +146,12 @@ variable "payment_provider" {
   description = "Default payment provider: MANUAL or RAZORPAY. RAZORPAY falls back to MANUAL until real keys are in the payment-providers secret."
   type        = string
   default     = "MANUAL"
+}
+
+variable "email_recipient_allowlist" {
+  description = "The app emails only these addresses (\"qa@example.com\") or domains (\"@rootslocker.com\"). Empty sends to anyone."
+  type        = list(string)
+  default     = []
 }
 
 variable "razorpay_currencies" {

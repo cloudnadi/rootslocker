@@ -4,6 +4,11 @@ import {
   type AppNotification,
   type AuditLogEntry,
   type Category,
+  type Expense,
+  type MonthClose,
+  type PayrollEntry,
+  type StaffClaim,
+  type Overhead,
   type GiftOrder,
   type ContentPage,
   type CustomerNote,
@@ -29,6 +34,7 @@ import { ChildCollection, EntityRepository, stripKeys } from './repository';
 import { OfferRepository } from '../benefits/repository';
 import { CreditRepository } from '../benefits/credit-repository';
 import { ReferralRepository } from '../benefits/referral-repository';
+import { WelcomeCampaignRepository } from '../benefits/welcome-repository';
 import { createShipCheckRepos, type ShipCheckRepos } from './ship-check-repos';
 import type { Store } from './store';
 
@@ -121,6 +127,40 @@ export class InvoiceRepository extends EntityRepository<Invoice> {
   nextSequence(financialYear: string, series?: 'D' | 'E' | 'CN') {
     return this.store.increment(`COUNTER#INVOICE#${financialYear}${series ? `#${series}` : ''}`, 'COUNTER', 'value');
   }
+
+  /**
+   * Claims the right to issue a payment's invoices, so two requests at once (the payment webhook and a download) never
+   * both take numbers. A claim older than `staleMs` (a crashed attempt) is taken over. False when another request holds it.
+   */
+  async claimIssue(paymentId: string, now: Date, staleMs = 60_000): Promise<boolean> {
+    const pk = `INVOICE_ISSUE#${paymentId}`;
+    try {
+      await this.store.put({ PK: pk, SK: 'LOCK', _type: 'INVOICE_ISSUE_LOCK', at: now.toISOString() }, { mustNotExist: true });
+      return true;
+    } catch (err) {
+      if ((err as Error).name !== 'VersionConflictError') throw err;
+      const held = await this.store.get(pk, 'LOCK');
+      if (held && now.getTime() - Date.parse(String(held.at)) < staleMs) return false;
+      await this.store.delete(pk, 'LOCK');
+      return this.claimIssue(paymentId, now, staleMs);
+    }
+  }
+
+  /** Gives up a claim (the attempt failed before anything was issued), so the next attempt can issue. */
+  releaseIssue(paymentId: string) {
+    return this.store.delete(`INVOICE_ISSUE#${paymentId}`, 'LOCK');
+  }
+
+  /** Creates a payment's invoices together: all or none. */
+  createAll(invoices: Invoice[]) {
+    return this.store.transactWrite(invoices.map((i) => this.createOp(i)));
+  }
+
+  /** A payment's invoices: one, or the export invoice and the domestic invoice (`<paymentId>-D`) of a mixed order. */
+  async forPayment(paymentId: string): Promise<Invoice[]> {
+    const found = await Promise.all([this.get(paymentId), this.get(`${paymentId}-D`)]);
+    return found.filter((i): i is Invoice => !!i);
+  }
 }
 
 export class RefundRepository extends EntityRepository<Refund> {
@@ -161,6 +201,36 @@ export class ShipmentRepository extends EntityRepository<Shipment> {
 export class GiftOrderRepository extends EntityRepository<GiftOrder> {
   constructor(store: Store) {
     super(store, { type: 'GIFT_ORDER', prefix: 'GIFT', owner: (g) => g.userId, status: (g) => g.status });
+  }
+}
+
+export class ExpenseRepository extends EntityRepository<Expense> {
+  constructor(store: Store) {
+    super(store, { type: 'EXPENSE', prefix: 'EXPENSE', owner: (e) => e.recordedBy, status: (e) => e.category });
+  }
+}
+
+export class OverheadRepository extends EntityRepository<Overhead> {
+  constructor(store: Store) {
+    super(store, { type: 'OVERHEAD', prefix: 'OVERHEAD', owner: (o) => o.recordedBy, status: (o) => o.status });
+  }
+}
+
+export class ClaimRepository extends EntityRepository<StaffClaim> {
+  constructor(store: Store) {
+    super(store, { type: 'CLAIM', prefix: 'CLAIM', owner: (c) => c.claimantId, status: (c) => c.status });
+  }
+}
+
+export class PayrollRepository extends EntityRepository<PayrollEntry> {
+  constructor(store: Store) {
+    super(store, { type: 'PAYROLL', prefix: 'PAYROLL', owner: (p) => p.staffId, status: (p) => p.status });
+  }
+}
+
+export class MonthCloseRepository extends EntityRepository<MonthClose> {
+  constructor(store: Store) {
+    super(store, { type: 'MONTH_CLOSE', prefix: 'MONTHCLOSE', status: (m) => m.status });
   }
 }
 
@@ -310,6 +380,11 @@ export interface Repositories extends ShipCheckRepos {
   refunds: RefundRepository;
   shipments: ShipmentRepository;
   giftOrders: GiftOrderRepository;
+  expenses: ExpenseRepository;
+  overheads: OverheadRepository;
+  claims: ClaimRepository;
+  payroll: PayrollRepository;
+  monthCloses: MonthCloseRepository;
   notifications: NotificationRepository;
   tickets: TicketRepository;
   products: ProductRepository;
@@ -322,6 +397,7 @@ export interface Repositories extends ShipCheckRepos {
   offers: OfferRepository;
   credit: CreditRepository;
   referrals: ReferralRepository;
+  welcomeCampaigns: WelcomeCampaignRepository;
 }
 
 export function createRepositories(store: Store): Repositories {
@@ -338,6 +414,11 @@ export function createRepositories(store: Store): Repositories {
     refunds: new RefundRepository(store),
     shipments: new ShipmentRepository(store),
     giftOrders: new GiftOrderRepository(store),
+    expenses: new ExpenseRepository(store),
+    overheads: new OverheadRepository(store),
+    claims: new ClaimRepository(store),
+    payroll: new PayrollRepository(store),
+    monthCloses: new MonthCloseRepository(store),
     notifications: new NotificationRepository(store),
     tickets: new TicketRepository(store),
     products: new ProductRepository(store),
@@ -349,6 +430,7 @@ export function createRepositories(store: Store): Repositories {
     offers: new OfferRepository(store),
     credit: new CreditRepository(store),
     referrals: new ReferralRepository(store),
+    welcomeCampaigns: new WelcomeCampaignRepository(store),
     ...createShipCheckRepos(store),
   };
 }

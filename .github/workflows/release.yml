@@ -1,0 +1,72 @@
+name: Release
+
+# Cuts a release: tags the head of main as the next vMAJOR.MINOR.PATCH and publishes a GitHub release with generated notes.
+# Run by hand when staging is good: Actions → Release → Run workflow on main, pick the bump (or type an exact version).
+# The tag is what the admin sidebar shows after the next deploy; production is still deployed by hand (Deploy workflow).
+# See docs/releases.md.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'patch (fixes), minor (features) or major (breaking changes)'
+        type: choice
+        options: [patch, minor, major]
+        default: minor
+      version:
+        description: 'Optional exact version such as v1.0.0 (overrides the bump)'
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Releases are cut from main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run the Release workflow on main (it was run on $GITHUB_REF)."
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Work out the version
+        id: version
+        env:
+          # Passed via env (never interpolated into the script) so a typed value cannot inject shell.
+          REQUESTED: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          next="$(scripts/next-version.sh "${REQUESTED:-$BUMP}")"
+          echo "tag=$next" >> "$GITHUB_OUTPUT"
+          echo "Releasing $next at $(git rev-parse --short HEAD)"
+      - name: Create and push the tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "refs/tags/$TAG"
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+      - name: Summary
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          {
+            echo "### Released $TAG"
+            echo ""
+            echo "Staging and production show it in the admin sidebar after their next deploy from this commit."
+            echo "Deploy production: Actions → Deploy → Run workflow on main, target production, type \"production\"."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -317,6 +317,10 @@ export interface OrderItem {
   description: string;
   quantity: number;
   unitPriceInr: number;
+  /** The product's HSN code when the order was placed (goods we sell). */
+  hsnCode?: string;
+  /** The kind of line (absent = PRODUCT), e.g. DOMESTIC_SHIPPING for a hamper's delivery within India. */
+  code?: QuotationLineCode;
 }
 
 export interface PaymentNextAction {
@@ -467,6 +471,8 @@ export interface Product extends BaseEntity {
   ingredients?: string;
   weightGrams?: number;
   priceInr: number;
+  /** HSN code printed on the GST invoice for this product (goods we sell: Shop products, hampers). */
+  hsnCode?: string;
   stock: number;
   status: ProductStatus;
   imageKeys: string[];
@@ -605,4 +611,6 @@ export interface Invoice extends BaseEntity {
   exchangeRate: number;
   lutNumber?: string;
   notes?: string;
+  /** The other invoice(s) for the same order and payment: an order with domestic and export lines gets one of each. */
+  linkedInvoiceNumbers?: string[];
 }

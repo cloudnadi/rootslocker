@@ -1,6 +1,6 @@
 'use client';
 
-import { countryLabel, type PaginatedResult, type UserProfile } from '@rootslocker/shared';
+import { countryLabel, type UserProfile } from '@rootslocker/shared';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { RequirePermission } from '@/components/admin/AdminShell';

@@ -36,6 +36,21 @@ Passwords are managed by Cognito — administrators can never see customer passw
 
 Never give every employee Super Admin.
 
+### Auditor (for your CA)
+
+Give an external accountant or auditor the **Auditor** role, not Finance. It is **view-only**: it cannot create, change, approve, pay or void anything, and it has no access to customer contact details, staff management or operations.
+
+**An auditor can view:** order costs and the costing and margin pages, company overheads with their bills, staff claims, payments and GST invoices, the profit and loss, the audit log, configuration (such as GST settings) and the dashboard.
+
+**Payroll is a separate switch.** An Auditor does **not** see payroll: the profit and loss shows a dash for payroll, total costs and the net result. For an engagement that needs it, also give the account the **Payroll viewer** add-on role (read-only), then remove it afterwards. One account can hold both roles.
+
+**Good practice**
+- Create a named account for the person (never share a Finance login: it breaks the audit trail), and disable it when the engagement ends (Staff → Disable).
+- Turn on MFA for the account.
+- Costing pages show customer names and locker IDs: ask the auditor to treat them as confidential.
+
+To add the roles in a deployed environment, the Cognito groups `AUDITOR` and `PAYROLL_VIEWER` must exist in the admin user pool (the Terraform stack creates them; apply it first).
+
 ## Opening the admin portal
 
 When the environment has a hidden admin entry path (`admin_entry_path`, set by whoever deploys), `/admin/` shows "not found" until you have opened the entry link once in that browser:
@@ -150,8 +165,11 @@ the audit log. Without `EMAIL_FROM` the customer gets the in-app notification on
 
 ### Staff (Super Admin only)
 Invite team members, choose their roles, disable accounts and email new temporary passwords.
-- **Invite:** enter name, work email and at least one role. Cognito emails a temporary password
-  (valid 3 days); at first sign-in the person sets a password and an authenticator app.
+- **Invite:** enter name, work email and at least one role. The person gets a RootsLocker-branded
+  email with their sign-in email, a temporary password (valid 3 days), their roles, a link to the
+  admin portal and the next steps; at first sign-in they set a password and an authenticator app.
+  If that email cannot be sent, the account is still created and you see an error: use **Email new
+  temporary password** once email works again.
 - **Roles** take effect at the person's next sign-in.
 - **Disable** signs the person out everywhere and blocks sign-in. An already-issued session token
   can remain valid for up to an hour. Disable rather than delete, so the audit log keeps naming them.
@@ -161,8 +179,9 @@ Invite team members, choose their roles, disable accounts and email new temporar
   active Super Admin cannot be demoted or disabled.
 - Every change is recorded in the audit log (`staff.invited`, `staff.roles_changed`,
   `staff.disabled`, `staff.enabled`, `staff.invite_resent`, `staff.password_reset`).
-- Until SES is enabled for Cognito (`cognito_email_via_ses`), Cognito sends invitations itself
-  and is limited to about 50 emails a day.
+- Invitations and temporary passwords are sent by the app through SES. Password-reset codes are
+  sent by Cognito; until SES is enabled for Cognito (`cognito_email_via_ses`), Cognito is limited
+  to about 50 emails a day.
 
 ### Configuration
 **Exchange rates** update automatically every day at 09:00 IST from the European Central Bank's
@@ -283,6 +302,71 @@ Admin → **RootsLocker Credit**. Customers earn credit on our fees (1 credit = 
 - The discount is a line on the customer's receipt and GST invoice.
 
 See [benefits.md](benefits.md) for the full rules.
+
+## Costs, income and margin (internal)
+
+Costs are **staff-only records**: they are never shown to customers, never appear on quotations, invoices or notifications, and a test guards that customer-facing code never reads them.
+
+**Two separate ledgers**
+- **Order costs** (Admin → Order costs) are tied to the shopping request, shipment or gift order they were incurred for: goods bought (*Personal shopping*), *Courier fee*, *Courier packing fee*, *Payment gateway fee*, *Other*. The customer comes from the order, so one customer's many requests and shipments each carry their own costs.
+- **Company overheads** (Admin → Overheads) are running costs of the business that belong to no single order: packing materials and supplies (tapes, boxes), rent, utilities, software, marketing, professional fees, bank charges, repairs.
+
+**Recording.** On a shopping request, shipment or gift order page, the **Costs and margin** card lists its costs and adds new ones. **Admin → Expenses** records any cost, general or for an order number, and lists them (by date, type, overhead or order).
+
+**Margin.** Income for an order is what the customer paid for it (after offers and credit) once paid; cost is what was recorded against it. **Admin → Costing & margin** (Finance, Super Admin) shows income, cost, margin and margin % for every costed order (worst first) and each customer. The Dashboard shows total costs split into overhead and order costs, and revenue after order costs, for the chosen dates.
+
+**On a customer's page.** Finance and Super Admin see an *Income, costs and margin* section on the customer page: income from all their paid orders, the costs recorded against their orders, the margin, and a line for each shopping request, shipment and gift order. Paid orders with no cost entered are flagged, so the margin is not read as better than it is. Customers never see it.
+
+**Missing costs.** Income is counted for every paid order, but margin is only true once its costs are entered. The Costing & margin and Profit & loss pages warn when paid orders have no cost recorded, and list them.
+
+**Who.** Operations, Shopping Agents, Support and Finance can record costs (staff see their own entries). Finance and Super Admin (`expenses:view` and `expenses:manage`) see everyone's and the margin figures, and can remove any entry. An auditor (`expenses:view` only) sees them read-only. Recording and removal are audited.
+
+**Overheads in detail.** Each entry records the vendor, bill number, vendor GSTIN (validated), amount paid with GST included, the GST part (for input tax credit), the payment mode (cash, UPI, bank transfer, card) and the date. Attach the bill or receipt (JPEG, PNG, WebP or PDF, up to 10 MB, checked on upload) from the list. Entries are **never deleted**: *Void* one made in error and give a reason; it stays on record, shows as voided, and stops counting. *Download CSV* gives your accountant the filtered list. Operations and Finance can record overheads (they see their own); Finance and Super Admin (`overheads:read`) see everyone's and can void any entry. The Dashboard shows overhead totals, by type, with GST paid.
+
+## Staff claims (travel, fuel and other out-of-pocket spend)
+
+**Admin → Staff claims.** Any staff member submits a claim for money they spent for the business: *Travel*, *Fuel*, *Accommodation*, *Food on duty*, *Phone & data* or *Other*, with the amount, date, what it was for, the distance (travel and fuel) and the bill or ticket. If it was for a customer's order (for example a pickup run), enter the order number: once approved, the claim counts towards that order's cost and margin.
+
+The flow is **Submitted → Approved → Paid**, or **Rejected** (a reason is required, and the claimant sees it). The claimant can withdraw a claim, and add bills, while it still awaits approval.
+
+- **Finance and Super Admin** (`claims:view`, `claims:review`) see everyone's claims, approve or reject them, and mark them paid with the payment mode (cash, UPI, bank transfer) and reference.
+- **Nobody can approve, reject or pay their own claim.** A Finance claim needs another approver (for example the Super Admin).
+- Everyone else sees only their own claims.
+- Every step is audited. The Dashboard shows claims awaiting approval, approved amounts still to be paid, and the cost of approved and paid claims by type for the chosen dates.
+
+## Payroll register (confidential)
+
+**Admin → Payroll** (Super Admin and Finance record it with `payroll:manage`; anyone with `payroll:view` can read it) is a **record of pay for the books, not a payroll calculator**. Work out PF, ESI and tax in your payroll tool or with your accountant, then enter the figures: the staff member, the month, basic salary, allowances (labelled: travel, phone, house rent…), deductions (advances recovered, employee PF/ESI, tax withheld), employer contributions, and how and when it was paid. *Bonus* and separate *Allowance* payments are recorded the same way.
+
+- **Gross** = basic + allowances. **Net pay** = gross − deductions. **Cost to the business** = gross + employer contributions.
+- One salary per person per month; to correct it, **void** it (with a reason) and record it again. Entries are never deleted and voided ones stop counting.
+- **Nobody can record or void their own pay.** Another approver does it (a Finance person's pay is recorded by the Super Admin).
+- Payroll figures appear nowhere else: not on the Dashboard, and not to other roles. *Download CSV* gives your accountant the filtered register.
+
+## Profit & loss
+
+**Admin → Profit & loss** (Super Admin and Finance, `reports:finance`) sets income against every cost recorded: order costs (and so gross margin), costs not linked to an order, company overheads, approved and paid staff claims, and payroll cost, for any period and month by month, with a CSV download.
+
+It is a **management view, not a statutory profit and loss**: costs count on the day they were spent and income on the day the order was created; payroll counts for the months the period touches; GST collected, stock and depreciation are not separated. Use it to run the business and give the CSV to your accountant for the books.
+
+## Month-end close
+
+**Admin → Month-end close** locks a month's books once they are reported, so the figures your accountant holds cannot change underneath them. Everyone with `reports:finance` (Super Admin, Finance and the Auditor) can see which months are closed and what was recorded; **Finance and Super Admin can close** a month; only a **Super Admin can reopen** one.
+
+**What closing does.** From then on, nothing dated in that month can be added, removed, voided or changed in order costs, overheads, staff claims (approving a claim) or payroll. The month's profit and loss is saved with the close, together with who closed it, when and a note.
+
+**Before you can close**
+- The month must have **ended**. The current month cannot be closed.
+- Every staff claim dated in the month must be **approved or rejected**. Approving after the close would change the month, so pending claims block it.
+- If paid orders have **no costs recorded**, the screen warns that the margin is overstated. You can close over it, but you have to tick a box, and the close records how many orders it was.
+
+**Still allowed after a close.** Paying an already-approved claim, rejecting or withdrawing a claim, and attaching a bill or receipt, because none of these changes a figure.
+
+**Income can still drift.** Payments and orders are not locked, so a refund or a late payment can change a closed month's income. The month's page shows a check: *today's figures still match what was closed*, or the lines that differ. If they differ, tell your CA.
+
+**Reopening.** A Super Admin gives a reason; the month is unlocked for corrections and the action is audited (`books.month_reopened`). Correct what is wrong, then close it again. The page shows the month was closed more than once. An Auditor sees the same history.
+
+**Payroll** stays hidden from anyone without the payroll permission: the saved figures and the check show a dash for payroll, total costs and the net result.
 
 ## Clearing test data (dev and staging only)
 

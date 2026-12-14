@@ -19,6 +19,7 @@ Start with the [project README](../README.md) for what the platform is and how t
 ## Operations
 - [Environment lifecycle](environments.md): create, update, inspect, decommission
 - [Deployment](deployment.md): bootstrap, first deploy, CI/CD, rollback
+- [Releases](releases.md): version tags, cutting a release, the version in the admin sidebar
 - [Production checklist](production-checklist.md) and [go-live gaps](go-live-gaps.md): release readiness
 - [Terraform state](terraform-state.md): where state lives, repair and restore
 - [Applying bootstrap changes](bootstrap-apply.md): the scoped deploy role and the security baseline, with a pre-check, plan, verification and rollback

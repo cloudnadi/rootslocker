@@ -824,6 +824,14 @@ const en = {
     changeConfirm: 'Cancel this unpaid order and go back to approval?',
     changeCancel: 'Keep this order',
   },
+  welcomeOptOut: {
+    title: 'Stop welcome offer emails',
+    intro: 'We will stop sending you reminders about your welcome offer.',
+    confirm: 'Stop these emails',
+    done: 'Done. We won’t send you any more welcome offer reminders. If you have a welcome code, it still works until its expiry date.',
+    invalid: 'This link doesn’t look right. Sign in and change your email settings in your profile instead.',
+    other: 'Order updates and account emails are not affected. You can change all email settings in your profile.',
+  },
   referral: {
     landingTitle: 'A friend invited you to RootsLocker',
     landingIntro: 'Shop from India and ship anywhere. Sign up with your friend’s code for a discount on your first order.',
@@ -1211,7 +1219,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer', shipmentNew: 'Request shipment for customer', packageNew: 'Register expected package',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', rewards: 'RootsLocker Credit',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', offers: 'Offers & codes', welcomeOffer: 'Welcome offer', rewards: 'RootsLocker Credit',
     },
     shipCheck: {
       title: 'Can I Ship This? — rules',
@@ -1366,7 +1374,7 @@ const en = {
       noRoles: 'No role — cannot sign in',
       statusValue: { INVITED: 'Invitation sent', ACTIVE: 'Active', RESET_REQUIRED: 'Password reset required', DISABLED: 'Disabled' },
       roleNames: {
-        SUPER_ADMIN: 'Super Admin', OPERATIONS: 'Operations', SHOPPING_AGENT: 'Shopping Agent', FINANCE: 'Finance', CONTENT_MANAGER: 'Content Manager', SUPPORT: 'Support',
+        SUPER_ADMIN: 'Super Admin', OPERATIONS: 'Operations', SHOPPING_AGENT: 'Shopping Agent', FINANCE: 'Finance', CONTENT_MANAGER: 'Content Manager', SUPPORT: 'Support', AUDITOR: 'Auditor (read-only)', PAYROLL_VIEWER: 'Payroll viewer (read-only add-on)',
       },
       roleHelp: {
         SUPER_ADMIN: 'Everything, including configuration and staff. Keep to as few people as possible.',
@@ -1375,6 +1383,8 @@ const en = {
         FINANCE: 'Payments, refunds and the audit log.',
         CONTENT_MANAGER: 'Products, legal pages and FAQ.',
         SUPPORT: 'Customers and support tickets.',
+        AUDITOR: 'For your CA or auditor: view-only access to costs, overheads, claims, payments, invoices, profit and loss and the audit log. Cannot change anything. No customer contact details, and no payroll.',
+        PAYROLL_VIEWER: 'Add-on: also lets an auditor see the payroll register, view-only. Give it only for the engagement, then remove it.',
       },
     },
     title: 'Operations overview',
@@ -1386,7 +1396,7 @@ const en = {
     kpi: {
       newCustomers: 'New customers', newShoppingRequests: 'New shopping requests', packagesReceived: 'Packages received', packagesAwaitingInspection: 'Awaiting inspection',
       itemsInLockers: 'Items in lockers', consolidationRequests: 'Consolidation requests', pendingQuotations: 'Pending quotations', pendingPayments: 'Pending payments',
-      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue (after discounts)', offerDiscountsInr: 'Discounts given', creditUsedInr: 'Credit used', grossSalesInr: 'Gross sales (before discounts)', personalShopperPurchasesInr: 'Personal shopping purchases', serviceFeesInr: 'Service fees',
+      shipmentsToday: 'Shipments today', openSupportTickets: 'Open support tickets', revenueInr: 'Revenue (after discounts)', offerDiscountsInr: 'Discounts given', creditUsedInr: 'Credit used', grossSalesInr: 'Gross sales (before discounts)', personalShopperPurchasesInr: 'Personal shopping purchases', expensesInr: 'Staff expenses', serviceFeesInr: 'Service fees',
       shippingRevenueInr: 'Shipping revenue', productSalesInr: 'Product sales', giftHamperSalesInr: 'Gift hamper sales', giftOrdersToPrepare: 'Gift orders to prepare', activeLockers: 'Active lockers', shipmentVolume: 'Shipment volume', paidOrders: 'Paid orders',
     },
     configWarnings: {
@@ -1399,6 +1409,7 @@ const en = {
       NO_EXCHANGE_RATES: 'No exchange rates configured — quotations can only be issued in INR.',
     },
     noPermission: 'Your role does not include access to this area.',
+    build: { version: 'Deployed release and environment', commit: 'Deployed commit' },
   },
 } as const;
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS, PLACE_RULES, WELCOME_AUDIENCES } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { parse, text } from '../lib/validation';
@@ -101,6 +101,22 @@ const referralsSchema = z.object({
   linkDays: z.number().int().min(1).max(365),
 });
 
+const welcomeOfferSchema = z.object({
+  enabled: z.boolean(),
+  benefit: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('PERCENT'), percent: z.number().min(1).max(100), maxDiscountInr: z.number().int().min(0).max(10_000_000).optional() }),
+    z.object({ type: z.literal('FIXED'), amountInr: z.number().int().min(100).max(10_000_000) }),
+  ]),
+  eligibleLineCodes: z.array(z.enum(OFFER_LINE_CODES)).min(1, 'Choose at least one charge'),
+  validDays: z.number().int().min(1).max(365),
+  nudgeDays: z
+    .array(z.number().int().min(0).max(90))
+    .min(1, 'Add at least one reminder day')
+    .max(5)
+    .refine((d) => new Set(d).size === d.length, 'Reminder days must be different'),
+  audience: z.enum(WELCOME_AUDIENCES),
+});
+
 const gstSchema = z
   .object({
     gstin: z.string().trim().toUpperCase().refine((g) => g === '' || isValidGstin(g), 'Not a valid GSTIN (15 characters, with its check digit)'),
@@ -114,6 +130,8 @@ const gstSchema = z
     lutNumber: text(60).optional(),
     invoiceNotes: text(600).optional(),
     applyTo: z.object({ serviceCharges: z.boolean(), carrierCharges: z.boolean(), domesticShipping: z.boolean(), productPrice: z.boolean() }).optional(),
+    // Place of supply per kind of charge (pending CA treatments live here, not in code).
+    placeRules: z.object({ abroad: z.partialRecord(z.enum(CHARGE_KINDS), z.enum(PLACE_RULES)).optional(), india: z.partialRecord(z.enum(CHARGE_KINDS), z.enum(PLACE_RULES)).optional() }).strict().optional(),
   })
   .refine((g) => g.gstin === '' || g.stateCode === '' || g.gstin.slice(0, 2) === g.stateCode, { message: 'The first two digits of the GSTIN must match the state code', path: ['stateCode'] });
 
@@ -176,6 +194,7 @@ export const configUpdateInput = z
     gst: gstSchema,
     rewards: rewardsSchema,
     referrals: referralsSchema,
+    welcomeOffer: welcomeOfferSchema,
     countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
     notificationTemplates: z.partialRecord(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
     business: z.object({

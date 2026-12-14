@@ -87,7 +87,9 @@ describe('GST invoices', () => {
     const inv = (await deps.repos.invoices.get(payment.id))!;
     expect(inv.taxBasis).toBe('QUOTATION_TAX_LINES');
     expect(inv.totals.igst).toBe(Math.round(fee * 0.18));
-    expect(inv.totals.taxable + inv.totals.igst).toBe(inv.totals.total);
+    // The product cost is a pure agent reimbursement: outside the taxable value, inside the invoice value.
+    expect(inv.totals.taxable).toBe(fee);
+    expect(inv.totals.taxable + inv.totals.igst + (inv.totals.reimbursements ?? 0)).toBe(inv.totals.total);
     expect(inv.totals.total).toBe((await deps.repos.orders.getOrThrow(payment.orderId)).baseAmountInr);
   });
 
@@ -125,7 +127,7 @@ describe('GST invoices', () => {
     const inv = (await deps.repos.invoices.get(payment.id))!;
     const s = text(buildInvoicePdf(inv));
     expect(s.startsWith('%PDF-1.4')).toBe(true);
-    for (const needle of ['TAX INVOICE', 'RL/26-27/E/00001', 'ROOTSLOCKER GLOBAL PRIVATE LIMITED', 'GSTIN: 32AAAAA0000A1ZB', 'Place of supply', '96-Other Countries \\(Japan\\)', 'Export, zero-rated under LUT', '998599', 'Indian Rupees', 'Supply meant for export under LUT without payment of IGST \\(LUT ARN LUT-2026-1\\)', 'Pure agent, outside GST', 'Pure agent reimbursement', 'Bank: Example Bank', 'Zero-rated export of services']) expect(s, needle).toContain(needle);
+    for (const needle of ['EXPORT INVOICE', 'RL/26-27/E/00001', 'ROOTSLOCKER GLOBAL PRIVATE LIMITED', 'GSTIN: 32AAAAA0000A1ZB', 'Place of supply', '96-Other Countries \\(Japan\\)', 'Export, zero-rated under LUT', '998599', 'Indian Rupees', 'SUPPLY MEANT FOR EXPORT UNDER BOND OR LETTER OF UNDERTAKING WITHOUT PAYMENT OF INTEGRATED TAX', 'LUT ARN LUT-2026-1', 'Destination country: Japan', 'Pure agent reimbursement \\(product cost, as per seller invoice\\)', 'Bank: Example Bank', 'Zero-rated export of services']) expect(s, needle).toContain(needle);
     expect(s).toMatch(/ cm /); // the logo is drawn
     const file = await adminInvoiceFile(deps, inv.id);
     expect(file.filename).toBe('RootsLocker-invoice-RL-26-27-E-00001.pdf');
@@ -256,15 +258,15 @@ describe('pending invoices: retry, alert, status and backfill', () => {
     const { deps, email, payment, advance } = await paidWithoutGst();
     const cfg = await deps.repos.config.get();
     await deps.repos.config.save({ ...cfg, gst: { ...cfg.gst, ...GST }, version: cfg.version + 1 }, cfg.version);
-    const boom = deps.repos.invoices.create.bind(deps.repos.invoices);
-    deps.repos.invoices.create = async () => { throw new Error('storage unavailable'); };
+    const boom = deps.repos.invoices.createAll.bind(deps.repos.invoices);
+    deps.repos.invoices.createAll = async () => { throw new Error('storage unavailable'); };
     advance(1); // a new day, so the alert is not held back by the one sent at payment time
     email.outbox.length = 0;
     const r = await retryPendingInvoices(deps);
     expect(r.failed).toEqual([{ paymentId: payment.paymentId, id: payment.id, reason: 'storage unavailable' }]);
     expect(email.outbox.find((m) => m.subject.includes('no GST invoice'))!.text).toContain('storage unavailable');
     expect((await deps.repos.payments.getOrThrow(payment.id)).status).toBe('PAID');
-    deps.repos.invoices.create = boom;
+    deps.repos.invoices.createAll = boom;
     expect((await retryPendingInvoices(deps)).issued).toEqual([payment.paymentId]);
   });
 

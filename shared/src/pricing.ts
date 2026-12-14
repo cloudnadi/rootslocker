@@ -1,4 +1,4 @@
-import { quotationTaxableInr, type TaxContext } from './gst';
+import { exactGstInr, quotationTaxableInr, type TaxContext } from './gst';
 import { forwardingFeeFor, shippingHandlingFor, type CarrierConfig, type PlatformConfig } from './config';
 import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, shippingHandlingFee, wholeRupees, zoneRateInr, type HandlingFeeRule } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
@@ -146,17 +146,23 @@ export const otherChargesRule: PricingRule = (input) =>
 
 /**
  * Taxes apply to the lines before them that are taxed for this customer: each line's place of supply decides (hub
- * services in Kerala always; fees and the carrier only inside India; never the Personal Shopper product cost, a pure
- * agent reimbursement), within the admin's GST switches. Without a customer, the switches alone decide; with no GST
- * settings in the context, every line before them counts.
+ * services in Kerala for customers abroad; fees and the carrier inside India; never the Personal Shopper product cost, a
+ * pure agent reimbursement), within the admin's GST switches. With a customer, GST is worked out exactly as the invoice
+ * will: per line, on the value after the discount, CGST and SGST each rounded at half the rate. Without a customer,
+ * the switches alone decide; with no GST settings in the context, every line before them counts.
  */
 export const taxRule: PricingRule = (input, ctx, linesSoFar) => {
-  const taxable = quotationTaxableInr(linesSoFar, ctx.config.gst, ctx.tax);
-  return (input.taxes ?? []).map((t) =>
-    line('TAX', t.label, t.amountInr !== undefined ? nonNegative(t.amountInr) : (taxable * nonNegative(t.ratePct)) / 100),
-  );
+  const g = ctx.config.gst;
+  const taxInput = linesSoFar.map((l) => ({ code: l.code, description: l.label, amount: l.amount }));
+  const taxable = quotationTaxableInr(linesSoFar, g, ctx.tax);
+  return (input.taxes ?? []).map((t) => {
+    if (t.amountInr !== undefined) return line('TAX', t.label, nonNegative(t.amountInr));
+    const rate = nonNegative(t.ratePct);
+    return line('TAX', t.label, g && ctx.tax ? exactGstInr(taxInput, g, ctx.tax, rate) : (taxable * rate) / 100);
+  });
 };
 
+/** A discount the admin gives on the quotation: it comes before the tax, so GST is charged on the value after it. */
 export const discountRule: PricingRule = (input) =>
   input.discountInr ? [line('DISCOUNT', 'Discount', -nonNegative(input.discountInr))] : [];
 
@@ -173,8 +179,8 @@ export const DEFAULT_RULES: PricingRule[] = [
   internationalShippingRule,
   shippingHandlingRule,
   otherChargesRule,
-  taxRule,
   discountRule,
+  taxRule,
 ];
 
 export interface PricingResult {

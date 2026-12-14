@@ -167,6 +167,16 @@ export async function requireShippingAddress(deps: Deps, userId: string) {
   }
 }
 
+/**
+ * Every customer has a phone number. Accounts made before it was required (and the guest request flow, which does not
+ * ask for one) get the billing address's number, which is always set, the first time that address is saved.
+ */
+async function fillProfilePhone(deps: Deps, userId: string, address: Address) {
+  if (address.type !== 'BILLING') return;
+  const profile = await deps.repos.users.get(userId);
+  if (profile && !profile.phone?.trim()) await deps.repos.users.save({ ...profile, phone: address.phone });
+}
+
 export async function createAddress(deps: Deps, userId: string, input: unknown) {
   const data = parse(addressInput, input);
   requireAddressCountry(data.country);
@@ -180,6 +190,7 @@ export async function createAddress(deps: Deps, userId: string, input: unknown) 
   const address: Address = { ...data, id: newId(), userId, isDefault, createdAt: now, updatedAt: now, version: 1 };
   await deps.repos.addresses.create(address);
   if (isDefault) await clearDefaults(deps, userId, address.type, address.id);
+  await fillProfilePhone(deps, userId, address);
   return address;
 }
 
@@ -196,6 +207,7 @@ export async function updateAddress(deps: Deps, userId: string, id: string, inpu
   validatePostal(next.country, next.postalCode);
   const saved = await deps.repos.addresses.save(next);
   if (saved.isDefault) await clearDefaults(deps, userId, saved.type, saved.id);
+  await fillProfilePhone(deps, userId, saved);
   return saved;
 }
 

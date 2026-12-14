@@ -35,6 +35,11 @@ export interface GstSettings {
    * Used by the shipping calculator, quotation tax lines and tax invoices alike.
    */
   applyTo?: GstApplyTo;
+  /**
+   * Place-of-supply rule per kind of charge, for customers abroad and in India, over DEFAULT_PLACE_RULES. The pending
+   * treatments (other-state hub services, forwarding, shipping handling) are changed here, without a code edit.
+   */
+  placeRules?: { abroad?: Partial<Record<ChargeKind, PlaceRule>>; india?: Partial<Record<ChargeKind, PlaceRule>> };
 }
 
 /** The kinds of charge an admin can switch GST on or off for. */
@@ -198,22 +203,25 @@ export function financialYear(d: Date): string {
 
 /**
  * "RL/26-27/D/00001" (domestic) or "RL/26-27/E/00001" (export under LUT); "RL/26-27/000042" without a series (invoices
- * before Dec 2026); credit notes "RL/26-27/CN/0001", continuing "RL/26-27/CN/A001" after 9999. At most 16 characters, letters, digits, "/" and "-" only, as GST requires: the sequence takes the
- * digits the prefix leaves.
+ * before Dec 2026); credit notes "RL/26-27/CN/0001" to "RL/26-27/CN/9999", then "RL/26-27/CN/A000" to "A999", "B000"
+ * and so on to "Z999". At most 16 characters, letters, digits, "/" and "-" only (Rule 46): a number that would be longer
+ * is refused rather than printed.
  */
 export function formatInvoiceNumber(prefix: string, fy: string, sequence: number, series?: InvoiceSeries | 'CN'): string {
   const [a, b] = fy.split('-');
   const head = `${prefix}/${a!.slice(2)}-${b}/${series ? `${series}/` : ''}`;
   const width = series ? Math.max(1, 16 - head.length) : 6;
-  // Credit notes: 0001 to 9999, then the letter series A001 to A999, B001 to B999 and so on, keeping to 16 characters.
+  let number = `${head}${String(sequence).padStart(width, '0')}`;
+  // Credit notes after 9999: a letter and three digits, 1000 numbers per letter (10000 = A000, 11000 = B000).
   if (series === 'CN' && width > 1 && sequence >= 10 ** width) {
-    const perLetter = 10 ** (width - 1) - 1;
+    const perLetter = 10 ** (width - 1);
     const n = sequence - 10 ** width;
-    const letter = String.fromCharCode(65 + Math.floor(n / perLetter));
-    if (letter > 'Z') throw new Error('Credit note numbers for this financial year are used up');
-    return `${head}${letter}${String((n % perLetter) + 1).padStart(width - 1, '0')}`;
+    const letter = Math.floor(n / perLetter);
+    if (letter > 25) throw new Error('Credit note numbers for this financial year are used up');
+    number = `${head}${String.fromCharCode(65 + letter)}${String(n % perLetter).padStart(width - 1, '0')}`;
   }
-  return `${head}${String(sequence).padStart(width, '0')}`;
+  if (number.length > 16) throw new Error(`Invoice number ${number} would be longer than 16 characters: this series is used up for ${fy}`);
+  return number;
 }
 
 /** How a whole invoice is taxed. MIXED: its lines have different places of supply (e.g. storage in Kerala and an export). */
@@ -242,8 +250,12 @@ export const CHARGE_KINDS = [
   'FRAGILE_PROTECTION',
   'GIFT_PREPARATION',
   'STORAGE',
+  'DELAYED_COLLECTION',
   'CARRIER',
   'DOMESTIC_COURIER',
+  'CONCIERGE',
+  'CONCIERGE_ON_GOODS',
+  'CANCELLATION',
   'PURE_AGENT',
   'GOODS',
   'OTHER',
@@ -260,57 +272,105 @@ export const CHARGE_KIND_LABELS: Record<ChargeKind, string> = {
   FRAGILE_PROTECTION: 'Fragile item protection',
   GIFT_PREPARATION: 'Gift preparation',
   STORAGE: 'Storage',
+  DELAYED_COLLECTION: 'Delayed collection (storage after the free period)',
   CARRIER: 'International carrier charge',
   DOMESTIC_COURIER: 'Domestic courier (India)',
+  CONCIERGE: 'Concierge errand / advice',
+  CONCIERGE_ON_GOODS: 'Concierge task performed on goods',
+  CANCELLATION: 'Cancellation fee (follows the cancelled service)',
   PURE_AGENT: 'Product cost (Personal Shopper, pure agent)',
   GOODS: 'Goods we sell (Shop, hampers)',
-  OTHER: 'Other charges / concierge',
+  OTHER: 'Other charges',
   DISCOUNT: 'Discounts and credit',
 };
 
 /**
  * Where each kind of charge is supplied (IGST Act s.13 for services to customers abroad, s.12 inside India):
- * - SUPPLIER: performed on goods at our hub in Kerala (s.13(3)(a)): always CGST + SGST, even for customers abroad.
- * - CUSTOMER: the customer's location (s.13(2) / s.12(2)): export abroad, CGST + SGST in Kerala, IGST in another state.
+ * - SUPPLIER: performed at our hub in Kerala: CGST + SGST.
+ * - CUSTOMER: the customer's location: export abroad, CGST + SGST in Kerala, IGST in another state.
  * - CARRIER: transport of goods; abroad an export, an unregistered Indian customer CGST + SGST (goods handed over
  *   in Kerala, s.12(8)), a registered one in another state IGST.
  * - GOODS: a sale of goods, by delivery address: export of goods, CGST + SGST in Kerala, IGST elsewhere.
  * - PURE_AGENT: outside GST.  NONE: no GST (discounts).
  */
-export type PlaceRule = 'SUPPLIER' | 'CUSTOMER' | 'CARRIER' | 'GOODS' | 'PURE_AGENT' | 'NONE';
+export const PLACE_RULES = ['SUPPLIER', 'CUSTOMER', 'CARRIER', 'GOODS', 'PURE_AGENT', 'NONE'] as const;
+export type PlaceRule = (typeof PLACE_RULES)[number];
 
-export const PLACE_RULE_OF: Record<ChargeKind, PlaceRule> = {
-  PERSONAL_SHOPPING_FEE: 'CUSTOMER',
-  FORWARDING: 'CUSTOMER',
-  SHIPPING_HANDLING: 'CUSTOMER',
-  // Not covered by the adviser's memo: receiving a parcel and "other" (concierge) tasks are done on goods at the hub,
-  // so they are taxed in Kerala, the choice that never under-charges GST.
-  RECEIVING: 'SUPPLIER',
-  REPACKING: 'SUPPLIER',
-  FRAGILE_PROTECTION: 'SUPPLIER',
-  GIFT_PREPARATION: 'SUPPLIER',
-  STORAGE: 'SUPPLIER',
-  CARRIER: 'CARRIER',
-  // Not covered by the memo: the seller-to-hub courier is part of the forwarding / shopping service, so it follows the customer.
-  DOMESTIC_COURIER: 'CUSTOMER',
-  PURE_AGENT: 'PURE_AGENT',
-  GOODS: 'GOODS',
-  OTHER: 'SUPPLIER',
-  DISCOUNT: 'NONE',
+/** Place-of-supply rules per kind of charge, by where the customer is. */
+export interface PlaceRules {
+  abroad: Record<ChargeKind, PlaceRule>;
+  india: Record<ChargeKind, PlaceRule>;
+}
+
+/**
+ * The company's proposed treatment (Dec 2026). Several entries await the CA's written confirmation (other-state hub
+ * services, FORWARDING and SHIPPING_HANDLING): change them in Admin → GST (`placeRules`) without a code change.
+ * CANCELLATION follows the service it cancels when the line says which (`underlying`), else these entries.
+ */
+export const DEFAULT_PLACE_RULES: PlaceRules = {
+  // Customer abroad: services on goods at the hub are taxed in Kerala; the rest is a zero-rated export.
+  abroad: {
+    PERSONAL_SHOPPING_FEE: 'CUSTOMER',
+    FORWARDING: 'CUSTOMER',
+    SHIPPING_HANDLING: 'CUSTOMER',
+    RECEIVING: 'SUPPLIER',
+    REPACKING: 'SUPPLIER',
+    FRAGILE_PROTECTION: 'SUPPLIER',
+    GIFT_PREPARATION: 'SUPPLIER',
+    STORAGE: 'SUPPLIER',
+    DELAYED_COLLECTION: 'SUPPLIER',
+    CARRIER: 'CARRIER',
+    DOMESTIC_COURIER: 'CARRIER',
+    CONCIERGE: 'CUSTOMER',
+    CONCIERGE_ON_GOODS: 'SUPPLIER',
+    CANCELLATION: 'CUSTOMER',
+    PURE_AGENT: 'PURE_AGENT',
+    GOODS: 'GOODS',
+    OTHER: 'SUPPLIER',
+    DISCOUNT: 'NONE',
+  },
+  // Customer in India: fee lines follow the customer's state (pending CA); carrier and courier by registration.
+  india: {
+    PERSONAL_SHOPPING_FEE: 'CUSTOMER',
+    FORWARDING: 'CUSTOMER',
+    SHIPPING_HANDLING: 'CUSTOMER',
+    RECEIVING: 'CUSTOMER',
+    REPACKING: 'CUSTOMER',
+    FRAGILE_PROTECTION: 'CUSTOMER',
+    GIFT_PREPARATION: 'CUSTOMER',
+    STORAGE: 'CUSTOMER',
+    DELAYED_COLLECTION: 'CUSTOMER',
+    CARRIER: 'CARRIER',
+    DOMESTIC_COURIER: 'CARRIER',
+    CONCIERGE: 'CUSTOMER',
+    CONCIERGE_ON_GOODS: 'CUSTOMER',
+    CANCELLATION: 'CUSTOMER',
+    PURE_AGENT: 'PURE_AGENT',
+    GOODS: 'GOODS',
+    OTHER: 'CUSTOMER',
+    DISCOUNT: 'NONE',
+  },
 };
 
-/** SAC / HSN codes from the tax adviser. Goods have no default: enter the hamper HSN (highest-rate item) in Admin → GST. */
+/** The rules for customers abroad (shown in Admin → GST). Kept for older callers; see DEFAULT_PLACE_RULES. */
+export const PLACE_RULE_OF: Record<ChargeKind, PlaceRule> = DEFAULT_PLACE_RULES.abroad;
+
+/** SAC / HSN codes (company proposal, pending CA). Goods take the product's HSN; CANCELLATION takes the cancelled service's code. */
 export const DEFAULT_SAC_BY_KIND: Record<ChargeKind, string> = {
   PERSONAL_SHOPPING_FEE: '998599',
-  FORWARDING: '996799',
+  FORWARDING: '996713',
   SHIPPING_HANDLING: '996799',
-  RECEIVING: '996799',
-  REPACKING: '998540',
-  FRAGILE_PROTECTION: '998540',
-  GIFT_PREPARATION: '998540',
+  RECEIVING: '996719',
+  REPACKING: '998541',
+  FRAGILE_PROTECTION: '998541',
+  GIFT_PREPARATION: '998541',
   STORAGE: '996729',
+  DELAYED_COLLECTION: '996729',
   CARRIER: '996812',
   DOMESTIC_COURIER: '996812',
+  CONCIERGE: '998599',
+  CONCIERGE_ON_GOODS: '998599',
+  CANCELLATION: '',
   PURE_AGENT: '',
   GOODS: '',
   OTHER: '998599',
@@ -330,6 +390,14 @@ export interface TaxInputLine {
   amount: number;
   /** What the charge is, when the caller knows; otherwise worked out from the code and wording. */
   kind?: ChargeKind;
+  /** Goods: the product's HSN code. */
+  hsn?: string;
+  /** CANCELLATION: the kind of service cancelled (its place of supply and SAC apply). */
+  underlying?: ChargeKind;
+  /** DISCOUNT: the line types it applies to (an offer's eligible charges). Absent: our fee lines (else any charge), never pure agent amounts. */
+  appliesTo?: readonly QuotationLineCode[];
+  /** DISCOUNT: false keeps it as its own line, not deducted from the charges (RootsLocker Credit). */
+  apportion?: boolean;
 }
 
 /** Where the customer is (address on record), and where goods sold are delivered. */
@@ -353,7 +421,7 @@ export interface TaxContext {
 export interface InvoiceLine {
   description: string;
   sac: string;
-  /** INR paise before tax. */
+  /** INR paise before tax, after any discount deducted from this line. */
   taxableValue: number;
   ratePct: number;
   cgst: number;
@@ -365,14 +433,24 @@ export interface InvoiceLine {
   taxStatus?: LineTaxStatus;
   /** This line's place of supply, e.g. "32-Kerala" or "96-Other Countries (Japan)"; empty for lines outside GST. */
   placeOfSupply?: string;
+  /** What the charge is (absent on older invoices). */
+  kind?: ChargeKind;
+  /** Discount deducted from this line (its share of an offer or discount), INR paise. */
+  discount?: number;
+  /** Which discount(s) the deduction comes from, e.g. "Offer WELCOMEHOME". */
+  discountLabel?: string;
 }
 
 export interface InvoiceTotals {
+  /** Taxable value: GST and export lines only (pure agent reimbursements and credit excluded). */
   taxable: number;
   cgst: number;
   sgst: number;
   igst: number;
+  /** What the invoice comes to, reimbursements and credit included. */
   total: number;
+  /** Pure agent reimbursements, outside GST (absent on older invoices). */
+  reimbursements?: number;
 }
 
 /** How the tax was worked out, printed on the invoice's audit trail. */
@@ -384,22 +462,13 @@ export interface TaxResult {
   basis: TaxBasis;
   /** The invoice as a whole: one supply type, or MIXED. */
   supply: SupplyType;
-  /** The invoice's place of supply, or "Per line" when the lines differ. */
+  /** The invoice's place of supply, or "See each line" when the lines differ. */
   placeOfSupply: string;
   /** Invoice series: E when any line is a zero-rated export under LUT, else D (domestic). */
   series: InvoiceSeries;
 }
 
 export type InvoiceSeries = 'D' | 'E';
-
-/** Sends `tax` to CGST + SGST (halves, SGST takes the odd paisa) or IGST by the line's status; nothing otherwise. */
-function split(tax: number, status: LineTaxStatus) {
-  if (status === 'INTRA_STATE') {
-    const cgst = Math.floor(tax / 2);
-    return { cgst, sgst: tax - cgst, igst: 0 };
-  }
-  return { cgst: 0, sgst: 0, igst: tax };
-}
 
 /** What a line is for GST, from its type and wording (the pricing rules' labels) when the caller did not say. */
 export function chargeKindOf(line: Pick<TaxInputLine, 'code' | 'description' | 'kind'>, goods = false): ChargeKind {
@@ -416,7 +485,7 @@ export function chargeKindOf(line: Pick<TaxInputLine, 'code' | 'description' | '
       if (/gift/.test(d)) return 'GIFT_PREPARATION';
       return 'REPACKING';
     case 'STORAGE':
-      return 'STORAGE';
+      return /delayed|late collection/.test(d) ? 'DELAYED_COLLECTION' : 'STORAGE';
     case 'INTERNATIONAL_SHIPPING':
       return 'CARRIER';
     case 'DOMESTIC_SHIPPING':
@@ -428,6 +497,9 @@ export function chargeKindOf(line: Pick<TaxInputLine, 'code' | 'description' | '
     case 'TAX':
       return 'DISCOUNT';
     default:
+      if (/cancel/.test(d)) return 'CANCELLATION';
+      if (/delayed collection|late collection/.test(d)) return 'DELAYED_COLLECTION';
+      if (/concierge|errand|advice|consult/.test(d)) return /\b(pack|repack|wrap|inspect|photo|on goods|label)/.test(d) ? 'CONCIERGE_ON_GOODS' : 'CONCIERGE';
       return 'OTHER';
   }
 }
@@ -442,6 +514,10 @@ const SWITCH_OF: Record<ChargeKind, GstCategory | undefined> = {
   FRAGILE_PROTECTION: 'serviceCharges',
   GIFT_PREPARATION: 'serviceCharges',
   STORAGE: 'serviceCharges',
+  DELAYED_COLLECTION: 'serviceCharges',
+  CONCIERGE: 'serviceCharges',
+  CONCIERGE_ON_GOODS: 'serviceCharges',
+  CANCELLATION: 'serviceCharges',
   OTHER: 'serviceCharges',
   CARRIER: 'carrierCharges',
   DOMESTIC_COURIER: 'domesticShipping',
@@ -453,15 +529,28 @@ const SWITCH_OF: Record<ChargeKind, GstCategory | undefined> = {
 const isAbroad = (c: CustomerLocation) => c.country.toUpperCase() !== 'IN';
 const sameState = (c: CustomerLocation, supplierStateCode: string) => !!c.stateCode && c.stateCode === supplierStateCode;
 
+type RuleSettings = Pick<GstSettings, 'stateCode' | 'exportZeroRated' | 'applyTo' | 'placeRules'>;
+
+/** The place-of-supply rule for a kind of charge and this customer (configured rules first, then the defaults). */
+export function placeRuleFor(kind: ChargeKind, ctx: TaxContext, g: Pick<GstSettings, 'placeRules'>): PlaceRule {
+  // Delivery of goods we sell (a hamper) is part of the sale: it follows the delivery address, not the customer.
+  if (ctx.goods && kind === 'DOMESTIC_COURIER') return 'GOODS';
+  const where = isAbroad(ctx.customer) ? 'abroad' : 'india';
+  return g.placeRules?.[where]?.[kind] ?? DEFAULT_PLACE_RULES[where][kind];
+}
+
 /** India or abroad, by state: the status of a supply whose place of supply is `where`. Unknown Indian state = IGST (safe default). */
 function byLocation(where: CustomerLocation, g: Pick<GstSettings, 'stateCode' | 'exportZeroRated'>): LineTaxStatus {
   if (isAbroad(where)) return g.exportZeroRated ? 'EXPORT' : 'INTER_STATE';
   return sameState(where, g.stateCode) ? 'INTRA_STATE' : 'INTER_STATE';
 }
 
+/** Registered in another state: the carrier's place of supply is the customer's state. */
+const registeredElsewhere = (c: CustomerLocation, supplierStateCode: string) => !!c.gstin && c.gstin.slice(0, 2) !== supplierStateCode;
+
 /** How one kind of charge is taxed for this customer. */
-export function lineTaxStatus(kind: ChargeKind, ctx: TaxContext, g: Pick<GstSettings, 'stateCode' | 'exportZeroRated' | 'applyTo'>): LineTaxStatus {
-  const rule = PLACE_RULE_OF[kind];
+export function lineTaxStatus(kind: ChargeKind, ctx: TaxContext, g: RuleSettings): LineTaxStatus {
+  const rule = placeRuleFor(kind, ctx, g);
   if (rule === 'PURE_AGENT') return 'PURE_AGENT';
   if (rule === 'NONE') return 'NOT_TAXED';
   let status: LineTaxStatus;
@@ -470,7 +559,7 @@ export function lineTaxStatus(kind: ChargeKind, ctx: TaxContext, g: Pick<GstSett
   else if (rule === 'GOODS') status = byLocation(ctx.deliveryTo ?? ctx.customer, g);
   else if (isAbroad(ctx.customer)) status = g.exportZeroRated ? 'EXPORT' : 'INTER_STATE';
   // Carrier inside India: handed over to the customer in Kerala unless they are GST-registered elsewhere.
-  else status = ctx.customer.gstin && ctx.customer.gstin.slice(0, 2) !== g.stateCode ? 'INTER_STATE' : 'INTRA_STATE';
+  else status = registeredElsewhere(ctx.customer, g.stateCode) ? 'INTER_STATE' : 'INTRA_STATE';
   // An export stays an export (zero-rated) whatever the switches; a taxable line the admin switched off has no GST.
   const sw = SWITCH_OF[kind];
   if (status !== 'EXPORT' && sw && !gstApplyTo(g)[sw]) return 'NOT_TAXED';
@@ -479,14 +568,20 @@ export function lineTaxStatus(kind: ChargeKind, ctx: TaxContext, g: Pick<GstSett
 
 export const isTaxed = (s: LineTaxStatus) => s === 'INTRA_STATE' || s === 'INTER_STATE';
 
-export function sacForKind(g: Pick<GstSettings, 'sacByKind' | 'sacByCode'>, kind: ChargeKind, code: QuotationLineCode): string {
-  return g.sacByKind?.[kind] || DEFAULT_SAC_BY_KIND[kind] || (kind === 'DISCOUNT' || kind === 'PURE_AGENT' ? '' : g.sacByCode[code] || g.sacByCode.DEFAULT || '');
+/**
+ * The SAC or HSN code printed on a line. Goods take the product's HSN, else the configured goods HSN, and never a
+ * service code; pure agent amounts and discounts carry none.
+ */
+export function sacForKind(g: Pick<GstSettings, 'sacByKind' | 'sacByCode'>, kind: ChargeKind, code: QuotationLineCode, opts: { hsn?: string; underlying?: ChargeKind } = {}): string {
+  if (kind === 'DISCOUNT' || kind === 'PURE_AGENT') return '';
+  if (kind === 'GOODS') return opts.hsn || g.sacByKind?.GOODS || '';
+  if (kind === 'CANCELLATION') return g.sacByKind?.CANCELLATION || sacForKind(g, opts.underlying && opts.underlying !== 'CANCELLATION' ? opts.underlying : 'OTHER', code);
+  return g.sacByKind?.[kind] || DEFAULT_SAC_BY_KIND[kind] || g.sacByCode[code] || g.sacByCode.DEFAULT || '';
 }
 
 /** "32-Kerala", "27-Maharashtra" or "96-Other Countries (Japan)" for a line, "" for lines outside GST. */
-export function placeOfSupplyLabel(status: LineTaxStatus, kind: ChargeKind, ctx: TaxContext, supplierStateCode: string): string {
+export function placeOfSupplyLabel(status: LineTaxStatus, rule: PlaceRule, ctx: TaxContext, supplierStateCode: string): string {
   if (status === 'PURE_AGENT' || status === 'NOT_TAXED') return '';
-  const rule = PLACE_RULE_OF[kind];
   if (status === 'INTRA_STATE') return `${supplierStateCode}-${stateNameFromCode(supplierStateCode) ?? ''}`;
   const where = rule === 'GOODS' ? (ctx.deliveryTo ?? ctx.customer) : ctx.customer;
   if (isAbroad(where)) return `96-Other Countries (${countryLabel(where.country)})`;
@@ -494,86 +589,236 @@ export function placeOfSupplyLabel(status: LineTaxStatus, kind: ChargeKind, ctx:
   return where.stateCode ? `${where.stateCode}-${stateNameFromCode(where.stateCode) ?? ''}` : 'India (state not known)';
 }
 
+interface TaxPart { cgst: number; sgst: number; igst: number }
+const NO_TAX: TaxPart = { cgst: 0, sgst: 0, igst: 0 };
+
+/** GST on a value before tax: CGST and SGST each at half the rate, rounded on their own, so they are always equal. */
+function taxOn(value: number, ratePct: number, status: LineTaxStatus): TaxPart {
+  if (value <= 0 || !ratePct) return NO_TAX;
+  if (status === 'INTRA_STATE') {
+    const half = Math.round((value * ratePct) / 200);
+    return { cgst: half, sgst: half, igst: 0 };
+  }
+  if (status === 'INTER_STATE') return { cgst: 0, sgst: 0, igst: Math.round((value * ratePct) / 100) };
+  return NO_TAX;
+}
+
+/** GST inside a price that includes it (Shop and hamper prices): CGST and SGST stay equal and the taxable value takes the rest. */
+function taxInside(price: number, ratePct: number, status: LineTaxStatus): TaxPart & { taxable: number } {
+  if (price <= 0 || !ratePct || !isTaxed(status)) return { ...NO_TAX, taxable: price };
+  if (status === 'INTRA_STATE') {
+    const half = Math.round((price * ratePct) / (2 * (100 + ratePct)));
+    return { cgst: half, sgst: half, igst: 0, taxable: price - 2 * half };
+  }
+  const igst = Math.round((price * ratePct) / (100 + ratePct));
+  return { cgst: 0, sgst: 0, igst, taxable: price - igst };
+}
+
+const partTotal = (t: TaxPart) => t.cgst + t.sgst + t.igst;
+
+/** Splits `total` over the eligible values in proportion, in whole paise that add up exactly (largest remainder). */
+export function apportion(values: number[], eligible: boolean[], total: number): number[] {
+  const base = values.reduce((s, v, i) => s + (eligible[i] && v > 0 ? v : 0), 0);
+  if (base <= 0 || total <= 0) return values.map(() => 0);
+  const raw = values.map((v, i) => (eligible[i] && v > 0 ? (total * v) / base : 0));
+  const out = raw.map(Math.floor);
+  let left = total - out.reduce((s, x) => s + x, 0);
+  const order = raw.map((r, i) => ({ i, frac: r - Math.floor(r), v: values[i]! })).filter((x) => eligible[x.i] && x.v > 0).sort((a, b) => b.frac - a.frac || b.v - a.v || a.i - b.i);
+  for (let k = 0; left > 0 && order.length; k = (k + 1) % order.length, left--) out[order[k]!.i]! += 1;
+  return out;
+}
+
+interface PreparedLine {
+  line: TaxInputLine;
+  kind: ChargeKind;
+  rule: PlaceRule;
+  status: LineTaxStatus;
+  /** Amount after any discount deducted from it. */
+  net: number;
+  discount: number;
+  discountLabels: string[];
+}
+
+/** Each charge with its kind and status, and discounts deducted from the charges they apply to (never pure agent amounts). */
+function prepare(input: TaxInputLine[], g: GstSettings, ctx: TaxContext): { items: PreparedLine[]; standalone: TaxInputLine[] } {
+  const items: PreparedLine[] = input
+    .filter((l) => l.code !== 'TAX' && l.code !== 'DISCOUNT' && l.amount !== 0)
+    .map((line) => {
+      const kind = chargeKindOf(line, ctx.goods);
+      const effective = kind === 'CANCELLATION' && line.underlying && line.underlying !== 'CANCELLATION' ? line.underlying : kind;
+      const rule = placeRuleFor(effective, ctx, g);
+      return { line, kind, rule, status: lineTaxStatus(effective, ctx, g), net: line.amount, discount: 0, discountLabels: [] };
+    });
+  const standalone: TaxInputLine[] = [];
+  for (const d of input.filter((l) => l.code === 'DISCOUNT' && l.amount !== 0)) {
+    const amount = -d.amount;
+    if (d.apportion === false || amount <= 0) { standalone.push(d); continue; }
+    // An offer's own charges when it says which; otherwise our fee lines (else any charge), never pure agent amounts.
+    const open = items.map((it) => it.net > 0 && it.kind !== 'PURE_AGENT');
+    const fees = open.map((on, i) => on && SWITCH_OF[items[i]!.kind] === 'serviceCharges');
+    const eligible = d.appliesTo?.length ? open.map((on, i) => on && d.appliesTo!.includes(items[i]!.line.code)) : fees.some(Boolean) ? fees : open;
+    const base = items.reduce((s, it, i) => s + (eligible[i] ? it.net : 0), 0);
+    if (base <= 0) { standalone.push(d); continue; }
+    const take = Math.min(amount, base);
+    apportion(items.map((it) => it.net), eligible, take).forEach((share, i) => {
+      if (!share) return;
+      const it = items[i]!;
+      it.net -= share;
+      it.discount += share;
+      if (!it.discountLabels.includes(d.description)) it.discountLabels.push(d.description);
+    });
+    if (take < amount) standalone.push({ ...d, amount: -(amount - take) });
+  }
+  return { items, standalone };
+}
+
+const rateFor = (g: Pick<GstSettings, 'rateByCode' | 'defaultRatePct'>, l: TaxInputLine) => g.rateByCode[l.code] ?? g.defaultRatePct;
+
 /**
- * The tax for what a customer paid, line by line (tax adviser's guidance, Dec 2026). The invoice always adds up to the
- * amount paid:
- * - Each line gets its own place of supply and status from what it is and where the customer is (see PLACE_RULE_OF).
- * - If the quotation carried TAX lines, that tax is what was charged: it is shared across the taxed lines in proportion
- *   (CGST + SGST or IGST by each line's status). Discounts and credit are shown without GST: the tax was charged on the
- *   amounts before them (whether they should lower the taxable value is open with the tax adviser).
- * - Otherwise the amounts were not quoted with tax (Shop prices include GST), so the GST is taken out of each taxed line.
+ * The GST a quotation charges, computed exactly as the invoice will: per line, on the value after discounts, CGST and
+ * SGST each rounded at half the rate. `ratePct` replaces the configured rates (a quotation tax line with its own rate).
+ */
+export function exactGstInr(input: TaxInputLine[], g: GstSettings, ctx: TaxContext, ratePct?: number): number {
+  const { items } = prepare(input, g, ctx);
+  return items.reduce((s, it) => s + (isTaxed(it.status) ? partTotal(taxOn(it.net, ratePct ?? rateFor(g, it.line), it.status)) : 0), 0);
+}
+
+/**
+ * The GST a discount takes off a quotation that charged GST: the quoted tax minus the tax on the discounted values.
+ * Zero when the quotation did not charge GST line by line as `exactGstInr` does (prices including GST, older quotations).
+ */
+export function discountTaxReliefInr(input: TaxInputLine[], discount: TaxInputLine, g: GstSettings, ctx: TaxContext): number {
+  const quoted = input.filter((l) => l.code === 'TAX').reduce((s, l) => s + l.amount, 0);
+  if (quoted <= 0 || exactGstInr(input, g, ctx) !== quoted) return 0;
+  return Math.max(0, quoted - exactGstInr([...input, discount], g, ctx));
+}
+
+/**
+ * The tax for what a customer paid, line by line (company rules, Dec 2026). The invoice always adds up to the amount paid:
+ * - Each line gets its own place of supply and status from what it is and where the customer is (see DEFAULT_PLACE_RULES).
+ * - Discounts are deducted from the lines they apply to, in proportion, so the taxable value is net of them; pure agent
+ *   amounts never take a share. RootsLocker Credit (`apportion: false`) stays as its own line.
+ * - If the quotation carried TAX lines matching the exact per-line GST, that is the tax. If they do not match (older
+ *   quotations, fixed amounts), the quoted tax is shared over the taxed lines in proportion so the invoice still adds up.
+ * - Without TAX lines the amounts include GST (Shop prices), so the GST is taken out of each taxed line.
  */
 export function computeInvoiceTax(input: TaxInputLine[], g: GstSettings, ctx: TaxContext): TaxResult {
-  const body = input.filter((l) => l.code !== 'TAX' && l.amount !== 0);
+  const { items, standalone } = prepare(input, g, ctx);
   const quotedTax = input.filter((l) => l.code === 'TAX').reduce((s, l) => s + l.amount, 0);
-  const kinds = body.map((l) => chargeKindOf(l, ctx.goods));
-  const statuses = kinds.map((k) => lineTaxStatus(k, ctx, g));
-  const rateOf = (l: TaxInputLine) => g.rateByCode[l.code] ?? g.defaultRatePct;
+  const statuses = items.map((it) => it.status);
 
   let basis: TaxBasis;
-  let taxes: number[];
+  let parts: TaxPart[];
   let rates: number[];
   let taxables: number[];
 
-  if (quotedTax > 0) {
+  const exact = items.map((it) => (isTaxed(it.status) ? taxOn(it.net, rateFor(g, it.line), it.status) : NO_TAX));
+  if (quotedTax > 0 && exact.reduce((s, t) => s + partTotal(t), 0) === quotedTax) {
     basis = 'QUOTATION_TAX_LINES';
-    taxables = body.map((l) => l.amount);
-    let inShare = body.map((l, i) => l.amount > 0 && isTaxed(statuses[i]!));
+    parts = exact;
+    taxables = items.map((it) => it.net);
+    rates = items.map((it, i) => (partTotal(exact[i]!) ? rateFor(g, it.line) : 0));
+  } else if (quotedTax > 0) {
+    basis = 'QUOTATION_TAX_LINES';
+    taxables = items.map((it) => it.net);
+    let inShare = items.map((it) => it.net > 0 && isTaxed(it.status));
     if (!inShare.some(Boolean)) {
       // An old quotation charged tax on lines that are now exports or switched off: the customer paid it, so it is
       // shown as IGST (or CGST + SGST in Kerala) on the fee lines (else every line) so the invoice adds up.
-      const fallback = body.map((l, i) => l.amount > 0 && statuses[i] !== 'PURE_AGENT' && statuses[i] !== 'NOT_TAXED');
-      inShare = fallback.some(Boolean) ? fallback : body.map((l) => l.amount > 0);
+      const fallback = items.map((it) => it.net > 0 && it.status !== 'PURE_AGENT' && it.status !== 'NOT_TAXED');
+      inShare = fallback.some(Boolean) ? fallback : items.map((it) => it.net > 0);
       inShare.forEach((on, i) => {
         if (on) statuses[i] = !isAbroad(ctx.customer) && sameState(ctx.customer, g.stateCode) ? 'INTRA_STATE' : 'INTER_STATE';
       });
     }
-    const shareBase = body.reduce((s, l, i) => s + (inShare[i] ? l.amount : 0), 0);
-    const shares = body.map((l, i) => (inShare[i] && shareBase > 0 ? Math.round((quotedTax * l.amount) / shareBase) : 0));
-    // Rounding can leave the shares a paisa or two off: put the difference on the largest line that carries tax.
-    const diff = quotedTax - shares.reduce((s, x) => s + x, 0);
-    if (diff) {
-      const largest = body.reduce((best, l, i) => (inShare[i] && (best < 0 || l.amount > body[best]!.amount) ? i : best), -1);
-      if (largest >= 0) shares[largest]! += diff;
-    }
-    taxes = shares;
-    rates = body.map((l, i) => (l.amount > 0 && taxes[i] ? Math.round((taxes[i]! / l.amount) * 10_000) / 100 : 0));
+    const shares = apportion(items.map((it) => it.net), inShare, quotedTax);
+    parts = shares.map((tax, i) => {
+      if (statuses[i] !== 'INTRA_STATE') return { cgst: 0, sgst: 0, igst: tax };
+      const cgst = Math.floor(tax / 2);
+      return { cgst, sgst: tax - cgst, igst: 0 };
+    });
+    rates = items.map((it, i) => (it.net > 0 && shares[i] ? Math.round((shares[i]! / it.net) * 10_000) / 100 : 0));
   } else {
-    rates = body.map((l, i) => (isTaxed(statuses[i]!) && l.amount > 0 ? rateOf(l) : 0));
-    taxes = body.map((l, i) => Math.round((l.amount * rates[i]!) / (100 + rates[i]!)));
-    taxables = body.map((l, i) => l.amount - taxes[i]!);
-    basis = taxes.some(Boolean) || !statuses.includes('EXPORT') ? 'INCLUSIVE_RATES' : 'ZERO_RATED_EXPORT';
+    const inside = items.map((it) => taxInside(it.net, isTaxed(it.status) ? rateFor(g, it.line) : 0, it.status));
+    parts = inside;
+    taxables = inside.map((t) => t.taxable);
+    rates = items.map((it, i) => (partTotal(inside[i]!) ? rateFor(g, it.line) : 0));
+    basis = parts.some((t) => partTotal(t)) || !statuses.includes('EXPORT') ? 'INCLUSIVE_RATES' : 'ZERO_RATED_EXPORT';
   }
 
-  const lines: InvoiceLine[] = body.map((l, i) => {
+  const lines: InvoiceLine[] = items.map((it, i) => {
     const status = statuses[i]!;
-    const kind = kinds[i]!;
+    const tax = parts[i]!;
     return {
-      description: kind === 'PURE_AGENT' && l.code === 'PRODUCT' ? pureAgentDescription(l.description) : l.description,
-      sac: sacForKind(g, kind, l.code),
+      description: it.kind === 'PURE_AGENT' && it.line.code === 'PRODUCT' ? pureAgentDescription(it.line.description) : it.line.description,
+      sac: sacForKind(g, it.kind, it.line.code, { hsn: it.line.hsn, underlying: it.line.underlying }),
       taxableValue: taxables[i]!,
       ratePct: rates[i]!,
-      ...split(taxes[i]!, status),
-      total: taxables[i]! + taxes[i]!,
+      ...tax,
+      total: taxables[i]! + partTotal(tax),
       taxStatus: status,
-      placeOfSupply: placeOfSupplyLabel(status, kind, ctx, g.stateCode),
+      placeOfSupply: placeOfSupplyLabel(status, it.rule, ctx, g.stateCode),
+      kind: it.kind,
+      ...(it.discount ? { discount: it.discount, discountLabel: it.discountLabels.join(', ') } : {}),
     };
   });
-  const sum = (f: (l: InvoiceLine) => number) => lines.reduce((s, l) => s + f(l), 0);
+  for (const d of standalone) {
+    lines.push({ description: d.description, sac: '', taxableValue: d.amount, ratePct: 0, ...NO_TAX, total: d.amount, taxStatus: 'NOT_TAXED', placeOfSupply: '', kind: 'DISCOUNT' });
+  }
+  return { ...summarizeInvoice(lines, ctx, g), basis };
+}
 
-  // The invoice's supply: the kinds of taxed or exported line it has (lines outside GST do not count).
+/** Lines that count towards the taxable value: GST and export lines (not pure agent amounts, credit or leftover discounts). */
+const inTaxableValue = (l: InvoiceLine) => l.taxStatus !== 'PURE_AGENT' && l.kind !== 'DISCOUNT' && !(l.taxStatus === 'NOT_TAXED' && l.taxableValue < 0);
+
+/** Totals, supply type, place of supply and series of a set of invoice lines. */
+export function summarizeInvoice(lines: InvoiceLine[], ctx: TaxContext, g: Pick<GstSettings, 'stateCode' | 'exportZeroRated'>): Omit<TaxResult, 'basis'> {
+  const sum = (f: (l: InvoiceLine) => number, only: (l: InvoiceLine) => boolean = () => true) => lines.reduce((s, l) => s + (only(l) ? f(l) : 0), 0);
   const kindsOfSupply = [...new Set(lines.map((l) => l.taxStatus!).filter((s) => s === 'INTRA_STATE' || s === 'INTER_STATE' || s === 'EXPORT'))] as SupplyType[];
   const places = [...new Set(lines.map((l) => l.placeOfSupply).filter(Boolean))];
-  const supply: SupplyType = kindsOfSupply.length === 1 ? kindsOfSupply[0]! : kindsOfSupply.length ? 'MIXED' : (byLocation(ctx.customer, g) as SupplyType);
-  const placeOfSupply = places.length === 1 ? places[0]! : places.length ? 'See each line' : placeOfSupplyLabel(byLocation(ctx.customer, g), 'FORWARDING', ctx, g.stateCode) || 'India';
+  const fallback = byLocation(ctx.customer, g);
+  const supply: SupplyType = kindsOfSupply.length === 1 ? kindsOfSupply[0]! : kindsOfSupply.length ? 'MIXED' : (fallback as SupplyType);
+  const placeOfSupply = places.length === 1 ? places[0]! : places.length ? 'See each line' : placeOfSupplyLabel(fallback, 'CUSTOMER', ctx, g.stateCode) || 'India';
+  const reimbursements = sum((l) => l.total, (l) => l.taxStatus === 'PURE_AGENT');
   return {
     lines,
-    basis,
     supply,
     placeOfSupply,
     series: lines.some((l) => l.taxStatus === 'EXPORT') ? 'E' : 'D',
-    totals: { taxable: sum((l) => l.taxableValue), cgst: sum((l) => l.cgst), sgst: sum((l) => l.sgst), igst: sum((l) => l.igst), total: sum((l) => l.total) },
+    totals: {
+      taxable: sum((l) => l.taxableValue, inTaxableValue),
+      cgst: sum((l) => l.cgst),
+      sgst: sum((l) => l.sgst),
+      igst: sum((l) => l.igst),
+      total: sum((l) => l.total),
+      ...(reimbursements ? { reimbursements } : {}),
+    },
   };
+}
+
+/**
+ * An order with both domestic-taxable and export lines gets two invoices: the export invoice under LUT (first) and the
+ * domestic tax invoice. The pure agent reimbursement goes with the Personal Shopper fee; credit and discounts that could
+ * not be deducted from a line go on the first invoice. Otherwise one invoice.
+ */
+export function splitByInvoiceType(r: TaxResult, ctx: TaxContext, g: Pick<GstSettings, 'stateCode' | 'exportZeroRated'>): TaxResult[] {
+  const isExport = (l: InvoiceLine) => l.taxStatus === 'EXPORT';
+  const isDomestic = (l: InvoiceLine) => l.taxStatus === 'INTRA_STATE' || l.taxStatus === 'INTER_STATE' || (l.taxStatus === 'NOT_TAXED' && l.kind !== 'DISCOUNT' && l.taxableValue > 0);
+  if (!r.lines.some(isExport) || !r.lines.some(isDomestic)) return [r];
+  const fee = r.lines.find((l) => l.kind === 'PERSONAL_SHOPPING_FEE');
+  const reimbursementsGoDomestic = !!fee && isDomestic(fee);
+  const exportLines: InvoiceLine[] = [];
+  const domesticLines: InvoiceLine[] = [];
+  for (const l of r.lines) {
+    if (isDomestic(l)) domesticLines.push(l);
+    else if (l.taxStatus === 'PURE_AGENT' && reimbursementsGoDomestic) domesticLines.push(l);
+    else exportLines.push(l);
+  }
+  const zeroRated: TaxBasis = 'ZERO_RATED_EXPORT';
+  return [
+    { ...summarizeInvoice(exportLines, ctx, g), basis: zeroRated },
+    { ...summarizeInvoice(domesticLines, ctx, g), basis: r.basis === zeroRated ? 'INCLUSIVE_RATES' : r.basis },
+  ];
 }
 
 /**
@@ -592,6 +837,7 @@ export function quotationTaxableInr(lines: { code: QuotationLineCode; label: str
     })
     .reduce((s, l) => s + l.amount, 0);
 }
+
 
 /** The customer's GST location: an Indian customer's state comes from their address on record. */
 export function customerLocation(country: string, region?: string, gstin?: string): CustomerLocation {

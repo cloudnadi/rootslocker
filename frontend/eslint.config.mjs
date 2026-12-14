@@ -13,6 +13,8 @@ export default [
       'react-hooks/refs': 'warn',
       'react-hooks/use-memo': 'warn',
       'react-hooks/exhaustive-deps': 'warn',
+      // As in the backend: a leading underscore marks a deliberately unused name (a dropped field, a placeholder parameter).
+      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
 ];

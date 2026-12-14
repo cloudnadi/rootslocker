@@ -32,7 +32,7 @@ npm run dev        # API :4000 + web :3000
 
 Visit `/dev-login/` to act as a seeded customer (Aiko — Japan, Rahul — UK) or as an admin
 with any role (`SUPER_ADMIN`, `OPERATIONS`, `SHOPPING_AGENT`, `FINANCE`, `CONTENT_MANAGER`,
-`SUPPORT`) — useful for checking RBAC. You can also register a brand-new customer at
+`SUPPORT`, `AUDITOR`) — useful for checking RBAC. You can also register a brand-new customer at
 `/register/`.
 
 ## Using DynamoDB Local

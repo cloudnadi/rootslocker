@@ -25,6 +25,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | POST | `/public/quote-requests` | Shipping calculator "Request a Confirmed Quote" → validated, stored as a `SHIPPING_QUOTE` ticket (honeypot `website`). See [website](website.md) |
 | POST | `/public/contact` | `{name,email,subject,message}` → guest support ticket (honeypot field `website`) |
 | POST | `/public/track` | `{shipmentNumber,postalCode}` → public shipment progress (status, milestones, customer-visible events, carrier tracking link). Both must match; no personal data returned. 20 lookups per IP per 10 min |
+| POST | `/public/welcome-offer/opt-out` | `{u, t}` from the signed "Stop welcome offer emails" link → stops the customer's welcome-offer reminders (their code keeps working). 20 per IP per 10 min |
 | POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
 | POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |
 | GET | `/public/ship-check/options` | Countries (EU members by name), categories, WhatsApp number |
@@ -124,6 +125,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/rewards/report?from=&to=` | `rewards:read` (outstanding credit by expiry month, pending, reserved, monthly movements) |
 | GET | `/admin/offers/{id}/codes` | `offers:read` (the offer's personal single-use codes with status AVAILABLE · RESERVED · REDEEMED) |
 | POST | `/admin/offers/{id}/codes` | `offers:manage` (generate a batch `{count: 1-1000, prefix: 2-10 letters/digits}` → `{batchId, items}`; the offer must have `personalCodes` on) |
+| GET | `/admin/welcome-offer` | `offers:read` (welcome offer settings, codes sent and used, every customer's series with a pre-filled WhatsApp link) |
+| POST | `/admin/welcome-offer/existing` | `offers:manage` (`{dryRun: true}` (default) counts customers who signed up earlier and have not ordered; `{dryRun: false}` sends them the first reminder now, 100 per call → `{started, failed, remaining}`) |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
 | GET | `/admin/payment-issues` | `payments:read` (unpaid orders with no payment or a failed latest payment: order, customer, quotation, latest attempt, `canReopen`) |
 | POST | `/admin/orders/{id}/start-payment` | `payments:write` (starts a payment for an unpaid order; 400 if one is already waiting; comes back `FAILED` if the provider still fails) |

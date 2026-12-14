@@ -8,6 +8,7 @@ import {
   type MonthClose,
   type PayrollEntry,
   type StaffClaim,
+  type IdentityVerification,
   type Overhead,
   type GiftOrder,
   type ContentPage,
@@ -36,7 +37,7 @@ import { CreditRepository } from '../benefits/credit-repository';
 import { ReferralRepository } from '../benefits/referral-repository';
 import { WelcomeCampaignRepository } from '../benefits/welcome-repository';
 import { createShipCheckRepos, type ShipCheckRepos } from './ship-check-repos';
-import type { Store } from './store';
+import type { Store, WriteOp } from './store';
 
 export class UserRepository extends EntityRepository<UserProfile> {
   constructor(store: Store) {
@@ -192,6 +193,12 @@ export class ShipmentRepository extends EntityRepository<Shipment> {
     await this.store.put(this.numberLookupItem(s));
   }
 
+  /** Deletes the shipment record and its number lookup (tracking events are removed separately via `events`). */
+  async deleteWithLookup(s: Pick<Shipment, 'id' | 'shipmentNumber'>) {
+    await this.store.delete(`SHIPMENTNO#${s.shipmentNumber.toUpperCase()}`, 'LOOKUP');
+    await this.delete(s.id);
+  }
+
   async findByNumber(shipmentNumber: string): Promise<Shipment | undefined> {
     const lookup = await this.store.get(`SHIPMENTNO#${shipmentNumber.toUpperCase()}`, 'LOOKUP');
     return lookup ? this.get(String(lookup.shipmentId)) : undefined;
@@ -219,6 +226,17 @@ export class OverheadRepository extends EntityRepository<Overhead> {
 export class ClaimRepository extends EntityRepository<StaffClaim> {
   constructor(store: Store) {
     super(store, { type: 'CLAIM', prefix: 'CLAIM', owner: (c) => c.claimantId, status: (c) => c.status });
+  }
+}
+
+export class IdentityVerificationRepository extends EntityRepository<IdentityVerification> {
+  constructor(store: Store) {
+    super(store, { type: 'ID_VERIFICATION', prefix: 'IDV', owner: (v) => v.userId, status: (v) => v.status });
+  }
+
+  /** Writes a submission together with the customer's profile summary, all or nothing (both version-checked). */
+  writeWithProfile(ops: WriteOp[]) {
+    return this.store.transactWrite(ops);
   }
 }
 
@@ -383,6 +401,7 @@ export interface Repositories extends ShipCheckRepos {
   expenses: ExpenseRepository;
   overheads: OverheadRepository;
   claims: ClaimRepository;
+  identityVerifications: IdentityVerificationRepository;
   payroll: PayrollRepository;
   monthCloses: MonthCloseRepository;
   notifications: NotificationRepository;
@@ -417,6 +436,7 @@ export function createRepositories(store: Store): Repositories {
     expenses: new ExpenseRepository(store),
     overheads: new OverheadRepository(store),
     claims: new ClaimRepository(store),
+    identityVerifications: new IdentityVerificationRepository(store),
     payroll: new PayrollRepository(store),
     monthCloses: new MonthCloseRepository(store),
     notifications: new NotificationRepository(store),

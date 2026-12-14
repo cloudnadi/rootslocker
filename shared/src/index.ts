@@ -25,5 +25,6 @@ export * from './benefits';
 export * from './expenses';
 export * from './overheads';
 export * from './claims';
+export * from './identity';
 export * from './payroll';
 export * from './books';

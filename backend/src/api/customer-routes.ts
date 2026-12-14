@@ -17,6 +17,7 @@ import { badRequest } from '../lib/errors';
 import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 import * as uploads from '../services/uploads';
+import * as identity from '../services/identity';
 import { checkoutPreview } from '../services/checkout-preview';
 import { cancelOwnUnpaidOrder, changeOrderOffer } from '../services/offer-holds';
 import { attachReferral, myReferrals, myRewards } from '../benefits';
@@ -52,6 +53,11 @@ export function customerRouter(deps: () => Deps) {
   r.post('/me/referrals', active((req) => attachReferral(deps(), uid(req), req.body, actor(req))), 201);
   r.get('/me/dashboard', (req) => customerDashboard(deps(), uid(req)));
 
+  // Profile verification with a government ID (optional; staff review it).
+  r.get('/me/identity', (req) => identity.myIdentityVerification(deps(), uid(req)));
+  r.post('/me/identity/uploads', active((req) => identity.presignIdDocument(deps(), uid(req), req.body)));
+  r.post('/me/identity', active((req) => identity.submitIdentityVerification(deps(), uid(req), req.body, actor(req))), 201);
+  r.post('/me/identity/withdraw', active((req) => identity.withdrawIdentityVerification(deps(), uid(req), actor(req))));
   r.get('/me/addresses', async (req) => ({ items: await profile.listAddresses(deps(), uid(req)) }));
   r.post('/me/addresses', active((req) => profile.createAddress(deps(), uid(req), req.body)), 201);
   r.patch('/me/addresses/{id}', active((req) => profile.updateAddress(deps(), uid(req), req.params.id!, req.body)));

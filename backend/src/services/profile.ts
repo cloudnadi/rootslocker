@@ -92,6 +92,10 @@ export async function updateProfile(deps: Deps, userId: string, input: unknown, 
   const data = parse(updateInput, input);
   const profile = await getActiveProfile(deps, userId);
   if (data.country && !getCountry(data.country)) throw badRequest('Unsupported country');
+  // The name was checked against a government ID; changing it would leave a "verified" badge on a different name.
+  if (data.fullName && data.fullName !== profile.fullName && profile.identityVerification && !['REJECTED', 'EXPIRED'].includes(profile.identityVerification.status)) {
+    throw badRequest('Your name is being checked against your ID, so it cannot be changed here. Contact support to change it.', { fullName: 'locked' });
+  }
   const next: UserProfile = {
     ...profile,
     ...data,

@@ -16,6 +16,7 @@ import * as payments from '../services/payments';
 import * as recovery from '../services/payment-recovery';
 import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
+import * as recordDeletion from '../services/record-deletion';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
 import * as costing from '../services/costing';
@@ -150,6 +151,9 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/customers/{id}/packages', can('packages:create_on_behalf', (req) => locker.adminRegisterExpectedPackages(deps(), { ...(req.body as object), customerId: req.params.id }, actor(req))), 201);
   r.post('/admin/locker-items', can('lockers:write', (req) => locker.receivePackage(deps(), req.body, actor(req))), 201);
   r.patch('/admin/locker-items/{id}', can('lockers:write', (req) => locker.adminUpdateItem(deps(), req.params.id!, req.body, actor(req))));
+  // Delete a package registered by mistake (Super Admin): preview first, then confirm with a reason.
+  r.get('/admin/locker-items/{id}/deletion-preview', can('records:delete', (req) => recordDeletion.previewItemDeletion(deps(), req.params.id!)));
+  r.post('/admin/locker-items/{id}/delete', can('records:delete', (req) => recordDeletion.deleteLockerItem(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/locker-items/{id}/ship-check', can('lockers:write', (req) => locker.adminRecheckLockerItem(deps(), req.params.id!, actor(req))));
   r.post('/admin/locker-items/{id}/ship-check/review', can('lockers:write', (req) => locker.adminReviewLockerItemCheck(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/lockers/{lockerId}/photos/upload-url', can('lockers:write', (req) => locker.presignReceivePhoto(deps(), req.params.lockerId!, req.body)));
@@ -200,6 +204,9 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/shipments/on-behalf', can('shipments:create_on_behalf', (req) => shipments.adminCreateShipmentForCustomer(deps(), req.body, actor(req))), 201);
   r.post('/admin/customers/{id}/shipping-estimate', can('shipments:create_on_behalf', (req) => shipments.estimateSelection(deps(), req.params.id!, req.body)));
   r.patch('/admin/shipments/{id}', can('shipments:write', (req) => shipments.adminUpdateShipment(deps(), req.params.id!, req.body, actor(req))));
+  // Delete a shipment request created by mistake (Super Admin), before any payment: preview first, then confirm.
+  r.get('/admin/shipments/{id}/deletion-preview', can('records:delete', (req) => recordDeletion.previewShipmentDeletion(deps(), req.params.id!)));
+  r.post('/admin/shipments/{id}/delete', can('records:delete', (req) => recordDeletion.deleteShipment(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/shipments/{id}/tracking-events', can('shipments:write', (req) => shipments.adminAddTrackingEvent(deps(), req.params.id!, req.body, actor(req))), 201);
   r.get('/admin/carriers', can('shipments:read', async () => (await deps().repos.config.get()).carriers));
 

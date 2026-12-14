@@ -32,6 +32,7 @@
     "shipments:backfill-number-lookups": "tsx backend/src/scripts/backfill-shipment-number-lookups.ts",
     "payments:recover": "tsx backend/src/scripts/payment-recovery.ts",
     "records:fix": "tsx backend/src/scripts/fix-records.ts",
+    "records:delete": "tsx backend/src/scripts/delete-records.ts",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

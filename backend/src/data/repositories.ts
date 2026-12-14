@@ -192,6 +192,12 @@ export class ShipmentRepository extends EntityRepository<Shipment> {
     await this.store.put(this.numberLookupItem(s));
   }
 
+  /** Deletes the shipment record and its number lookup (tracking events are removed separately via `events`). */
+  async deleteWithLookup(s: Pick<Shipment, 'id' | 'shipmentNumber'>) {
+    await this.store.delete(`SHIPMENTNO#${s.shipmentNumber.toUpperCase()}`, 'LOOKUP');
+    await this.delete(s.id);
+  }
+
   async findByNumber(shipmentNumber: string): Promise<Shipment | undefined> {
     const lookup = await this.store.get(`SHIPMENTNO#${shipmentNumber.toUpperCase()}`, 'LOOKUP');
     return lookup ? this.get(String(lookup.shipmentId)) : undefined;

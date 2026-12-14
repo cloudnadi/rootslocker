@@ -56,6 +56,9 @@ export function adminRouter(deps: () => Deps) {
   const range = (req: Req) => ({ from: req.query.from || undefined, to: req.query.to || undefined });
 
   r.get('/admin/me', async (req) => ({ userId: req.auth.userId, email: req.auth.email, roles: req.auth.roles, permissions: [...req.auth.permissions] }));
+  // Every staff member can see and rename themselves; the email (sign-in) and roles are changed only under Staff.
+  r.get('/admin/me/profile', (req) => staff.myStaffProfile(deps(), actor(req)));
+  r.patch('/admin/me/profile', (req) => staff.updateStaffName(deps(), req.auth.userId, req.body, actor(req)));
   r.get('/admin/dashboard', can('dashboard:read', (req) => adminDashboard(deps(), range(req))));
 
   // Order costs: anyone who records them sees their own; `expenses:view` (finance, auditor) sees everyone's, read-only; `expenses:manage` can remove any.
@@ -261,6 +264,7 @@ export function adminRouter(deps: () => Deps) {
   // Staff (admin user pool) — Super Admin only
   r.get('/admin/staff', can('staff:manage', () => staff.listStaff(deps())));
   r.post('/admin/staff', can('staff:manage', (req) => staff.inviteStaff(deps(), req.body, actor(req))), 201);
+  r.patch('/admin/staff/{id}', can('staff:manage', (req) => staff.updateStaffName(deps(), req.params.id!, req.body, actor(req))));
   r.put('/admin/staff/{id}/roles', can('staff:manage', (req) => staff.updateStaffRoles(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/staff/{id}/disable', can('staff:manage', (req) => staff.setStaffEnabled(deps(), req.params.id!, false, actor(req))));
   r.post('/admin/staff/{id}/enable', can('staff:manage', (req) => staff.setStaffEnabled(deps(), req.params.id!, true, actor(req))));

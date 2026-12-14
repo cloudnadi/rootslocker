@@ -171,7 +171,9 @@ Invite team members, choose their roles, disable accounts and email new temporar
   admin portal and the next steps; at first sign-in they set a password and an authenticator app.
   If that email cannot be sent, the account is still created and you see an error: use **Email new
   temporary password** once email works again.
-- **Roles** take effect at the person's next sign-in.
+- **Edit** changes a person's name and roles. Roles take effect at the person's next sign-in.
+- **My profile** (click your email at the top right): every staff member can change their own
+  name there. The email is the sign-in and is changed only by recreating the account.
 - **Disable** signs the person out everywhere and blocks sign-in. An already-issued session token
   can remain valid for up to an hour. Disable rather than delete, so the audit log keeps naming them.
 - **Email new temporary password** re-sends an invitation that never arrived, or resets a

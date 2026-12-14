@@ -102,7 +102,7 @@ function Guarded({ children }: { children: ReactNode }) {
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-3 text-sm">
-              <span className="hidden text-charcoal-600 sm:inline">{admin.email}</span>
+              <Link href="/admin/profile/" className="hidden text-charcoal-600 underline-offset-2 hover:underline sm:inline" title={t('admin.staff.myProfile')}>{admin.email}</Link>
               {admin.roles.map((r) => <Badge key={r} tone="accent">{r}</Badge>)}
               <button className="font-semibold underline" onClick={async () => { await signOut(); router.replace('/admin/login/'); }}>{t('common.signOut')}</button>
             </div>

@@ -97,6 +97,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | Method | Path | Permission |
 | --- | --- | --- |
 | GET | `/admin/me` | any admin role |
+| GET · PATCH | `/admin/me/profile` — your own `{id, email, name, roles}`; PATCH `{name}` changes your display name (audited as `staff.name_changed`). Email and roles are not changed here | any admin role |
+| PATCH | `/admin/staff/{id}` — `{name}` for another staff member | `staff:manage` |
 | GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
 | GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
 | GET | `/admin/identity-verifications?status=&customerId=` | `identity:review` — the queue, without document links; `pendingCount` |

@@ -87,6 +87,7 @@ function StatusCell({ m }: { m: StaffMember }) {
 function StaffRow({ m, isSelf, onDone }: { m: StaffMember; isSelf: boolean; onDone: (msg: Message) => void }) {
   const [editing, setEditing] = useState(false);
   const [roles, setRoles] = useState<AdminRole[]>(m.roles);
+  const [name, setName] = useState(m.name);
   const [busy, setBusy] = useState(false);
 
   async function act(path: string, body: unknown, success: string, confirmText?: string) {
@@ -96,6 +97,21 @@ function StaffRow({ m, isSelf, onDone }: { m: StaffMember; isSelf: boolean; onDo
       await adminApi(`/admin/staff/${m.id}/${path}`, { method: path === 'roles' ? 'PUT' : 'POST', body });
       setEditing(false);
       onDone({ tone: 'success', text: success });
+    } catch (err) {
+      onDone({ tone: 'error', text: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Saves the name (if changed) and the roles (if changed) from the edit panel. */
+  async function saveEdit() {
+    setBusy(true);
+    try {
+      if (name.trim() !== m.name) await adminApi(`/admin/staff/${m.id}`, { method: 'PATCH', body: { name } });
+      if ([...roles].sort().join() !== [...m.roles].sort().join()) await adminApi(`/admin/staff/${m.id}/roles`, { method: 'PUT', body: { roles } });
+      setEditing(false);
+      onDone({ tone: 'success', text: t('admin.staff.rolesSaved', { email: m.email }) });
     } catch (err) {
       onDone({ tone: 'error', text: errorText(err) });
     } finally {
@@ -120,7 +136,7 @@ function StaffRow({ m, isSelf, onDone }: { m: StaffMember; isSelf: boolean; onDo
         <Td>{date(m.createdAt)}</Td>
         <Td>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" disabled={busy} onClick={() => { setRoles(m.roles); setEditing((v) => !v); }} aria-expanded={editing}>
+            <Button variant="secondary" disabled={busy} onClick={() => { setRoles(m.roles); setName(m.name); setEditing((v) => !v); }} aria-expanded={editing}>
               {t('admin.staff.editRoles')}
             </Button>
             {!isSelf && m.enabled && (
@@ -143,9 +159,10 @@ function StaffRow({ m, isSelf, onDone }: { m: StaffMember; isSelf: boolean; onDo
       {editing && (
         <tr>
           <td colSpan={5} className="bg-mist-100 px-4 py-4">
+            <div className="mb-4 max-w-sm"><Input label={t('admin.staff.name')} value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoComplete="off" /></div>
             <RoleCheckboxes selected={roles} onChange={setRoles} />
             <div className="mt-4 flex gap-2">
-              <Button disabled={busy || !roles.length} onClick={() => act('roles', { roles }, t('admin.staff.rolesSaved', { email: m.email }))}>{t('admin.staff.saveRoles')}</Button>
+              <Button disabled={busy || !roles.length || !name.trim()} onClick={() => void saveEdit()}>{t('admin.staff.saveRoles')}</Button>
               <Button variant="secondary" onClick={() => setEditing(false)}>{t('admin.staff.cancel')}</Button>
             </div>
           </td>

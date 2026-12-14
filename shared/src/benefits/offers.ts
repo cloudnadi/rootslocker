@@ -86,8 +86,9 @@ export interface Offer extends BaseEntity {
   /**
    * Run by the platform, not edited in Admin → Offers. REFERRAL: the referred friend's first-order discount, which
    * applies automatically only to customers who signed up with a referral code (amount from the referral settings).
+   * WELCOME: the welcome offer's personal codes, one per customer who has not ordered yet (Admin → Welcome offer).
    */
-  system?: 'REFERRAL';
+  system?: 'REFERRAL' | 'WELCOME';
 }
 
 /** The offer applied to an order: what it took off and whether that use is held, spent or given back. */
@@ -129,6 +130,10 @@ export interface PersonalOfferCode {
   orderId?: string;
   userId?: string;
   usedAt?: string;
+  /** Only this customer can use the code (welcome codes are sent to one customer). */
+  assignedTo?: string;
+  /** The code stops working after this time (ISO). */
+  expiresAt?: string;
   createdAt: string;
   version: number;
 }
@@ -167,7 +172,11 @@ export type OfferRejection =
   /** A single-use personal code that has already been used (or is held by an unpaid order). */
   | 'CODE_USED'
   /** A referral code the customer can't use: their own, already referred, or not a new customer. */
-  | 'REFERRAL_NOT_ALLOWED';
+  | 'REFERRAL_NOT_ALLOWED'
+  /** A personal code sent to another customer. */
+  | 'NOT_YOURS'
+  /** A personal code past its own expiry date. */
+  | 'CODE_EXPIRED';
 
 export interface OfferCheckContext {
   lines: Pick<QuotationLine, 'code' | 'amount'>[];
@@ -283,6 +292,10 @@ export function offerRejectionMessage(reason: OfferRejection, offer?: Pick<Offer
       return 'This offer has been fully used.';
     case 'CODE_USED':
       return 'This code has already been used. Each personal code works once.';
+    case 'NOT_YOURS':
+      return 'This code was sent to another customer and works only on their account.';
+    case 'CODE_EXPIRED':
+      return 'This code has expired.';
     case 'REFERRAL_NOT_ALLOWED':
       return 'Referral codes are for new customers, and can’t be your own or used after you were already referred.';
   }

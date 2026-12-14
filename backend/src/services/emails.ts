@@ -90,6 +90,66 @@ export function welcomeEmail(p: { appUrl: string; to: string; name: string; lock
   return { to: p.to, subject: 'Welcome to RootsLocker: your India locker is ready', ...body };
 }
 
+/**
+ * The welcome offer for a customer who has not ordered yet: the first reminder introduces their personal code, later
+ * ones remind them, and the last says it is the last reminder. Every one has a link to stop these emails.
+ */
+export function welcomeOfferEmail(p: {
+  appUrl: string;
+  to: string;
+  name: string;
+  code: string;
+  /** "25% off RootsLocker fees (up to ₹500)". */
+  offer: string;
+  /** "14 January 2027". */
+  expiresOn: string;
+  stage: 'FIRST' | 'REMINDER' | 'LAST';
+  lockerId?: string;
+  optOutUrl: string;
+}): EmailMessage {
+  const name = firstName(p.name);
+  const copy = {
+    FIRST: {
+      subject: `A welcome gift for your first order: ${p.offer}`,
+      heading: `A welcome gift for you, ${name}`,
+      intro: `Thank you for joining RootsLocker. To help you get started, here is ${p.offer} on your first order: a shopping request (we buy for you), a shipping request for items in your locker, or a gift hamper.`,
+    },
+    REMINDER: {
+      subject: `Your welcome code is waiting: ${p.offer}`,
+      heading: `Your welcome gift is still waiting, ${name}`,
+      intro: `Just a reminder: your personal code gives you ${p.offer} on your first order with RootsLocker. Tell us what you would like from India and we will take care of the rest.`,
+    },
+    LAST: {
+      subject: `Last reminder: your welcome code expires on ${p.expiresOn}`,
+      heading: `Last reminder, ${name}`,
+      intro: `Your welcome code for ${p.offer} on your first order expires on ${p.expiresOn}. This is the last time we will remind you.`,
+    },
+  }[p.stage];
+  const blocks: EmailBlock[] = [
+    { type: 'paragraph', text: copy.intro },
+    { type: 'code', code: p.code, caption: `Valid until ${p.expiresOn} · first order only · works only on your account` },
+    {
+      type: 'steps',
+      title: 'How to use it',
+      items: [
+        { title: 'Start a request', text: p.lockerId ? `Ask us to shop for you, or send your Indian orders to your locker ${p.lockerId} and request shipping.` : 'Ask us to shop for you, or send your Indian orders to your RootsLocker address and request shipping.' },
+        { title: 'Approve your quotation', text: `Enter ${p.code} in the discount code box before you confirm. The discount comes off before you pay and shows on your invoice.` },
+      ],
+    },
+    { type: 'button', label: 'Start my first order', url: `${site(p.appUrl)}/account/` },
+    { type: 'paragraph', text: `Not sure where to start? Reply to this email or message us on WhatsApp at ${SUPPORT_CONTACT.phoneDisplay} and tell us what you need.` },
+  ];
+  const body = renderBrandedEmail({
+    appUrl: p.appUrl,
+    preheader: `Your code ${p.code}: ${p.offer} on your first order, until ${p.expiresOn}.`,
+    heading: copy.heading,
+    blocks,
+    reason: 'You received this email because you created a RootsLocker account and have not placed your first order yet.',
+    unsubscribe: { label: 'Stop welcome offer emails', url: p.optOutUrl },
+  });
+  return { to: p.to, subject: copy.subject, replyTo: SUPPORT_CONTACT.email, ...body };
+}
+
 /** Any other customer notification: the (admin-editable) subject and body in the branded layout. */
 export function notificationEmail(p: { appUrl: string; to: string; subject: string; body: string; link?: string }): EmailMessage {
   const blocks: EmailBlock[] = p.body.split(/\n{2,}/).map((text) => ({ type: 'paragraph', text }));

@@ -1,4 +1,5 @@
 import type { AppNotification, NotificationChannel, NotificationEvent, UserProfile } from '@rootslocker/shared';
+import type { EmailMessage } from '../integrations/email';
 import { newId } from '../lib/ids';
 import { logger } from '../lib/logger';
 import type { Deps } from './context';
@@ -20,6 +21,8 @@ export async function notify(
   event: NotificationEvent,
   vars: Record<string, string | number | undefined> = {},
   link?: string,
+  /** `email`: a purpose-built email instead of the template one (the template's copy is then used in the app and other channels). */
+  opts: { email?: (to: string) => EmailMessage } = {},
 ): Promise<AppNotification | undefined> {
   const user = await deps.repos.users.get(userId);
   if (!user) return undefined;
@@ -52,9 +55,11 @@ export async function notify(
       // The welcome email has its own layout unless an administrator replaced its copy in Configuration.
       const custom = Boolean(config.notificationTemplates[event]);
       await deps.email.send(
-        event === 'ACCOUNT_CREATED' && !custom
-          ? welcomeEmail({ appUrl, to: user.email, name: user.fullName, lockerId: user.lockerId, link })
-          : notificationEmail({ appUrl, to: user.email, subject: title, body, link }),
+        opts.email
+          ? opts.email(user.email)
+          : event === 'ACCOUNT_CREATED' && !custom
+            ? welcomeEmail({ appUrl, to: user.email, name: user.fullName, lockerId: user.lockerId, link })
+            : notificationEmail({ appUrl, to: user.email, subject: title, body, link }),
       );
       channels.push('EMAIL');
     } catch (err) {

@@ -9,6 +9,7 @@ import {
   type Offer,
   type OfferCandidate,
   type OfferCodeStatus,
+  type OfferRejection,
   type OfferPreview,
   type OfferUsage,
   type Order,
@@ -82,8 +83,16 @@ async function resolve(deps: Deps, ctx: OfferCheckout, code?: string): Promise<R
       codeCandidate = await evaluate(found.offer);
       if (found.personal) {
         // A personal code works once: held by an unpaid order or spent on a paid one, it no longer applies.
-        if (found.personal.status !== 'AVAILABLE' || !found.offer.personalCodes) codeCandidate = { offer: found.offer, evaluation: { ok: false, reason: found.personal.status !== 'AVAILABLE' ? 'CODE_USED' : 'NOT_ACTIVE' } };
-        else personal = found.personal;
+        const p = found.personal;
+        // A code sent to one customer (welcome codes) works only for them, and only until its own expiry.
+        const blocked: OfferRejection | undefined =
+          p.assignedTo && p.assignedTo !== ctx.userId ? 'NOT_YOURS'
+          : p.status !== 'AVAILABLE' ? 'CODE_USED'
+          : !found.offer.personalCodes ? 'NOT_ACTIVE'
+          : p.expiresAt && now.toISOString() > p.expiresAt ? 'CODE_EXPIRED'
+          : undefined;
+        if (blocked) codeCandidate = { offer: found.offer, evaluation: { ok: false, reason: blocked } };
+        else personal = p;
       }
     }
   }

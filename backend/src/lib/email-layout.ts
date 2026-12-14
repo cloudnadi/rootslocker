@@ -48,6 +48,8 @@ export interface BrandedEmail {
   blocks: EmailBlock[];
   /** Why the person received this email, shown in the footer. */
   reason?: string;
+  /** A link in the footer to stop this kind of email (offers and reminders). */
+  unsubscribe?: { label: string; url: string };
 }
 
 export interface RenderedEmail {
@@ -158,6 +160,7 @@ ${e.blocks.map(blockHtml).join('\n')}
 <p style="margin:0 0 6px;font-family:${FONT};font-size:13px;line-height:20px;font-weight:600;color:${C.white};">${escapeHtml(BRAND.tagline)}</p>
 <p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:18px;color:#DDE1F0;">Questions? <a href="mailto:${SUPPORT_CONTACT.email}" style="color:${C.white};text-decoration:underline;">${SUPPORT_CONTACT.email}</a> · WhatsApp ${escapeHtml(SUPPORT_CONTACT.phoneDisplay)} (${escapeHtml(SUPPORT_CONTACT.hours)})</p>
 ${e.reason ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:18px;color:#B9C0DE;">${escapeHtml(e.reason)}</p>` : ''}
+${e.unsubscribe ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:18px;color:#B9C0DE;"><a href="${escapeHtml(safeUrl(e.unsubscribe.url))}" target="_blank" style="color:#DDE1F0;text-decoration:underline;">${escapeHtml(e.unsubscribe.label)}</a></p>` : ''}
 <p style="margin:0;font-family:${FONT};font-size:11px;line-height:16px;color:#8E98C6;">${escapeHtml(COMPANY_LINE)}</p>
 </td></tr>
 </table>
@@ -176,6 +179,7 @@ ${e.reason ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-h
     BRAND.tagline,
     `Questions? ${SUPPORT_CONTACT.email} · WhatsApp ${SUPPORT_CONTACT.phoneDisplay} (${SUPPORT_CONTACT.hours})`,
     ...(e.reason ? [e.reason] : []),
+    ...(e.unsubscribe ? [`${e.unsubscribe.label}: ${e.unsubscribe.url}`] : []),
     COMPANY_LINE,
   ].join('\n');
 

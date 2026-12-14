@@ -12,3 +12,4 @@ export { attachReferral, myReferrals, listReferrals, reviewReferral, ensureRefer
 export { previewCredit, withCredit, onOrderCompleted, grantCredit, revokeGrant, adjustCredit, expireCredit, reconcileCredit, alertCreditIssued, myRewards, customerRewards, creditReport } from './credit';
 export type { CreditPreview } from './credit';
 export { listOffers, getOffer, createOffer, updateOffer, generatePersonalCodes, listPersonalCodes } from './admin';
+export { runWelcomeOffers, startWelcomeForExisting, welcomeOverview, optOutOfWelcome } from './welcome';

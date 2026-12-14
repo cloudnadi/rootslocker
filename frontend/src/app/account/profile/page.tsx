@@ -16,6 +16,8 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState<Address | 'new' | null>(null);
   const hasBilling = !!addresses.data?.items.some((a) => a.type === 'BILLING');
   const hasShipping = !!addresses.data?.items.some((a) => a.type === 'SHIPPING');
+  // An older account may have no phone in its details yet: offer the billing address's number, which is always set.
+  const billingPhone = addresses.data?.items.find((a) => a.type === 'BILLING')?.phone;
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -28,7 +30,7 @@ export default function ProfilePage() {
         method: 'PATCH',
         body: {
           fullName: f.get('fullName'),
-          phone: f.get('phone') || undefined,
+          phone: f.get('phone'),
           country: f.get('country'),
           preferredCurrency: f.get('currency'),
           notificationPreferences: { email: f.get('email') === 'on', marketing: f.get('marketing') === 'on' },
@@ -50,7 +52,7 @@ export default function ProfilePage() {
           <form onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2" onChange={() => setSaved(false)}>
             <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required />
             <Input label={t('auth.email')} value={profile.email} readOnly disabled />
-            <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone} optional />
+            <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone ?? billingPhone} required key={profile.phone ?? billingPhone ?? ''} />
             <CountrySelect residence name="country" label={t('auth.country')} defaultValue={profile.country} />
             <Select name="currency" label={t('auth.currency')} defaultValue={profile.preferredCurrency}>
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}

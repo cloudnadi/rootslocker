@@ -47,4 +47,5 @@ export const completeSignUp = (post: PostJson, p: SignUpParams, code: string) =>
     fullName: p.fullName.trim(),
     country: p.country,
     currency: p.currency,
+    ...(p.phone?.trim() ? { phone: p.phone.trim() } : {}),
   });

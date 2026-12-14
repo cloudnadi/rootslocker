@@ -26,6 +26,8 @@ export interface SignUpParams {
   fullName: string;
   country: string;
   currency: string;
+  /** International format (+country code). The registration form asks for it; the guest request flow does not. */
+  phone?: string;
 }
 
 /** Same contract for Cognito and the isolated local-dev implementation. */

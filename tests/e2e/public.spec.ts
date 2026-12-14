@@ -184,6 +184,7 @@ test.describe('BUG-014: registering never reveals an existing account', () => {
     await page.getByLabel('Full name').fill('Enumeration Check');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Country you live in').selectOption('JP');
+    await page.getByLabel('Phone number').fill('+81 90 5555 0000');
     await page.getByLabel('Password', { exact: true }).fill('Abcdefghij1!');
     await page.getByLabel('Confirm password').fill('Abcdefghij1!');
     await page.getByLabel(/I agree to the Terms/).check();

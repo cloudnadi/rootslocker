@@ -56,6 +56,9 @@ export function adminRouter(deps: () => Deps) {
   const range = (req: Req) => ({ from: req.query.from || undefined, to: req.query.to || undefined });
 
   r.get('/admin/me', async (req) => ({ userId: req.auth.userId, email: req.auth.email, roles: req.auth.roles, permissions: [...req.auth.permissions] }));
+  // Every staff member can see and rename themselves; the email (sign-in) and roles are changed only under Staff.
+  r.get('/admin/me/profile', (req) => staff.myStaffProfile(deps(), actor(req)));
+  r.patch('/admin/me/profile', (req) => staff.updateStaffName(deps(), req.auth.userId, req.body, actor(req)));
   r.get('/admin/dashboard', can('dashboard:read', (req) => adminDashboard(deps(), range(req))));
 
   // Order costs: anyone who records them sees their own; `expenses:view` (finance, auditor) sees everyone's, read-only; `expenses:manage` can remove any.
@@ -129,6 +132,7 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/identity-verifications/{id}/reject', can('identity:review', (req) => identity.decideIdentityVerification(deps(), req.params.id!, 'REJECTED', req.body, actor(req))));
   r.get('/admin/customers', can('customers:read', (req) => customers.searchCustomers(deps(), { q: req.query.q, ...pageParams(req.query) })));
   r.get('/admin/customers/{id}', can('customers:read', (req) => customers.getCustomer360(deps(), req.params.id!)));
+  r.patch('/admin/customers/{id}/profile', can('customers:edit_profile', (req) => customers.adminUpdateCustomerProfile(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/customers/{id}/suspend', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'SUSPENDED', req.body, actor(req))));
   r.post('/admin/customers/{id}/reactivate', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'ACTIVE', req.body, actor(req))));
   r.post('/admin/customers/{id}/notes', can('customers:write', (req) => customers.addCustomerNote(deps(), req.params.id!, req.body, actor(req))), 201);
@@ -260,6 +264,7 @@ export function adminRouter(deps: () => Deps) {
   // Staff (admin user pool) — Super Admin only
   r.get('/admin/staff', can('staff:manage', () => staff.listStaff(deps())));
   r.post('/admin/staff', can('staff:manage', (req) => staff.inviteStaff(deps(), req.body, actor(req))), 201);
+  r.patch('/admin/staff/{id}', can('staff:manage', (req) => staff.updateStaffName(deps(), req.params.id!, req.body, actor(req))));
   r.put('/admin/staff/{id}/roles', can('staff:manage', (req) => staff.updateStaffRoles(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/staff/{id}/disable', can('staff:manage', (req) => staff.setStaffEnabled(deps(), req.params.id!, false, actor(req))));
   r.post('/admin/staff/{id}/enable', can('staff:manage', (req) => staff.setStaffEnabled(deps(), req.params.id!, true, actor(req))));

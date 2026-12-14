@@ -214,6 +214,7 @@ data "aws_iam_policy_document" "fn" {
         "cognito-idp:AdminDisableUser",
         "cognito-idp:AdminEnableUser",
         "cognito-idp:AdminSetUserPassword",
+        "cognito-idp:AdminUpdateUserAttributes",
         "cognito-idp:AdminUserGlobalSignOut",
       ]
       resources = [var.admin_pool_arn]

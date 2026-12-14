@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import type { UserProfile } from '@rootslocker/shared';
+import { getCountry, type UserProfile } from '@rootslocker/shared';
+import { badRequest } from '../lib/errors';
 import { LOCKER_ID_PATTERN, newId } from '../lib/ids';
-import { parse, requiredText } from '../lib/validation';
+import { countryCode, currency, parse, phone, requiredText } from '../lib/validation';
 import { audit } from './audit';
 import type { AdminActor, Deps } from './context';
 
@@ -69,4 +70,32 @@ export async function addCustomerNote(deps: Deps, userId: string, input: unknown
   await deps.repos.notes.add(note);
   await audit(deps, actor, 'customer.note.added', { type: 'USER', id: userId, userId });
   return note;
+}
+
+const profileEditInput = z.object({
+  fullName: requiredText(120).optional(),
+  phone: phone.optional(),
+  country: countryCode.optional(),
+  preferredCurrency: currency.optional(),
+  reason: requiredText(500),
+});
+
+const EDITABLE = ['fullName', 'phone', 'country', 'preferredCurrency'] as const;
+
+/**
+ * Staff correct a customer's details. Unlike the customer's own form this may change a name that is locked by a
+ * pending or verified ID (customers are told to contact support for that), so a reason is required and audited.
+ * Works on suspended accounts too.
+ */
+export async function adminUpdateCustomerProfile(deps: Deps, userId: string, input: unknown, actor: AdminActor) {
+  const { reason, ...data } = parse(profileEditInput, input);
+  if (data.country && !getCountry(data.country)) throw badRequest('Unsupported country');
+  const profile = await deps.repos.users.getOrThrow(userId, 'Customer');
+  const changed = EDITABLE.filter((k) => data[k] !== undefined && data[k] !== profile[k]);
+  if (!changed.length) return profile;
+  const saved = await deps.repos.users.save({ ...profile, ...Object.fromEntries(changed.map((k) => [k, data[k]])) });
+  const before = Object.fromEntries(changed.map((k) => [k, profile[k]]));
+  const after = Object.fromEntries(changed.map((k) => [k, saved[k]]));
+  await audit(deps, actor, 'customer.profile.updated_by_staff', { type: 'USER', id: userId, userId }, before, { ...after, reason });
+  return saved;
 }

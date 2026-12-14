@@ -11,6 +11,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
 | Dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View customers | ✓ | ✓ | ✓ | ✓ | | ✓ |
+| Edit customer details (name, phone, country, currency) | ✓ | ✓ | | | | ✓ |
 | Suspend customers / notes | ✓ | | | | | |
 | Lockers & packages (view) | ✓ | ✓ | ✓ | | | ✓ |
 | Receive / update packages | ✓ | ✓ | | | | |
@@ -170,7 +171,9 @@ Invite team members, choose their roles, disable accounts and email new temporar
   admin portal and the next steps; at first sign-in they set a password and an authenticator app.
   If that email cannot be sent, the account is still created and you see an error: use **Email new
   temporary password** once email works again.
-- **Roles** take effect at the person's next sign-in.
+- **Edit** changes a person's name and roles. Roles take effect at the person's next sign-in.
+- **My profile** (click your email at the top right): every staff member can change their own
+  name there. The email is the sign-in and is changed only by recreating the account.
 - **Disable** signs the person out everywhere and blocks sign-in. An already-issued session token
   can remain valid for up to an hour. Disable rather than delete, so the audit log keeps naming them.
 - **Email new temporary password** re-sends an invitation that never arrived, or resets a
@@ -342,7 +345,7 @@ The flow is **Submitted → Approved → Paid**, or **Rejected** (a reason is re
 - Check that the photo is clear with every corner visible, the name matches the profile, the last 4 characters match, the document is in date, and an Aadhaar is masked (first 8 digits hidden). Rejecting an unmasked Aadhaar is correct: we must not keep one.
 - **Approve** marks the profile *Verified* (shown on the customer page and to the customer). **Reject** needs a reason, which the customer sees, and the customer can upload another. **Either way the files are deleted straight away**; only the masked record (document type, last 4 characters, name, expiry date, who decided) is kept.
 - **Passports and driving licences expire.** The customer enters the expiry date; check it against the document and correct it before approving if needed. An expired document cannot be approved. 30 days before the date the customer is reminded and can upload the renewed document (their profile stays verified while it is checked). The day after, the daily job marks the verification *Expired* and asks the customer for a current document. Aadhaar, PAN and voter ID do not expire.
-- The customer cannot change their name while an ID is pending or verified; change it for them only after checking why.
+- The customer cannot change their name while an ID is pending or verified. Change it for them with **Edit details** on the customer page (`customers:edit_profile`) only after checking why; the reason is recorded in the audit log.
 - We never hold the full ID number: only the last 4 characters.
 
 ## Payroll register (confidential)

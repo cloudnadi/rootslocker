@@ -97,11 +97,14 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | Method | Path | Permission |
 | --- | --- | --- |
 | GET | `/admin/me` | any admin role |
+| GET · PATCH | `/admin/me/profile` — your own `{id, email, name, roles}`; PATCH `{name}` changes your display name (audited as `staff.name_changed`). Email and roles are not changed here | any admin role |
+| PATCH | `/admin/staff/{id}` — `{name}` for another staff member | `staff:manage` |
 | GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
 | GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
 | GET | `/admin/identity-verifications?status=&customerId=` | `identity:review` — the queue, without document links; `pendingCount` |
 | GET | `/admin/identity-verifications/{id}` | `identity:review` — with 2-minute document links (served as attachments with the verified type); each call writes an `identity.documents.viewed` audit entry |
 | POST | `/admin/identity-verifications/{id}/approve` · `/reject` | `identity:review` — `{expiresOn?}` (staff correction for a passport or licence; an expired document cannot be approved) · `{reason}` (required, shown to the customer). Either decision deletes the files at once. The customer is notified |
+| PATCH | `/admin/customers/{id}/profile` — correct `{fullName?, phone?, country?, preferredCurrency?, reason}`; may change a name locked by a pending or verified ID; audited as `customer.profile.updated_by_staff` with the reason | `customers:edit_profile` |
 | POST | `/admin/customers/{id}/suspend` · `/reactivate` · `/notes` | `customers:write` |
 | POST | `/admin/customers/{id}/packages` | `packages:create_on_behalf` — register 1–10 expected packages for a customer, e.g. a pickup we arranged: `{pickupRef, notifyCustomer?, packages:[…as `/me/packages`, without `invoiceKey`], acknowledgeShipCheck?}`. Items get source `STAFF_REGISTERED` and the `pickupRef`; follow their status (`EXPECTED` → `STORED` …) in `/admin/locker-items`. `pickupRef` can be edited with `PATCH /admin/locker-items/{id}` |
 | GET | `/admin/lockers` · `/admin/lockers/{id}` | `lockers:read` |

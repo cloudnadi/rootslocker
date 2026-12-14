@@ -1,6 +1,6 @@
 'use client';
 
-import { ID_DOCUMENT_LABELS, ID_VERIFICATION_STATUS_LABELS, countryLabel } from '@rootslocker/shared';
+import { CURRENCIES, ID_DOCUMENT_LABELS, ID_VERIFICATION_STATUS_LABELS, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { Address, AuditLogEntry, CustomerNote, Locker, LockerItem, Order, Payment, Quotation, Shipment, ShoppingRequest, SupportTicket, UserProfile } from '@rootslocker/shared';
@@ -8,9 +8,11 @@ import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { CustomerCosting } from '@/components/admin/CustomerCosting';
 import { CustomerCredit } from '@/components/admin/CustomerCredit';
-import { Alert, Badge, Button, Card, DataTable, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge, Td, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Card, DataTable, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
+import { CountrySelect } from '@/components/ui/CountrySelect';
 import { t } from '@/i18n';
 import { date, inCurrency, money, weight } from '@/lib/format';
+import { PHONE_INPUT } from '@/lib/phone';
 
 interface C360 {
   profile: UserProfile; locker?: Locker; addresses: Address[]; items: LockerItem[]; requests: ShoppingRequest[]; quotations: Quotation[];
@@ -23,6 +25,7 @@ function Customer() {
   const { data, error, loading, reload } = useAdminApi<C360>(id ? `/admin/customers/${id}` : null);
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string>();
+  const [editing, setEditing] = useState(false);
   if (loading) return <Loading />;
   if (error || !data) return <ErrorState error={error} onRetry={reload} />;
   const p = data.profile;
@@ -49,8 +52,11 @@ function Customer() {
       <p className="mb-6 text-xs text-charcoal-600">Passwords are managed exclusively by Amazon Cognito and are never visible to administrators.</p>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
-          <h2 className="mb-3 font-bold">Profile</h2>
-          <DefinitionList rows={[
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-bold">Profile</h2>
+            {can('customers:edit_profile') && !editing && <Button variant="secondary" onClick={() => setEditing(true)}>Edit details</Button>}
+          </div>
+          {editing ? <EditProfile profile={p} onDone={(saved) => { setEditing(false); if (saved) void reload(); }} /> : <DefinitionList rows={[
             [t('common.status'), <StatusBadge key="s" entity="user" status={p.status} />],
             ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', p.phone], ['Joined', date(p.createdAt)],
             ['Locker', data.locker ? <AdminLink key="l" href={`/admin/lockers/view/?id=${data.locker.lockerId}`}>{data.locker.lockerId}</AdminLink> : '—'],
@@ -61,7 +67,7 @@ function Customer() {
                 {can('identity:review') && <AdminLink href={`/admin/identity/?id=${p.identityVerification.verificationId}`}>Open</AdminLink>}
               </span>
             ) : 'Not submitted'],
-          ]} />
+          ]} />}
           <h3 className="mb-2 mt-5 text-sm font-bold">Addresses</h3>
           <ul className="space-y-1 text-sm">{data.addresses.map((a) => <li key={a.id}>{a.type}: {a.name}, {a.line1}, {a.city} {a.postalCode}, {countryLabel(a.country)}</li>)}</ul>
         </Card>
@@ -117,6 +123,48 @@ function Customer() {
         {data.audit.map((a) => <tr key={a.id}><Td>{date(a.timestamp, true)}</Td><Td>{a.actorType} {a.actorEmail ?? ''}</Td><Td>{a.action}</Td><Td>{a.entityType}</Td><Td><JsonDiff value={a.previousValue} /></Td><Td><JsonDiff value={a.newValue} /></Td></tr>)}
       </DataTable>
     </>
+  );
+}
+
+/** Staff correct a customer's details with a reason (audited). This can change a name the customer can't, because an ID check locks it. */
+function EditProfile({ profile, onDone }: { profile: UserProfile; onDone: (saved: boolean) => void }) {
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const idLocked = !!profile.identityVerification && !['REJECTED', 'EXPIRED'].includes(profile.identityVerification.status);
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    setError(undefined);
+    try {
+      await adminApi(`/admin/customers/${profile.userId}/profile`, {
+        method: 'PATCH',
+        body: { fullName: f.get('fullName'), phone: f.get('phone'), country: f.get('country'), preferredCurrency: f.get('currency'), reason: f.get('reason') },
+      });
+      onDone(true);
+    } catch (e2) {
+      setError(errorText(e2));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+      {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
+      <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required hint={idLocked ? 'The customer can\'t change this while their ID is pending or verified. Check it against the ID.' : undefined} />
+      <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone} required />
+      <CountrySelect residence name="country" label={t('auth.country')} defaultValue={profile.country} />
+      <Select name="currency" label={t('auth.currency')} defaultValue={profile.preferredCurrency}>
+        {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+      </Select>
+      <div className="sm:col-span-2"><Textarea name="reason" label="Reason (recorded in the audit log)" rows={2} required /></div>
+      <div className="flex gap-2 sm:col-span-2">
+        <Button type="submit" disabled={busy}>{t('common.save')}</Button>
+        <Button type="button" variant="secondary" onClick={() => onDone(false)}>{t('common.cancel')}</Button>
+      </div>
+    </form>
   );
 }
 

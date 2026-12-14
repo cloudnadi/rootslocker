@@ -20,6 +20,8 @@ export const PERMISSIONS = [
   'dashboard:read',
   'customers:read',
   'customers:write',
+  /** Correct a customer's details (name, phone, country, currency) with a reason, including a name locked by an ID check. */
+  'customers:edit_profile',
   'lockers:read',
   'lockers:write',
   'shopping:read',
@@ -114,6 +116,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'expenses:write',
     'overheads:write',
     'identity:review',
+    'customers:edit_profile',
   ],
   SHOPPING_AGENT: [
     'claims:submit',
@@ -174,6 +177,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'rewards:read',
     'rewards:adjust',
     'identity:review',
+    'customers:edit_profile',
   ],
   AUDITOR: [
     'dashboard:read',

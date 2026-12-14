@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CognitoStaffDirectory, MemoryStaffDirectory } from '../integrations/staff-directory';
-import { inviteStaff, listStaff, sendStaffTemporaryPassword, setStaffEnabled, updateStaffRoles } from '../services/staff';
+import { adminRouter } from '../api/admin-routes';
+import { resolveAdminAuth } from '../auth/context';
+import { createHttpHandler } from '../lib/http';
+import { inviteStaff, listStaff, sendStaffTemporaryPassword, setStaffEnabled, updateStaffName, updateStaffRoles } from '../services/staff';
 import type { AdminActor } from '../services/context';
-import { testDeps } from './helpers';
+import { event, testDeps } from './helpers';
 
 const SUPER: AdminActor = { type: 'ADMIN', id: 'super-1', email: 'super@example.com' };
 
@@ -17,6 +20,37 @@ function setup() {
 }
 
 const auditActions = async (deps: ReturnType<typeof setup>['deps']) => (await deps.repos.audit.recent({ limit: 50 })).items.map((a) => a.action);
+
+describe('staff names', () => {
+  const as = (sub: string, group: string) => ({ claims: { sub, email: `${sub}@example.com`, 'cognito:groups': [group] } });
+
+  it('lets any staff member see and change their own name, and audits it', async () => {
+    const { deps, staff } = setup();
+    const handler = createHttpHandler({ name: 'a', router: adminRouter(() => deps), resolveAuth: resolveAdminAuth });
+    const mine = await handler(event('GET', '/admin/me/profile', as('ops-1', 'OPERATIONS')));
+    expect(mine.statusCode).toBe(200);
+    expect(JSON.parse(mine.body!)).toMatchObject({ name: 'Ops', email: 'ops@example.com', roles: ['OPERATIONS'] });
+
+    const saved = await handler(event('PATCH', '/admin/me/profile', { body: { name: '  Priya Nair ' }, ...as('ops-1', 'OPERATIONS') }));
+    expect(saved.statusCode).toBe(200);
+    expect((await staff.get('ops-1')).name).toBe('Priya Nair');
+    expect((await staff.get('ops-1')).roles).toEqual(['OPERATIONS']);
+    expect(await auditActions(deps)).toContain('staff.name_changed');
+
+    const blank = await handler(event('PATCH', '/admin/me/profile', { body: { name: ' ' }, ...as('ops-1', 'OPERATIONS') }));
+    expect(blank.statusCode).toBe(400);
+  });
+
+  it('lets only staff:manage rename someone else', async () => {
+    const { deps, staff } = setup();
+    const handler = createHttpHandler({ name: 'a', router: adminRouter(() => deps), resolveAuth: resolveAdminAuth });
+    const denied = await handler(event('PATCH', '/admin/staff/super-1', { body: { name: 'Hacked' }, ...as('ops-1', 'OPERATIONS') }));
+    expect(denied.statusCode).toBe(403);
+    expect((await staff.get('super-1')).name).toBe('Super');
+    await updateStaffName(deps, 'ops-1', { name: 'Ops Lead' }, SUPER);
+    expect((await staff.get('ops-1')).name).toBe('Ops Lead');
+  });
+});
 
 describe('staff management', () => {
   it('invites a person with roles and audits it', async () => {
@@ -151,6 +185,12 @@ describe('Cognito staff directory', () => {
     });
     await new CognitoStaffDirectory('pool', client).issueTemporaryPassword('u2');
     expect(calls.map((c) => c.name).slice(2)).toEqual(['AdminSetUserPasswordCommand']);
+  });
+
+  it('changes only the name attribute', async () => {
+    const { client, calls } = fakeClient({});
+    await new CognitoStaffDirectory('pool', client).setName('u1', 'New Name');
+    expect(calls).toEqual([{ name: 'AdminUpdateUserAttributesCommand', input: { UserPoolId: 'pool', Username: 'u1', UserAttributes: [{ Name: 'name', Value: 'New Name' }] } }]);
   });
 
   it('disabling also revokes sessions', async () => {

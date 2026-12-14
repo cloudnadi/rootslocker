@@ -7,6 +7,7 @@ import {
   AdminListGroupsForUserCommand,
   AdminRemoveUserFromGroupCommand,
   AdminSetUserPasswordCommand,
+  AdminUpdateUserAttributesCommand,
   AdminUserGlobalSignOutCommand,
   CognitoIdentityProviderClient,
   ListUsersCommand,
@@ -56,6 +57,8 @@ export interface StaffDirectory {
   removeRole(id: string, role: AdminRole): Promise<void>;
   /** Disabling also signs the person out everywhere (refresh tokens are revoked). */
   setEnabled(id: string, enabled: boolean): Promise<void>;
+  /** Changes the display name. The email is the sign-in and is not changed here. */
+  setName(id: string, name: string): Promise<void>;
 }
 
 /** A temporary password and the account it belongs to. Never logged, stored or audited: it is only emailed. */
@@ -197,6 +200,10 @@ export class CognitoStaffDirectory implements StaffDirectory {
     await this.rethrow(this.client.send(new AdminDisableUserCommand({ UserPoolId: this.poolId, Username: id })));
     await this.rethrow(this.client.send(new AdminUserGlobalSignOutCommand({ UserPoolId: this.poolId, Username: id })));
   }
+
+  async setName(id: string, name: string): Promise<void> {
+    await this.rethrow(this.client.send(new AdminUpdateUserAttributesCommand({ UserPoolId: this.poolId, Username: id, UserAttributes: [{ Name: 'name', Value: name }] })));
+  }
 }
 
 /** In-memory directory for local development and tests. */
@@ -253,6 +260,10 @@ export class MemoryStaffDirectory implements StaffDirectory {
   async setEnabled(id: string, enabled: boolean) {
     this.find(id).enabled = enabled;
   }
+
+  async setName(id: string, name: string) {
+    this.find(id).name = name;
+  }
 }
 
 /** Fails clearly when a function without access to the admin pool tries to manage staff. */
@@ -267,4 +278,5 @@ export class UnconfiguredStaffDirectory implements StaffDirectory {
   addRole = async () => this.fail();
   removeRole = async () => this.fail();
   setEnabled = async () => this.fail();
+  setName = async () => this.fail();
 }

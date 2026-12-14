@@ -18,6 +18,8 @@ export const inviteInput = z.object({
 
 export const rolesInput = z.object({ roles });
 
+export const nameInput = z.object({ name: requiredText(120) });
+
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 
 /** What goes into the audit log for a staff member (no credentials ever exist here). */
@@ -100,4 +102,25 @@ export async function sendStaffTemporaryPassword(deps: Deps, staffId: string, ac
   await audit(deps, actor, invited ? 'staff.invite_resent' : 'staff.password_reset', { type: 'STAFF', id: staffId });
   await emailAccess(deps, current, temporaryPassword, invited ? 'INVITE_RESENT' : 'PASSWORD_RESET', actor);
   return { ok: true };
+}
+
+/** The signed-in staff member's own profile: name, email and roles from the admin pool. */
+export async function myStaffProfile(deps: Deps, actor: AdminActor) {
+  const m = await deps.staff.get(actor.id);
+  return { id: m.id, email: m.email, name: m.name, roles: m.roles };
+}
+
+/**
+ * Changes a staff member's display name: your own (any signed-in staff member), or anyone's with staff:manage.
+ * The email is the sign-in and stays as it is.
+ */
+export async function updateStaffName(deps: Deps, staffId: string, input: unknown, actor: AdminActor) {
+  parse(id, staffId);
+  const { name } = parse(nameInput, input);
+  const current = await deps.staff.get(staffId);
+  if (current.name === name) return current;
+  await deps.staff.setName(staffId, name);
+  const updated = { ...current, name };
+  await audit(deps, actor, 'staff.name_changed', { type: 'STAFF', id: staffId }, snapshot(current), snapshot(updated));
+  return updated;
 }

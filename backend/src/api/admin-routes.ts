@@ -133,6 +133,10 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/customers', can('customers:read', (req) => customers.searchCustomers(deps(), { q: req.query.q, ...pageParams(req.query) })));
   r.get('/admin/customers/{id}', can('customers:read', (req) => customers.getCustomer360(deps(), req.params.id!)));
   r.patch('/admin/customers/{id}/profile', can('customers:edit_profile', (req) => customers.adminUpdateCustomerProfile(deps(), req.params.id!, req.body, actor(req))));
+  // Addresses: same rules as the customer's own form, plus a reason for the audit log. Delete is a POST so it can carry the reason.
+  r.post('/admin/customers/{id}/addresses', can('customers:edit_profile', (req) => customers.adminCreateAddress(deps(), req.params.id!, req.body, actor(req))), 201);
+  r.patch('/admin/customers/{id}/addresses/{addressId}', can('customers:edit_profile', (req) => customers.adminUpdateAddress(deps(), req.params.id!, req.params.addressId!, req.body, actor(req))));
+  r.post('/admin/customers/{id}/addresses/{addressId}/delete', can('customers:edit_profile', (req) => customers.adminDeleteAddress(deps(), req.params.id!, req.params.addressId!, req.body, actor(req))));
   r.post('/admin/customers/{id}/suspend', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'SUSPENDED', req.body, actor(req))));
   r.post('/admin/customers/{id}/reactivate', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'ACTIVE', req.body, actor(req))));
   r.post('/admin/customers/{id}/notes', can('customers:write', (req) => customers.addCustomerNote(deps(), req.params.id!, req.body, actor(req))), 201);

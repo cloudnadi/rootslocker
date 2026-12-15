@@ -8,6 +8,7 @@ import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { CustomerCosting } from '@/components/admin/CustomerCosting';
 import { CustomerCredit } from '@/components/admin/CustomerCredit';
+import { AddressForm } from '@/components/account/AddressForm';
 import { Alert, Badge, Button, Card, DataTable, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
 import { t } from '@/i18n';
@@ -58,7 +59,7 @@ function Customer() {
           </div>
           {editing ? <EditProfile profile={p} onDone={(saved) => { setEditing(false); if (saved) void reload(); }} /> : <DefinitionList rows={[
             [t('common.status'), <StatusBadge key="s" entity="user" status={p.status} />],
-            ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', p.phone], ['Joined', date(p.createdAt)],
+            ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', contactPhone(p, data.addresses)], ['Joined', date(p.createdAt)],
             ['Locker', data.locker ? <AdminLink key="l" href={`/admin/lockers/view/?id=${data.locker.lockerId}`}>{data.locker.lockerId}</AdminLink> : '—'],
             ['ID verification', p.identityVerification ? (
               <span key="idv" className="flex flex-wrap items-center gap-2">
@@ -68,8 +69,7 @@ function Customer() {
               </span>
             ) : 'Not submitted'],
           ]} />}
-          <h3 className="mb-2 mt-5 text-sm font-bold">Addresses</h3>
-          <ul className="space-y-1 text-sm">{data.addresses.map((a) => <li key={a.id}>{a.type}: {a.name}, {a.line1}, {a.city} {a.postalCode}, {countryLabel(a.country)}</li>)}</ul>
+          <Addresses profile={p} addresses={data.addresses} canEdit={can('customers:edit_profile')} onChanged={() => void reload()} />
         </Card>
         <Card>
           <h2 className="mb-3 font-bold">Internal notes</h2>
@@ -122,6 +122,74 @@ function Customer() {
       <DataTable head={['When', 'Actor', 'Action', 'Entity', 'Before', 'After']}>
         {data.audit.map((a) => <tr key={a.id}><Td>{date(a.timestamp, true)}</Td><Td>{a.actorType} {a.actorEmail ?? ''}</Td><Td>{a.action}</Td><Td>{a.entityType}</Td><Td><JsonDiff value={a.previousValue} /></Td><Td><JsonDiff value={a.newValue} /></Td></tr>)}
       </DataTable>
+    </>
+  );
+}
+
+/** The profile phone, or for an older account without one, the billing address's number (always set). */
+function contactPhone(p: UserProfile, addresses: Address[]) {
+  if (p.phone?.trim()) return p.phone;
+  const billing = addresses.find((a) => a.type === 'BILLING' && a.isDefault) ?? addresses.find((a) => a.type === 'BILLING');
+  return billing?.phone ? <span key="ph">{billing.phone} <span className="text-xs text-charcoal-600">(billing address)</span></span> : '—';
+}
+
+/** The customer's addresses with their phone numbers. Staff with customers:edit_profile can add, correct or remove one, with a reason. */
+function Addresses({ profile, addresses, canEdit, onChanged }: { profile: UserProfile; addresses: Address[]; canEdit: boolean; onChanged: () => void }) {
+  const [editing, setEditing] = useState<Address | 'new' | null>(null);
+  const [error, setError] = useState<string>();
+  const base = `/admin/customers/${profile.userId}/addresses`;
+  const save = (body: Record<string, unknown>, initial?: Address) =>
+    adminApi<Address>(initial ? `${base}/${initial.id}` : base, { method: initial ? 'PATCH' : 'POST', body });
+
+  async function remove(a: Address) {
+    const reason = prompt('Reason to delete this address (recorded in the audit log):');
+    if (!reason) return;
+    try {
+      await adminApi(`${base}/${a.id}/delete`, { body: { reason } });
+      onChanged();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  const done = () => { setEditing(null); setError(undefined); onChanged(); };
+  return (
+    <>
+      <div className="mb-2 mt-5 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-bold">Addresses</h3>
+        {canEdit && !editing && <Button variant="secondary" onClick={() => setEditing('new')}>Add address</Button>}
+      </div>
+      {error && <div className="mb-2"><Alert tone="error">{error}</Alert></div>}
+      {editing ? (
+        <AddressForm
+          key={editing === 'new' ? 'new' : editing.id}
+          defaultCountry={profile.country}
+          initial={editing === 'new' ? undefined : editing}
+          hasBilling={addresses.some((a) => a.type === 'BILLING')}
+          save={save}
+          reasonLabel="Reason (recorded in the audit log)"
+          onSaved={done}
+          onCancel={() => setEditing(null)}
+        />
+      ) : (
+        <ul className="space-y-2 text-sm">
+          {addresses.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-start justify-between gap-2">
+              <span>
+                <span className="font-semibold">{a.type}{a.isDefault && a.type !== 'BILLING' ? ' (default)' : ''}:</span> {a.name}, {a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city} {a.region} {a.postalCode}, {countryLabel(a.country)}
+                <span className="block text-charcoal-600">{a.phone}</span>
+              </span>
+              {canEdit && (
+                <span className="flex gap-2">
+                  <Button variant="ghost" onClick={() => setEditing(a)}>Edit</Button>
+                  {a.type !== 'BILLING' && <Button variant="ghost" onClick={() => void remove(a)}>Delete</Button>}
+                </span>
+              )}
+            </li>
+          ))}
+          {!addresses.length && <li className="text-charcoal-600">No addresses yet.</li>}
+        </ul>
+      )}
     </>
   );
 }

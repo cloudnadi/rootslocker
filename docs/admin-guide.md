@@ -11,7 +11,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
 | Dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View customers | ✓ | ✓ | ✓ | ✓ | | ✓ |
-| Edit customer details (name, phone, country, currency) | ✓ | ✓ | | | | ✓ |
+| Edit customer details and addresses (name, phone, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
 | Suspend customers / notes | ✓ | | | | | |
 | Lockers & packages (view) | ✓ | ✓ | ✓ | | | ✓ |
 | Receive / update packages | ✓ | ✓ | | | | |

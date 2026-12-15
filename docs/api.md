@@ -120,6 +120,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/admin/customers/{id}/shipping-estimate` — weight and carrier estimate for that customer's items | `shipments:create_on_behalf` |
 | POST | `/admin/customers/{id}/uploads/reference-image` · `/uploads/verify` — reference images for that customer's request | `shopping:create_on_behalf` |
 | GET / POST | `/admin/quotations` · `/preview` · `/{id}/send` · `/{id}/cancel` | `quotations:write` |
+| POST | `/admin/shipping-calculator` — `{country, actualWeightKg, dimensionsCm?, billing?:{country,state?,gstin?}, optionId?, carrierChargeOverrideInr?, itemCount?, storageDays?, fragileItems?, productValueInr?, domesticShippingInr?, insuranceInr?, declaredValueInr?, otherCharges?, discountInr?, selected?:{SERVICE_KEY:boolean}, applyGst?}` → shipping options, every service (`available`, `selected`, `amountInr`, `basis`), the quote lines, GST split and total. Saves nothing · `/pdf` — the same plus `{customer?:{name,email,phone}, notes?}` → a branded PDF estimate (`EST-…`, base64), audited as `shipping_estimate.pdf` | `calculator:use` |
 | GET | `/admin/shipments?status=` · `/{id}` · `/{id}/label` (A4 shipping label data; packed to picked up only) · `/admin/carriers` | `shipments:read` |
 | PATCH | `/admin/shipments/{id}` · POST `/{id}/tracking-events` | `shipments:write` |
 | GET | `/admin/gift-orders?status=` · `/{id}` (packing list, recipient, card text, shipping estimate) | `shipments:read` |

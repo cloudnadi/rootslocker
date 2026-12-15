@@ -29,6 +29,8 @@ export const PERMISSIONS = [
   /** Register a shopping request for a customer who contacted us another way. */
   'shopping:create_on_behalf',
   'quotations:write',
+  /** Staff shipping cost calculator: price a parcel with every applicable service and download a PDF quote. Saves nothing. */
+  'calculator:use',
   'shipments:read',
   'shipments:write',
   /** Register a shipping request for a customer who contacted us another way. */
@@ -100,6 +102,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   SUPER_ADMIN: ALL,
   OPERATIONS: [
     'claims:submit',
+    'calculator:use',
     'dashboard:read',
     'customers:read',
     'lockers:read',
@@ -120,6 +123,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   ],
   SHOPPING_AGENT: [
     'claims:submit',
+    'calculator:use',
     'dashboard:read',
     'customers:read',
     'lockers:read',
@@ -133,6 +137,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   ],
   FINANCE: [
     'claims:submit',
+    'calculator:use',
     'dashboard:read',
     'customers:read',
     'payments:read',
@@ -162,6 +167,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   CONTENT_MANAGER: ['claims:submit', 'dashboard:read', 'catalog:write', 'content:write', 'config:read', 'shipcheck:manage', 'offers:read', 'offers:manage', 'rewards:read'],
   SUPPORT: [
     'claims:submit',
+    'calculator:use',
     'dashboard:read',
     'customers:read',
     'lockers:read',

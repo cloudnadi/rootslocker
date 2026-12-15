@@ -16,6 +16,7 @@ import * as payments from '../services/payments';
 import * as recovery from '../services/payment-recovery';
 import * as quotations from '../services/quotations';
 import * as shipments from '../services/shipments';
+import * as shippingCalculator from '../services/shipping-calculator';
 import * as recordDeletion from '../services/record-deletion';
 import * as shopping from '../services/shopping';
 import * as support from '../services/support';
@@ -188,6 +189,9 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/quotations', can('quotations:write', (req) =>
     req.query.status ? deps().repos.quotations.listByStatus(req.query.status, pageParams(req.query)) : deps().repos.quotations.listAll(pageParams(req.query)),
   ));
+  // Staff shipping cost calculator: every applicable service, toggled on or off, with GST; and a PDF of the quote.
+  r.post('/admin/shipping-calculator', can('calculator:use', (req) => shippingCalculator.calculateShippingCost(deps(), req.body)));
+  r.post('/admin/shipping-calculator/pdf', can('calculator:use', (req) => shippingCalculator.shippingQuotePdf(deps(), req.body, actor(req))));
   r.post('/admin/quotations/preview', can('quotations:write', (req) => quotations.previewQuotation(deps(), req.body)));
   r.post('/admin/quotations', can('quotations:write', (req) => quotations.createQuotation(deps(), req.body, actor(req))), 201);
   r.post('/admin/quotations/{id}/send', can('quotations:write', (req) => quotations.sendQuotation(deps(), req.params.id!, actor(req))));

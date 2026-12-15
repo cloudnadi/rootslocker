@@ -19,6 +19,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | Shopping requests (update) | ✓ | | ✓ | | | |
 | Shopping requests (create for a customer) | ✓ | | ✓ | | | ✓ |
 | Create/send quotations | ✓ | ✓ | ✓ | | | |
+| Shipping calculator (price a parcel, PDF estimate) | ✓ | ✓ | ✓ | ✓ | | ✓ |
 | "Can I ship this?" rules & search log | ✓ | ✓ | | | ✓ | |
 | Shipments (view) | ✓ | ✓ | | ✓ | | ✓ |
 | Shipments (request for a customer) | ✓ | ✓ | | | | |
@@ -86,6 +87,21 @@ The builder previews totals with the live fee configuration. Amounts are entered
 customer sees their currency using the configured exchange rate, which is **locked** into the
 quotation. Customers must explicitly approve; if they request changes, create a new quotation —
 the old one is superseded automatically.
+
+### Shipping calculator
+**Admin → Operations → Shipping calculator** (`calculator:use`: Super Admin, Operations, Shopping Agent,
+Finance and Support). Enter the destination and the parcel's weight (and dimensions, items, storage days,
+fragile items) and every service RootsLocker charges for is listed with its price from Configuration:
+international shipping (the website's rate data and each carrier's rate card, or a price a carrier quoted),
+shipping handling, forwarding & consolidation, receiving, repacking, fragile protection, gift preparation,
+extended storage, Personal Shopper product cost and fee, domestic shipping, concierge, insurance and other
+charges. Tick or untick each one; the total and GST update as you go. GST follows the same place-of-supply
+rules as quotations and invoices: for a customer abroad, hub services carry CGST + SGST and exports are
+zero-rated; choose *Customer is billed in → India* (with the state and GSTIN) for a customer in India.
+Repacking, gift preparation and concierge are off until ticked. Insurance has no configured rate, so enter
+the premium agreed with the customer. **Download PDF estimate** makes a branded quote (reference `EST-…`,
+valid for the quotation validity days); the figures are worked out again on the server and each PDF is
+written to the audit log. Nothing else is saved, and nothing is sent to the customer.
 
 ### Shipments
 `Consolidation requested → Preparing → quotation → Payment pending → Paid → Packed (packed weight & dimensions required) → Label created (carrier & tracking required) → Picked up → In transit → Customs → Out for delivery → Delivered`.

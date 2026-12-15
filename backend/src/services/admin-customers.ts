@@ -4,13 +4,31 @@ import { badRequest } from '../lib/errors';
 import { LOCKER_ID_PATTERN, newId } from '../lib/ids';
 import { countryCode, currency, parse, phone, requiredText } from '../lib/validation';
 import { audit } from './audit';
+import { createAddress, deleteAddress, updateAddress } from './profile';
 import type { AdminActor, Deps } from './context';
 
 /**
  * Customer search. Exact lookups by e-mail / locker ID use keys; free-text search filters
  * the most recent customers. When the customer base grows, move this to OpenSearch.
  */
+/**
+ * Older accounts (before the phone was required) may have no phone on the profile yet; staff then see the billing
+ * address's number, which is always set. Only for display: nothing is saved here.
+ */
+async function withContactPhone<T extends { items: UserProfile[] }>(deps: Deps, page: T): Promise<T> {
+  const items = await Promise.all(page.items.map(async (u) => {
+    if (u.phone?.trim()) return u;
+    const billing = (await deps.repos.addresses.listAllByOwner(u.userId)).filter((a) => a.type === 'BILLING').sort((a, b) => Number(b.isDefault) - Number(a.isDefault))[0];
+    return billing?.phone ? { ...u, phone: billing.phone, phoneFromBilling: true } : u;
+  }));
+  return { ...page, items };
+}
+
 export async function searchCustomers(deps: Deps, q: { q?: string; limit?: number; cursor?: string }) {
+  return withContactPhone(deps, await findCustomers(deps, q));
+}
+
+async function findCustomers(deps: Deps, q: { q?: string; limit?: number; cursor?: string }): Promise<{ items: UserProfile[]; cursor?: string }> {
   const term = q.q?.trim();
   if (term) {
     if (term.includes('@')) {
@@ -98,4 +116,42 @@ export async function adminUpdateCustomerProfile(deps: Deps, userId: string, inp
   const after = Object.fromEntries(changed.map((k) => [k, saved[k]]));
   await audit(deps, actor, 'customer.profile.updated_by_staff', { type: 'USER', id: userId, userId }, before, { ...after, reason });
   return saved;
+}
+
+/** Every staff change to a customer's addresses needs a reason, which goes into the audit log. */
+function withReason(input: unknown) {
+  const { reason } = parse(z.object({ reason: requiredText(500) }), input);
+  const { reason: _omit, ...rest } = (input ?? {}) as Record<string, unknown>;
+  return { reason, rest };
+}
+
+const addressSnapshot = (a: { type: string; name: string; line1: string; line2?: string; city: string; region?: string; postalCode: string; country: string; phone: string; isDefault: boolean }) =>
+  ({ type: a.type, name: a.name, line1: a.line1, line2: a.line2, city: a.city, region: a.region, postalCode: a.postalCode, country: a.country, phone: a.phone, isDefault: a.isDefault });
+
+/**
+ * Staff add, correct or remove a customer's address with the same rules as the customer's own form (one billing
+ * address, served countries, postal-code format, phone with country code). Works on suspended accounts too.
+ */
+export async function adminCreateAddress(deps: Deps, userId: string, input: unknown, actor: AdminActor) {
+  const { reason, rest } = withReason(input);
+  await deps.repos.users.getOrThrow(userId, 'Customer');
+  const saved = await createAddress(deps, userId, rest);
+  await audit(deps, actor, 'customer.address.added_by_staff', { type: 'ADDRESS', id: saved.id, userId }, undefined, { ...addressSnapshot(saved), reason });
+  return saved;
+}
+
+export async function adminUpdateAddress(deps: Deps, userId: string, addressId: string, input: unknown, actor: AdminActor) {
+  const { reason, rest } = withReason(input);
+  const before = await deps.repos.addresses.getOwned(addressId, userId, 'Address');
+  const saved = await updateAddress(deps, userId, addressId, rest);
+  await audit(deps, actor, 'customer.address.updated_by_staff', { type: 'ADDRESS', id: addressId, userId }, addressSnapshot(before), { ...addressSnapshot(saved), reason });
+  return saved;
+}
+
+export async function adminDeleteAddress(deps: Deps, userId: string, addressId: string, input: unknown, actor: AdminActor) {
+  const { reason } = withReason(input);
+  const before = await deps.repos.addresses.getOwned(addressId, userId, 'Address');
+  await deleteAddress(deps, userId, addressId);
+  await audit(deps, actor, 'customer.address.deleted_by_staff', { type: 'ADDRESS', id: addressId, userId }, addressSnapshot(before), { reason });
+  return { ok: true };
 }

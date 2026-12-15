@@ -2,7 +2,7 @@
 
 import { ADDRESS_COUNTRY_CODES, ADDRESS_TYPES, getCountry, isAddressCountry, type Address, type CountryInfo } from '@rootslocker/shared';
 import { useState } from 'react';
-import { Alert, Button, Checkbox, Input, Select } from '@/components/ui';
+import { Alert, Button, Checkbox, Input, Select, Textarea } from '@/components/ui';
 import { t } from '@/i18n';
 import { PHONE_INPUT } from '@/lib/phone';
 import { api, ApiError } from '@/lib/api';
@@ -14,7 +14,7 @@ const ADDRESS_COUNTRIES: CountryInfo[] = (() => {
 })();
 
 /** Country-aware address form: labels and postal-code hints follow the selected country. */
-export function AddressForm({ defaultCountry, initial, fixedType, hasBilling, onSaved, onCancel }: { defaultCountry: string; initial?: Address; /** Onboarding asks for one kind at a time. */ fixedType?: 'BILLING' | 'SHIPPING'; /** A customer has one billing address only: once it exists, new addresses are shipping addresses. */ hasBilling?: boolean; onSaved: (a: Address) => void; onCancel?: () => void }) {
+export function AddressForm({ defaultCountry, initial, fixedType, hasBilling, onSaved, onCancel, save, reasonLabel }: { defaultCountry: string; initial?: Address; /** Onboarding asks for one kind at a time. */ fixedType?: 'BILLING' | 'SHIPPING'; /** A customer has one billing address only: once it exists, new addresses are shipping addresses. */ hasBilling?: boolean; onSaved: (a: Address) => void; onCancel?: () => void; /** Staff use: saves through another API instead of /me/addresses. */ save?: (body: Record<string, unknown>, initial?: Address) => Promise<Address>; /** Staff use: shows a required reason field, sent as `reason`. */ reasonLabel?: string }) {
   // A billing address stays billing; everything else the customer adds is a shipping address (domestic or international).
   const locked = fixedType ?? (initial?.type === 'BILLING' ? 'BILLING' : hasBilling && !initial ? 'SHIPPING' : undefined);
   const [chosenType, setChosenType] = useState<Address['type']>(initial?.type ?? 'SHIPPING');
@@ -42,11 +42,12 @@ export function AddressForm({ defaultCountry, initial, fixedType, hasBilling, on
       country,
       phone: f.get('phone'),
       isDefault: f.get('isDefault') === 'on',
+      ...(reasonLabel ? { reason: f.get('reason') } : {}),
     };
     setBusy(true);
     setError(undefined);
     try {
-      const saved = await api<Address>(initial ? `/me/addresses/${initial.id}` : '/me/addresses', { method: initial ? 'PATCH' : 'POST', body });
+      const saved = save ? await save(body, initial) : await api<Address>(initial ? `/me/addresses/${initial.id}` : '/me/addresses', { method: initial ? 'PATCH' : 'POST', body });
       onSaved(saved);
     } catch (err) {
       setError(err instanceof ApiError ? [err.message, ...(err.details ?? []).map((d) => `${d.path}: ${d.message}`)].join(' — ') : t('common.errorGeneric'));
@@ -83,6 +84,7 @@ export function AddressForm({ defaultCountry, initial, fixedType, hasBilling, on
       )}
       <Input name="phone" {...PHONE_INPUT} label={t(`${f}.phone`)} defaultValue={initial?.phone} required placeholder={info?.phonePrefix ? `${info.phonePrefix} …` : PHONE_INPUT.placeholder} />
       {type !== 'BILLING' && <div className="sm:col-span-2"><Checkbox name="isDefault" label={t(`${f}.isDefault`)} defaultChecked={initial?.isDefault} /></div>}
+      {reasonLabel && <div className="sm:col-span-2"><Textarea name="reason" label={reasonLabel} rows={2} required /></div>}
       {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
       <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" loading={busy}>{t('common.save')}</Button>

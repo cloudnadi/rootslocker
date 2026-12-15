@@ -21,11 +21,12 @@ export default function CustomersPage() {
         <Button type="submit">{t('common.search')}</Button>
       </form>
       {loading ? <Loading /> : error ? <ErrorState error={error} onRetry={reload} /> : !data?.items.length ? <EmptyState title={t('common.none')} /> : (
-        <DataTable head={['Customer', 'Email', 'Locker', 'Country', t('common.status'), 'Joined']}>
+        <DataTable head={['Customer', 'Email', 'Phone', 'Locker', 'Country', t('common.status'), 'Joined']}>
           {data.items.map((u) => (
             <tr key={u.id}>
               <Td><AdminLink href={`/admin/customers/view/?id=${u.userId}`}>{u.fullName}</AdminLink></Td>
               <Td>{u.email}</Td>
+              <Td className="whitespace-nowrap">{u.phone || '—'}</Td>
               <Td className="font-mono">{u.lockerId}</Td>
               <Td>{countryLabel(u.country)}</Td>
               <Td><StatusBadge entity="user" status={u.status} /></Td>

@@ -36,6 +36,7 @@ const NAV_GROUPS: NavGroup[] = [
     ['/admin/packages/new/', 'packageNew', 'packages:create_on_behalf'],
     ['/admin/shipments/', 'shipments', 'shipments:read'],
     ['/admin/shipments/new/', 'shipmentNew', 'shipments:create_on_behalf'],
+    ['/admin/shipping-calculator/', 'shippingCalculator', 'calculator:use'],
     ['/admin/gifts/', 'gifts', 'shipments:read'],
   ] },
   { key: 'customers', items: [

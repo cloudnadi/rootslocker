@@ -100,13 +100,18 @@ export class PdfDocument {
   }
 
   /** Text with its baseline at (x, y); y is measured from the top of the page. */
-  text(text: string, x: number, y: number, opts: { size?: number; bold?: boolean; align?: 'left' | 'right'; gray?: number } = {}) {
+  text(text: string, x: number, y: number, opts: { size?: number; bold?: boolean; align?: 'left' | 'right'; gray?: number; rgb?: [number, number, number] } = {}) {
     const size = opts.size ?? 10;
     const bold = !!opts.bold;
     const width = textWidth(latin1(text), size, bold);
     const left = opts.align === 'right' ? x - width : x;
-    const gray = opts.gray ?? 0;
-    this.page.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${gray} g ${left.toFixed(2)} ${(A4.height - y).toFixed(2)} Td (${escapePdf(text)}) Tj ET`);
+    const fill = opts.rgb ? `${opts.rgb.join(' ')} rg` : `${opts.gray ?? 0} g`;
+    this.page.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${fill} ${left.toFixed(2)} ${(A4.height - y).toFixed(2)} Td (${escapePdf(text)}) Tj ET`);
+  }
+
+  /** A filled rectangle with its top-left at (x, y), in an RGB colour (0-1 each). */
+  rect(x: number, y: number, width: number, height: number, rgb: [number, number, number]) {
+    this.page.ops.push(`q ${rgb.join(' ')} rg ${x.toFixed(2)} ${(A4.height - y - height).toFixed(2)} ${width.toFixed(2)} ${height.toFixed(2)} re f Q`);
   }
 
   /** Draws an SVG path with its top-left at (x, y), scaled by `scale`, filled with an RGB colour (0-1 each). */

@@ -1,8 +1,8 @@
 import { LOGO_DOT_PATH, LOGO_KEY_PATH, LOGO_WORDMARK_PATH } from '../data/logo-paths';
 import type { PdfDocument } from './pdf';
 
-const NAVY: [number, number, number] = [26 / 255, 36 / 255, 90 / 255];
-const ORANGE: [number, number, number] = [238 / 255, 115 / 255, 0];
+export const NAVY: [number, number, number] = [26 / 255, 36 / 255, 90 / 255];
+export const ORANGE: [number, number, number] = [238 / 255, 115 / 255, 0];
 
 /** The RootsLocker mark and wordmark at the top-left of a page (`top` is the distance from the top edge). */
 export function drawLogo(doc: PdfDocument, left: number, top: number, height = 38) {

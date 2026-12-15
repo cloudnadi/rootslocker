@@ -28,3 +28,4 @@ export * from './claims';
 export * from './identity';
 export * from './payroll';
 export * from './books';
+export * from './shipping-calculator';

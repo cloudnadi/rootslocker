@@ -7,6 +7,7 @@ import {
   fragileProtectionRule,
   giftPreparationRule,
   handlingRule,
+  localPickupRule,
   internationalShippingRule,
   otherChargesRule,
   packagingRule,
@@ -45,6 +46,7 @@ export const CALCULATOR_SERVICE_KEYS = [
   'PRODUCT',
   'PERSONAL_SHOPPING',
   'DOMESTIC_SHIPPING',
+  'LOCAL_PICKUP',
   'CONCIERGE',
   'INSURANCE',
   'OTHER',
@@ -76,6 +78,10 @@ export interface StaffCalculatorInput {
   /** Personal Shopper: the product price (adds the product cost and the personal shopping fee). */
   productValueInr?: number;
   domesticShippingInr?: number;
+  /** Pickups arranged for this parcel (the configured arrangement fee per pickup). */
+  localPickups?: number;
+  /** The courier's actual charge for the pickups (INR paise). */
+  pickupCarrierInr?: number;
   /** Insurance premium agreed with the customer (no insurance rate is configured, so staff enter it). */
   insuranceInr?: number;
   /** Declared value of the contents, printed on the quote. */
@@ -142,6 +148,7 @@ export type CalculatorConfig = Pick<
   | 'repackFeeInr'
   | 'fragileProtectionPerItemInr'
   | 'giftPackagingFromInr'
+  | 'localPickupFeeInr'
   | 'conciergeFeeFromInr'
   | 'shippingHandlingFeePct'
   | 'shippingHandlingFeeMinInr'
@@ -250,12 +257,16 @@ export function staffShippingQuote(input: StaffCalculatorInput, config: Calculat
   const insurance = input.insuranceInr && input.insuranceInr > 0 ? Math.round(input.insuranceInr) : 0;
   const others = (input.otherCharges ?? []).filter((c) => c.amountInr > 0 && c.label.trim()).map((c) => ({ label: c.label.trim(), amountInr: Math.round(c.amountInr) }));
   const fragile = whole(input.fragileItems);
+  const pickups = whole(input.localPickups);
+  const pickupCarrier = input.pickupCarrierInr && input.pickupCarrierInr > 0 ? Math.round(input.pickupCarrierInr) : 0;
+  const pickupFee = config.localPickupFeeInr ?? 0;
+  const pickupLines = run(localPickupRule, { localPickups: pickups, pickupCarrierInr: pickupCarrier });
   const concierge = config.conciergeFeeFromInr > 0 ? [{ code: 'OTHER' as const, label: 'Local sourcing & concierge (from)', amount: config.conciergeFeeFromInr }] : [];
 
   const build: [CalculatorServiceKey, string, QuotationLine[], boolean, string][] = [
     ['INTERNATIONAL_SHIPPING', 'International shipping', intlLines, carrierInr > 0, override !== undefined ? 'Carrier charge entered by staff' : option ? `${option.label}${option.chargeableWeightKg ? `, ${option.chargeableWeightKg} kg chargeable` : ''}${option.range ? ` (range ${option.range.fromKg}–${option.range.toKg} kg, upper price used)` : ''}` : 'No rate card covers this parcel: enter the carrier charge'],
     ['SHIPPING_HANDLING', 'Shipping handling fee', handlingLines, handlingLines.length > 0, `${handlingPct}% of the carrier charge, minimum ${rupees(config.shippingHandlingFeeMinInr)}`],
-    ['FORWARDING', 'Forwarding & consolidation', run(packagingRule, { applyPackagingFee: true, carrierCode }), true, carrierCode && config.carriers.find((c) => c.code === carrierCode)?.forwardingFeeInr !== undefined ? 'This carrier’s own fee, once per shipment' : 'Once per outbound shipment'],
+    ['FORWARDING', 'Forwarding & consolidation', run(packagingRule, { applyPackagingFee: true, carrierCode }), true, 'Once per outbound shipment'],
     ['RECEIVING', 'Receiving fee', receivingLines, items > 0 && receivingOnce.length > 0, config.handlingFeeInr > 0 ? `${rupees(config.handlingFeeInr)} per item received` : 'Included in forwarding (no receiving fee configured)'],
     ['REPACK', 'Repacking (remove seller boxes)', run(packagingRule, { repack: true }), config.repackFeeInr > 0, 'Once per shipment, on request'],
     ['FRAGILE_PROTECTION', 'Extra protection for fragile items', run(fragileProtectionRule, { fragileProtectionItems: fragile }), fragile > 0 && config.fragileProtectionPerItemInr > 0, `${rupees(config.fragileProtectionPerItemInr)} per item`],
@@ -264,6 +275,7 @@ export function staffShippingQuote(input: StaffCalculatorInput, config: Calculat
     ['PRODUCT', 'Product cost (Personal Shopper)', run(productValueRule, { productValueInr: product, productLabel: 'Product price (incl. GST, as expected)' }), product > 0, 'Paid to the shop on the customer’s behalf (no GST on it)'],
     ['PERSONAL_SHOPPING', 'Personal shopping fee', product > 0 ? run(serviceFeeRule, { applyServiceFee: true, productValueInr: product }) : [], product > 0, `${config.personalShoppingFeePct}% of the product price, minimum ${rupees(config.minimumServiceFeeInr)}`],
     ['DOMESTIC_SHIPPING', 'India domestic shipping', run(domesticShippingRule, { domesticShippingInr: input.domesticShippingInr && input.domesticShippingInr > 0 ? Math.round(input.domesticShippingInr) : 0 }), (input.domesticShippingInr ?? 0) > 0, 'Seller to our hub, as entered'],
+    ['LOCAL_PICKUP', 'Pickup (carrier charge + arrangement fee)', pickupLines, pickupLines.length > 0, `Carrier charge as entered${pickupFee > 0 ? `, plus ${rupees(pickupFee)} arrangement fee per pickup` : ' (no arrangement fee configured)'}`],
     ['CONCIERGE', 'Local sourcing & concierge', concierge, concierge.length > 0, 'Starting price per request'],
     ['INSURANCE', 'Shipment insurance', insurance ? run(otherChargesRule, { otherCharges: [{ label: 'Shipment insurance', amountInr: insurance }] }) : [], insurance > 0, 'Premium as entered'],
     ['OTHER', 'Other charges', run(otherChargesRule, { otherCharges: others }), others.length > 0, 'As entered'],

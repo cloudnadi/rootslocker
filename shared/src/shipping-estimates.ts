@@ -465,10 +465,8 @@ export const CALCULATOR_SERVICES = ['OWN_PURCHASES', 'PERSONAL_SHOPPER'] as cons
 export type CalculatorServiceMode = (typeof CALCULATOR_SERVICES)[number];
 
 export interface ServiceFeeRules {
-  /** Forwarding & consolidation fee per outbound shipment (INR paise): the platform default. */
+  /** Forwarding & consolidation fee per outbound shipment (INR paise): one platform-wide fee for every carrier. */
   forwardingFeeInr: number;
-  /** Per-carrier forwarding & consolidation fee (INR paise) by carrier code; a carrier not listed uses `forwardingFeeInr`. */
-  forwardingFeeByCarrier?: Record<string, number>;
   /** Personal Shopper fee: % of product value, with a minimum (INR paise). */
   personalShoppingFeePct: number;
   minimumServiceFeeInr: number;
@@ -528,12 +526,9 @@ export function serviceFeeInr(mode: CalculatorServiceMode, rules: ServiceFeeRule
 export function allInTotal(
   estimate: Pick<ServiceEstimate, 'estimateType' | 'totalBeforeTaxesInr' | 'totalBeforeTaxesMaxInr' | 'handlingFeeInr' | 'handlingFeeMaxInr'> & { carrierCode?: string },
   mode: CalculatorServiceMode,
-  allRules: ServiceFeeRules,
+  rules: ServiceFeeRules,
   productValueInr?: number,
 ): AllInTotal {
-  // The forwarding & consolidation fee is per carrier: use this estimate's carrier's fee when it has one.
-  const own = estimate.carrierCode ? allRules.forwardingFeeByCarrier?.[estimate.carrierCode] : undefined;
-  const rules: ServiceFeeRules = own !== undefined ? { ...allRules, forwardingFeeInr: own } : allRules;
   const fee = serviceFeeInr(mode, rules, productValueInr);
   const forwardingFeeInr = mode === 'PERSONAL_SHOPPER' ? wholeRupees(rules.forwardingFeeInr) : undefined;
   const extra = fee === undefined ? undefined : fee + (forwardingFeeInr ?? 0);

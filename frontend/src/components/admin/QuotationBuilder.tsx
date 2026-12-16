@@ -28,6 +28,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
   const [v, setV] = useState({
     product: suggestedProductInr ? String(suggestedProductInr / 100) : '',
     domestic: '',
+    pickupCarrier: '',
     intl: suggestedShippingInr ? String(suggestedShippingInr / 100) : '',
     storage: '',
     taxPct: '',
@@ -38,6 +39,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
   });
   const [flags, setFlags] = useState({ service: subjectType === 'SHOPPING_REQUEST', handling: !isGift, packaging: isShipment, repack: !!repackPreset?.removeSellerBoxes, giftPreparation: !!repackPreset?.giftPreparation, shippingHandling: isShipment || isGift, estimatedIntl: subjectType === 'SHOPPING_REQUEST' });
   const [fragileItems, setFragileItems] = useState(String(repackPreset?.fragileItems ?? 0));
+  const [localPickups, setLocalPickups] = useState('0');
   const [carrier, setCarrier] = useState({ code: '', service: '', min: '', max: '' });
   const [notes, setNotes] = useState('');
   const [preview, setPreview] = useState<{ lines: QuotationLine[]; totalInr: number }>();
@@ -55,6 +57,8 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
     repack: flags.repack,
     fragileProtectionItems: Number(fragileItems) > 0 ? Number(fragileItems) : undefined,
     giftPreparation: flags.giftPreparation || undefined,
+    localPickups: Number(localPickups) > 0 ? Math.floor(Number(localPickups)) : undefined,
+    pickupCarrierInr: paise(v.pickupCarrier),
     applyShippingHandlingFee: flags.shippingHandling,
     storageFeeInr: paise(v.storage),
     internationalShippingInr: paise(v.intl),
@@ -127,11 +131,11 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
         <Checkbox label="Shipping handling fee (max of % of shipping and minimum)" checked={flags.shippingHandling} onChange={(e) => setFlags((f) => ({ ...f, shippingHandling: e.target.checked }))} />
         <Checkbox label="International shipping is an estimate" checked={flags.estimatedIntl} onChange={(e) => setFlags((f) => ({ ...f, estimatedIntl: e.target.checked }))} />
       </div>
-      {isShipment && (
-        <div className="mt-4 max-w-xs">
-          <Input label="Items with extra protection for fragile items (fee per item)" type="number" min="0" max="50" step="1" value={fragileItems} onChange={(e) => setFragileItems(e.target.value)} />
-        </div>
-      )}
+      <div className="mt-4 grid max-w-2xl gap-4 sm:grid-cols-2">
+        {isShipment && <Input label="Items with extra protection for fragile items (fee per item)" type="number" min="0" max="50" step="1" value={fragileItems} onChange={(e) => setFragileItems(e.target.value)} />}
+        {!isGift && <Input label="Pickups arranged (arrangement fee per pickup, if configured)" type="number" min="0" max="20" step="1" value={localPickups} onChange={(e) => setLocalPickups(e.target.value)} />}
+        {!isGift && num('pickupCarrier', 'Pickup carrier charge (₹, the courier\'s actual charge)')}
+      </div>
       {isShipment && (
         <div className="mt-4 grid gap-4 md:grid-cols-4">
           <Select label="Carrier" value={carrier.code} onChange={(e) => setCarrier((c) => ({ ...c, code: e.target.value, service: '' }))}>

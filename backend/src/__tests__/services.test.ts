@@ -297,12 +297,13 @@ describe('carrier rate card validation', () => {
     expect(JSON.stringify(pub)).not.toContain('Secret Vendor');
   });
 
-  it('keeps a carrier\'s own forwarding & consolidation fee and publishes it; negative fees are rejected', async () => {
+  it('drops an old per-carrier forwarding fee: every carrier uses the platform-wide fee', async () => {
     const { deps } = testDeps();
-    const carriers = (fee: number) => dhl([{ zone: 'J', countries: ['JP'], baseInr: 1, perKgInr: 1, estimatedDays: days }]).map((c) => ({ ...c, forwardingFeeInr: fee }));
-    await updateConfig(deps, { expectedVersion: 0, carriers: carriers(29900) }, ADMIN);
-    expect((await getPublicConfig(deps)).carriers[0]).toMatchObject({ code: 'DHL', forwardingFeeInr: 29900 });
-    await expect(updateConfig(deps, { expectedVersion: 1, carriers: carriers(-1) }, ADMIN)).rejects.toMatchObject({ statusCode: 400 });
+    const carriers = dhl([{ zone: 'J', countries: ['JP'], baseInr: 1, perKgInr: 1, estimatedDays: days }]).map((c) => ({ ...c, forwardingFeeInr: 29900 }));
+    await updateConfig(deps, { expectedVersion: 0, carriers }, ADMIN);
+    const saved = (await deps.repos.config.get()).carriers[0]!;
+    expect(saved).not.toHaveProperty('forwardingFeeInr');
+    expect((await getPublicConfig(deps)).carriers[0]).not.toHaveProperty('forwardingFeeInr');
   });
 
   it('rejects a malformed valid-until date', async () => {

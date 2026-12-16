@@ -123,11 +123,11 @@ describe('quotation lines for repacking', () => {
   it('adds a line for each option from the pricing configuration', () => {
     const r = calculateQuotation({ applyPackagingFee: true, repack: true, fragileProtectionItems: 2, giftPreparation: true }, ctx);
     const by = (label: RegExp) => r.lines.find((l) => label.test(l.label));
-    expect(by(/Forwarding/)!.amount).toBe(49_900);
+    expect(by(/Forwarding/)!.amount).toBe(24_900);
     expect(by(/^Repacking$/)!.amount).toBe(25_000);
     expect(by(/Extra protection for fragile items \(2 ×/)!.amount).toBe(2 * DEFAULT_CONFIG.fragileProtectionPerItemInr);
     expect(by(/^Gift preparation$/)!.amount).toBe(19_900);
-    expect(r.totalInr).toBe(49_900 + 25_000 + 29_800 + 19_900);
+    expect(r.totalInr).toBe(24_900 + 25_000 + 29_800 + 19_900);
     expect(r.lines.every((l) => l.code === 'PACKAGING')).toBe(true);
   });
   it('adds nothing for options that are off or for zero items', () => {

@@ -99,8 +99,7 @@ export async function estimateSelection(deps: Deps, userId: string, input: unkno
     itemCount: items.length,
     totalWeightGrams: weight,
     estimatedDimensions: dims,
-    // The forwarding & consolidation fee follows the cheapest carrier shown (each carrier can have its own fee).
-    packagingFeeInr: forwardingFeeFor(config, shippingOptions[0]?.carrierCode),
+    packagingFeeInr: forwardingFeeFor(config),
     repackFeeInr: config.repackFeeInr,
     repack,
     shippingOptions,

@@ -6,6 +6,7 @@ import {
   calculateQuotation,
   estimateShipment,
   estimateLabel,
+  forwardingFeeFor,
   fromPrice,
   gstShippingScope,
   shippingHandlingPctText,
@@ -243,7 +244,48 @@ function SpeedComparison() {
 /** Shipping charge for a carrier amount: carrier + our handling, whole rupees (the carrier rate is never shown on its own). */
 const shippingChargeOf = (carrierInr: number, h: { pct: number; minInr: number }) => wholeRupees(carrierInr) + wholeRupees(shippingHandlingFee(wholeRupees(carrierInr), h));
 
-function RateCell({ s, country, kg, from, ctx }: { s: ServiceEstimate; country: string; kg: number; from?: { carrierAmountInr: number; weightKg: number; carrierCode?: string }; ctx: Parameters<typeof carrierHandlingRule>[0] }) {
+/**
+ * The all-in price customers compare: carrier + our handling + the forwarding & consolidation fee, in whole
+ * rupees. GST (exports go without it) and import duties are extra and said so beside every all-in figure.
+ */
+const allInOf = (shippingChargeInr: number, c: PublicConfig) => shippingChargeInr + wholeRupees(forwardingFeeFor(c));
+
+type RateCtx = Parameters<typeof estimateShipment>[1];
+
+/** The lowest all-in price for a parcel of this weight to a destination, across the services on offer. */
+function cheapestAllIn(country: string, kg: number, c: PublicConfig, ctx: RateCtx): number | undefined {
+  const priced = estimateShipment({ destinationCountry: country, actualWeightKg: kg, contents: 'GENERAL', service: 'COMPARE' }, ctx)
+    .services.filter((s) => s.estimateType !== 'quote_required' && s.estimateType !== 'estimated_range' && s.totalBeforeTaxesInr !== undefined)
+    .map((s) => allInOf(s.totalBeforeTaxesInr!, c));
+  return priced.length ? Math.min(...priced) : undefined;
+}
+
+/** One all-in "from" price per featured destination for a 1 kg parcel, shown at the top of the page. */
+function AllInExamples({ c }: { c: PublicConfig }) {
+  const kg = 1;
+  const ctx = { stage: env.stage, handlingFee: { pct: c.shippingHandlingFeePct, minInr: c.shippingHandlingFeeMinInr }, carriers: c.carriers };
+  const items = FEATURED_DESTINATIONS.map((code) => ({ code, amount: cheapestAllIn(code, kg, c, ctx) })).filter((i): i is { code: string; amount: number } => i.amount !== undefined);
+  if (!items.length) return null;
+  return (
+    <div className="mt-8 max-w-4xl rounded-3xl border border-line bg-white p-5 sm:p-6" data-testid="all-in-examples">
+      <p className="text-xs font-bold uppercase tracking-widest text-accent-700">{t('site.plans.allInTitle', { kg })}</p>
+      <ul className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((i) => (
+          <li key={i.code} className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-charcoal-900">{getCountry(i.code)?.name}</span>
+            <span className="text-right">
+              <span className="font-semibold text-navy-900">{t('site.plans.allInFrom', { amount: inrShort(i.amount) })}</span>
+              <span className="block text-xs text-muted"><Approx paise={i.amount} /></span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-xs text-muted">{t('site.plans.allInNote', { fee: inrShort(c.packagingFeeInr) })}</p>
+    </div>
+  );
+}
+
+function RateCell({ s, c, country, kg, from, ctx }: { s: ServiceEstimate; c: PublicConfig; country: string; kg: number; from?: { carrierAmountInr: number; weightKg: number; carrierCode?: string }; ctx: RateCtx }) {
   if (s.estimateType === 'quote_required' || s.carrierAmountInr === undefined) {
     // The quote form opens with this destination, weight and service already filled in, never at the start of the calculator.
     const href = `/shipping-calculator/?country=${country}&weight=${kg}&service=${s.serviceType}#quote`;
@@ -252,16 +294,19 @@ function RateCell({ s, country, kg, from, ctx }: { s: ServiceEstimate; country: 
         <Link href={href} className="text-sm font-semibold text-navy-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
           {t('site.plans.rateRequest')}
         </Link>
-        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(shippingChargeOf(from.carrierAmountInr, carrierHandlingRule(ctx, from.carrierCode))), kg: from.weightKg })}</span>}
+        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(allInOf(shippingChargeOf(from.carrierAmountInr, carrierHandlingRule(ctx, from.carrierCode)), c)), kg: from.weightKg })}</span>}
       </span>
     );
   }
+  // All-in: the shipping charge plus the forwarding & consolidation fee, so the table matches what a customer pays.
+  const low = allInOf(s.totalBeforeTaxesInr!, c);
+  const high = s.estimateType === 'estimated_range' && s.totalBeforeTaxesMaxInr !== undefined ? allInOf(s.totalBeforeTaxesMaxInr, c) : undefined;
   return (
     <span className="flex flex-col gap-1">
       <span className="font-semibold text-charcoal-900">
-        {s.estimateType === 'estimated_range' && s.totalBeforeTaxesMaxInr !== undefined ? `${inrShort(s.totalBeforeTaxesInr!)}–${inrShort(s.totalBeforeTaxesMaxInr)}` : inrShort(s.totalBeforeTaxesInr!)}
+        {high !== undefined ? `${inrShort(low)}–${inrShort(high)}` : inrShort(low)}
       </span>
-      <span className="text-xs text-muted"><Approx paise={s.totalBeforeTaxesInr!} maxPaise={s.estimateType === 'estimated_range' ? s.totalBeforeTaxesMaxInr : undefined} /></span>
+      <span className="text-xs text-muted"><Approx paise={low} maxPaise={high} /></span>
       <span className="text-[11px] leading-tight text-accent-700">
         {t(`site.calc.badge.${s.estimateType}`)}
       </span>
@@ -311,7 +356,7 @@ function RateTable({ c }: { c: PublicConfig }) {
               <tr key={r.code}>
                 <th scope="row" className="px-5 py-4 font-semibold text-charcoal-900">{getCountry(r.code)?.name}</th>
                 {r.services.map((s) => (
-                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} country={r.code} kg={kg} from={r.from[s.serviceType]} ctx={ctx} /></td>
+                  <td key={s.serviceType} className="px-5 py-4 align-top"><RateCell s={s} c={c} country={r.code} kg={kg} from={r.from[s.serviceType]} ctx={ctx} /></td>
                 ))}
               </tr>
             ))}
@@ -321,7 +366,7 @@ function RateTable({ c }: { c: PublicConfig }) {
       </div>
       <div className="mt-4 space-y-2 text-xs text-muted">
         {[...sources].map(([title, d]) => <p key={title}>{t(d.fuelIncluded ? 'site.plans.rateSourceFuelIncluded' : 'site.plans.rateSource', { source: title, date: date(d.date) })}</p>)}
-        <p>{t('site.plans.rateHandling', { pct: shippingHandlingPctText(c), min: inrShort(c.shippingHandlingFeeMinInr) })}</p>
+        <p>{t('site.plans.rateHandling', { pct: shippingHandlingPctText(c), min: inrShort(c.shippingHandlingFeeMinInr), fee: inrShort(c.packagingFeeInr) })}</p>
         <CurrencyNote />
         <p className="font-medium text-charcoal-800">{t('site.plans.rateNote')}</p>
       </div>
@@ -356,6 +401,7 @@ export function PlansPricing() {
         <div className="mx-auto max-w-7xl px-4 pb-14 pt-14 sm:px-6 lg:pb-20 lg:pt-20">
           <h1 className="max-w-3xl font-display text-4xl font-semibold leading-tight text-navy-900 sm:text-5xl">{t('site.plans.title')}</h1>
           <p className="mt-5 max-w-2xl text-lg text-muted">{t('site.plans.intro')}</p>
+          <AllInExamples c={c} />
           <LinkButton href="/shipping-calculator/" className="mt-8 px-7 py-3.5 text-base">{t('site.plans.cta')}</LinkButton>
           <CurrencyControl />
         </div>

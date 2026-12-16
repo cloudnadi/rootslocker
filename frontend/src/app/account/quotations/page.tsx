@@ -2,7 +2,7 @@
 
 import { BilledMoney } from '@/components/account/BilledMoney';
 import Link from 'next/link';
-import type { Quotation } from '@rootslocker/shared';
+import { customerFacingLines, type Quotation } from '@rootslocker/shared';
 import { EmptyState, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { t } from '@/i18n';
 import { useApi } from '@/lib/api';
@@ -27,7 +27,7 @@ function QuotationRow({ q }: { q: Quotation }) {
           <table className="w-full text-sm">
             <caption className="sr-only">{t('quotations.lines')} · {q.quotationNumber}</caption>
             <tbody className="divide-y divide-charcoal-900/5">
-              {q.lines.map((l, i) => (
+              {customerFacingLines(q.lines).map((l, i) => (
                 <tr key={i}>
                   <th scope="row" className="py-2 text-left font-normal">{l.label}{l.estimated && <span className="ml-2 text-xs text-charcoal-500">({t('quotations.estimated')})</span>}</th>
                   <td className="py-2 text-right">{inr(l.amount)}</td>

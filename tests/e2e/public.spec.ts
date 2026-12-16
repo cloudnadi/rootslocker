@@ -30,15 +30,18 @@ test.describe('public website', () => {
     await page.goto('/plans-pricing/');
     await expect(page).toHaveTitle('Pricing | RootsLocker');
     await expect(page.getByRole('heading', { level: 1, name: 'Simple services. Transparent pricing.' })).toBeVisible();
-    await expect(page.locator('#forwarding')).toContainText('₹499');
+    // All-in 1 kg examples at the top: Japan by India Post ₹1,404 + ₹99 minimum handling + ₹249 forwarding = ₹1,752.
+    await expect(page.getByTestId('all-in-examples')).toContainText('All-in, door to door, 1 kg parcel');
+    await expect(page.getByTestId('all-in-examples').locator('li').filter({ hasText: 'Japan' })).toContainText('from ₹1,752');
+    await expect(page.locator('#forwarding')).toContainText('₹249');
     await expect(page.locator('#forwarding')).toContainText('Storage allowance: to be confirmed');
     await expect(page.locator('#personal-shopper')).toContainText('7%');
-    await expect(page.locator('#personal-shopper')).toContainText('minimum ₹299 per request');
+    await expect(page.locator('#personal-shopper')).toContainText('minimum ₹199 per request');
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,000');
     await expect(page.getByTestId('shopper-example')).toContainText('₹350');
-    // A customer outside India: ₹5,000 + ₹350 shopper fee + ₹499 forwarding fee, no GST (exports) = ₹5,849.
-    await expect(page.getByTestId('shopper-example')).toContainText('₹499');
-    await expect(page.getByTestId('shopper-example')).toContainText('₹5,849');
+    // A customer outside India: ₹5,000 + ₹350 shopper fee + ₹249 forwarding fee, no GST (exports) = ₹5,599.
+    await expect(page.getByTestId('shopper-example')).toContainText('₹249');
+    await expect(page.getByTestId('shopper-example')).toContainText('₹5,599');
     await expect(page.locator('#personal-shopper')).toContainText('Customers in India pay GST at 18%');
     // The tax adviser's wording (Dec 2026).
     await expect(page.getByTestId('fee-table')).toContainText('Services that qualify as exports are charged without GST.');
@@ -46,18 +49,18 @@ test.describe('public website', () => {
     await expect(page.locator('#concierge')).toContainText('₹999');
     // The rate table opens at 5 kg (the 2 kg preset was removed): every featured destination has both services priced.
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
-    // Shipping charges (carrier + our handling); the carrier rate alone is never shown.
-    await expect(japan).toContainText('₹3,598'); // Economy: India Post ₹3,198 + 12.5% handling (₹400)
-    await expect(japan).toContainText('₹9,518'); // Express: FedEx ₹8,653 + ₹865
+    // All-in prices (carrier + our handling + ₹249 forwarding fee); the carrier rate alone is never shown.
+    await expect(japan).toContainText('₹3,639'); // Economy: India Post ₹3,198 + 6% handling (₹192) + ₹249
+    await expect(japan).toContainText('₹9,767'); // Express: FedEx ₹8,653 + ₹865 + ₹249
     await expect(japan).not.toContainText('₹3,198');
     await expect(japan).not.toContainText('From ₹');
     const uk = page.locator('#rates tr').filter({ hasText: 'United Kingdom' });
-    await expect(uk).toContainText('₹5,104'); // Economy: ₹4,537 + 12.5% handling (₹567)
-    await expect(uk).toContainText('₹9,057'); // Express: FedEx ₹8,234 + ₹823
+    await expect(uk).toContainText('₹5,058'); // Economy: ₹4,537 + 6% handling (₹272) + ₹249
+    await expect(uk).toContainText('₹9,306'); // Express: FedEx ₹8,234 + ₹823 + ₹249
     await expect(page.locator('#rates')).not.toContainText('supplied by the owner');
     await expect(page.locator('#rates')).not.toContainText('special account rates');
     await page.locator('#rates').getByText('10 kg', { exact: true }).click();
-    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹13,673'); // ₹12,430 + ₹1,243
+    await expect(page.locator('#rates tr').filter({ hasText: 'United Arab Emirates' })).toContainText('₹13,922'); // ₹12,430 + ₹1,243 + ₹249
     await expect(page.getByText(/Planning estimates only/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Refund Policy' }).first()).toBeVisible();
   });

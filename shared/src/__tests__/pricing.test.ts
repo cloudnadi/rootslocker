@@ -3,6 +3,7 @@ import {
   calculateQuotation,
   chargeableWeightGrams,
   convertTotal,
+  customerFacingLines,
   estimateInternationalShipping,
   lockerStorageFeeInr,
   storageFeeInr,
@@ -51,21 +52,21 @@ describe('quotation engine', () => {
     expect(calculateQuotation(input, { config: { ...base, gst: { ...base.gst, applyTo: undefined } } }).lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round((85000 + 10000 + 300000 + 37500) * 0.18));
   });
 
-  it('uses the launch Personal Shopper fee: 7%, minimum ₹299 (₹5,000 → ₹350)', () => {
+  it('uses the launch Personal Shopper fee: 7%, minimum ₹199 (₹5,000 → ₹350)', () => {
     const fee = (inr: number) => calculateQuotation({ productValueInr: toMinor(inr, 'INR'), applyServiceFee: true }, ctx).lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
     expect(fee(5000)).toBe(35000);
-    expect(fee(1000)).toBe(29900);
+    expect(fee(1000)).toBe(19900);
   });
 
-  it('adds the shipping handling fee as max(10% of shipping, ₹350) and charges consolidation per shipment', () => {
+  it('adds the shipping handling fee as max(10% of shipping, ₹99) and charges consolidation per shipment', () => {
     const r = calculateQuotation({ internationalShippingInr: 886700, applyShippingHandlingFee: true, applyPackagingFee: true, applyHandlingFee: true }, ctx);
     expect(r.lines.map((l) => [l.label, l.amount])).toEqual([
-      ['Forwarding & consolidation', 49900],
+      ['Forwarding & consolidation', 24900],
       ['International shipping', 886700],
       ['Shipping handling fee', 88670],
     ]);
-    const small = calculateQuotation({ internationalShippingInr: 100000, applyShippingHandlingFee: true }, ctx);
-    expect(small.lines.at(-1)!.amount).toBe(35000);
+    const small = calculateQuotation({ internationalShippingInr: 50000, applyShippingHandlingFee: true }, ctx);
+    expect(small.lines.at(-1)!.amount).toBe(9900);
   });
 
   it('applies the minimum service fee', () => {
@@ -138,5 +139,36 @@ describe('storage fee', () => {
     expect(lockerStorageFeeInr(items, now, 30, 7500)).toBe((59 - 30) * 7500);
     expect(lockerStorageFeeInr(['2026-02-19T00:00:00Z'], now, 30, 7500)).toBe(0);
     expect(lockerStorageFeeInr([], now, 30, 7500)).toBe(0);
+  });
+});
+
+describe('customerFacingLines', () => {
+  it('folds the shipping handling fee into one international shipping line, keeping the total', () => {
+    const lines = [
+      { code: 'PACKAGING' as const, label: 'Forwarding & consolidation', amount: 49_900 },
+      { code: 'HANDLING' as const, label: 'Receiving fee', amount: 5_000 },
+      { code: 'INTERNATIONAL_SHIPPING' as const, label: 'International shipping', amount: 587_900 },
+      { code: 'HANDLING' as const, label: 'Shipping handling fee', amount: 58_800 },
+      { code: 'TAX' as const, label: 'GST', amount: 1_000 },
+    ];
+    const shown = customerFacingLines(lines);
+    expect(shown.map((l) => [l.label, l.amount])).toEqual([
+      ['Forwarding & consolidation', 49_900],
+      ['Receiving fee', 5_000],
+      ['International shipping', 646_700],
+      ['GST', 1_000],
+    ]);
+    expect(shown.reduce((s, l) => s + l.amount, 0)).toBe(lines.reduce((s, l) => s + l.amount, 0));
+    expect(lines).toHaveLength(5); // the stored lines are not changed
+  });
+
+  it('keeps the estimate flag and leaves lines without international shipping alone', () => {
+    const shown = customerFacingLines([
+      { code: 'INTERNATIONAL_SHIPPING', label: 'International shipping (estimate)', amount: 300_000, estimated: true },
+      { code: 'HANDLING', label: 'Shipping handling fee', amount: 35_000, estimated: true },
+    ]);
+    expect(shown).toEqual([{ code: 'INTERNATIONAL_SHIPPING', label: 'International shipping (estimate)', amount: 335_000, estimated: true }]);
+    const noShipping = [{ code: 'HANDLING' as const, label: 'Shipping handling fee', amount: 35_000 }];
+    expect(customerFacingLines(noShipping)).toBe(noShipping);
   });
 });

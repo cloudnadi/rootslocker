@@ -238,6 +238,8 @@ export type QuotationLineCode =
   | 'PRODUCT'
   | 'SERVICE_FEE'
   | 'DOMESTIC_SHIPPING'
+  /** Local pickup: our staff collect the goods (from a seller or the customer's family) and bring them to the hub. */
+  | 'LOCAL_PICKUP'
   | 'HANDLING'
   | 'PACKAGING'
   | 'STORAGE'

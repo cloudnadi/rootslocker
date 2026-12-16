@@ -124,7 +124,7 @@ describe('Personal Shopper: the price difference goes on the final bill', () => 
     const line = q.lines.find((l) => l.code === 'PRICE_ADJUSTMENT')!;
     expect(line.amount).toBe(30_000);
     expect(line.label).toContain(sr.requestNumber);
-    expect(q.totalBase).toBe(300_000 + 49_900 + 30_000);
+    expect(q.totalBase).toBe(300_000 + 24_900 + 30_000);
     await sendQuotation(deps, q.id, ADMIN);
     const quote = await getCustomerQuotation(deps, 'u1', q.id);
     await approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: quote.totalDisplay, expectedCurrency: 'INR' }, actor('u1'));

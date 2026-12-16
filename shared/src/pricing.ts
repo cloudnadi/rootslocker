@@ -1,4 +1,4 @@
-import { exactGstInr, quotationTaxableInr, type TaxContext } from './gst';
+import { chargeKindOf, exactGstInr, quotationTaxableInr, type TaxContext } from './gst';
 import { forwardingFeeFor, shippingHandlingFor, type CarrierConfig, type PlatformConfig } from './config';
 import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, shippingHandlingFee, wholeRupees, zoneRateInr, type HandlingFeeRule } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
@@ -25,6 +25,10 @@ export interface PricingInput {
   serviceFeeOverrideInr?: number;
   applyServiceFee?: boolean;
   domesticShippingInr?: number;
+  /** Pickups arranged for this order: the configured pickup arrangement fee is charged once per pickup. */
+  localPickups?: number;
+  /** The courier's actual charge for the pickups (INR paise), entered by staff. Counts as at least one pickup. */
+  pickupCarrierInr?: number;
   applyHandlingFee?: boolean;
   applyPackagingFee?: boolean;
   /** The carrier the shipment goes with: its own forwarding & consolidation fee (if set) replaces the platform default. */
@@ -57,7 +61,7 @@ export interface PricingContext {
     PlatformConfig,
     'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
   > &
-    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'carriers' | 'gst'>>;
+    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'localPickupFeeInr' | 'carriers' | 'gst'>>;
   /** Who the quotation is for and what it sells: decides which lines GST is charged on (tax adviser, Dec 2026). */
   tax?: TaxContext;
 }
@@ -92,12 +96,30 @@ export const serviceFeeRule: PricingRule = (input, ctx) => {
 export const domesticShippingRule: PricingRule = (input) =>
   input.domesticShippingInr ? [line('DOMESTIC_SHIPPING', 'India domestic shipping', nonNegative(input.domesticShippingInr))] : [];
 
+export const PICKUP_CARRIER_LABEL = 'Pickup service (carrier charge)';
+export const PICKUP_ARRANGEMENT_LABEL = 'Pickup arrangement fee';
+
+/**
+ * Pickup in India, two lines: the courier's actual charge as entered by staff (a domestic courier charge), and our
+ * arrangement fee per pickup from the configuration. A carrier charge with no pickup count counts as one pickup.
+ * Customers see the two as one "Pickup" line (customerFacingLines); the invoice and finance keep them apart.
+ */
+export const localPickupRule: PricingRule = (input, ctx) => {
+  const carrier = nonNegative(input.pickupCarrierInr);
+  const n = Math.max(Math.floor(input.localPickups ?? 0), carrier > 0 ? 1 : 0, 0);
+  const each = ctx.config.localPickupFeeInr ?? 0;
+  const out: QuotationLine[] = [];
+  if (carrier > 0) out.push(line('DOMESTIC_SHIPPING', PICKUP_CARRIER_LABEL, carrier));
+  if (n > 0 && each > 0) out.push(line('LOCAL_PICKUP', n === 1 ? PICKUP_ARRANGEMENT_LABEL : `${PICKUP_ARRANGEMENT_LABEL} (${n} × ${(each / 100).toLocaleString('en-IN')})`, n * each));
+  return out;
+};
+
 export const handlingRule: PricingRule = (input, ctx) =>
   input.applyHandlingFee && ctx.config.handlingFeeInr > 0 ? [line('HANDLING', 'Receiving fee', ctx.config.handlingFeeInr)] : [];
 
 export const packagingRule: PricingRule = (input, ctx) => {
   const out: QuotationLine[] = [];
-  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Forwarding & consolidation', forwardingFeeFor(ctx.config, input.carrierCode)));
+  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Forwarding & consolidation', forwardingFeeFor(ctx.config)));
   if (input.repack) out.push(line('PACKAGING', 'Repacking', ctx.config.repackFeeInr));
   return out;
 };
@@ -137,6 +159,43 @@ export const shippingHandlingRule: PricingRule = (input, ctx) => {
   return [line('HANDLING', 'Shipping handling fee', fee, !!input.internationalShippingEstimated)];
 };
 
+/**
+ * The lines a customer sees: the shipping handling fee is folded into the international shipping line, so the
+ * customer sees one shipping price (the same single charge the public calculator shows). The stored quotation keeps
+ * both lines, because the GST invoice and finance reports need them apart; use this only for display (quotation
+ * pages, receipts), never for tax or totals. Lines without an international shipping line are returned unchanged.
+ */
+export function customerFacingLines(lines: QuotationLine[]): QuotationLine[] {
+  return mergePickupLines(mergeShippingHandling(lines));
+}
+
+/** The pickup carrier charge and our arrangement fee shown as one "Pickup" line, where the first of them stood. */
+function mergePickupLines(lines: QuotationLine[]): QuotationLine[] {
+  const isPickup = (l: QuotationLine) =>
+    (l.code === 'DOMESTIC_SHIPPING' && l.label === PICKUP_CARRIER_LABEL) || (l.code === 'LOCAL_PICKUP' && l.label.startsWith(PICKUP_ARRANGEMENT_LABEL));
+  const at = lines.findIndex(isPickup);
+  if (at < 0) return lines;
+  const total = lines.filter(isPickup).reduce((sum, l) => sum + l.amount, 0);
+  const merged: QuotationLine = { code: 'LOCAL_PICKUP', label: 'Pickup', amount: total };
+  return lines.flatMap((l, i) => (i === at ? [merged] : isPickup(l) ? [] : [l]));
+}
+
+function mergeShippingHandling(lines: QuotationLine[]): QuotationLine[] {
+  const isHandling = (l: QuotationLine) => l.code === 'HANDLING' && chargeKindOf({ code: l.code, description: l.label }) === 'SHIPPING_HANDLING';
+  const handling = lines.filter(isHandling);
+  const shippingAt = lines.findIndex((l) => l.code === 'INTERNATIONAL_SHIPPING');
+  if (handling.length === 0 || shippingAt < 0) return lines;
+  const shipping = lines[shippingAt]!;
+  const estimated = !!shipping.estimated || handling.some((h) => h.estimated);
+  const merged: QuotationLine = {
+    code: 'INTERNATIONAL_SHIPPING',
+    label: estimated ? 'International shipping (estimate)' : 'International shipping',
+    amount: shipping.amount + handling.reduce((sum, h) => sum + h.amount, 0),
+    ...(estimated ? { estimated } : {}),
+  };
+  return lines.flatMap((l, i) => (i === shippingAt ? [merged] : isHandling(l) ? [] : [l]));
+}
+
 /** Personal Shopper price differences (signed): the shop bill was higher (+) or lower (−) than the quoted product price. */
 export const priceAdjustmentRule: PricingRule = (input) =>
   (input.priceAdjustments ?? []).filter((a) => a.amountInr !== 0).map((a) => line('PRICE_ADJUSTMENT', a.label, Math.round(a.amountInr)));
@@ -171,6 +230,7 @@ export const DEFAULT_RULES: PricingRule[] = [
   priceAdjustmentRule,
   serviceFeeRule,
   domesticShippingRule,
+  localPickupRule,
   handlingRule,
   packagingRule,
   fragileProtectionRule,

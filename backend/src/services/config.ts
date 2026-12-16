@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS, PLACE_RULES, WELCOME_AUDIENCES } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS, PLACE_RULES, withoutRetiredKinds, WELCOME_AUDIENCES } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { parse, text } from '../lib/validation';
@@ -117,21 +117,25 @@ const welcomeOfferSchema = z.object({
   audience: z.enum(WELCOME_AUDIENCES),
 });
 
+/** Saved settings may still name a merged kind (e.g. DELAYED_COLLECTION): drop it instead of refusing the save. */
+const retiredKindsDropped = <S extends z.ZodType>(schema: S) =>
+  z.preprocess((v) => (v && typeof v === 'object' && !Array.isArray(v) ? withoutRetiredKinds(v as Record<string, unknown>) : v), schema);
+
 const gstSchema = z
   .object({
     gstin: z.string().trim().toUpperCase().refine((g) => g === '' || isValidGstin(g), 'Not a valid GSTIN (15 characters, with its check digit)'),
     stateCode: z.string().trim().refine((s) => s === '' || GST_STATES.some((x) => x.code === s), 'Use the two-digit GST state code, e.g. 32 for Kerala'),
     invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,3}$/, 'Use 1-3 letters or digits (invoice numbers are limited to 16 characters)'),
     defaultRatePct: z.number().min(0).max(40),
-    rateByCode: z.partialRecord(z.enum(['PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT', 'PRICE_ADJUSTMENT']), z.number().min(0).max(40)),
-    sacByCode: z.partialRecord(z.enum(['DEFAULT', 'PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT', 'PRICE_ADJUSTMENT']), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits')),
-    sacByKind: z.partialRecord(z.enum(CHARGE_KINDS), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits')).optional(),
+    rateByCode: z.partialRecord(z.enum(['PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'LOCAL_PICKUP', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT', 'PRICE_ADJUSTMENT']), z.number().min(0).max(40)),
+    sacByCode: z.partialRecord(z.enum(['DEFAULT', 'PRODUCT', 'SERVICE_FEE', 'DOMESTIC_SHIPPING', 'LOCAL_PICKUP', 'HANDLING', 'PACKAGING', 'STORAGE', 'INTERNATIONAL_SHIPPING', 'OTHER', 'DISCOUNT', 'PRICE_ADJUSTMENT']), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits')),
+    sacByKind: retiredKindsDropped(z.partialRecord(z.enum(CHARGE_KINDS), z.string().trim().regex(/^\d{4,8}$/, 'A SAC or HSN code has 4 to 8 digits'))).optional(),
     exportZeroRated: z.boolean(),
     lutNumber: text(60).optional(),
     invoiceNotes: text(600).optional(),
     applyTo: z.object({ serviceCharges: z.boolean(), carrierCharges: z.boolean(), domesticShipping: z.boolean(), productPrice: z.boolean() }).optional(),
     // Place of supply per kind of charge (pending CA treatments live here, not in code).
-    placeRules: z.object({ abroad: z.partialRecord(z.enum(CHARGE_KINDS), z.enum(PLACE_RULES)).optional(), india: z.partialRecord(z.enum(CHARGE_KINDS), z.enum(PLACE_RULES)).optional() }).strict().optional(),
+    placeRules: z.object({ abroad: retiredKindsDropped(z.partialRecord(z.enum(CHARGE_KINDS), z.enum(PLACE_RULES))).optional(), india: retiredKindsDropped(z.partialRecord(z.enum(CHARGE_KINDS), z.enum(PLACE_RULES))).optional() }).strict().optional(),
   })
   .refine((g) => g.gstin === '' || g.stateCode === '' || g.gstin.slice(0, 2) === g.stateCode, { message: 'The first two digits of the GSTIN must match the state code', path: ['stateCode'] });
 
@@ -154,6 +158,7 @@ export const configUpdateInput = z
     }),
     conciergeFeeFromInr: inr,
     giftPackagingFromInr: inr,
+    localPickupFeeInr: inr,
     shippingHandlingFeePct: z.number().min(0).max(100),
     shippingHandlingFeeMinInr: inr,
     serviceAvailability: z.partialRecord(z.enum([...SERVICE_KEYS, ...OPTIONAL_SERVICE_KEYS]), z.enum(SERVICE_AVAILABILITY)),

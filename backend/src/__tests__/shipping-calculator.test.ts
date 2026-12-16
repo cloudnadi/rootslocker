@@ -126,3 +126,13 @@ describe('staff shipping cost calculator', () => {
     expect((await as('SUPPORT')).statusCode).toBe(200);
   });
 });
+
+describe('staff shipping cost calculator: local pickup', () => {
+  it('lists local pickup only once a fee is configured, priced per pickup', async () => {
+    const none = await calculateShippingCost(await setup(), { ...base, localPickups: 1 });
+    expect(none.services.find((s) => s.key === 'LOCAL_PICKUP')).toMatchObject({ available: false, amountInr: 0 });
+    const r = await calculateShippingCost(await setup({ localPickupFeeInr: 30000 }), { ...base, localPickups: 2 });
+    expect(r.services.find((s) => s.key === 'LOCAL_PICKUP')).toMatchObject({ available: true, selected: true, amountInr: 60000 });
+    expect(r.lines.some((l) => l.code === 'LOCAL_PICKUP')).toBe(true);
+  });
+});

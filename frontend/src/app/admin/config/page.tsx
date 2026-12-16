@@ -1,6 +1,6 @@
 'use client';
 
-import { CHARGE_KINDS, CHARGE_KIND_LABELS, COUNTRIES, DEFAULT_PLACE_RULES, DEFAULT_SAC_BY_KIND, GST_CATEGORIES, GST_STATES, gstApplyTo, gstTreatmentOf, withGstTreatment, type GstApplyTo, type GstCategory, type GstTreatment, type PlaceRule, type PlatformConfig } from '@rootslocker/shared';
+import { CHARGE_KINDS, CHARGE_KIND_LABELS, COUNTRIES, DEFAULT_PLACE_RULES, DEFAULT_SAC_BY_KIND, GST_CATEGORIES, GST_STATES, gstApplyTo, gstTreatmentOf, withGstTreatment, withoutRetiredKinds, type GstApplyTo, type GstCategory, type GstTreatment, type PlaceRule, type PlatformConfig } from '@rootslocker/shared';
 import { useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
@@ -17,7 +17,8 @@ const MONEY_FIELDS: [keyof PlatformConfig, string][] = [
   ['fragileProtectionPerItemInr', 'Repacking: extra protection for fragile items, per item (₹)'],
   ['shippingHandlingFeeMinInr', 'Shipping handling fee minimum (₹)'],
   ['conciergeFeeFromInr', 'Local Sourcing & Concierge from (₹ per request)'],
-  ['giftPackagingFromInr', 'Premium packaging / gift preparation from (₹)'],
+  ['giftPackagingFromInr', 'Gift preparation from (₹)'],
+  ['localPickupFeeInr', 'Local pickup by our staff, per pickup (₹, 0 = not offered)'],
   ['storageFeePerDayInr', 'Storage fee per locker per day (₹)'],
   ['minimumShipmentValueInr', 'Minimum shipment value (₹)'],
   ['giftLocalDeliveryFeeInr', 'Gift hamper delivery within India (₹)'],
@@ -321,8 +322,8 @@ export default function ConfigPage() {
               <GstPlaceRules gst={data.gst} />
               <div className="md:col-span-3"><Textarea name="invoiceNotes" label="Text at the bottom of every invoice" defaultValue={data.gst.invoiceNotes ?? ''} optional rows={3} hint="For example bank details or a declaration." /></div>
               <div className="md:col-span-3 grid gap-4 md:grid-cols-2">
-                <Textarea name="gstPlaceRules" label="Place of supply rules (JSON)" defaultValue={JSON.stringify({ abroad: { ...DEFAULT_PLACE_RULES.abroad, ...(data.gst.placeRules?.abroad ?? {}) }, india: { ...DEFAULT_PLACE_RULES.india, ...(data.gst.placeRules?.india ?? {}) } }, null, 2)} rows={10} className="font-mono" hint="Per kind of charge, for customers abroad and in India: SUPPLIER (Kerala), CUSTOMER (customer’s location), CARRIER, GOODS (delivery address), PURE_AGENT or NONE." />
-                <Textarea name="gstSacByKind" label="SAC / HSN code by kind of charge (JSON)" defaultValue={JSON.stringify({ ...DEFAULT_SAC_BY_KIND, ...(data.gst.sacByKind ?? {}) }, null, 2)} rows={10} className="font-mono" hint="The tax adviser’s codes are filled in. Enter the hamper HSN (highest-rate item) for GOODS. PURE_AGENT and DISCOUNT carry no code." />
+                <Textarea name="gstPlaceRules" label="Place of supply rules (JSON)" defaultValue={JSON.stringify({ abroad: { ...DEFAULT_PLACE_RULES.abroad, ...(withoutRetiredKinds(data.gst.placeRules?.abroad) ?? {}) }, india: { ...DEFAULT_PLACE_RULES.india, ...(withoutRetiredKinds(data.gst.placeRules?.india) ?? {}) } }, null, 2)} rows={10} className="font-mono" hint="Per kind of charge, for customers abroad and in India: SUPPLIER (Kerala), CUSTOMER (customer’s location), CARRIER, GOODS (delivery address), PURE_AGENT or NONE." />
+                <Textarea name="gstSacByKind" label="SAC / HSN code by kind of charge (JSON)" defaultValue={JSON.stringify({ ...DEFAULT_SAC_BY_KIND, ...(withoutRetiredKinds(data.gst.sacByKind) ?? {}) }, null, 2)} rows={10} className="font-mono" hint="The tax adviser’s codes are filled in. Enter the hamper HSN (highest-rate item) for GOODS. PURE_AGENT and DISCOUNT carry no code." />
                 <input type="hidden" name="gstSacByCode" value={JSON.stringify(data.gst.sacByCode)} />
                 <Textarea name="gstRateByCode" label="GST rate (%) by line type (JSON)" defaultValue={JSON.stringify(data.gst.rateByCode, null, 2)} rows={6} className="font-mono" hint="Only lines that differ from the default rate, for example { &quot;PRODUCT&quot;: 0 }." />
               </div>

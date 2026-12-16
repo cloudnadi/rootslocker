@@ -201,7 +201,7 @@ const siteEn = {
     optionalTitle: 'Add-on services',
     optionalIntro: 'Only if you ask for them. Ask us about anything else.',
     optional: {
-      GIFT_PACKAGING: { name: 'Premium packaging or gift preparation', price: 'From {{price}}' },
+      GIFT_PACKAGING: { name: 'Gift preparation', price: 'From {{price}}' },
       EXTRA_STORAGE: { name: 'Additional storage', price: '{{price}} per locker per day', pricePending: 'Price to be confirmed' },
       SPECIAL_REPACKING: { name: 'Special repacking', price: 'Quote required' },
       INSURANCE: { name: 'Insurance', price: 'Subject to carrier availability and policy' },

@@ -64,6 +64,7 @@ export const GST_CATEGORY_OF: Record<Exclude<QuotationLineCode, 'TAX'>, GstCateg
   HANDLING: 'serviceCharges',
   PACKAGING: 'serviceCharges',
   STORAGE: 'serviceCharges',
+  LOCAL_PICKUP: 'serviceCharges',
   OTHER: 'serviceCharges',
   DISCOUNT: 'serviceCharges',
   INTERNATIONAL_SHIPPING: 'carrierCharges',
@@ -250,7 +251,7 @@ export const CHARGE_KINDS = [
   'FRAGILE_PROTECTION',
   'GIFT_PREPARATION',
   'STORAGE',
-  'DELAYED_COLLECTION',
+  'LOCAL_PICKUP',
   'CARRIER',
   'DOMESTIC_COURIER',
   'CONCIERGE',
@@ -263,6 +264,19 @@ export const CHARGE_KINDS = [
 ] as const;
 export type ChargeKind = (typeof CHARGE_KINDS)[number];
 
+/**
+ * Kinds that existed once and were merged into another. Saved GST settings (`sacByKind`, `placeRules`) may still
+ * name them: they are dropped when read or saved. DELAYED_COLLECTION was the same charge as STORAGE (storage after
+ * the free period, same SAC and place of supply).
+ */
+export const RETIRED_CHARGE_KINDS: Readonly<Record<string, ChargeKind>> = { DELAYED_COLLECTION: 'STORAGE' };
+
+/** A per-kind settings record without retired kinds (see RETIRED_CHARGE_KINDS). */
+export function withoutRetiredKinds<T>(rec: Partial<Record<string, T>> | undefined): Partial<Record<ChargeKind, T>> | undefined {
+  if (!rec) return rec;
+  return Object.fromEntries(Object.entries(rec).filter(([k]) => !(k in RETIRED_CHARGE_KINDS))) as Partial<Record<ChargeKind, T>>;
+}
+
 export const CHARGE_KIND_LABELS: Record<ChargeKind, string> = {
   PERSONAL_SHOPPING_FEE: 'Personal Shopper fee',
   FORWARDING: 'Forwarding & consolidation',
@@ -271,8 +285,8 @@ export const CHARGE_KIND_LABELS: Record<ChargeKind, string> = {
   REPACKING: 'Repacking / seller-box removal',
   FRAGILE_PROTECTION: 'Fragile item protection',
   GIFT_PREPARATION: 'Gift preparation',
-  STORAGE: 'Storage',
-  DELAYED_COLLECTION: 'Delayed collection (storage after the free period)',
+  STORAGE: 'Storage (incl. delayed collection after the free period)',
+  LOCAL_PICKUP: 'Local pickup (our staff collect goods in India)',
   CARRIER: 'International carrier charge',
   DOMESTIC_COURIER: 'Domestic courier (India)',
   CONCIERGE: 'Concierge errand / advice',
@@ -318,7 +332,8 @@ export const DEFAULT_PLACE_RULES: PlaceRules = {
     FRAGILE_PROTECTION: 'SUPPLIER',
     GIFT_PREPARATION: 'SUPPLIER',
     STORAGE: 'SUPPLIER',
-    DELAYED_COLLECTION: 'SUPPLIER',
+    // Goods collected and carried within India, to our hub in Kerala (pending CA).
+    LOCAL_PICKUP: 'SUPPLIER',
     CARRIER: 'CARRIER',
     DOMESTIC_COURIER: 'CARRIER',
     CONCIERGE: 'CUSTOMER',
@@ -339,7 +354,7 @@ export const DEFAULT_PLACE_RULES: PlaceRules = {
     FRAGILE_PROTECTION: 'CUSTOMER',
     GIFT_PREPARATION: 'CUSTOMER',
     STORAGE: 'CUSTOMER',
-    DELAYED_COLLECTION: 'CUSTOMER',
+    LOCAL_PICKUP: 'CUSTOMER',
     CARRIER: 'CARRIER',
     DOMESTIC_COURIER: 'CARRIER',
     CONCIERGE: 'CUSTOMER',
@@ -365,7 +380,8 @@ export const DEFAULT_SAC_BY_KIND: Record<ChargeKind, string> = {
   FRAGILE_PROTECTION: '998541',
   GIFT_PREPARATION: '998541',
   STORAGE: '996729',
-  DELAYED_COLLECTION: '996729',
+  // Road transport of goods (pending CA: a pickup by our own staff is not a courier service like DOMESTIC_COURIER).
+  LOCAL_PICKUP: '996511',
   CARRIER: '996812',
   DOMESTIC_COURIER: '996812',
   CONCIERGE: '998599',
@@ -485,7 +501,9 @@ export function chargeKindOf(line: Pick<TaxInputLine, 'code' | 'description' | '
       if (/gift/.test(d)) return 'GIFT_PREPARATION';
       return 'REPACKING';
     case 'STORAGE':
-      return /delayed|late collection/.test(d) ? 'DELAYED_COLLECTION' : 'STORAGE';
+      return 'STORAGE';
+    case 'LOCAL_PICKUP':
+      return 'LOCAL_PICKUP';
     case 'INTERNATIONAL_SHIPPING':
       return 'CARRIER';
     case 'DOMESTIC_SHIPPING':
@@ -498,7 +516,8 @@ export function chargeKindOf(line: Pick<TaxInputLine, 'code' | 'description' | '
       return 'DISCOUNT';
     default:
       if (/cancel/.test(d)) return 'CANCELLATION';
-      if (/delayed collection|late collection/.test(d)) return 'DELAYED_COLLECTION';
+      if (/delayed collection|late collection/.test(d)) return 'STORAGE';
+      if (/\b(local )?pick-?up\b/.test(d)) return 'LOCAL_PICKUP';
       if (/concierge|errand|advice|consult/.test(d)) return /\b(pack|repack|wrap|inspect|photo|on goods|label)/.test(d) ? 'CONCIERGE_ON_GOODS' : 'CONCIERGE';
       return 'OTHER';
   }
@@ -514,7 +533,7 @@ const SWITCH_OF: Record<ChargeKind, GstCategory | undefined> = {
   FRAGILE_PROTECTION: 'serviceCharges',
   GIFT_PREPARATION: 'serviceCharges',
   STORAGE: 'serviceCharges',
-  DELAYED_COLLECTION: 'serviceCharges',
+  LOCAL_PICKUP: 'serviceCharges',
   CONCIERGE: 'serviceCharges',
   CONCIERGE_ON_GOODS: 'serviceCharges',
   CANCELLATION: 'serviceCharges',

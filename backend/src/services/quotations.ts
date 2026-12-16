@@ -46,6 +46,7 @@ export const pricingInputSchema = z.object({
   repack: z.boolean().optional(),
   fragileProtectionItems: z.number().int().min(0).max(50).optional(),
   giftPreparation: z.boolean().optional(),
+  localPickups: z.number().int().min(0).max(20).optional(),
   storageFeeInr: amount.optional(),
   internationalShippingInr: amount.optional(),
   internationalShippingEstimated: z.boolean().optional(),

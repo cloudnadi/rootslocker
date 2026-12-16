@@ -111,7 +111,7 @@ describe('the quotation for a repacked shipment', () => {
     const { shipment } = (await requestConsolidation(deps, 'u1', { itemIds: ids, addressId: addr.id, acknowledgeWarnings: true, repackOptions: { removeSellerBoxes: true, fragileItemIds: [vase.id, lamp.id], giftPreparation: true } }, actor('u1'))) as { shipment: { id: string } };
     const q = await createQuotation(deps, { subjectType: 'SHIPMENT', subjectId: shipment.id, pricing: { applyPackagingFee: true, repack: true, fragileProtectionItems: 2, giftPreparation: true, internationalShippingInr: 300_000 }, carrierCode: 'DHL' }, ADMIN);
     expect(q.lines.map((l) => [l.code, l.label, l.amount])).toEqual([
-      ['PACKAGING', 'Forwarding & consolidation', 49_900],
+      ['PACKAGING', 'Forwarding & consolidation', 24_900],
       ['PACKAGING', 'Repacking', 25_000],
       ['PACKAGING', expect.stringMatching(/^Extra protection for fragile items \(2 ×/), 29_800],
       ['PACKAGING', 'Gift preparation', 19_900],
@@ -138,11 +138,11 @@ describe('the ship-selected estimate includes the shipping handling fee', () => 
     const cfg = await deps.repos.config.get();
     await updateConfig(deps, { expectedVersion: cfg.version, carriers: [{ ...CARRIER, shippingHandlingFeePct: 12.5 }] }, ADMIN);
     const est = await estimateSelection(deps, 'u1', { itemIds: ids, country: 'JP' });
-    // DHL test card: ₹1,000 + ₹800/kg × 2 kg = ₹2,600 carrier; 12.5% = ₹325 < ₹350 minimum.
-    expect(est.shippingOptions[0]).toMatchObject({ amountInr: 260_000, handlingFeeInr: 35_000, shippingChargeInr: 295_000 });
-    expect(est.packagingFeeInr).toBe(49_900); // platform-wide forwarding fee
+    // DHL test card: ₹1,000 + ₹800/kg × 2 kg = ₹2,600 carrier; 12.5% = ₹325, above the ₹99 minimum.
+    expect(est.shippingOptions[0]).toMatchObject({ amountInr: 260_000, handlingFeeInr: 32_500, shippingChargeInr: 292_500 });
+    expect(est.packagingFeeInr).toBe(24_900); // platform-wide forwarding fee
     const { shipment } = (await requestConsolidation(deps, 'u1', { itemIds: ids, addressId: addr.id, acknowledgeWarnings: true }, actor('u1'))) as { shipment: { id: string } };
     const saved = await deps.repos.shipments.get(shipment.id);
-    expect(saved!.estimate).toMatchObject({ amountInr: 260_000, handlingFeeInr: 35_000, carrierCode: 'DHL' });
+    expect(saved!.estimate).toMatchObject({ amountInr: 260_000, handlingFeeInr: 32_500, carrierCode: 'DHL' });
   });
 });

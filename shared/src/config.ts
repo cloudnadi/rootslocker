@@ -57,11 +57,6 @@ export interface CarrierConfig {
   extraCharges?: string[];
   enabled: boolean;
   /**
-   * Forwarding & consolidation fee for shipments sent with this carrier (INR paise). Absent = the platform-wide
-   * `packagingFeeInr`. Lets each carrier carry its own fee (e.g. cheaper for postal economy, higher for express).
-   */
-  forwardingFeeInr?: number;
-  /**
    * Shipping handling fee for this carrier, % of its shipping charge. Absent = the platform-wide
    * `shippingHandlingFeePct`. The platform minimum (`shippingHandlingFeeMinInr`) still applies.
    */
@@ -214,9 +209,9 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   // Proposed launch prices — change in Admin → Configuration; every page and quotation follows.
   personalShoppingFeePct: 7,
   personalShopperPriceTolerancePct: 5,
-  minimumServiceFeeInr: 29900,
+  minimumServiceFeeInr: 19900,
   handlingFeeInr: 0,
-  packagingFeeInr: 49900,
+  packagingFeeInr: 24900,
   repackFeeInr: 25000,
   // Proposed launch values, to be confirmed: the price per fragile item and the weight estimates below.
   fragileProtectionPerItemInr: 14900,
@@ -226,7 +221,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   // No price yet: set it in Admin → Configuration before staff can add the pickup line.
   localPickupFeeInr: 0,
   shippingHandlingFeePct: 10,
-  shippingHandlingFeeMinInr: 35000,
+  shippingHandlingFeeMinInr: 9900,
   serviceAvailability: {
     PERSONAL_SHOPPING: 'AVAILABLE',
     PARCEL_FORWARDING: 'AVAILABLE',
@@ -267,7 +262,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     { code: 'DHL', name: 'DHL Express', enabled: false, serviceLevels: [{ code: 'EXPRESS', name: 'Express Worldwide' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'FEDEX', name: 'FedEx', enabled: false, serviceLevels: [{ code: 'IP', name: 'International Priority' }, { code: 'IE', name: 'International Economy' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'UPS', name: 'UPS', enabled: false, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
-    { code: 'INDIA_POST', name: 'India Post', enabled: true, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'INDIA_POST', name: 'India Post', enabled: true, shippingHandlingFeePct: 6, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
   ],
   couriers: DEFAULT_COURIERS,
   gst: DEFAULT_GST,
@@ -320,8 +315,11 @@ export function shippingHandlingPctText(config: { shippingHandlingFeePct: number
   return on.map((c) => `${pctOf(c)}% ${c.name}`).join(', ');
 }
 
-/** The forwarding & consolidation fee (INR paise) for a carrier: its own fee when set, else the platform-wide default. */
-export function forwardingFeeFor(config: { packagingFeeInr: number; carriers?: Pick<CarrierConfig, 'code' | 'forwardingFeeInr'>[] }, carrierCode?: string): number {
-  const own = carrierCode ? config.carriers?.find((c) => c.code === carrierCode)?.forwardingFeeInr : undefined;
-  return own !== undefined && own >= 0 ? own : config.packagingFeeInr;
+/**
+ * The forwarding & consolidation fee (INR paise): one platform-wide fee, whichever carrier ships the parcel, so the
+ * locker, Plans & Pricing, the calculator and the quotation always show the same figure. (Carriers used to have their
+ * own fee; a stored `forwardingFeeInr` on a carrier is ignored and dropped at the next save.)
+ */
+export function forwardingFeeFor(config: { packagingFeeInr: number }): number {
+  return config.packagingFeeInr;
 }

@@ -2,7 +2,7 @@
   {
     "code": "INDIA_POST",
     "enabled": true,
-    "shippingHandlingFeePct": 12.5,
+    "shippingHandlingFeePct": 6,
     "name": "India Post",
     "serviceType": "ECONOMY",
     "weightStepKg": 1,

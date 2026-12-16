@@ -168,7 +168,7 @@ test.describe('Personal Shopper page', () => {
   test('has the fee, what to send, turnaround, stores, an illustrative quote, FAQ and the CTA', async ({ page }) => {
     await page.goto('/personal-shopper/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('We buy it in India');
-    await expect(page.getByTestId('shopper-fee')).toContainText('7% of the product value, minimum ₹299');
+    await expect(page.getByTestId('shopper-fee')).toContainText('7% of the product value, minimum ₹199');
     await expect(page.getByRole('heading', { name: 'What to send us' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Timing' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Indian stores that usually work well' })).toBeVisible();

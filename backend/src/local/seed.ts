@@ -45,7 +45,7 @@ const SAMPLE_CONFIG: Partial<PlatformConfig> = {
       ],
     },
     // No economy sample rates: the website must never show a fabricated economy price.
-    { code: 'INDIA_POST', name: 'India Post', enabled: true, volumetricDivisor: 5000, shippingHandlingFeePct: 12.5, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }], rateCard: [] },
+    { code: 'INDIA_POST', name: 'India Post', enabled: true, volumetricDivisor: 5000, shippingHandlingFeePct: 6, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }], rateCard: [] },
     { code: 'FEDEX', name: 'FedEx', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'IP', name: 'International Priority' }], rateCard: [] },
     { code: 'UPS', name: 'UPS', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [] },
   ],

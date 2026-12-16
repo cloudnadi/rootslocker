@@ -52,21 +52,21 @@ describe('quotation engine', () => {
     expect(calculateQuotation(input, { config: { ...base, gst: { ...base.gst, applyTo: undefined } } }).lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round((85000 + 10000 + 300000 + 37500) * 0.18));
   });
 
-  it('uses the launch Personal Shopper fee: 7%, minimum ₹299 (₹5,000 → ₹350)', () => {
+  it('uses the launch Personal Shopper fee: 7%, minimum ₹199 (₹5,000 → ₹350)', () => {
     const fee = (inr: number) => calculateQuotation({ productValueInr: toMinor(inr, 'INR'), applyServiceFee: true }, ctx).lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
     expect(fee(5000)).toBe(35000);
-    expect(fee(1000)).toBe(29900);
+    expect(fee(1000)).toBe(19900);
   });
 
-  it('adds the shipping handling fee as max(10% of shipping, ₹350) and charges consolidation per shipment', () => {
+  it('adds the shipping handling fee as max(10% of shipping, ₹99) and charges consolidation per shipment', () => {
     const r = calculateQuotation({ internationalShippingInr: 886700, applyShippingHandlingFee: true, applyPackagingFee: true, applyHandlingFee: true }, ctx);
     expect(r.lines.map((l) => [l.label, l.amount])).toEqual([
-      ['Forwarding & consolidation', 49900],
+      ['Forwarding & consolidation', 24900],
       ['International shipping', 886700],
       ['Shipping handling fee', 88670],
     ]);
-    const small = calculateQuotation({ internationalShippingInr: 100000, applyShippingHandlingFee: true }, ctx);
-    expect(small.lines.at(-1)!.amount).toBe(35000);
+    const small = calculateQuotation({ internationalShippingInr: 50000, applyShippingHandlingFee: true }, ctx);
+    expect(small.lines.at(-1)!.amount).toBe(9900);
   });
 
   it('applies the minimum service fee', () => {

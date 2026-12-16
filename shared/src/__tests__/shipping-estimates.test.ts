@@ -517,23 +517,23 @@ describe('what Compare shows', () => {
   });
 });
 
-describe('per-carrier forwarding & consolidation fee', () => {
-  const rules = { forwardingFeeInr: 49900, personalShoppingFeePct: 7, minimumServiceFeeInr: 29900, forwardingFeeByCarrier: { INDIA_POST: 29900 } };
+describe('one forwarding & consolidation fee for every carrier', () => {
+  const rules = { forwardingFeeInr: 24900, personalShoppingFeePct: 7, minimumServiceFeeInr: 29900 };
   const est = { estimateType: 'verified_quote' as const, totalBeforeTaxesInr: 300000, totalBeforeTaxesMaxInr: undefined };
-  it('the all-in total uses the carrier\'s own fee, and the platform default for any other carrier', () => {
-    expect(allInTotal({ ...est, carrierCode: 'INDIA_POST' }, 'OWN_PURCHASES', rules).serviceFeeInr).toBe(29900);
-    expect(allInTotal({ ...est, carrierCode: 'FEDEX' }, 'OWN_PURCHASES', rules).serviceFeeInr).toBe(49900);
-    expect(allInTotal({ ...est }, 'OWN_PURCHASES', rules).serviceFeeInr).toBe(49900);
-    expect(allInTotal({ ...est, carrierCode: 'INDIA_POST' }, 'PERSONAL_SHOPPER', rules, 200000).forwardingFeeInr).toBe(29900);
+  it('the all-in total uses the platform-wide fee whichever carrier is shown', () => {
+    expect(allInTotal({ ...est, carrierCode: 'INDIA_POST' }, 'OWN_PURCHASES', rules).serviceFeeInr).toBe(24900);
+    expect(allInTotal({ ...est, carrierCode: 'FEDEX' }, 'OWN_PURCHASES', rules).serviceFeeInr).toBe(24900);
+    expect(allInTotal({ ...est, carrierCode: 'INDIA_POST' }, 'PERSONAL_SHOPPER', rules, 200000).forwardingFeeInr).toBe(24900);
   });
-  it('a quotation charges the fee of the carrier chosen for the shipment', async () => {
+  it('a quotation charges the platform-wide fee, ignoring an old per-carrier fee still in stored config', async () => {
     const { calculateQuotation } = await import('../pricing');
     const { DEFAULT_CONFIG } = await import('../config');
-    const config = { ...DEFAULT_CONFIG, packagingFeeInr: 49900, carriers: [{ ...DEFAULT_CONFIG.carriers.find((c) => c.code === 'INDIA_POST')!, forwardingFeeInr: 29900 }, ...DEFAULT_CONFIG.carriers.filter((c) => c.code !== 'INDIA_POST')] };
+    const stale = { ...DEFAULT_CONFIG.carriers.find((c) => c.code === 'INDIA_POST')!, forwardingFeeInr: 49900 };
+    const config = { ...DEFAULT_CONFIG, packagingFeeInr: 24900, carriers: [stale, ...DEFAULT_CONFIG.carriers.filter((c) => c.code !== 'INDIA_POST')] };
     const fee = (carrierCode?: string) => calculateQuotation({ applyPackagingFee: true, carrierCode }, { config }).lines.find((l) => l.label === 'Forwarding & consolidation')!.amount;
-    expect(fee('INDIA_POST')).toBe(29900);
-    expect(fee('DHL')).toBe(49900); // no fee of its own: the platform default
-    expect(fee()).toBe(49900);
+    expect(fee('INDIA_POST')).toBe(24900);
+    expect(fee('DHL')).toBe(24900);
+    expect(fee()).toBe(24900);
   });
   it('estimates carry the carrier code, display name and the rate card\'s own "not included" lines', () => {
     const on = (code: string): CarrierConfig => ({ code, name: code, enabled: true, serviceLevels: [], volumetricDivisor: 5000, rateCard: [] });

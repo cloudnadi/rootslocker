@@ -698,7 +698,7 @@ const siteEn = {
     passwordRules: 'Your password does not meet all the requirements yet.',
   },
   shopper: {
-    metaDescription: 'RootsLocker buys from Indian stores for you: send a link, approve a quotation, and we buy, receive and ship it. A 7% fee, minimum ₹299.',
+    metaDescription: 'RootsLocker buys from Indian stores for you: send a link, approve a quotation, and we buy, receive and ship it. A 7% fee, minimum ₹199.',
     eyebrow: 'Personal Shopper',
     title: 'We buy it in India. You get it wherever you live.',
     intro: 'Some Indian stores do not ship abroad or do not accept international cards. Send us what you want, approve a clear quotation, and we buy it, receive it at our India hub and ship it to you.',

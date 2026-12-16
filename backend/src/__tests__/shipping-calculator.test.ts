@@ -36,9 +36,9 @@ describe('staff shipping cost calculator', () => {
     const svc = Object.fromEntries(r.services.map((s) => [s.key, s]));
     expect(r.option?.carrierCode).toBe('TEST_POST');
     expect(svc.INTERNATIONAL_SHIPPING!.amountInr).toBe(300000);
-    // 10% of ₹3,000 is ₹300, below the ₹350 minimum.
-    expect(svc.SHIPPING_HANDLING!.amountInr).toBe(35000);
-    expect(svc.FORWARDING!.amountInr).toBe(49900);
+    // 10% of ₹3,000 is ₹300, above the ₹99 minimum.
+    expect(svc.SHIPPING_HANDLING!.amountInr).toBe(30000);
+    expect(svc.FORWARDING!.amountInr).toBe(24900);
     expect(svc.RECEIVING!.amountInr).toBe(15000);
     expect(svc.STORAGE!.amountInr).toBe(5 * 2000); // 45 days free
     expect(svc.FRAGILE_PROTECTION!.amountInr).toBe(2 * 14900);
@@ -60,7 +60,7 @@ describe('staff shipping cost calculator', () => {
     expect(r.gst.totalInr).toBe(900);
     expect(r.gst.cgstInr + r.gst.sgstInr).toBe(900);
     expect(r.gst.igstInr).toBe(0);
-    expect(r.gst.zeroRatedInr).toBe(300000 + 49900);
+    expect(r.gst.zeroRatedInr).toBe(300000 + 24900);
     expect(r.lines.at(-1)).toMatchObject({ code: 'TAX', label: 'GST (18%)', amount: 900 });
   });
 

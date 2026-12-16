@@ -245,10 +245,10 @@ function SpeedComparison() {
 const shippingChargeOf = (carrierInr: number, h: { pct: number; minInr: number }) => wholeRupees(carrierInr) + wholeRupees(shippingHandlingFee(wholeRupees(carrierInr), h));
 
 /**
- * The all-in price customers compare: carrier + our handling + that carrier's forwarding & consolidation fee, in whole
+ * The all-in price customers compare: carrier + our handling + the forwarding & consolidation fee, in whole
  * rupees. GST (exports go without it) and import duties are extra and said so beside every all-in figure.
  */
-const allInOf = (shippingChargeInr: number, c: PublicConfig, carrierCode?: string) => shippingChargeInr + wholeRupees(forwardingFeeFor(c, carrierCode));
+const allInOf = (shippingChargeInr: number, c: PublicConfig) => shippingChargeInr + wholeRupees(forwardingFeeFor(c));
 
 type RateCtx = Parameters<typeof estimateShipment>[1];
 
@@ -256,7 +256,7 @@ type RateCtx = Parameters<typeof estimateShipment>[1];
 function cheapestAllIn(country: string, kg: number, c: PublicConfig, ctx: RateCtx): number | undefined {
   const priced = estimateShipment({ destinationCountry: country, actualWeightKg: kg, contents: 'GENERAL', service: 'COMPARE' }, ctx)
     .services.filter((s) => s.estimateType !== 'quote_required' && s.estimateType !== 'estimated_range' && s.totalBeforeTaxesInr !== undefined)
-    .map((s) => allInOf(s.totalBeforeTaxesInr!, c, s.carrierCode));
+    .map((s) => allInOf(s.totalBeforeTaxesInr!, c));
   return priced.length ? Math.min(...priced) : undefined;
 }
 
@@ -294,13 +294,13 @@ function RateCell({ s, c, country, kg, from, ctx }: { s: ServiceEstimate; c: Pub
         <Link href={href} className="text-sm font-semibold text-navy-800 underline underline-offset-2" title={t('site.plans.rateUnavailable')}>
           {t('site.plans.rateRequest')}
         </Link>
-        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(allInOf(shippingChargeOf(from.carrierAmountInr, carrierHandlingRule(ctx, from.carrierCode)), c, from.carrierCode)), kg: from.weightKg })}</span>}
+        {from && <span className="text-xs text-muted" data-testid="from-price">{t('site.plans.rateFrom', { amount: inrShort(allInOf(shippingChargeOf(from.carrierAmountInr, carrierHandlingRule(ctx, from.carrierCode)), c)), kg: from.weightKg })}</span>}
       </span>
     );
   }
   // All-in: the shipping charge plus the forwarding & consolidation fee, so the table matches what a customer pays.
-  const low = allInOf(s.totalBeforeTaxesInr!, c, s.carrierCode);
-  const high = s.estimateType === 'estimated_range' && s.totalBeforeTaxesMaxInr !== undefined ? allInOf(s.totalBeforeTaxesMaxInr, c, s.carrierCode) : undefined;
+  const low = allInOf(s.totalBeforeTaxesInr!, c);
+  const high = s.estimateType === 'estimated_range' && s.totalBeforeTaxesMaxInr !== undefined ? allInOf(s.totalBeforeTaxesMaxInr, c) : undefined;
   return (
     <span className="flex flex-col gap-1">
       <span className="font-semibold text-charcoal-900">

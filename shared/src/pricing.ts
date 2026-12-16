@@ -107,7 +107,7 @@ export const handlingRule: PricingRule = (input, ctx) =>
 
 export const packagingRule: PricingRule = (input, ctx) => {
   const out: QuotationLine[] = [];
-  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Forwarding & consolidation', forwardingFeeFor(ctx.config, input.carrierCode)));
+  if (input.applyPackagingFee) out.push(line('PACKAGING', 'Forwarding & consolidation', forwardingFeeFor(ctx.config)));
   if (input.repack) out.push(line('PACKAGING', 'Repacking', ctx.config.repackFeeInr));
   return out;
 };

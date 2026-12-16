@@ -238,16 +238,13 @@ export default function ConfigPage() {
       if (Array.isArray(body.carriers)) {
         body.carriers = (body.carriers as { code: string; enabled: boolean; forwardingFeeInr?: number; shippingHandlingFeePct?: number }[]).map((c) => {
           const known = data!.carriers.some((x) => x.code === c.code);
-          const fee = known ? String(f.get(`carrierFee:${c.code}`) ?? '').trim() : undefined;
           const pctField = known ? String(f.get(`carrierHandlingPct:${c.code}`) ?? '').trim() : undefined;
+          // Carriers no longer have their own forwarding fee (one platform-wide fee): an old stored value is dropped here.
           const { forwardingFeeInr: _drop, shippingHandlingFeePct: _dropPct, ...rest } = c;
-          // A blank fee means "use the platform-wide forwarding & consolidation fee".
-          const own = fee === undefined ? c.forwardingFeeInr : fee === '' ? undefined : Math.round(Number(fee) * 100);
-          if (own !== undefined && !(own >= 0)) throw new Error(`${c.code}: forwarding & consolidation fee must be a number of rupees, 0 or more`);
           // A blank handling % means "use the platform-wide shipping handling fee %".
           const pct = pctField === undefined ? c.shippingHandlingFeePct : pctField === '' ? undefined : Number(pctField);
           if (pct !== undefined && !(pct >= 0 && pct <= 100)) throw new Error(`${c.code}: shipping handling fee must be a percentage from 0 to 100`);
-          return { ...rest, enabled: known ? f.get(`carrierEnabled:${c.code}`) === 'on' : c.enabled, ...(own !== undefined ? { forwardingFeeInr: own } : {}), ...(pct !== undefined ? { shippingHandlingFeePct: pct } : {}) };
+          return { ...rest, enabled: known ? f.get(`carrierEnabled:${c.code}`) === 'on' : c.enabled, ...(pct !== undefined ? { shippingHandlingFeePct: pct } : {}) };
         });
       }
       await adminApi('/admin/config', { method: 'PUT', body });
@@ -357,20 +354,11 @@ export default function ConfigPage() {
           </Card>
           <Card>
             <h2 className="mb-1 font-bold">Shipping providers</h2>
-            <p className="mb-4 text-sm text-charcoal-600">Switch a provider off to stop using it everywhere: the shipping calculator, Plans &amp; Pricing, quote estimates and the shipment carrier list. Its rate data is kept, so switching it back on restores it. Each provider can also have its own forwarding & consolidation fee and its own shipping handling fee %, used in the calculator, Plans &amp; Pricing, shipping estimates and quotations. Save to apply.</p>
+            <p className="mb-4 text-sm text-charcoal-600">Switch a provider off to stop using it everywhere: the shipping calculator, Plans &amp; Pricing, quote estimates and the shipment carrier list. Its rate data is kept, so switching it back on restores it. Each provider can also have its own shipping handling fee %, used in the calculator, Plans &amp; Pricing, shipping estimates and quotations. The forwarding &amp; consolidation fee is the same for every provider: set it once above. Save to apply.</p>
             <div className="space-y-3">
               {data.carriers.map((c) => (
-                <div key={c.code} className="grid items-end gap-3 md:grid-cols-3">
+                <div key={c.code} className="grid items-end gap-3 md:grid-cols-2">
                   <Checkbox name={`carrierEnabled:${c.code}`} defaultChecked={c.enabled} label={`${c.name} (${c.code})`} />
-                  <Input
-                    name={`carrierFee:${c.code}`}
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    label={`Forwarding & consolidation fee for ${c.name} (₹)`}
-                    hint={`Leave blank to use the platform-wide fee (₹${data.packagingFeeInr / 100}).`}
-                    defaultValue={c.forwardingFeeInr === undefined ? '' : String(c.forwardingFeeInr / 100)}
-                  />
                   <Input
                     name={`carrierHandlingPct:${c.code}`}
                     type="number"

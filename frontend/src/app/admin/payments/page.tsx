@@ -36,7 +36,7 @@ export default function AdminPayments() {
 
   return (
     <RequirePermission permission="payments:read">
-      <PageHeader title={t('admin.nav.payments')} intro="MVP uses the MANUAL provider: verify funds received (bank transfer / payment link) before recording a payment as Paid." />
+      <PageHeader title={t('admin.nav.payments')} />
       <PaymentIssues onChange={() => setKey((k) => k + 1)} />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       {active && (

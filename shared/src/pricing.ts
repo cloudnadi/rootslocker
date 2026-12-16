@@ -25,8 +25,10 @@ export interface PricingInput {
   serviceFeeOverrideInr?: number;
   applyServiceFee?: boolean;
   domesticShippingInr?: number;
-  /** Local pickups our staff make for this order (the configured fee per pickup). */
+  /** Pickups arranged for this order: the configured pickup arrangement fee is charged once per pickup. */
   localPickups?: number;
+  /** The courier's actual charge for the pickups (INR paise), entered by staff. Counts as at least one pickup. */
+  pickupCarrierInr?: number;
   applyHandlingFee?: boolean;
   applyPackagingFee?: boolean;
   /** The carrier the shipment goes with: its own forwarding & consolidation fee (if set) replaces the platform default. */
@@ -94,12 +96,22 @@ export const serviceFeeRule: PricingRule = (input, ctx) => {
 export const domesticShippingRule: PricingRule = (input) =>
   input.domesticShippingInr ? [line('DOMESTIC_SHIPPING', 'India domestic shipping', nonNegative(input.domesticShippingInr))] : [];
 
-/** Local pickup: the configured fee per pickup our staff make (nothing while no fee is configured). */
+export const PICKUP_CARRIER_LABEL = 'Pickup service (carrier charge)';
+export const PICKUP_ARRANGEMENT_LABEL = 'Pickup arrangement fee';
+
+/**
+ * Pickup in India, two lines: the courier's actual charge as entered by staff (a domestic courier charge), and our
+ * arrangement fee per pickup from the configuration. A carrier charge with no pickup count counts as one pickup.
+ * Customers see the two as one "Pickup" line (customerFacingLines); the invoice and finance keep them apart.
+ */
 export const localPickupRule: PricingRule = (input, ctx) => {
-  const n = Math.max(0, Math.floor(input.localPickups ?? 0));
+  const carrier = nonNegative(input.pickupCarrierInr);
+  const n = Math.max(Math.floor(input.localPickups ?? 0), carrier > 0 ? 1 : 0, 0);
   const each = ctx.config.localPickupFeeInr ?? 0;
-  if (n <= 0 || each <= 0) return [];
-  return [line('LOCAL_PICKUP', n === 1 ? 'Local pickup' : `Local pickup (${n} × ${(each / 100).toLocaleString('en-IN')})`, n * each)];
+  const out: QuotationLine[] = [];
+  if (carrier > 0) out.push(line('DOMESTIC_SHIPPING', PICKUP_CARRIER_LABEL, carrier));
+  if (n > 0 && each > 0) out.push(line('LOCAL_PICKUP', n === 1 ? PICKUP_ARRANGEMENT_LABEL : `${PICKUP_ARRANGEMENT_LABEL} (${n} × ${(each / 100).toLocaleString('en-IN')})`, n * each));
+  return out;
 };
 
 export const handlingRule: PricingRule = (input, ctx) =>
@@ -154,6 +166,21 @@ export const shippingHandlingRule: PricingRule = (input, ctx) => {
  * pages, receipts), never for tax or totals. Lines without an international shipping line are returned unchanged.
  */
 export function customerFacingLines(lines: QuotationLine[]): QuotationLine[] {
+  return mergePickupLines(mergeShippingHandling(lines));
+}
+
+/** The pickup carrier charge and our arrangement fee shown as one "Pickup" line, where the first of them stood. */
+function mergePickupLines(lines: QuotationLine[]): QuotationLine[] {
+  const isPickup = (l: QuotationLine) =>
+    (l.code === 'DOMESTIC_SHIPPING' && l.label === PICKUP_CARRIER_LABEL) || (l.code === 'LOCAL_PICKUP' && l.label.startsWith(PICKUP_ARRANGEMENT_LABEL));
+  const at = lines.findIndex(isPickup);
+  if (at < 0) return lines;
+  const total = lines.filter(isPickup).reduce((sum, l) => sum + l.amount, 0);
+  const merged: QuotationLine = { code: 'LOCAL_PICKUP', label: 'Pickup', amount: total };
+  return lines.flatMap((l, i) => (i === at ? [merged] : isPickup(l) ? [] : [l]));
+}
+
+function mergeShippingHandling(lines: QuotationLine[]): QuotationLine[] {
   const isHandling = (l: QuotationLine) => l.code === 'HANDLING' && chargeKindOf({ code: l.code, description: l.label }) === 'SHIPPING_HANDLING';
   const handling = lines.filter(isHandling);
   const shippingAt = lines.findIndex((l) => l.code === 'INTERNATIONAL_SHIPPING');

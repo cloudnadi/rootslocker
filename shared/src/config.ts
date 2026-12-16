@@ -107,8 +107,10 @@ export interface PlatformConfig {
   /** Gift preparation: starting price. (Stored as `giftPackagingFromInr`; the website's GIFT_PACKAGING service is the same thing.) */
   giftPackagingFromInr: number;
   /**
-   * Local pickup: our staff collect the goods in India and bring them to the hub, per pickup (INR paise).
-   * 0 = no price configured (staff quote it as an other charge). Older saved configurations have no value: read as 0.
+   * Pickup arrangement fee: RootsLocker's fee for arranging a pickup in India (our staff or a courier collect the goods
+   * and bring them to the hub), per pickup (INR paise). The courier's actual charge is entered by staff on the quotation
+   * as the pickup carrier charge; customers see the two as one "Pickup" price. 0 = no arrangement fee. Older saved
+   * configurations have no value: read as 0.
    */
   localPickupFeeInr: number;
   /** RootsLocker handling fee on international shipping: max(carrier cost × pct, minimum). */
@@ -218,7 +220,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   repackEffects: DEFAULT_REPACK_EFFECTS,
   conciergeFeeFromInr: 99900,
   giftPackagingFromInr: 19900,
-  // No price yet: set it in Admin → Configuration before staff can add the pickup line.
+  // No arrangement fee until one is set in Admin → Configuration (the carrier charge is entered per quotation).
   localPickupFeeInr: 0,
   shippingHandlingFeePct: 10,
   shippingHandlingFeeMinInr: 9900,

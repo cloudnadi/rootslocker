@@ -28,6 +28,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
   const [v, setV] = useState({
     product: suggestedProductInr ? String(suggestedProductInr / 100) : '',
     domestic: '',
+    pickupCarrier: '',
     intl: suggestedShippingInr ? String(suggestedShippingInr / 100) : '',
     storage: '',
     taxPct: '',
@@ -57,6 +58,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
     fragileProtectionItems: Number(fragileItems) > 0 ? Number(fragileItems) : undefined,
     giftPreparation: flags.giftPreparation || undefined,
     localPickups: Number(localPickups) > 0 ? Math.floor(Number(localPickups)) : undefined,
+    pickupCarrierInr: paise(v.pickupCarrier),
     applyShippingHandlingFee: flags.shippingHandling,
     storageFeeInr: paise(v.storage),
     internationalShippingInr: paise(v.intl),
@@ -131,7 +133,8 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
       </div>
       <div className="mt-4 grid max-w-2xl gap-4 sm:grid-cols-2">
         {isShipment && <Input label="Items with extra protection for fragile items (fee per item)" type="number" min="0" max="50" step="1" value={fragileItems} onChange={(e) => setFragileItems(e.target.value)} />}
-        {!isGift && <Input label="Local pickups by our staff (fee per pickup, if configured)" type="number" min="0" max="20" step="1" value={localPickups} onChange={(e) => setLocalPickups(e.target.value)} />}
+        {!isGift && <Input label="Pickups arranged (arrangement fee per pickup, if configured)" type="number" min="0" max="20" step="1" value={localPickups} onChange={(e) => setLocalPickups(e.target.value)} />}
+        {!isGift && num('pickupCarrier', 'Pickup carrier charge (₹, the courier\'s actual charge)')}
       </div>
       {isShipment && (
         <div className="mt-4 grid gap-4 md:grid-cols-4">

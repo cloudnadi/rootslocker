@@ -29,6 +29,7 @@ export const calculatorInput = z.object({
   productValueInr: paise.optional(),
   domesticShippingInr: paise.optional(),
   localPickups: z.number().int().min(0).max(20).optional(),
+  pickupCarrierInr: paise.optional(),
   insuranceInr: paise.optional(),
   declaredValueInr: paise.optional(),
   otherCharges: z.array(z.object({ label: z.string().max(80), amountInr: paise })).max(10).optional(),

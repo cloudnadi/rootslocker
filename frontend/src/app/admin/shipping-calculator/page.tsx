@@ -26,7 +26,7 @@ const EMPTY = {
   name: '', email: '', phone: '',
   country: '', billedIn: 'DESTINATION' as 'DESTINATION' | 'IN', state: '', gstin: '',
   weight: '', length: '', width: '', height: '',
-  items: '', storageDays: '', fragile: '', pickups: '', declared: '',
+  items: '', storageDays: '', fragile: '', pickups: '', pickupCarrier: '', declared: '',
   override: '', product: '', domestic: '', insurance: '', otherLabel: '', other: '', discount: '',
 };
 
@@ -59,6 +59,7 @@ function ShippingCalculator() {
       storageDays: int(f.storageDays),
       fragileItems: int(f.fragile),
       localPickups: int(f.pickups),
+      pickupCarrierInr: paise(f.pickupCarrier),
       declaredValueInr: paise(f.declared),
       productValueInr: paise(f.product),
       domesticShippingInr: paise(f.domestic),
@@ -146,7 +147,8 @@ function ShippingCalculator() {
               <Input label="Items received" type="number" min={0} step="1" value={f.items} onChange={set('items')} optional hint="For the receiving fee per item" />
               <Input label="Days in storage" type="number" min={0} step="1" value={f.storageDays} onChange={set('storageDays')} optional hint="Only days after the free period are charged" />
               <Input label="Fragile items to protect" type="number" min={0} step="1" value={f.fragile} onChange={set('fragile')} optional />
-              <Input label="Local pickups" type="number" min={0} step="1" value={f.pickups} onChange={set('pickups')} optional hint="Trips our staff make to collect the goods" />
+              <Input label="Pickups arranged" type="number" min={0} step="1" value={f.pickups} onChange={set('pickups')} optional hint="The arrangement fee is charged per pickup" />
+              <Input label="Pickup carrier charge (₹)" type="number" min={0} step="0.01" value={f.pickupCarrier} onChange={set('pickupCarrier')} optional hint="The courier's actual charge" />
               <Input label="Declared value (₹)" type="number" min={0} step="0.01" value={f.declared} onChange={set('declared')} optional hint="Printed on the PDF" />
             </div>
           </Card>

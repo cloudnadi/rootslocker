@@ -78,8 +78,10 @@ export interface StaffCalculatorInput {
   /** Personal Shopper: the product price (adds the product cost and the personal shopping fee). */
   productValueInr?: number;
   domesticShippingInr?: number;
-  /** Local pickups our staff make for this parcel (the configured fee per pickup). */
+  /** Pickups arranged for this parcel (the configured arrangement fee per pickup). */
   localPickups?: number;
+  /** The courier's actual charge for the pickups (INR paise). */
+  pickupCarrierInr?: number;
   /** Insurance premium agreed with the customer (no insurance rate is configured, so staff enter it). */
   insuranceInr?: number;
   /** Declared value of the contents, printed on the quote. */
@@ -256,7 +258,9 @@ export function staffShippingQuote(input: StaffCalculatorInput, config: Calculat
   const others = (input.otherCharges ?? []).filter((c) => c.amountInr > 0 && c.label.trim()).map((c) => ({ label: c.label.trim(), amountInr: Math.round(c.amountInr) }));
   const fragile = whole(input.fragileItems);
   const pickups = whole(input.localPickups);
+  const pickupCarrier = input.pickupCarrierInr && input.pickupCarrierInr > 0 ? Math.round(input.pickupCarrierInr) : 0;
   const pickupFee = config.localPickupFeeInr ?? 0;
+  const pickupLines = run(localPickupRule, { localPickups: pickups, pickupCarrierInr: pickupCarrier });
   const concierge = config.conciergeFeeFromInr > 0 ? [{ code: 'OTHER' as const, label: 'Local sourcing & concierge (from)', amount: config.conciergeFeeFromInr }] : [];
 
   const build: [CalculatorServiceKey, string, QuotationLine[], boolean, string][] = [
@@ -271,7 +275,7 @@ export function staffShippingQuote(input: StaffCalculatorInput, config: Calculat
     ['PRODUCT', 'Product cost (Personal Shopper)', run(productValueRule, { productValueInr: product, productLabel: 'Product price (incl. GST, as expected)' }), product > 0, 'Paid to the shop on the customer’s behalf (no GST on it)'],
     ['PERSONAL_SHOPPING', 'Personal shopping fee', product > 0 ? run(serviceFeeRule, { applyServiceFee: true, productValueInr: product }) : [], product > 0, `${config.personalShoppingFeePct}% of the product price, minimum ${rupees(config.minimumServiceFeeInr)}`],
     ['DOMESTIC_SHIPPING', 'India domestic shipping', run(domesticShippingRule, { domesticShippingInr: input.domesticShippingInr && input.domesticShippingInr > 0 ? Math.round(input.domesticShippingInr) : 0 }), (input.domesticShippingInr ?? 0) > 0, 'Seller to our hub, as entered'],
-    ['LOCAL_PICKUP', 'Local pickup', run(localPickupRule, { localPickups: pickups }), pickups > 0 && pickupFee > 0, pickupFee > 0 ? `${rupees(pickupFee)} per pickup by our staff` : 'No local pickup fee configured: enter it as an other charge'],
+    ['LOCAL_PICKUP', 'Pickup (carrier charge + arrangement fee)', pickupLines, pickupLines.length > 0, `Carrier charge as entered${pickupFee > 0 ? `, plus ${rupees(pickupFee)} arrangement fee per pickup` : ' (no arrangement fee configured)'}`],
     ['CONCIERGE', 'Local sourcing & concierge', concierge, concierge.length > 0, 'Starting price per request'],
     ['INSURANCE', 'Shipment insurance', insurance ? run(otherChargesRule, { otherCharges: [{ label: 'Shipment insurance', amountInr: insurance }] }) : [], insurance > 0, 'Premium as entered'],
     ['OTHER', 'Other charges', run(otherChargesRule, { otherCharges: others }), others.length > 0, 'As entered'],

@@ -98,9 +98,12 @@ extended storage, Personal Shopper product cost and fee, domestic shipping, loca
 and other charges. Tick or untick each one; the total and GST update as you go. GST follows the same place-of-supply
 rules as quotations and invoices: for a customer abroad, hub services carry CGST + SGST and exports are
 zero-rated; choose *Customer is billed in → India* (with the state and GSTIN) for a customer in India.
-Repacking, gift preparation and concierge are off until ticked. **Local pickup** (trips our staff make to
-collect the goods) is priced per pickup from *Configuration → Local pickup by our staff*; while that is ₹0 it
-is not offered, so enter a pickup as an other charge. Insurance has no configured rate, so enter
+Repacking, gift preparation and concierge are off until ticked. **Pickup** has two parts: the
+*pickup carrier charge* (the courier's actual charge, which depends on the location, typed in for each quote) and
+the *pickup arrangement fee* (RootsLocker's fee per pickup, from *Configuration → Pickup arrangement fee per
+pickup*; ₹0 = none). The same two fields are on the quotation builder. Customers see them as one **Pickup** line
+on their quotation and receipt; the GST invoice and finance keep the courier charge (a domestic courier charge)
+and the arrangement fee (SAC 996511) apart. Insurance has no configured rate, so enter
 the premium agreed with the customer. **Download PDF estimate** makes a branded quote (reference `EST-…`,
 valid for the quotation validity days); the figures are worked out again on the server and each PDF is
 written to the audit log. Nothing else is saved, and nothing is sent to the customer.

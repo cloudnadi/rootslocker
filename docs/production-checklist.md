@@ -97,7 +97,7 @@ Nothing from dev or staging is copied; production starts empty.
 ## 10. The release
 
 - [ ] Staging finished green (the push to `main` deployed it).
-- [ ] Actions → Deploy → Run workflow on `main`, target `production`, confirmation `production`. Watch: Terraform apply (read the plan lines for any destroy), frontend sync, smoke tests.
+- [ ] Actions → Deploy → Run workflow on `main` or the release tag, target `production`, confirmation `production`. Watch: Terraform apply (read the plan lines for any destroy), frontend sync, smoke tests.
 - [ ] If Terraform reports a **state checksum mismatch** (only a backend that still sets `dynamodb_table` can), do not delete anything: remove `dynamodb_table` and use `use_lockfile`, after checking the latest state version is correct.
 - [ ] Smoke tests pass against production.
 

@@ -29,7 +29,8 @@ v1.5.0 · production
 1. Merge to `main`; staging deploys and its smoke tests pass. Check staging.
 2. **Actions → Release → Run workflow** on `main`. Choose `patch`, `minor` or `major`, or type an exact version (for the first release, `v1.0.0`).
    The workflow tags the head of `main` (`scripts/next-version.sh` works out the number and refuses a version that is not newer than the last), pushes the tag and publishes a GitHub release with notes generated from the merged pull requests.
-3. Deploy production as before: **Actions → Deploy → Run workflow** on `main`, target `production`, type `production`. The admin sidebar then shows the new version.
+3. Deploy production: **Actions → Deploy → Run workflow**, pick the release tag (for example `v1.5.0`) under "Use workflow from" (or `main` if nothing merged since the release), target `production`, type `production`. The admin sidebar then shows the new version. Deploying the tag ships exactly the release even if more has merged to `main` since.
+   Check that the run has a **Deploy production** job. A production request on any other branch or tag, or without the confirmation word, fails with an error.
 
 If something merged to `main` after the release was tagged, production shows `vX.Y.Z-N-g<sha>` instead of the plain tag, which tells you it is running more than the release. Cut another release first if that matters.
 

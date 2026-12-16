@@ -94,11 +94,13 @@ Finance and Support). Enter the destination and the parcel's weight (and dimensi
 fragile items) and every service RootsLocker charges for is listed with its price from Configuration:
 international shipping (the website's rate data and each carrier's rate card, or a price a carrier quoted),
 shipping handling, forwarding & consolidation, receiving, repacking, fragile protection, gift preparation,
-extended storage, Personal Shopper product cost and fee, domestic shipping, concierge, insurance and other
-charges. Tick or untick each one; the total and GST update as you go. GST follows the same place-of-supply
+extended storage, Personal Shopper product cost and fee, domestic shipping, local pickup, concierge, insurance
+and other charges. Tick or untick each one; the total and GST update as you go. GST follows the same place-of-supply
 rules as quotations and invoices: for a customer abroad, hub services carry CGST + SGST and exports are
 zero-rated; choose *Customer is billed in → India* (with the state and GSTIN) for a customer in India.
-Repacking, gift preparation and concierge are off until ticked. Insurance has no configured rate, so enter
+Repacking, gift preparation and concierge are off until ticked. **Local pickup** (trips our staff make to
+collect the goods) is priced per pickup from *Configuration → Local pickup by our staff*; while that is ₹0 it
+is not offered, so enter a pickup as an other charge. Insurance has no configured rate, so enter
 the premium agreed with the customer. **Download PDF estimate** makes a branded quote (reference `EST-…`,
 valid for the quotation validity days); the figures are worked out again on the server and each PDF is
 written to the audit log. Nothing else is saved, and nothing is sent to the customer.
@@ -275,6 +277,9 @@ Set it up under **Admin → Configuration → GST invoices**:
 | Shop products and hampers | Sale of goods by delivery address: export of goods, Kerala CGST + SGST, other state IGST | hamper HSN |
 | Receiving fee, other charges / concierge | Not in the adviser's memo: taxed in Kerala (CGST + SGST), the choice that never under-charges | 996799; 998599 |
 | Domestic courier (seller to our hub) | Not in the adviser's memo: follows the customer's location | 996812 |
+| Local pickup by our staff (goods collected in India and brought to the hub) | Pending CA: goods carried within India, so taxed in Kerala for a customer abroad; the customer's location for a customer in India | 996511 (pending CA) |
+
+Delayed collection (storage after the free period) is the same charge as storage: older GST settings that name *DELAYED_COLLECTION* are cleaned up the next time Configuration is saved.
 
 Zero-rated lines print place of supply **96-Other Countries** with the customer's country, and the invoice carries "Supply meant for export under LUT without payment of IGST" and the LUT ARN.
 

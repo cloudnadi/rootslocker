@@ -109,8 +109,13 @@ export interface PlatformConfig {
   repackEffects: RepackEffects;
   /** Local Sourcing & Concierge: starting price per request (complex requests are quoted). */
   conciergeFeeFromInr: number;
-  /** Premium packaging / gift preparation: starting price. */
+  /** Gift preparation: starting price. (Stored as `giftPackagingFromInr`; the website's GIFT_PACKAGING service is the same thing.) */
   giftPackagingFromInr: number;
+  /**
+   * Local pickup: our staff collect the goods in India and bring them to the hub, per pickup (INR paise).
+   * 0 = no price configured (staff quote it as an other charge). Older saved configurations have no value: read as 0.
+   */
+  localPickupFeeInr: number;
   /** RootsLocker handling fee on international shipping: max(carrier cost × pct, minimum). */
   shippingHandlingFeePct: number;
   shippingHandlingFeeMinInr: number;
@@ -218,6 +223,8 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   repackEffects: DEFAULT_REPACK_EFFECTS,
   conciergeFeeFromInr: 99900,
   giftPackagingFromInr: 19900,
+  // No price yet: set it in Admin → Configuration before staff can add the pickup line.
+  localPickupFeeInr: 0,
   shippingHandlingFeePct: 10,
   shippingHandlingFeeMinInr: 35000,
   serviceAvailability: {

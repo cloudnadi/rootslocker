@@ -25,6 +25,8 @@ export interface PricingInput {
   serviceFeeOverrideInr?: number;
   applyServiceFee?: boolean;
   domesticShippingInr?: number;
+  /** Local pickups our staff make for this order (the configured fee per pickup). */
+  localPickups?: number;
   applyHandlingFee?: boolean;
   applyPackagingFee?: boolean;
   /** The carrier the shipment goes with: its own forwarding & consolidation fee (if set) replaces the platform default. */
@@ -57,7 +59,7 @@ export interface PricingContext {
     PlatformConfig,
     'personalShoppingFeePct' | 'minimumServiceFeeInr' | 'handlingFeeInr' | 'packagingFeeInr' | 'repackFeeInr'
   > &
-    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'carriers' | 'gst'>>;
+    Partial<Pick<PlatformConfig, 'shippingHandlingFeePct' | 'shippingHandlingFeeMinInr' | 'fragileProtectionPerItemInr' | 'giftPackagingFromInr' | 'localPickupFeeInr' | 'carriers' | 'gst'>>;
   /** Who the quotation is for and what it sells: decides which lines GST is charged on (tax adviser, Dec 2026). */
   tax?: TaxContext;
 }
@@ -91,6 +93,14 @@ export const serviceFeeRule: PricingRule = (input, ctx) => {
 
 export const domesticShippingRule: PricingRule = (input) =>
   input.domesticShippingInr ? [line('DOMESTIC_SHIPPING', 'India domestic shipping', nonNegative(input.domesticShippingInr))] : [];
+
+/** Local pickup: the configured fee per pickup our staff make (nothing while no fee is configured). */
+export const localPickupRule: PricingRule = (input, ctx) => {
+  const n = Math.max(0, Math.floor(input.localPickups ?? 0));
+  const each = ctx.config.localPickupFeeInr ?? 0;
+  if (n <= 0 || each <= 0) return [];
+  return [line('LOCAL_PICKUP', n === 1 ? 'Local pickup' : `Local pickup (${n} × ${(each / 100).toLocaleString('en-IN')})`, n * each)];
+};
 
 export const handlingRule: PricingRule = (input, ctx) =>
   input.applyHandlingFee && ctx.config.handlingFeeInr > 0 ? [line('HANDLING', 'Receiving fee', ctx.config.handlingFeeInr)] : [];
@@ -171,6 +181,7 @@ export const DEFAULT_RULES: PricingRule[] = [
   priceAdjustmentRule,
   serviceFeeRule,
   domesticShippingRule,
+  localPickupRule,
   handlingRule,
   packagingRule,
   fragileProtectionRule,

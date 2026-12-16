@@ -4,7 +4,7 @@ import { useDocumentTitle } from '@/lib/page-title';
 import { BilledMoney } from '@/components/account/BilledMoney';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import type { Quotation } from '@rootslocker/shared';
+import { customerFacingLines, type Quotation } from '@rootslocker/shared';
 import { RelatedPayment } from '@/components/account/RelatedPayment';
 import { OfferCode, OFFER_RETRY_CODES, type OfferSelection } from '@/components/account/OfferCode';
 import Link from 'next/link';
@@ -209,7 +209,7 @@ function QuotationDetail() {
           <table className="w-full text-sm">
             <caption className="sr-only">{t('quotations.lines')}</caption>
             <tbody className="divide-y divide-charcoal-900/5">
-              {q.lines.map((l, i) => (
+              {customerFacingLines(q.lines).map((l, i) => (
                 <tr key={i}>
                   <th scope="row" className="py-2 text-left font-normal">{l.label}{l.estimated && <span className="ml-2 text-xs text-charcoal-500">({t('quotations.estimated')})</span>}</th>
                   <td className="py-2 text-right">{inr(l.amount)}</td>

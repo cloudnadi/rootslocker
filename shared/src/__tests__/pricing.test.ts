@@ -3,6 +3,7 @@ import {
   calculateQuotation,
   chargeableWeightGrams,
   convertTotal,
+  customerFacingLines,
   estimateInternationalShipping,
   lockerStorageFeeInr,
   storageFeeInr,
@@ -138,5 +139,36 @@ describe('storage fee', () => {
     expect(lockerStorageFeeInr(items, now, 30, 7500)).toBe((59 - 30) * 7500);
     expect(lockerStorageFeeInr(['2026-02-19T00:00:00Z'], now, 30, 7500)).toBe(0);
     expect(lockerStorageFeeInr([], now, 30, 7500)).toBe(0);
+  });
+});
+
+describe('customerFacingLines', () => {
+  it('folds the shipping handling fee into one international shipping line, keeping the total', () => {
+    const lines = [
+      { code: 'PACKAGING' as const, label: 'Forwarding & consolidation', amount: 49_900 },
+      { code: 'HANDLING' as const, label: 'Receiving fee', amount: 5_000 },
+      { code: 'INTERNATIONAL_SHIPPING' as const, label: 'International shipping', amount: 587_900 },
+      { code: 'HANDLING' as const, label: 'Shipping handling fee', amount: 58_800 },
+      { code: 'TAX' as const, label: 'GST', amount: 1_000 },
+    ];
+    const shown = customerFacingLines(lines);
+    expect(shown.map((l) => [l.label, l.amount])).toEqual([
+      ['Forwarding & consolidation', 49_900],
+      ['Receiving fee', 5_000],
+      ['International shipping', 646_700],
+      ['GST', 1_000],
+    ]);
+    expect(shown.reduce((s, l) => s + l.amount, 0)).toBe(lines.reduce((s, l) => s + l.amount, 0));
+    expect(lines).toHaveLength(5); // the stored lines are not changed
+  });
+
+  it('keeps the estimate flag and leaves lines without international shipping alone', () => {
+    const shown = customerFacingLines([
+      { code: 'INTERNATIONAL_SHIPPING', label: 'International shipping (estimate)', amount: 300_000, estimated: true },
+      { code: 'HANDLING', label: 'Shipping handling fee', amount: 35_000, estimated: true },
+    ]);
+    expect(shown).toEqual([{ code: 'INTERNATIONAL_SHIPPING', label: 'International shipping (estimate)', amount: 335_000, estimated: true }]);
+    const noShipping = [{ code: 'HANDLING' as const, label: 'Shipping handling fee', amount: 35_000 }];
+    expect(customerFacingLines(noShipping)).toBe(noShipping);
   });
 });

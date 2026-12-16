@@ -1,4 +1,4 @@
-import { CURRENCY_DECIMALS, type CurrencyCode, type Order, type Payment, type Quotation } from '@rootslocker/shared';
+import { CURRENCY_DECIMALS, customerFacingLines, type CurrencyCode, type Order, type Payment, type Quotation } from '@rootslocker/shared';
 import { notFound } from '../lib/errors';
 import { drawLogo } from '../lib/letterhead';
 import { PdfDocument } from '../lib/pdf';
@@ -23,7 +23,7 @@ export interface ReceiptData {
   quotation?: Quotation;
 }
 
-/** Lines to print: a quotation's lines (INR), else the order's items; then any offer and credit as negative lines. */
+/** Lines to print: a quotation's lines (INR; handling folded into shipping, as the customer saw them), else the order's items; then any offer and credit as negative lines. */
 export function receiptLines(order: Order, quotation?: Quotation): { description: string; amountInr: number; tax: boolean }[] {
   const offer = [
     ...(order.offer && order.offer.status !== 'RELEASED' ? [{ description: order.offer.label, amountInr: -order.offer.discountInr, tax: false }] : []),
@@ -31,7 +31,7 @@ export function receiptLines(order: Order, quotation?: Quotation): { description
     ...(order.offer && order.offer.status !== 'RELEASED' && order.offer.taxReliefInr ? [{ description: 'GST on the discount', amountInr: -order.offer.taxReliefInr, tax: true }] : []),
     ...(order.credit && order.credit.status !== 'RELEASED' ? [{ description: 'RootsLocker Credit', amountInr: -order.credit.amountInr, tax: false }] : []),
   ];
-  if (quotation) return [...quotation.lines.map((l) => ({ description: l.label, amountInr: l.amount, tax: l.code === 'TAX' })), ...offer];
+  if (quotation) return [...customerFacingLines(quotation.lines).map((l) => ({ description: l.label, amountInr: l.amount, tax: l.code === 'TAX' })), ...offer];
   return [...(order.items ?? []).map((i) => ({ description: i.quantity > 1 ? `${i.description} x ${i.quantity}` : i.description, amountInr: i.unitPriceInr * i.quantity, tax: false })), ...offer];
 }
 

@@ -44,7 +44,7 @@ records the estimate the customer saw on each quote request). For each requested
 Rules: chargeable weight = max(actual, L×W×H ÷ divisor) rounded up to the carrier's step, using the
 divisor stored **per dataset/carrier**. Rates are looked up for the **exact** chargeable weight row; a
 missing row is never given one made-up figure (a range between the published rows either side, or a quote). Economy has **no seeded data**, so it always asks for a quote until real rates
-exist. The handling fee is always a separate line from the carrier charge.
+exist. The handling fee is always a separate line from the carrier charge. Customers never see it apart: the calculator shows one shipping charge, and the customer's quotation pages and receipts fold the stored *Shipping handling fee* line into *International shipping* (`customerFacingLines` in `shared/src/pricing.ts`). The stored quotation, the admin quotation builder, finance reports and the GST invoice keep the two lines apart.
 
 ### Validating the DHL benchmark for production
 

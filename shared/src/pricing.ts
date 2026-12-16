@@ -1,4 +1,4 @@
-import { exactGstInr, quotationTaxableInr, type TaxContext } from './gst';
+import { chargeKindOf, exactGstInr, quotationTaxableInr, type TaxContext } from './gst';
 import { forwardingFeeFor, shippingHandlingFor, type CarrierConfig, type PlatformConfig } from './config';
 import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, shippingHandlingFee, wholeRupees, zoneRateInr, type HandlingFeeRule } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
@@ -146,6 +146,28 @@ export const shippingHandlingRule: PricingRule = (input, ctx) => {
   const fee = Math.max(Math.round((nonNegative(input.internationalShippingInr) * pct) / 100), min);
   return [line('HANDLING', 'Shipping handling fee', fee, !!input.internationalShippingEstimated)];
 };
+
+/**
+ * The lines a customer sees: the shipping handling fee is folded into the international shipping line, so the
+ * customer sees one shipping price (the same single charge the public calculator shows). The stored quotation keeps
+ * both lines, because the GST invoice and finance reports need them apart; use this only for display (quotation
+ * pages, receipts), never for tax or totals. Lines without an international shipping line are returned unchanged.
+ */
+export function customerFacingLines(lines: QuotationLine[]): QuotationLine[] {
+  const isHandling = (l: QuotationLine) => l.code === 'HANDLING' && chargeKindOf({ code: l.code, description: l.label }) === 'SHIPPING_HANDLING';
+  const handling = lines.filter(isHandling);
+  const shippingAt = lines.findIndex((l) => l.code === 'INTERNATIONAL_SHIPPING');
+  if (handling.length === 0 || shippingAt < 0) return lines;
+  const shipping = lines[shippingAt]!;
+  const estimated = !!shipping.estimated || handling.some((h) => h.estimated);
+  const merged: QuotationLine = {
+    code: 'INTERNATIONAL_SHIPPING',
+    label: estimated ? 'International shipping (estimate)' : 'International shipping',
+    amount: shipping.amount + handling.reduce((sum, h) => sum + h.amount, 0),
+    ...(estimated ? { estimated } : {}),
+  };
+  return lines.flatMap((l, i) => (i === shippingAt ? [merged] : isHandling(l) ? [] : [l]));
+}
 
 /** Personal Shopper price differences (signed): the shop bill was higher (+) or lower (−) than the quoted product price. */
 export const priceAdjustmentRule: PricingRule = (input) =>

@@ -170,7 +170,8 @@ of the admin sidebar. See [releases.md](releases.md).
 
 - [ ] **Warehouse address** set in Admin → Configuration (dashboard warns while it is the placeholder).
 - [ ] **Exchange rates**: daily auto-update on (Admin → Configuration), margin and hold threshold agreed; run "Update rates now" once after the first deploy.
-- [ ] **Carrier rate cards** entered (otherwise customers see "quote on request").
+- [x] **Carrier rate cards** entered: FedEx and India Post are validated in `shared/src/data/rate-card.json`.
+- [ ] **Rate card renewals**: FedEx expires 31 Dec 2026, India Post 15 Jan 2027 (otherwise customers see "quote required").
 - [ ] **Country restrictions** and product restriction flags reviewed by someone qualified in customs/import rules.
 - [ ] **Business & legal details** (legal name, registered address, grievance officer, jurisdiction) set in Admin → Configuration — they appear on the legal pages.
 - [ ] **Legal pages** (Terms, Privacy, Shipping, Refund, Cancellation, Restricted Products, Customs & Duties, Personal Shopping Terms, Locker Terms, Data Processing) reviewed by a lawyer. The site shows built-in drafts written for RootsLocker until an admin saves a reviewed version under Content.

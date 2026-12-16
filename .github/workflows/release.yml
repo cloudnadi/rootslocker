@@ -68,5 +68,5 @@ jobs:
             echo "### Released $TAG"
             echo ""
             echo "Staging and production show it in the admin sidebar after their next deploy from this commit."
-            echo "Deploy production: Actions → Deploy → Run workflow on main, target production, type \"production\"."
+            echo "Deploy production: Actions → Deploy → Run workflow on the $TAG tag, target production, type \"production\"."
           } >> "$GITHUB_STEP_SUMMARY"

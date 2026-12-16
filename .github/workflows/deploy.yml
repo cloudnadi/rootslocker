@@ -1,7 +1,8 @@
 name: Deploy
 
-# A push to main deploys STAGING (then smoke tests). PRODUCTION is deployed only by hand: Actions → Deploy → Run workflow on main,
-# target "production", and type "production" to confirm. (The repository is on a plan without required reviewers on environments, so
+# A push to main deploys STAGING (then smoke tests). PRODUCTION is deployed only by hand: Actions → Deploy → Run workflow on main
+# or on a release tag (vX.Y.Z), target "production", and type "production" to confirm. A production request that does not meet
+# those rules fails with an error instead of being skipped quietly. (The repository is on a plan without required reviewers on environments, so
 # the manual trigger is the gate; see docs/deployment.md.)
 # The dev environment is not deployed by this workflow any more (its infrastructure and GitHub environment still exist; deploy it by
 # hand with scripts/deploy-frontend.sh dev if needed).
@@ -37,6 +38,25 @@ jobs:
     outputs:
       enabled: ${{ steps.check.outputs.enabled }}
     steps:
+      - name: Check a production request
+        # Fail loudly: a production dispatch that is skipped would otherwise show a green run and leave production unchanged.
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'production'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$CONFIRM" != "production" ]; then
+            echo "::error::Production not deployed: type \"production\" in the confirmation box."
+            exit 1
+          fi
+          case "$REF" in
+            refs/heads/main) ;;
+            refs/tags/v[0-9]*.[0-9]*.[0-9]*) ;;
+            *)
+              echo "::error::Production not deployed: run this workflow on main or on a release tag such as v1.2.3 (it was run on $REF)."
+              exit 1
+              ;;
+          esac
       - id: check
         env:
           DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED }}
@@ -58,10 +78,10 @@ jobs:
 
   deploy-production:
     needs: gate
-    # Manual only: a dispatch on main with target production and the word "production" typed in. Never runs for a push.
+    # Manual only: a dispatch on main or a release tag, with target production and the word "production" typed in. Never runs for a push.
     if: >-
       needs.gate.outputs.enabled == 'true' && github.event_name == 'workflow_dispatch' && inputs.target == 'production' &&
-      inputs.confirm == 'production' && github.ref == 'refs/heads/main'
+      inputs.confirm == 'production' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: production

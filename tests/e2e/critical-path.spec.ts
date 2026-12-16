@@ -234,7 +234,7 @@ test('operations quotes the shipment; customer approves; payment recorded', asyn
   await admin.getByRole('button', { name: 'Update', exact: true }).click();
   await expect(admin.getByText('Create quotation')).toBeVisible();
   await admin.getByLabel('International shipping (₹)').fill('2900');
-  await admin.getByLabel('Carrier', { exact: true }).selectOption('INDIA_POST');
+  await admin.getByLabel('Carrier', { exact: true }).first().selectOption('INDIA_POST');
   await admin.getByRole('button', { name: 'Create & send to customer' }).click();
   await expect(admin.getByText('Quotation saved.')).toBeVisible();
 

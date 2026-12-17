@@ -18,6 +18,7 @@ const blank = (): Row => ({ key: ++rowKey, seller: '', productDescription: '', o
 function PackageForm({ customer, onChangeCustomer }: { customer: UserProfile; onChangeCustomer: () => void }) {
   const router = useRouter();
   const [pickupRef, setPickupRef] = useState('');
+  const [pickupCarrier, setPickupCarrier] = useState('');
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [notify, setNotify] = useState(true);
   const [flagged, setFlagged] = useState<string[]>();
@@ -34,6 +35,7 @@ function PackageForm({ customer, onChangeCustomer }: { customer: UserProfile; on
       const res = await adminApi<Created>(`/admin/customers/${customer.userId}/packages`, {
         body: {
           pickupRef: pickupRef.trim(),
+          pickupCarrierInr: pickupCarrier ? Math.round(Number(pickupCarrier) * 100) : undefined,
           notifyCustomer: notify,
           acknowledgeShipCheck: acknowledged || undefined,
           packages: rows.map((r) => ({
@@ -60,6 +62,7 @@ function PackageForm({ customer, onChangeCustomer }: { customer: UserProfile; on
       <Card>
         <h2 className="mb-3 font-bold">2. Pickup</h2>
         <Input label="Pickup reference" hint="Free text: the courier booking number, AWB or ticket for the pickup we arranged." value={pickupRef} onChange={(e) => setPickupRef(e.target.value)} maxLength={100} required />
+        <Input label="Pickup carrier charge (₹)" hint="The courier's charge for this pickup, if you know it. It is filled in for you on the shipping quotation, with the pickup arrangement fee." type="number" min="0" step="0.01" value={pickupCarrier} onChange={(e) => setPickupCarrier(e.target.value)} optional />
       </Card>
       {rows.map((r, i) => (
         <Card key={r.key}>

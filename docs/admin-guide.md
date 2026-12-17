@@ -110,6 +110,10 @@ the premium agreed with the customer. **Download PDF estimate** makes a branded 
 valid for the quotation validity days); the figures are worked out again on the server and each PDF is
 written to the audit log. Nothing else is saved, and nothing is sent to the customer.
 
+When staff register expected packages for a pickup (*Register expected package for customer*), they can type the
+courier's *pickup carrier charge* there. On the shipping quotation for those packages, *Pickups arranged* (one per
+pickup reference) and the *pickup carrier charge* are then filled in for you; check and change them as needed.
+
 ### Shipments
 `Consolidation requested → Preparing → quotation → Payment pending → Paid → Packed (packed weight & dimensions required) → Label created (carrier & tracking required) → Picked up → In transit → Customs → Out for delivery → Delivered`.
 Each change adds a timeline event and notifies the customer at key milestones. Add

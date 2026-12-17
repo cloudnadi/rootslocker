@@ -51,7 +51,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/me/packages` | Register one expected package `{seller,orderNumber?,trackingNumber?,courier?,invoiceKey?,expectedDeliveryDate?,productDescription,estimatedValue?,packageCount}` |
 | POST | `/me/packages/bulk` | Register 1–10 expected packages at once `{packages:[…as above], acknowledgeShipCheck?}`; all or none are created |
 | POST | `/me/uploads/invoice` | `{contentType,contentLength}` → pre-signed PUT for a purchase invoice (PDF, JPG or PNG, up to 10 MB); pass the returned `key` as `invoiceKey` |
-| POST | `/me/packages/{id}/cancel` | Cancel an expected package |
+| POST | `/me/packages/{id}/cancel` | Cancel an expected package (not one staff registered for a pickup: the customer contacts support instead) |
 | POST | `/me/uploads/reference-image` | `{contentType,contentLength}` → pre-signed PUT for a reference image |
 | GET / POST | `/me/shopping-requests` | List / submit (1–20 items) |
 | GET | `/me/shopping-requests/{id}` | Detail with non-draft quotations and reference images |
@@ -114,7 +114,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST · PATCH · POST | `/admin/customers/{id}/addresses` · `/addresses/{addressId}` · `/addresses/{addressId}/delete` — add, correct or remove a customer's address with the customer's own rules (one billing address, which can't be deleted; served countries; postal code; phone with country code) plus a required `reason`; audited as `customer.address.added_by_staff` / `updated_by_staff` / `deleted_by_staff` | `customers:edit_profile` |
 | PATCH | `/admin/customers/{id}/profile` — correct `{fullName?, phone?, country?, preferredCurrency?, reason}`; may change a name locked by a pending or verified ID; audited as `customer.profile.updated_by_staff` with the reason | `customers:edit_profile` |
 | POST | `/admin/customers/{id}/suspend` · `/reactivate` · `/notes` | `customers:write` |
-| POST | `/admin/customers/{id}/packages` | `packages:create_on_behalf` — register 1–10 expected packages for a customer, e.g. a pickup we arranged: `{pickupRef, notifyCustomer?, packages:[…as `/me/packages`, without `invoiceKey`], acknowledgeShipCheck?}`. Items get source `STAFF_REGISTERED` and the `pickupRef`; follow their status (`EXPECTED` → `STORED` …) in `/admin/locker-items`. `pickupRef` can be edited with `PATCH /admin/locker-items/{id}` |
+| POST | `/admin/customers/{id}/packages` | `packages:create_on_behalf` — register 1–10 expected packages for a customer, e.g. a pickup we arranged: `{pickupRef, pickupCarrierInr?, notifyCustomer?, packages:[…as `/me/packages`, without `invoiceKey`], acknowledgeShipCheck?}`. Items get source `STAFF_REGISTERED` and the `pickupRef`, and the customer gets one `PICKUP_ARRANGED` message for the submission (unless `notifyCustomer` is false); follow their status (`EXPECTED` → `STORED` …) in `/admin/locker-items`. `pickupRef` can be edited with `PATCH /admin/locker-items/{id}` |
 | GET | `/admin/lockers` · `/admin/lockers/{id}` | `lockers:read` |
 | POST | `/admin/lockers` | `lockers:write` |
 | GET | `/admin/locker-items?status=` · `/admin/locker-items/{id}` | `lockers:read` |

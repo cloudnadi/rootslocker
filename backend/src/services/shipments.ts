@@ -371,7 +371,7 @@ export async function getShipmentDetail(deps: Deps, stored: Shipment, audience: 
     carrierName: carrier?.name,
     serviceLevelName: carrier?.serviceLevels.find((l) => l.code === shipment.serviceLevel)?.name,
     trackingUrl: shipment.trackingNumber ? adapter?.trackingUrl(shipment.trackingNumber) ?? publicTrackingUrl(shipment.carrierCode, shipment.trackingNumber) : undefined,
-    items: items.filter(Boolean).map((i) => ({ id: i!.id, productName: i!.productName, weightGrams: i!.weightGrams, status: i!.status })),
+    items: items.filter(Boolean).map((i) => ({ id: i!.id, productName: i!.productName, weightGrams: i!.weightGrams, status: i!.status, ...(audience === 'staff' ? { pickupRef: i!.pickupRef, pickupCarrierInr: i!.pickupCarrierInr } : {}) })),
     events: (audience === 'customer' ? customerEvents(events) : events).slice().reverse(),
     timeline: buildTimeline(events, shipment.status),
   };

@@ -12,7 +12,7 @@ interface Carrier { code: string; name: string; enabled: boolean; serviceLevels:
  * Builds a quotation using the server-side pricing engine (preview → create DRAFT → send).
  * Amounts are entered in rupees and sent as paise. Nothing is charged here.
  */
-export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, suggestedShippingInr, repackPreset, onDone }: {
+export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, suggestedShippingInr, repackPreset, pickupPreset, onDone }: {
   subjectType: 'SHOPPING_REQUEST' | 'SHIPMENT' | 'GIFT_ORDER';
   subjectId: string;
   defaultCurrency?: string;
@@ -20,6 +20,8 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
   suggestedShippingInr?: number;
   /** What the customer asked for when requesting repacking (shipments): pre-fills the repacking charges below. */
   repackPreset?: { removeSellerBoxes?: boolean; fragileItems: number; giftPreparation: boolean };
+  /** Pickups staff arranged for the packages in this shipment: pre-fills the pickup count and the courier's charge. */
+  pickupPreset?: { pickups: number; carrierInr: number };
   onDone: () => void;
 }) {
   const isShipment = subjectType === 'SHIPMENT';
@@ -28,7 +30,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
   const [v, setV] = useState({
     product: suggestedProductInr ? String(suggestedProductInr / 100) : '',
     domestic: '',
-    pickupCarrier: '',
+    pickupCarrier: pickupPreset?.carrierInr ? String(pickupPreset.carrierInr / 100) : '',
     intl: suggestedShippingInr ? String(suggestedShippingInr / 100) : '',
     storage: '',
     taxPct: '',
@@ -39,7 +41,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
   });
   const [flags, setFlags] = useState({ service: subjectType === 'SHOPPING_REQUEST', handling: !isGift, packaging: isShipment, repack: !!repackPreset?.removeSellerBoxes, giftPreparation: !!repackPreset?.giftPreparation, shippingHandling: isShipment || isGift, estimatedIntl: subjectType === 'SHOPPING_REQUEST' });
   const [fragileItems, setFragileItems] = useState(String(repackPreset?.fragileItems ?? 0));
-  const [localPickups, setLocalPickups] = useState('0');
+  const [localPickups, setLocalPickups] = useState(String(pickupPreset?.pickups ?? 0));
   const [carrier, setCarrier] = useState({ code: '', service: '', min: '', max: '' });
   const [notes, setNotes] = useState('');
   const [preview, setPreview] = useState<{ lines: QuotationLine[]; totalInr: number }>();

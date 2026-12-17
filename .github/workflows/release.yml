@@ -3,6 +3,9 @@ name: Release
 # Cuts a release: tags the head of main as the next vMAJOR.MINOR.PATCH and publishes a GitHub release with generated notes.
 # Run by hand when staging is good: Actions → Release → Run workflow on main, pick the bump (or type an exact version).
 # The tag is what the admin sidebar shows after the next deploy; production is still deployed by hand (Deploy workflow).
+# Before tagging it checks that main is ready (see "Check main is ready to release"): the version is a valid semver tag newer than
+# the last release, main has something new since that release, and CI and the staging deploy passed on the commit being tagged.
+# Tick "dry run" to run only the checks and see the version it would release.
 # See docs/releases.md.
 on:
   workflow_dispatch:
@@ -16,9 +19,14 @@ on:
         description: 'Optional exact version such as v1.0.0 (overrides the bump)'
         type: string
         required: false
+      dry_run:
+        description: 'Dry run: check main is ready and show the version, but do not tag or publish'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: release
@@ -47,7 +55,47 @@ jobs:
           next="$(scripts/next-version.sh "${REQUESTED:-$BUMP}")"
           echo "tag=$next" >> "$GITHUB_OUTPUT"
           echo "Releasing $next at $(git rev-parse --short HEAD)"
+      - name: Check main is ready to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          sha="$(git rev-parse HEAD)"
+          failed=0
+          fail() { echo "::error::$*"; failed=1; }
+
+          # Something to release: the head of main is not already a release.
+          existing="$(git tag --points-at "$sha" --list 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)"
+          [ -z "$existing" ] || fail "The head of main (${sha:0:7}) is already released as $(echo $existing). Merge a release pull request from develop first."
+
+          # CI and the staging deploy (with its smoke tests) passed on this exact commit.
+          for wf in ci.yml deploy.yml; do
+            run="$(gh api "repos/$REPO/actions/workflows/$wf/runs?head_sha=$sha&event=push&per_page=1" \
+              --jq '.workflow_runs[0] | if . == null then "none" else "\(.status) \(.conclusion // "-") \(.html_url)" end')"
+            read -r status conclusion url <<<"$run"
+            if [ "$status" = "none" ]; then
+              fail "No $wf run found for ${sha:0:7} on main. Wait for it to start, or rerun it."
+            elif [ "$status" != "completed" ]; then
+              fail "$wf is still $status for ${sha:0:7} ($url). Release when it has passed."
+            elif [ "$conclusion" != "success" ]; then
+              fail "$wf ended $conclusion for ${sha:0:7} ($url). Fix main before releasing."
+            else
+              echo "$wf passed for ${sha:0:7}."
+            fi
+          done
+
+          [ "$failed" -eq 0 ] || exit 1
+          echo "main (${sha:0:7}) is ready to release as $TAG."
+      - name: Dry run
+        if: inputs.dry_run
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          echo "### Dry run: main is ready to release as $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Nothing was tagged or published. Run the workflow again without \"dry run\" to release."
       - name: Create and push the tag
+        if: ${{ !inputs.dry_run }}
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
@@ -56,11 +104,13 @@ jobs:
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "refs/tags/$TAG"
       - name: Publish the GitHub release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
       - name: Summary
+        if: ${{ !inputs.dry_run }}
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |

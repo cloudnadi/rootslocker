@@ -13,7 +13,12 @@ export const TRANSACTION_TYPES = [
 ] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
-export const USER_STATUSES = ['ACTIVE', 'SUSPENDED'] as const;
+/**
+ * SUSPENDED: staff restrict the account (the customer can still sign in and read, but not change anything).
+ * DEACTIVATED: the account is switched off by the customer or by staff. Sign-in is disabled and nothing is deleted;
+ * staff can reactivate it.
+ */
+export const USER_STATUSES = ['ACTIVE', 'SUSPENDED', 'DEACTIVATED'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
 export const LOCKER_STATUSES = ['ACTIVE', 'SUSPENDED', 'CLOSED'] as const;

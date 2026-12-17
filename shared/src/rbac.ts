@@ -24,6 +24,8 @@ export const PERMISSIONS = [
   'customers:edit_profile',
   /** Register a customer account for someone who contacted us another way; they get a temporary password by email. */
   'customers:register',
+  /** Deactivate a customer account (sign-in disabled, nothing deleted) and reactivate it. */
+  'customers:deactivate',
   'lockers:read',
   'lockers:write',
   'shopping:read',
@@ -123,6 +125,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'identity:review',
     'customers:edit_profile',
     'customers:register',
+    'customers:deactivate',
   ],
   SHOPPING_AGENT: [
     'claims:submit',
@@ -188,6 +191,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'identity:review',
     'customers:edit_profile',
     'customers:register',
+    'customers:deactivate',
   ],
   AUDITOR: [
     'dashboard:read',

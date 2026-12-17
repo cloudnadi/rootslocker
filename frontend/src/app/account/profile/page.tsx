@@ -4,6 +4,7 @@ import { CURRENCIES, type Address } from '@rootslocker/shared';
 import { useState } from 'react';
 import { useProfile } from '@/components/account/AccountShell';
 import { AddressForm } from '@/components/account/AddressForm';
+import { DeactivateAccountCard } from '@/components/account/DeactivateAccountCard';
 import { IdentityVerificationCard } from '@/components/account/IdentityVerificationCard';
 import { Alert, Badge, Button, Card, Checkbox, Input, Loading, PageHeader, Select } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
@@ -117,6 +118,7 @@ export default function ProfilePage() {
           )}
         </Card>
         <IdentityVerificationCard onChanged={() => void reload()} />
+        {profile.status === 'ACTIVE' && <DeactivateAccountCard />}
       </div>
     </>
   );

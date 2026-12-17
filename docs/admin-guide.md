@@ -14,6 +14,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | Edit customer details and addresses (name, phone, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
 | Register a customer account (temporary password by email) | ✓ | ✓ | | | | ✓ |
 | Suspend customers / notes | ✓ | | | | | |
+| Deactivate / reactivate customer accounts | ✓ | ✓ | | | | ✓ |
 | Lockers & packages (view) | ✓ | ✓ | ✓ | | | ✓ |
 | Receive / update packages | ✓ | ✓ | | | | |
 | Shopping requests (view) | ✓ | ✓ | ✓ | ✓ | | ✓ |
@@ -480,6 +481,25 @@ For someone who contacts us by phone, WhatsApp or in person and has no account y
 The customer page shows **Registered by staff** with who registered the account and when. If the temporary password expired or the email was lost, use **Send new temporary password** there; the earlier one stops working. This works only until the customer has chosen their own password; after that they use *Forgot password* on the sign-in page. An email that already has an account is refused (search for it instead). If the email could not be sent, the account is kept and you can send a new temporary password a few minutes later.
 
 The audit log has `customer.registered_by_staff` and `customer.temporary_password_sent` entries.
+
+## Deactivating and reactivating a customer account
+
+Deactivation switches an account off without deleting anything. Customers can do it themselves (**Profile & Addresses → Deactivate account**), and staff can do it from the customer page with **Deactivate account** (Super Admin, Operations and Support; permission `customers:deactivate`).
+
+What happens:
+
+- The customer can no longer sign in (the Cognito account is disabled and every session is signed out). The customer API refuses a deactivated account on every route.
+- The locker becomes **Closed**: *Receive package* refuses parcels for it, and staff cannot register expected packages for the customer.
+- Profile, addresses, history, payments and RootsLocker Credit are kept. Credit keeps its normal expiry dates.
+- The customer gets an email (whoever deactivated it). The staff reason is only in the audit log.
+
+**Open work.** A customer cannot deactivate their own account while anything is open: a shipment not yet delivered or cancelled, a package expected at or held in the locker, an order awaiting payment, paid or being fulfilled, a shopping request in progress, or a gift order in progress. They see the list with links. Staff see the same list and may still deactivate after ticking that they will see the open items finished or cancelled; the records stay as they are.
+
+**Suspend vs deactivate.** *Suspend* (Super Admin) keeps sign-in but blocks changes; *Deactivate* stops sign-in altogether. A deactivated account can only be brought back with **Reactivate account**.
+
+**Reactivating** (same permission, reason required) switches sign-in back on, reopens the locker and emails the customer, who signs in with their old password (or *Forgot password*). Customers cannot reactivate themselves; they contact support.
+
+The audit log has `customer.deactivated` (with who did it, the reason and the open items at the time) and `customer.account_reactivated`.
 
 ## Creating a shopping request for a customer
 

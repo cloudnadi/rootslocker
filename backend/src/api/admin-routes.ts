@@ -4,6 +4,7 @@ import { requirePermission, type AdminAuth } from '../auth/context';
 import { pageParams, Router, type Request } from '../lib/http';
 import { parse } from '../lib/validation';
 import * as customers from '../services/admin-customers';
+import * as accountDeactivation from '../services/account-deactivation';
 import * as catalog from '../services/catalog';
 import * as configSvc from '../services/config';
 import * as content from '../services/content';
@@ -143,6 +144,9 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/customers/{id}/addresses/{addressId}/delete', can('customers:edit_profile', (req) => customers.adminDeleteAddress(deps(), req.params.id!, req.params.addressId!, req.body, actor(req))));
   r.post('/admin/customers/{id}/suspend', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'SUSPENDED', req.body, actor(req))));
   r.post('/admin/customers/{id}/reactivate', can('customers:write', (req) => customers.setCustomerStatus(deps(), req.params.id!, 'ACTIVE', req.body, actor(req))));
+  r.get('/admin/customers/{id}/deactivation', can('customers:deactivate', (req) => accountDeactivation.deactivationCheck(deps(), req.params.id!)));
+  r.post('/admin/customers/{id}/deactivate', can('customers:deactivate', (req) => accountDeactivation.adminDeactivateCustomer(deps(), req.params.id!, req.body, actor(req))));
+  r.post('/admin/customers/{id}/reactivate-account', can('customers:deactivate', (req) => accountDeactivation.adminReactivateCustomer(deps(), req.params.id!, req.body, actor(req))));
   r.post('/admin/customers/{id}/notes', can('customers:write', (req) => customers.addCustomerNote(deps(), req.params.id!, req.body, actor(req))), 201);
 
   // Lockers & items

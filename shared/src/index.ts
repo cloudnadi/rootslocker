@@ -30,3 +30,4 @@ export * from './identity';
 export * from './payroll';
 export * from './books';
 export * from './shipping-calculator';
+export * from './account-deactivation';

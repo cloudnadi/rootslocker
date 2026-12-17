@@ -166,4 +166,5 @@ playwright-report/
 # Shop catalogue snapshot written before each frontend build (frontend/scripts/snapshot-catalog.mjs)
 frontend/.catalog/
 frontend/.content/
+frontend/.ship-check/
 frontend/public/catalog/

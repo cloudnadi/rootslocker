@@ -8,6 +8,7 @@ import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { CustomerCosting } from '@/components/admin/CustomerCosting';
 import { CustomerCredit } from '@/components/admin/CustomerCredit';
+import { DeactivateCustomer } from '@/components/admin/DeactivateCustomer';
 import { AddressForm } from '@/components/account/AddressForm';
 import { Alert, Badge, Button, Card, DataTable, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
@@ -27,6 +28,8 @@ function Customer() {
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string>();
   const [editing, setEditing] = useState(false);
+  const [info, setInfo] = useState<string>();
+  const [deactivating, setDeactivating] = useState(false);
   if (loading) return <Loading />;
   if (error || !data) return <ErrorState error={error} onRetry={reload} />;
   const p = data.profile;
@@ -42,24 +45,85 @@ function Customer() {
     }
   }
 
+  async function reactivateAccount() {
+    const reason = prompt(t('admin.customers.reactivatePrompt'));
+    if (!reason) return;
+    setErr(undefined);
+    setInfo(undefined);
+    try {
+      await adminApi(`/admin/customers/${p.userId}/reactivate-account`, { body: { reason } });
+      setInfo(t('admin.customers.reactivated'));
+      void reload();
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  }
+
+  async function sendTemporaryPassword() {
+    if (!window.confirm(t('admin.customers.confirmPassword', { email: p.email }))) return;
+    setErr(undefined);
+    setInfo(undefined);
+    try {
+      await adminApi(`/admin/customers/${p.userId}/temporary-password`, { body: {} });
+      setInfo(t('admin.customers.passwordSent', { email: p.email }));
+      void reload();
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  }
+
   return (
     <>
       <PageHeader
         title={p.fullName}
         intro={`${p.email} · ${p.lockerId ?? ''}`}
-        actions={can('customers:write') && (p.status === 'ACTIVE' ? <Button variant="danger" onClick={() => setStatus('suspend')}>Suspend account</Button> : <Button onClick={() => setStatus('reactivate')}>Reactivate</Button>)}
+        actions={
+          p.status === 'DEACTIVATED'
+            ? can('customers:deactivate') && <Button onClick={() => void reactivateAccount()}>{t('admin.customers.reactivate')}</Button>
+            : (
+              <div className="flex flex-wrap gap-2">
+                {can('customers:write') && (p.status === 'ACTIVE' ? <Button variant="secondary" onClick={() => setStatus('suspend')}>Suspend account</Button> : <Button onClick={() => setStatus('reactivate')}>Reactivate</Button>)}
+                {can('customers:deactivate') && !deactivating && <Button variant="danger" onClick={() => { setInfo(undefined); setDeactivating(true); }}>{t('admin.customers.deactivate')}</Button>}
+              </div>
+            )
+        }
       />
+      {p.status === 'DEACTIVATED' && p.deactivation && (
+        <div className="mb-4">
+          <Alert tone="warning">
+            {t('admin.customers.deactivatedBanner', {
+              by: p.deactivation.by === 'CUSTOMER' ? t('admin.customers.byCustomer') : t('admin.customers.byStaff', { staff: p.deactivation.staffEmail ?? p.deactivation.staffId }),
+              date: date(p.deactivation.at, true),
+            })}
+            {p.deactivation.reason ? ` Reason: ${p.deactivation.reason}` : ''}
+          </Alert>
+        </div>
+      )}
+      {deactivating && p.status !== 'DEACTIVATED' && (
+        <div className="mb-6">
+          <DeactivateCustomer userId={p.userId} onDone={(done) => { setDeactivating(false); if (done) { setInfo(t('admin.customers.deactivated')); void reload(); } }} />
+        </div>
+      )}
       {err && <div className="mb-4"><Alert tone="error">{err}</Alert></div>}
+      {info && <div className="mb-4" role="status"><Alert tone="success">{info}</Alert></div>}
       <p className="mb-6 text-xs text-charcoal-600">Passwords are managed exclusively by Amazon Cognito and are never visible to administrators.</p>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-bold">Profile</h2>
-            {can('customers:edit_profile') && !editing && <Button variant="secondary" onClick={() => setEditing(true)}>Edit details</Button>}
+            {!editing && (
+              <div className="flex flex-wrap justify-end gap-2">
+                {p.registeredByStaff && p.status === 'ACTIVE' && can('customers:register') && <Button variant="secondary" onClick={() => void sendTemporaryPassword()}>{t('admin.customers.sendPassword')}</Button>}
+                {can('customers:edit_profile') && <Button variant="secondary" onClick={() => setEditing(true)}>Edit details</Button>}
+              </div>
+            )}
           </div>
           {editing ? <EditProfile profile={p} onDone={(saved) => { setEditing(false); if (saved) void reload(); }} /> : <DefinitionList rows={[
             [t('common.status'), <StatusBadge key="s" entity="user" status={p.status} />],
             ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', contactPhone(p, data.addresses)], ['Joined', date(p.createdAt)],
+            ...(p.registeredByStaff ? [[t('admin.customers.registeredBy'), (
+              <span key="rbs">{p.registeredByStaff.staffEmail ?? p.registeredByStaff.staffId}, {date(p.registeredByStaff.at)}</span>
+            )] as [string, React.ReactNode]] : []),
             ['Locker', data.locker ? <AdminLink key="l" href={`/admin/lockers/view/?id=${data.locker.lockerId}`}>{data.locker.lockerId}</AdminLink> : '—'],
             ['ID verification', p.identityVerification ? (
               <span key="idv" className="flex flex-wrap items-center gap-2">

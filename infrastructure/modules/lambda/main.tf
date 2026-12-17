@@ -245,6 +245,39 @@ resource "aws_iam_role_policy" "customer_signup" {
   })
 }
 
+# Staff registering customer accounts (Admin → Customers → Register customer): the admin API creates the account with a
+# temporary password, can send a new one before the first sign-in, and removes an account it could not finish. Staff
+# also deactivate and reactivate customer accounts (sign-in switched off and on, sessions signed out).
+resource "aws_iam_role_policy" "customer_accounts_admin" {
+  name = "customer-accounts"
+  role = aws_iam_role.fn["admin-api"].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "CustomerAccountsByStaff"
+      Effect   = "Allow"
+      Action   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser"]
+      Resource = var.customer_pool_arn
+    }]
+  })
+}
+
+# A customer deactivating their own account (Profile → Deactivate account): the customer API switches off the caller's
+# sign-in and signs out their sessions. It cannot switch an account back on; only staff reactivate.
+resource "aws_iam_role_policy" "customer_self_deactivation" {
+  name = "customer-self-deactivation"
+  role = aws_iam_role.fn["customer-api"].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "CustomerSelfDeactivation"
+      Effect   = "Allow"
+      Action   = ["cognito-idp:AdminDisableUser", "cognito-idp:AdminUserGlobalSignOut"]
+      Resource = var.customer_pool_arn
+    }]
+  })
+}
+
 resource "aws_iam_role_policy" "fn" {
   for_each = local.functions
   name     = "least-privilege"

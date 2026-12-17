@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import type { UserProfile } from '@rootslocker/shared';
 import { LogoFull } from '@/components/brand/Logo';
 import { Alert, cx } from '@/components/ui';
@@ -80,9 +80,19 @@ function Guarded({ children }: { children: ReactNode }) {
       });
   }, [profileReady]);
 
+  // Set while signing out a deactivated account, so the "signed out → sign in" redirect below does not race it.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (!loading && !session) router.replace(`/login/?next=${encodeURIComponent(pathname)}`);
+    if (!loading && !session && !leaving.current) router.replace(`/login/?next=${encodeURIComponent(pathname)}`);
   }, [loading, session, router, pathname]);
+
+  // A deactivated account is refused by the API: sign this browser out and explain on the sign-in page.
+  const deactivated = me.error instanceof ApiError && me.error.code === 'ACCOUNT_DEACTIVATED';
+  useEffect(() => {
+    if (!deactivated || leaving.current) return;
+    leaving.current = true;
+    void signOut().finally(() => router.replace('/login/?deactivated=1'));
+  }, [deactivated, signOut, router]);
 
   // Pages named after a record (a shipment, an item…) set their own title; the rest are named here.
   useEffect(() => {
@@ -140,7 +150,9 @@ function Guarded({ children }: { children: ReactNode }) {
         </nav>
         <main id="main" className="min-w-0 flex-1">
           {profile?.status === 'SUSPENDED' && <div className="mb-6"><Alert tone="error">This account is suspended. Please contact support.</Alert></div>}
-          {me.error && !me.data ? (
+          {deactivated ? (
+            <PageSkeleton />
+          ) : me.error && !me.data ? (
             <Alert tone="error">{me.error.message}</Alert>
           ) : !ready ? (
             <PageSkeleton />

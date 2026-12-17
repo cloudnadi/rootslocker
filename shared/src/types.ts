@@ -68,6 +68,18 @@ export interface UserProfile extends BaseEntity {
   onboardingCompleted: boolean;
   /** Government-ID verification summary; absent until the customer submits an ID. Set only by the identity service. */
   identityVerification?: ProfileIdentityVerification;
+  /** Set when staff registered the account for the customer (they were emailed a temporary password). */
+  registeredByStaff?: { at: string; staffId: string; staffEmail?: string };
+  /** Set while the account is DEACTIVATED: who switched it off, when and why. Cleared on reactivation (the audit log keeps it). */
+  deactivation?: AccountDeactivation;
+}
+
+export interface AccountDeactivation {
+  at: string;
+  by: 'CUSTOMER' | 'STAFF';
+  staffId?: string;
+  staffEmail?: string;
+  reason?: string;
 }
 
 export interface Address extends BaseEntity {

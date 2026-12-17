@@ -12,7 +12,9 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | Dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View customers | ✓ | ✓ | ✓ | ✓ | | ✓ |
 | Edit customer details and addresses (name, phone, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
+| Register a customer account (temporary password by email) | ✓ | ✓ | | | | ✓ |
 | Suspend customers / notes | ✓ | | | | | |
+| Deactivate / reactivate customer accounts | ✓ | ✓ | | | | ✓ |
 | Lockers & packages (view) | ✓ | ✓ | ✓ | | | ✓ |
 | Receive / update packages | ✓ | ✓ | | | | |
 | Shopping requests (view) | ✓ | ✓ | ✓ | ✓ | | ✓ |
@@ -121,7 +123,7 @@ Printing is blocked while the hub address in Admin → Configuration is still th
 
 ### Shop products and search engines
 A product you publish is live in the shop straight away. Its own search-engine-friendly page
-(`/shop/<slug>/`) is created at the next website build: run **Actions → Publish shop pages** in
+(`/shop/<slug>/`) is created at the next website build: run **Actions → Publish shop and Can I ship pages** in
 GitHub after adding or changing products (or wait for the next deploy). Details:
 [website](website.md#shop-product-pages).
 
@@ -247,6 +249,11 @@ checks. Customers see ❓ "We'll check this for you" until a rule is verified. W
 **To verify** tab (low confidence first) and [RULES_TO_REVIEW.md](../RULES_TO_REVIEW.md); use the
 **Review queue** for ❓ shopping-list items customers have asked us to buy. On a shopping request or
 locker item, use **Confirm result** or **Override…** before buying or shipping. Details: [ship-check.md](ship-check.md).
+
+Verified rules also publish the public "Can I send X to Y?" pages (for example `/can-i-ship-this/ghee-to-uk/`): a
+page appears only when every rule it uses is verified. Pages change at the next website build, so after verifying or
+editing rules run **Actions → Publish shop and Can I ship pages**. Details:
+[ship-check.md](ship-check.md#can-i-send-x-to-y-pages).
 
 ## Couriers (master data)
 
@@ -463,11 +470,42 @@ npm run records:delete -- --by you@rootslocker.com --shipment SH-ABC123 --shipme
 - Refused once money is involved (an order, a payment, an approved quotation, or a status from PAID onwards): cancel or refund in Admin → Shipments instead. Refused for an item inside a shipment that stays.
 - Each deleted record is written in full to the audit log (`shipment.deleted`, `locker_item.deleted`). Uploaded photos stay in S3.
 
+## Registering a customer
+
+For someone who contacts us by phone, WhatsApp or in person and has no account yet: **Customers → Register customer** (Super Admin, Operations and Support; permission `customers:register`).
+
+1. Enter the customer's full name, email, phone (with country code), country and currency, as on the customer's own registration form.
+2. Submit. The account, profile and locker are created at once, so you can add addresses and create requests for the customer straight away.
+3. The customer receives one welcome email with their locker ID and a **temporary password**. Staff never see the password, and it is not stored or audited. It works for 3 days. At their first sign-in the customer must choose their own password.
+
+The customer page shows **Registered by staff** with who registered the account and when. If the temporary password expired or the email was lost, use **Send new temporary password** there; the earlier one stops working. This works only until the customer has chosen their own password; after that they use *Forgot password* on the sign-in page. An email that already has an account is refused (search for it instead). If the email could not be sent, the account is kept and you can send a new temporary password a few minutes later.
+
+The audit log has `customer.registered_by_staff` and `customer.temporary_password_sent` entries.
+
+## Deactivating and reactivating a customer account
+
+Deactivation switches an account off without deleting anything. Customers can do it themselves (**Profile & Addresses → Deactivate account**), and staff can do it from the customer page with **Deactivate account** (Super Admin, Operations and Support; permission `customers:deactivate`).
+
+What happens:
+
+- The customer can no longer sign in (the Cognito account is disabled and every session is signed out). The customer API refuses a deactivated account on every route.
+- The locker becomes **Closed**: *Receive package* refuses parcels for it, and staff cannot register expected packages for the customer.
+- Profile, addresses, history, payments and RootsLocker Credit are kept. Credit keeps its normal expiry dates.
+- The customer gets an email (whoever deactivated it). The staff reason is only in the audit log.
+
+**Open work.** A customer cannot deactivate their own account while anything is open: a shipment not yet delivered or cancelled, a package expected at or held in the locker, an order awaiting payment, paid or being fulfilled, a shopping request in progress, or a gift order in progress. They see the list with links. Staff see the same list and may still deactivate after ticking that they will see the open items finished or cancelled; the records stay as they are.
+
+**Suspend vs deactivate.** *Suspend* (Super Admin) keeps sign-in but blocks changes; *Deactivate* stops sign-in altogether. A deactivated account can only be brought back with **Reactivate account**.
+
+**Reactivating** (same permission, reason required) switches sign-in back on, reopens the locker and emails the customer, who signs in with their old password (or *Forgot password*). Customers cannot reactivate themselves; they contact support.
+
+The audit log has `customer.deactivated` (with who did it, the reason and the open items at the time) and `customer.account_reactivated`.
+
 ## Creating a shopping request for a customer
 
 For customers who contact us by WhatsApp, e-mail, phone or social media: **Shopping Requests → Create request for customer** (Super Admin, Shopping Agent, Support).
 
-1. Search by name, e-mail, phone number or locker ID and select the customer. Only existing, active accounts can be selected; there is no way to create an account here (accounts are created through sign-up, which verifies the customer's e-mail).
+1. Search by name, e-mail, phone number or locker ID and select the customer. Only existing, active accounts can be selected. If the customer has no account yet, register one first (see [Registering a customer](#registering-a-customer)).
 2. Fill in the items exactly as a customer would (several items allowed; reference images go in the customer's own storage area). Tick *Notify customer* to send the existing e-mail and in-app notification with the reference number and a link.
 3. Submit. The request gets the normal `SR-` number and starts as *Submitted*; you are taken to its page, which shows *Created via / by / for*. Customers see the request normally, without those details.
 

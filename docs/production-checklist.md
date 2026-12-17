@@ -75,7 +75,7 @@ Nothing from dev or staging is copied; production starts empty.
 ## 7. Content and catalogue
 
 - [ ] Gift hampers added in Admin → Products (real products, prices, photos); the Gift Hampers page shows them.
-- [ ] Shop pages published after adding products (run **Publish shop pages**, or deploy).
+- [ ] Shop pages published after adding products (run **Publish shop and Can I ship pages**, or deploy).
 - [ ] FAQ and policy text read once on production.
 
 ## 8. People and access **(you)**

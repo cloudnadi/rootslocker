@@ -14,6 +14,8 @@ const site = (appUrl: string) => appUrl.replace(/\/+$/, '');
 export const SIGN_UP_CODE_MINUTES = 15;
 /** Days a staff temporary password stays valid: temporary_password_validity_days in infrastructure/modules/cognito. */
 export const STAFF_TEMPORARY_PASSWORD_DAYS = 3;
+/** Days a customer temporary password stays valid: the same Cognito module and setting as for staff. */
+export const CUSTOMER_TEMPORARY_PASSWORD_DAYS = 3;
 
 const ROLE_LABELS: Record<AdminRole, string> = {
   SUPER_ADMIN: 'Super Admin',
@@ -88,6 +90,98 @@ export function welcomeEmail(p: { appUrl: string; to: string; name: string; lock
     reason: 'You received this email because you created a RootsLocker account.',
   });
   return { to: p.to, subject: 'Welcome to RootsLocker: your India locker is ready', ...body };
+}
+
+export type CustomerAccessReason = 'REGISTERED' | 'RESENT';
+
+/**
+ * Sign-in details for an account that staff registered for a customer: the welcome (locker ID, how it works) and the
+ * temporary password in one email, so the customer is not sent a separate welcome. RESENT carries a new password.
+ */
+export function customerAccessEmail(p: { appUrl: string; to: string; name: string; lockerId?: string; temporaryPassword: string; reason: CustomerAccessReason }): EmailMessage {
+  const name = firstName(p.name);
+  const c = p.reason === 'REGISTERED'
+    ? {
+        subject: 'Your RootsLocker account is ready: sign-in details inside',
+        heading: `Welcome to RootsLocker, ${name}!`,
+        intro: 'Our team has created a RootsLocker account for you, with your personal India locker. Shop from any Indian store and we will receive, store, combine and ship your purchases to you, wherever you are. Here are your sign-in details.',
+      }
+    : {
+        subject: 'Your new RootsLocker sign-in details',
+        heading: `Your sign-in details, ${name}`,
+        intro: 'Our team sent you a new temporary password for your RootsLocker account. Any earlier one no longer works.',
+      };
+  const rows: Array<[string, string]> = [['Sign-in email', p.to], ['Temporary password', p.temporaryPassword]];
+  if (p.lockerId) rows.push(['Your locker ID', p.lockerId]);
+  const blocks: EmailBlock[] = [
+    { type: 'paragraph', text: c.intro },
+    { type: 'details', rows },
+    { type: 'button', label: 'Sign in', url: `${site(p.appUrl)}/login/` },
+    {
+      type: 'steps',
+      title: 'What to do next',
+      items: [
+        { title: 'Sign in', text: `Use your email and the temporary password above within ${CUSTOMER_TEMPORARY_PASSWORD_DAYS} days. If it has expired, ask us for a new one.` },
+        { title: 'Choose your own password', text: 'You will be asked for it straight away: at least 12 characters, with upper- and lower-case letters, a number and a symbol.' },
+        { title: 'Check your details', text: p.lockerId ? `Add your addresses in your account, and put your locker ID ${p.lockerId} on every order you send to us.` : 'Add your addresses in your account.' },
+      ],
+    },
+    { type: 'paragraph', text: `Need help? Write to ${SUPPORT_CONTACT.email} or message us on WhatsApp at ${SUPPORT_CONTACT.phoneDisplay}.` },
+    { type: 'note', text: 'Keep these details private and delete this email once you have signed in. RootsLocker staff will never ask for your password. If you did not ask us to create an account, write to ' + SUPPORT_CONTACT.email + '.' },
+  ];
+  const body = renderBrandedEmail({
+    appUrl: p.appUrl,
+    preheader: c.intro,
+    heading: c.heading,
+    blocks,
+    reason: 'You received this email because the RootsLocker team created an account for this address at your request.',
+  });
+  return { to: p.to, subject: c.subject, ...body };
+}
+
+export type AccountStatusChange = 'DEACTIVATED_BY_CUSTOMER' | 'DEACTIVATED_BY_STAFF' | 'REACTIVATED';
+
+/**
+ * Tells the customer their account was deactivated (by them or by our team) or reactivated. Sent whatever their
+ * notification settings, because it is about their access to the account. The staff reason is not included: it is
+ * written for the audit log, not for the customer.
+ */
+export function accountStatusEmail(p: { appUrl: string; to: string; name: string; lockerId?: string; change: AccountStatusChange }): EmailMessage {
+  const name = firstName(p.name);
+  const help = `Write to ${SUPPORT_CONTACT.email} or message us on WhatsApp at ${SUPPORT_CONTACT.phoneDisplay}.`;
+  const c = p.change === 'REACTIVATED'
+    ? {
+        subject: 'Your RootsLocker account is active again',
+        heading: `Welcome back, ${name}`,
+        blocks: [
+          { type: 'paragraph', text: `Your RootsLocker account has been reactivated${p.lockerId ? ` and your locker ${p.lockerId} is open again` : ''}. Sign in with your email and the password you had before. If you have forgotten it, use "Forgot password" on the sign-in page.` },
+          { type: 'button', label: 'Sign in', url: `${site(p.appUrl)}/login/` },
+          { type: 'paragraph', text: `Questions? ${help}` },
+        ] as EmailBlock[],
+      }
+    : {
+        subject: 'Your RootsLocker account has been deactivated',
+        heading: `Your account is deactivated, ${name}`,
+        blocks: [
+          {
+            type: 'paragraph',
+            text: p.change === 'DEACTIVATED_BY_CUSTOMER'
+              ? 'As you asked, we have deactivated your RootsLocker account. You can no longer sign in, and we will not accept new parcels for your locker.'
+              : 'Our team has deactivated your RootsLocker account. You can no longer sign in, and we will not accept new parcels for your locker.',
+          },
+          { type: 'paragraph', text: 'Nothing has been deleted: your details, history and any RootsLocker Credit are kept. If anything was still on its way to you, our team will be in touch about it.' },
+          { type: 'paragraph', text: `To use your account again, ask us to reactivate it. ${help}` },
+          { type: 'note', text: p.change === 'DEACTIVATED_BY_CUSTOMER' ? `If you did not deactivate your account, contact us straight away at ${SUPPORT_CONTACT.email}.` : `If you think this is a mistake, contact us at ${SUPPORT_CONTACT.email}.` },
+        ] as EmailBlock[],
+      };
+  const body = renderBrandedEmail({
+    appUrl: p.appUrl,
+    preheader: c.subject,
+    heading: c.heading,
+    blocks: c.blocks,
+    reason: 'You received this email because the status of your RootsLocker account changed.',
+  });
+  return { to: p.to, subject: c.subject, ...body };
 }
 
 /**

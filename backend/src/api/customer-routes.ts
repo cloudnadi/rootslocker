@@ -18,6 +18,7 @@ import * as support from '../services/support';
 import * as gifts from '../services/gifts';
 import * as uploads from '../services/uploads';
 import * as identity from '../services/identity';
+import * as accountDeactivation from '../services/account-deactivation';
 import { checkoutPreview } from '../services/checkout-preview';
 import { cancelOwnUnpaidOrder, changeOrderOffer } from '../services/offer-holds';
 import { attachReferral, myReferrals, myRewards } from '../benefits';
@@ -40,6 +41,10 @@ export function customerRouter(deps: () => Deps) {
     return fn(req);
   };
 
+  // A deactivated account can do nothing here, not even read (Cognito also refuses its sign-in; this covers a token issued
+  // just before, and local runs).
+  r.before((req) => accountDeactivation.assertNotDeactivated(deps(), uid(req)));
+
   r.post('/auth/profile', (req) => profile.ensureProfile(deps(), { userId: uid(req), email: req.auth.email }, req.body, actor(req)), 201);
   r.get('/me', async (req) => {
     const p = await deps().repos.users.get(uid(req));
@@ -52,6 +57,9 @@ export function customerRouter(deps: () => Deps) {
   r.get('/me/referrals', (req) => myReferrals(deps(), uid(req)));
   r.post('/me/referrals', active((req) => attachReferral(deps(), uid(req), req.body, actor(req))), 201);
   r.get('/me/dashboard', (req) => customerDashboard(deps(), uid(req)));
+  // Deactivating your own account: what is still open, then the deactivation itself (refused while anything is open).
+  r.get('/me/deactivation', (req) => accountDeactivation.deactivationCheck(deps(), uid(req)));
+  r.post('/me/deactivate', (req) => accountDeactivation.deactivateOwnAccount(deps(), uid(req), req.body, actor(req)));
 
   // Profile verification with a government ID (optional; staff review it).
   r.get('/me/identity', (req) => identity.myIdentityVerification(deps(), uid(req)));

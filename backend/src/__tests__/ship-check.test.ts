@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
-import type { ShipCheckDataset, ShoppingListItem } from '@rootslocker/shared';
+import { SHIP_TOPICS, resolveTopicPages, type ShipCheckDataset, type ShoppingListItem } from '@rootslocker/shared';
 import { adminRouter } from '../api/admin-routes';
 import { customerRouter } from '../api/customer-routes';
 import { publicRouter } from '../api/public-routes';
@@ -85,6 +85,34 @@ describe('public checker', () => {
     expect(o.countries.find((c) => c.code === 'DE')?.name).toBe('Germany');
     expect(o.categories.find((c) => c.id === 'dairy_ghee')?.name).toContain('Ghee');
     expect(o.whatsappNumber).toBe('917994972262');
+  });
+
+  it('publishes rule data for the topic pages without internal notes or reviewer names', async () => {
+    const { deps } = await seeded();
+    await verify(deps, 'import.GB.clothing');
+    const out = await shipCheck.publicRules(deps);
+    expect(out.rules).toHaveLength(121);
+    expect(out.rules.find((r) => r.id === 'import.GB.clothing')).toMatchObject({ verified: true, lastVerifiedDate: expect.any(String), status: 'allowed' });
+    const json = JSON.stringify(out);
+    expect(json).not.toContain('internalNotes');
+    expect(json).not.toContain('verifiedBy');
+    expect(json).not.toContain('researchConfidence');
+    expect(out.euMembers).toContain('IE');
+    expect(out.whatsappNumber).toBe('917994972262');
+  });
+
+  it('gives every "Can I send X to Y?" page the same verdict as the live checker for its prefilled search', async () => {
+    const { deps } = await seeded();
+    await verifyAll(deps);
+    const data = await shipCheck.loadShipData(deps);
+    const { published, skipped } = resolveTopicPages(data);
+    expect(published.length + skipped.length).toBe(SHIP_TOPICS.length);
+    expect(published.length).toBeGreaterThan(30);
+    for (const [i, p] of published.entries()) {
+      const live = await classify(deps, p.topic.query, p.topic.destination, {}, ip(i + 1)); // one IP per check: stay under the rate limit
+      if (live.status !== 'OK') throw new Error(`${p.topic.slug}: ${live.status}`);
+      expect({ slug: p.topic.slug, status: live.result.status, categories: live.result.categoryIds }).toEqual({ slug: p.topic.slug, status: p.result.status, categories: [p.topic.category] });
+    }
   });
 
   it('shows "we’ll check this" for everything before rules are verified', async () => {

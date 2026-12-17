@@ -41,6 +41,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/auth/profile` | Idempotently create profile + locker `{fullName,phone?,country,preferredCurrency,preferredLanguage?}` |
 | GET / PATCH | `/me` | Profile (`needsProfile` when not created) / update profile & notification preferences |
 | GET | `/me/dashboard` | Locker summary, request/shipment/payment counts, actions required, recent notifications |
+| GET | `/me/deactivation` | What deactivating would leave open (shipments, packages, orders, shopping requests, gift orders) and the credit that stays |
+| POST | `/me/deactivate` — `{confirm: "DEACTIVATE", reason?}`. 409 `ACCOUNT_HAS_OPEN_ITEMS` while anything is open; 400 if suspended. Switches off sign-in, closes the locker, emails the customer. Once deactivated, **every** customer route answers 403 `ACCOUNT_DEACTIVATED` | |
 | GET / POST | `/me/addresses` | List / create (postal code validated per country). One `BILLING` address per customer; many `SHIPPING` addresses, the first is the default |
 | PATCH / DELETE | `/me/addresses/{id}` | Update / delete. The billing address can be edited but not deleted or changed to another type; deleting the default shipping address makes the next one the default |
 | GET | `/me/locker` | Locker ID, India locker address, summary (items, weight, storage days, fees) |
@@ -101,6 +103,11 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH | `/admin/staff/{id}` — `{name}` for another staff member | `staff:manage` |
 | GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
 | GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
+| POST | `/admin/customers` — register an account for a customer `{email, fullName, phone, country, preferredCurrency, preferredLanguage?}`; creates the customer-pool account with a temporary password (never returned), the profile (with `registeredByStaff`) and the locker, and emails the welcome with the sign-in details. 409 if the email has an account; 502 `EMAIL_FAILED` if the email could not be sent (the account stays). Audited as `customer.registered_by_staff` | `customers:register` |
+| POST | `/admin/customers/{id}/temporary-password` — email a new temporary password while the customer has not signed in yet (400 once they chose their own password, or if suspended). Audited as `customer.temporary_password_sent` | `customers:register` |
+| GET | `/admin/customers/{id}/deactivation` — open items and credit, for the confirmation | `customers:deactivate` |
+| POST | `/admin/customers/{id}/deactivate` — `{reason, acknowledgeOpenItems?}`; 409 `ACCOUNT_HAS_OPEN_ITEMS` unless acknowledged. Audited as `customer.deactivated` | `customers:deactivate` |
+| POST | `/admin/customers/{id}/reactivate-account` — `{reason}`; sign-in back on, locker open, customer emailed. Audited as `customer.account_reactivated` | `customers:deactivate` |
 | GET | `/admin/identity-verifications?status=&customerId=` | `identity:review` — the queue, without document links; `pendingCount` |
 | GET | `/admin/identity-verifications/{id}` | `identity:review` — with 2-minute document links (served as attachments with the verified type); each call writes an `identity.documents.viewed` audit entry |
 | POST | `/admin/identity-verifications/{id}/approve` · `/reject` | `identity:review` — `{expiresOn?}` (staff correction for a passport or licence; an expired document cannot be approved) · `{reason}` (required, shown to the customer). Either decision deletes the files at once. The customer is notified |

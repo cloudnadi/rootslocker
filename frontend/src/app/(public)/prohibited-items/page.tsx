@@ -2,11 +2,13 @@ import { DestinationsText } from '@/components/site/DestinationsText';
 import Link from 'next/link';
 import { JsonLd } from '@/components/JsonLd';
 import { CtaBand } from '@/components/marketing/Sections';
+import { TopicLinks } from '@/components/ship-check/TopicLinks';
 import { Eyebrow, SiteSection } from '@/components/site/Landing';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
 import { env } from '@/lib/env';
 import { pageMetadata } from '@/lib/seo';
+import { cannotShipTopics } from '@/lib/ship-topics';
 
 export const metadata = pageMetadata({ title: t('prohibited.metaTitle'), description: t('prohibited.metaDescription'), path: '/prohibited-items/', absoluteTitle: true });
 
@@ -21,6 +23,7 @@ export default function ProhibitedItemsPage() {
   const layers = messages<{ title: string; text: string }[]>('prohibited.layers');
   const faq = messages<{ q: string; a: string }[]>('prohibited.faq');
   const links = messages<{ label: string; href: string }[]>('prohibited.links');
+  const cannotShip = cannotShipTopics();
 
   return (
     <>
@@ -123,6 +126,11 @@ export default function ProhibitedItemsPage() {
           <h3 className="font-bold text-navy-900">{t('prohibited.afterTitle')}</h3>
           <p className="mt-2 text-sm text-charcoal-800">{t('prohibited.afterText')}</p>
         </div>
+        {cannotShip.length > 0 && (
+          <div className="mt-10 max-w-3xl">
+            <TopicLinks pages={cannotShip} title={t('site.shipTopics.links.prohibited')} headingLevel={3} testId="ship-topic-prohibited" />
+          </div>
+        )}
       </SiteSection>
 
       <SiteSection id="faq" title={t('prohibited.faqTitle')} tone="tint">

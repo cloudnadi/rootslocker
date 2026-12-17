@@ -34,7 +34,9 @@ flowchart LR
 ```
 
 - **Two Cognito user pools**: customers (sign-up through the public API, which checks the e-mailed code and then
-  creates the account; Cognito's own SignUp is off so it cannot reveal registered e-mails, BUG-012; optional MFA) and
+  creates the account; Cognito's own SignUp is off so it cannot reveal registered e-mails, BUG-012; staff can also
+  register a customer from the admin API, which emails a temporary password the customer replaces at first sign-in;
+  optional MFA) and
   admins (no self sign-up, **MFA required**, role groups). A customer token cannot satisfy the
   admin authorizer.
 - **Three API Lambdas**, each with its own least-privilege IAM role and its own router. RBAC is

@@ -62,7 +62,8 @@ export function createDeps(overrides: Partial<Deps> & { store?: Store; clock?: C
   // Only the admin API is given the admin pool id (and IAM access to it).
   const poolId = process.env.ADMIN_USER_POOL_ID;
   const staff: StaffDirectory = isLocal ? new MemoryStaffDirectory() : poolId ? new CognitoStaffDirectory(poolId) : new UnconfiguredStaffDirectory();
-  // Customer sign-up (BUG-012): only the public API has IAM access to the customer pool; its id is in the issuer URL.
+  // Customer accounts: the public API (sign-up, BUG-012) and the admin API (staff registering a customer) have IAM access
+  // to the customer pool; its id is in the issuer URL.
   const customerPoolId = process.env.CUSTOMER_USER_POOL_ID ?? poolIdFromIssuer(process.env.CUSTOMER_POOL_ISSUER);
   const identity: CustomerIdentity = isLocal ? new MemoryCustomerIdentity() : customerPoolId ? new CognitoCustomerIdentity(customerPoolId) : new UnconfiguredCustomerIdentity();
 

@@ -22,6 +22,10 @@ export const PERMISSIONS = [
   'customers:write',
   /** Correct a customer's details (name, phone, country, currency) with a reason, including a name locked by an ID check. */
   'customers:edit_profile',
+  /** Register a customer account for someone who contacted us another way; they get a temporary password by email. */
+  'customers:register',
+  /** Deactivate a customer account (sign-in disabled, nothing deleted) and reactivate it. */
+  'customers:deactivate',
   'lockers:read',
   'lockers:write',
   'shopping:read',
@@ -120,6 +124,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'overheads:write',
     'identity:review',
     'customers:edit_profile',
+    'customers:register',
+    'customers:deactivate',
   ],
   SHOPPING_AGENT: [
     'claims:submit',
@@ -184,6 +190,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'rewards:adjust',
     'identity:review',
     'customers:edit_profile',
+    'customers:register',
+    'customers:deactivate',
   ],
   AUDITOR: [
     'dashboard:read',

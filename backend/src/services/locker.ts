@@ -234,8 +234,14 @@ export async function registerExpectedPackages(deps: Deps, userId: string, input
     };
     await deps.repos.items.create(item);
     await audit(deps, actor, staff ? 'package.expected.registered_on_behalf' : 'package.expected.registered', { type: 'LOCKER_ITEM', id: item.id, userId }, undefined, item);
-    if (!staff || staff.notifyCustomer) await notify(deps, userId, 'PACKAGE_EXPECTED', { item: item.productName }, `/account/locker/item/?id=${item.id}`);
+    if (!staff) await notify(deps, userId, 'PACKAGE_EXPECTED', { item: item.productName }, `/account/locker/item/?id=${item.id}`);
     created.push(item);
+  }
+  // A pickup we arranged: one message for the whole submission, naming the pickup reference.
+  if (staff?.notifyCustomer) {
+    const items = created.length === 1 ? `"${created[0]!.productName}"` : `${created.length} packages`;
+    const link = created.length === 1 ? `/account/locker/item/?id=${created[0]!.id}` : '/account/locker/';
+    await notify(deps, userId, 'PICKUP_ARRANGED', { pickupRef: staff.pickupRef, items }, link);
   }
   return { items: created };
 }
@@ -272,6 +278,7 @@ export async function registerExpectedPackage(deps: Deps, userId: string, input:
 export async function cancelExpectedPackage(deps: Deps, userId: string, id: string, actor: Actor) {
   const item = await deps.repos.items.getOwned(id, userId, 'Item');
   if (item.status !== 'EXPECTED') throw badRequest('Only expected packages can be cancelled');
+  if (item.source === 'STAFF_REGISTERED') throw badRequest('This is a pickup our team arranged. Please contact us to change or cancel it.');
   const saved = await deps.repos.items.save({ ...item, status: 'ARCHIVED' });
   await audit(deps, actor, 'package.expected.cancelled', { type: 'LOCKER_ITEM', id, userId }, item, saved);
   return saved;

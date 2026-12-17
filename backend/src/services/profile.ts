@@ -24,6 +24,8 @@ export async function ensureProfile(
   identity: { userId: string; email: string },
   input: unknown,
   actor: Actor = SYSTEM_ACTOR,
+  /** Staff registered the account: recorded on the profile, and the caller emails the welcome with the sign-in details. */
+  opts: { registeredByStaff?: UserProfile['registeredByStaff'] } = {},
 ): Promise<UserProfile> {
   const existing = await deps.repos.users.get(identity.userId);
   if (existing) return existing;
@@ -46,6 +48,7 @@ export async function ensureProfile(
     status: 'ACTIVE',
     notificationPreferences: { email: true, inApp: true, sms: false, whatsapp: false, marketing: false },
     onboardingCompleted: false,
+    ...(opts.registeredByStaff ? { registeredByStaff: opts.registeredByStaff } : {}),
     createdAt: now,
     updatedAt: now,
     version: 1,
@@ -62,9 +65,10 @@ export async function ensureProfile(
   };
   await deps.repos.users.createWithEmail(profile);
   await deps.repos.lockers.create(locker);
-  await audit(deps, actor, 'customer.registered', { type: 'USER', id: profile.id, userId: profile.id }, undefined, { lockerId });
-  await notify(deps, profile.id, 'ACCOUNT_CREATED', {}, '/account/');
-  await notify(deps, profile.id, 'LOCKER_ACTIVATED', { lockerId }, '/account/locker/');
+  await audit(deps, actor, opts.registeredByStaff ? 'customer.registered_by_staff' : 'customer.registered', { type: 'USER', id: profile.id, userId: profile.id }, undefined, { lockerId });
+  const skipEmail = Boolean(opts.registeredByStaff);
+  await notify(deps, profile.id, 'ACCOUNT_CREATED', {}, '/account/', { skipEmail });
+  await notify(deps, profile.id, 'LOCKER_ACTIVATED', { lockerId }, '/account/locker/', { skipEmail });
   return profile;
 }
 

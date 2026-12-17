@@ -12,6 +12,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | Dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View customers | ✓ | ✓ | ✓ | ✓ | | ✓ |
 | Edit customer details and addresses (name, phone, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
+| Register a customer account (temporary password by email) | ✓ | ✓ | | | | ✓ |
 | Suspend customers / notes | ✓ | | | | | |
 | Lockers & packages (view) | ✓ | ✓ | ✓ | | | ✓ |
 | Receive / update packages | ✓ | ✓ | | | | |
@@ -463,11 +464,23 @@ npm run records:delete -- --by you@rootslocker.com --shipment SH-ABC123 --shipme
 - Refused once money is involved (an order, a payment, an approved quotation, or a status from PAID onwards): cancel or refund in Admin → Shipments instead. Refused for an item inside a shipment that stays.
 - Each deleted record is written in full to the audit log (`shipment.deleted`, `locker_item.deleted`). Uploaded photos stay in S3.
 
+## Registering a customer
+
+For someone who contacts us by phone, WhatsApp or in person and has no account yet: **Customers → Register customer** (Super Admin, Operations and Support; permission `customers:register`).
+
+1. Enter the customer's full name, email, phone (with country code), country and currency, as on the customer's own registration form.
+2. Submit. The account, profile and locker are created at once, so you can add addresses and create requests for the customer straight away.
+3. The customer receives one welcome email with their locker ID and a **temporary password**. Staff never see the password, and it is not stored or audited. It works for 3 days. At their first sign-in the customer must choose their own password.
+
+The customer page shows **Registered by staff** with who registered the account and when. If the temporary password expired or the email was lost, use **Send new temporary password** there; the earlier one stops working. This works only until the customer has chosen their own password; after that they use *Forgot password* on the sign-in page. An email that already has an account is refused (search for it instead). If the email could not be sent, the account is kept and you can send a new temporary password a few minutes later.
+
+The audit log has `customer.registered_by_staff` and `customer.temporary_password_sent` entries.
+
 ## Creating a shopping request for a customer
 
 For customers who contact us by WhatsApp, e-mail, phone or social media: **Shopping Requests → Create request for customer** (Super Admin, Shopping Agent, Support).
 
-1. Search by name, e-mail, phone number or locker ID and select the customer. Only existing, active accounts can be selected; there is no way to create an account here (accounts are created through sign-up, which verifies the customer's e-mail).
+1. Search by name, e-mail, phone number or locker ID and select the customer. Only existing, active accounts can be selected. If the customer has no account yet, register one first (see [Registering a customer](#registering-a-customer)).
 2. Fill in the items exactly as a customer would (several items allowed; reference images go in the customer's own storage area). Tick *Notify customer* to send the existing e-mail and in-app notification with the reference number and a link.
 3. Submit. The request gets the normal `SR-` number and starts as *Submitted*; you are taken to its page, which shows *Created via / by / for*. Customers see the request normally, without those details.
 

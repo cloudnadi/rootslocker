@@ -245,6 +245,22 @@ resource "aws_iam_role_policy" "customer_signup" {
   })
 }
 
+# Staff registering customer accounts (Admin → Customers → Register customer): the admin API creates the account with a
+# temporary password, can send a new one before the first sign-in, and removes an account it could not finish.
+resource "aws_iam_role_policy" "customer_accounts_admin" {
+  name = "customer-accounts"
+  role = aws_iam_role.fn["admin-api"].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "CustomerAccountsByStaff"
+      Effect   = "Allow"
+      Action   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminUserGlobalSignOut"]
+      Resource = var.customer_pool_arn
+    }]
+  })
+}
+
 resource "aws_iam_role_policy" "fn" {
   for_each = local.functions
   name     = "least-privilege"

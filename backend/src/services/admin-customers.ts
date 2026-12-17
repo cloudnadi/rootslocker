@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { getCountry, type UserProfile } from '@rootslocker/shared';
-import { badRequest } from '../lib/errors';
+import { IdentityExistsError, NotAwaitingFirstSignInError } from '../integrations/customer-identity';
+import { AppError, badRequest, conflict } from '../lib/errors';
 import { LOCKER_ID_PATTERN, newId } from '../lib/ids';
+import { logger } from '../lib/logger';
 import { countryCode, currency, parse, phone, requiredText } from '../lib/validation';
 import { audit } from './audit';
-import { createAddress, deleteAddress, updateAddress } from './profile';
+import { createAddress, deleteAddress, ensureProfile, profileInput, updateAddress } from './profile';
 import type { AdminActor, Deps } from './context';
+import { customerAccessEmail, type CustomerAccessReason } from './emails';
 
 /**
  * Customer search. Exact lookups by e-mail / locker ID use keys; free-text search filters
@@ -153,5 +156,90 @@ export async function adminDeleteAddress(deps: Deps, userId: string, addressId: 
   const before = await deps.repos.addresses.getOwned(addressId, userId, 'Address');
   await deleteAddress(deps, userId, addressId);
   await audit(deps, actor, 'customer.address.deleted_by_staff', { type: 'ADDRESS', id: addressId, userId }, addressSnapshot(before), { reason });
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Staff registering a customer account
+// ---------------------------------------------------------------------------
+
+const registerInput = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(254),
+  fullName: z.unknown(),
+  // Required, as on the customer's own registration form.
+  phone: z.unknown(),
+  country: z.unknown(),
+  preferredCurrency: z.unknown(),
+  preferredLanguage: z.unknown().optional(),
+});
+
+/**
+ * Emails the sign-in details. A failure is logged (never the password) and reported to staff, who can use "Send new
+ * temporary password" once the problem is fixed; the account itself has already been created and stays.
+ */
+async function emailCustomerAccess(deps: Deps, profile: UserProfile, temporaryPassword: string, reason: CustomerAccessReason) {
+  try {
+    await deps.email.send(customerAccessEmail({ appUrl: deps.settings.appUrl, to: profile.email, name: profile.fullName, lockerId: profile.lockerId, temporaryPassword, reason }));
+  } catch (err) {
+    logger.error('customer sign-in email failed', { err, userId: profile.userId, reason });
+    throw new AppError(502, 'EMAIL_FAILED', 'The account was created, but the email with the sign-in details could not be sent. Open the customer and use "Send new temporary password" in a few minutes.');
+  }
+}
+
+/**
+ * Staff register a customer who contacted us another way (phone, WhatsApp, in person). The account gets a random
+ * temporary password that only the customer receives, by email; staff never see it. At their first sign-in the
+ * customer must choose their own password (Cognito FORCE_CHANGE_PASSWORD). The profile and locker are created
+ * straight away, so staff can add addresses and requests for the customer before they sign in.
+ */
+export async function adminRegisterCustomer(deps: Deps, input: unknown, actor: AdminActor) {
+  const data = parse(registerInput, input);
+  const profile = parse(profileInput.extend({ phone }), {
+    fullName: data.fullName, phone: data.phone, country: data.country, preferredCurrency: data.preferredCurrency, preferredLanguage: data.preferredLanguage ?? 'en',
+  });
+  if (!getCountry(profile.country)) throw badRequest('Unsupported country');
+  const taken = () => conflict('A customer account with this email already exists. Search for it under Customers.');
+  if (await deps.repos.users.findByEmail(data.email)) throw taken();
+
+  let created: { sub: string; temporaryPassword: string };
+  try {
+    created = await deps.identity.createWithTemporaryPassword({ email: data.email, fullName: profile.fullName, country: profile.country, currency: profile.preferredCurrency });
+  } catch (err) {
+    if (err instanceof IdentityExistsError) throw taken();
+    throw err;
+  }
+
+  let saved: UserProfile;
+  try {
+    saved = await ensureProfile(deps, { userId: created.sub, email: data.email }, profile, actor, {
+      registeredByStaff: { at: deps.clock.now().toISOString(), staffId: actor.id, ...(actor.email ? { staffEmail: actor.email } : {}) },
+    });
+  } catch (err) {
+    // Without a profile the account would be half made; undo it so staff can simply try again.
+    if (!(await deps.repos.users.get(created.sub))) await deps.identity.remove(data.email).catch((e) => logger.error('undoing customer account failed', { err: e }));
+    throw err;
+  }
+  await emailCustomerAccess(deps, saved, created.temporaryPassword, 'REGISTERED');
+  return saved;
+}
+
+/**
+ * Emails a new temporary password to a customer who has not signed in yet (the first one expired or the email was
+ * lost). Once they have chosen their own password this is refused: they use "Forgot password" themselves.
+ */
+export async function adminSendCustomerTemporaryPassword(deps: Deps, userId: string, actor: AdminActor) {
+  const profile = await deps.repos.users.getOrThrow(userId, 'Customer');
+  if (profile.status !== 'ACTIVE') throw badRequest('Reactivate the account first.');
+  let temporaryPassword: string;
+  try {
+    ({ temporaryPassword } = await deps.identity.reissueTemporaryPassword(profile.email));
+  } catch (err) {
+    if (err instanceof NotAwaitingFirstSignInError) {
+      throw badRequest('This customer has already signed in and chosen a password. They can reset it with "Forgot password" on the sign-in page.');
+    }
+    throw err;
+  }
+  await audit(deps, actor, 'customer.temporary_password_sent', { type: 'USER', id: userId, userId });
+  await emailCustomerAccess(deps, profile, temporaryPassword, 'RESENT');
   return { ok: true };
 }

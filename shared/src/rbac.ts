@@ -22,6 +22,8 @@ export const PERMISSIONS = [
   'customers:write',
   /** Correct a customer's details (name, phone, country, currency) with a reason, including a name locked by an ID check. */
   'customers:edit_profile',
+  /** Register a customer account for someone who contacted us another way; they get a temporary password by email. */
+  'customers:register',
   'lockers:read',
   'lockers:write',
   'shopping:read',
@@ -120,6 +122,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'overheads:write',
     'identity:review',
     'customers:edit_profile',
+    'customers:register',
   ],
   SHOPPING_AGENT: [
     'claims:submit',
@@ -184,6 +187,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'rewards:adjust',
     'identity:review',
     'customers:edit_profile',
+    'customers:register',
   ],
   AUDITOR: [
     'dashboard:read',

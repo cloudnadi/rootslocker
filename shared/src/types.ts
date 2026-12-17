@@ -68,6 +68,8 @@ export interface UserProfile extends BaseEntity {
   onboardingCompleted: boolean;
   /** Government-ID verification summary; absent until the customer submits an ID. Set only by the identity service. */
   identityVerification?: ProfileIdentityVerification;
+  /** Set when staff registered the account for the customer (they were emailed a temporary password). */
+  registeredByStaff?: { at: string; staffId: string; staffEmail?: string };
 }
 
 export interface Address extends BaseEntity {

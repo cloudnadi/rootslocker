@@ -23,6 +23,7 @@ country, never "EU"; a member state uses the EU rules unless it has its own rule
 Where it appears:
 
 - **Public page** `/can-i-ship-this/`. Supports `?q=<product>&country=DE` links.
+- **"Can I send X to Y?" pages** `/can-i-ship-this/<product>-to-<country>/` — see [below](#can-i-send-x-to-y-pages).
 - **My shopping list** `/account/shopping-list/` (signed in) — see below.
 - **Shopping requests** and **Expect a package**: a per-item check against the customer's saved
   destination; ❌ items need a tick to continue, nothing is blocked or removed.
@@ -104,6 +105,48 @@ notice), verify them, and it appears for customers. **Verifying a rule**: open i
 or edit the status and explanation, then **Mark verified**. Open issues in the seed data are listed
 in [`RULES_TO_REVIEW.md`](../RULES_TO_REVIEW.md); earlier Japan research is in
 [ship-check-research.md](ship-check-research.md).
+
+## "Can I send X to Y?" pages
+
+Search-friendly pages, one per product × country, built at build time from the checker rules:
+
+| Route | What it shows |
+| --- | --- |
+| `/can-i-ship-this/<product>-to-<country>/`, e.g. `ghee-to-uk` | H1 question, short answer, intro, "Rules last checked" date, any active country notice, the checker's own result panel (verdict, each rule's customer explanation grouped as India export / Destination customs / Carrier, quantity limits, disclaimer, WhatsApp and email), a checker box prefilled with `?q=<product>&country=<code>`, and calls to action: **Ask us to buy** and the shipping calculator for ✅/⚠️, "what to send instead" and `/prohibited-items/` for ❌ |
+| `/can-i-ship-this/to/<country>/`, e.g. `to/uk` | Every published topic for that country with its verdict |
+
+Links to published topics also appear on `/can-i-ship-this/`, `/onam/`, `/diwali/` (topics tagged for the festival)
+and `/prohibited-items/` (❌ topics). Each topic page has its own title, meta description, canonical URL and FAQPage
+structured data, and published topics and hubs are in the sitemap.
+
+- **Topics** are defined in `shared/src/ship-check-topics.ts` (product key, the search that prefills the checker,
+  checker category, countries, "instead" products, festival pages). The words are in
+  `frontend/src/i18n/site-en.ts` under `site.shipTopics`. Each topic's search must classify by name to the topic's
+  category (`shared/src/ship-check-products.ts`; a unit test checks this), so the checker box gives the same answer.
+- **Verdicts** are computed with the checker's own `evaluateShipCheck` (export `IN`, the country's import rule or
+  `EU` for members, carrier `ALL`, strictest wins), so a page never disagrees with the live checker. A backend test
+  runs every topic through the live checker to prove it.
+- **Verified only.** A topic is published only when it has an import rule for its country (or the EU) **and every
+  rule it uses is verified**. Otherwise it gets no page, no sitemap entry and no link anywhere. The build log lists
+  each topic as `[ship-topics] published …` or `[ship-topics] skipped <slug>: <reason>` (unverified rule ids, or no
+  import rule). "Rules last checked" is the oldest `lastVerifiedDate` of the rules a page uses.
+- **Data at build time.** `frontend/scripts/snapshot-ship-check.mjs` runs before `next build` and saves
+  `frontend/.ship-check/rules.json` from `GET /public/ship-check/rules` (rules, categories, EU members, active
+  notices and the WhatsApp number; no internal notes or reviewer names). A deployment build stops if the API can't be
+  read, so a sync never deletes published pages by accident. Local and test builds fall back to
+  `rootslocker_seed_rules.json`, or read `SHIP_CHECK_FIXTURE=<dataset file>` (the E2E build uses
+  `tests/e2e/fixtures/ship-check-topics.json`, where a few rules are marked verified for the test only).
+
+### Republishing after a rule change
+
+Pages change only when the website is rebuilt. After verifying or editing rules in **Admin → Can I Ship rules**, run
+**Actions → Publish shop and Can I ship pages → Run workflow** for the environment (or deploy). The job summary lists
+the topics published and skipped. A newly verified topic gets its page and sitemap entry; a topic whose rule is
+edited back to unverified loses its page at that build. The API must already be deployed with
+`/public/ship-check/rules` (any deploy from this release on).
+
+To add a topic, add it to `SHIP_TOPIC_PRODUCTS`, add its words under `site.shipTopics.products`, make sure its
+search classifies by name, then verify its rules and republish.
 
 ## Cost and abuse controls
 

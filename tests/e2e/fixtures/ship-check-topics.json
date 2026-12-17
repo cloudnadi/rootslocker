@@ -1,0 +1,258 @@
+{
+  "meta": {
+    "generated": "2026-12-17",
+    "note": "E2E fixture for the Can I send X to Y? pages (npm run build:e2e). Test data only: a few rules are marked verified here so pages render; rootslocker_seed_rules.json is unchanged.",
+    "destinations": {
+      "JP": "Japan",
+      "US": "United States",
+      "CA": "Canada",
+      "GB": "United Kingdom (Great Britain)",
+      "AU": "Australia",
+      "AE": "United Arab Emirates",
+      "EU": "European Union (applies to all 27 member states unless a country override exists)"
+    },
+    "eu_members": [
+      "AT",
+      "BE",
+      "BG",
+      "HR",
+      "CY",
+      "CZ",
+      "DK",
+      "EE",
+      "FI",
+      "FR",
+      "DE",
+      "GR",
+      "HU",
+      "IE",
+      "IT",
+      "LV",
+      "LT",
+      "LU",
+      "MT",
+      "NL",
+      "PL",
+      "PT",
+      "RO",
+      "SK",
+      "SI",
+      "ES",
+      "SE"
+    ]
+  },
+  "sources": {},
+  "categories": [
+    {
+      "id": "dairy_ghee",
+      "name": "Ghee, butter, milk, milk powder, paneer, cheese",
+      "hs_prefixes": [
+        "0401",
+        "0402",
+        "0403",
+        "0404",
+        "0405",
+        "0406"
+      ]
+    },
+    {
+      "id": "snacks_veg",
+      "name": "Packaged snacks, namkeen, biscuits (no meat, no dairy)",
+      "hs_prefixes": [
+        "1905",
+        "2008",
+        "2106"
+      ]
+    },
+    {
+      "id": "spices",
+      "name": "Spices and masalas (whole or ground)",
+      "hs_prefixes": [
+        "0904",
+        "0905",
+        "0906",
+        "0907",
+        "0908",
+        "0909",
+        "0910"
+      ]
+    },
+    {
+      "id": "cosmetics",
+      "name": "Cosmetics, skincare, hair oil, soaps",
+      "hs_prefixes": [
+        "3304",
+        "3305",
+        "3401"
+      ]
+    },
+    {
+      "id": "clothing",
+      "name": "Clothing and textiles (sarees, kurtas)",
+      "hs_prefixes": [
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "59",
+        "60",
+        "61",
+        "62",
+        "63"
+      ]
+    },
+    {
+      "id": "books",
+      "name": "Books and printed matter",
+      "hs_prefixes": [
+        "49"
+      ]
+    }
+  ],
+  "country_notices": [
+    {
+      "country": "GB",
+      "severity": "info",
+      "text": "Rules here are for Great Britain. Northern Ireland follows different rules.",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "verified": false,
+      "internal_notes": ""
+    }
+  ],
+  "rules": [
+    {
+      "rule_type": "import",
+      "country": "JP",
+      "category": "cosmetics",
+      "status": "limited",
+      "customer_explanation": "Personal imports are limited to 24 pieces per item.",
+      "internal_notes": "",
+      "source_url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iyakuhin/kojinyunyu/topics/tp010401-1_00001.html",
+      "research_confidence": "high",
+      "max_quantity": {
+        "value": 24,
+        "unit": "pieces per item"
+      },
+      "verified": true,
+      "last_verified_date": "2026-12-05",
+      "verified_by": "E2E fixture"
+    },
+    {
+      "rule_type": "import",
+      "country": "CA",
+      "category": "dairy_ghee",
+      "status": "prohibited",
+      "customer_explanation": "From India, Canada only allows ice cream, yogurt, kashk and pasteurized cheese. Ghee, butter and milk powder aren't allowed.",
+      "internal_notes": "",
+      "source_url": "https://inspection.canada.ca/en/food-safety-consumers/bring-food-personal-use",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null,
+      "verified_by": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "dairy_ghee",
+      "status": "prohibited",
+      "customer_explanation": "Great Britain doesn't allow milk or dairy products from outside the EU.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "high",
+      "max_quantity": null,
+      "verified": true,
+      "last_verified_date": "2026-12-03",
+      "verified_by": "E2E fixture"
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "snacks_veg",
+      "status": "allowed",
+      "customer_explanation": "Bread, confectionery, pasta and similar snacks without meat or much dairy are allowed.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "medium",
+      "max_quantity": null,
+      "verified": true,
+      "last_verified_date": "2026-12-04",
+      "verified_by": "E2E fixture"
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "spices",
+      "status": "needs_review",
+      "customer_explanation": "British rules on plant products need checking for your specific spice.",
+      "internal_notes": "",
+      "source_url": "https://www.gov.uk/bringing-food-into-great-britain",
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null,
+      "verified_by": null
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": true,
+      "last_verified_date": "2026-12-01",
+      "verified_by": "E2E fixture"
+    },
+    {
+      "rule_type": "import",
+      "country": "GB",
+      "category": "books",
+      "status": "allowed",
+      "customer_explanation": "Books are generally allowed.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": false,
+      "last_verified_date": null,
+      "verified_by": null
+    },
+    {
+      "rule_type": "import",
+      "country": "EU",
+      "category": "clothing",
+      "status": "allowed",
+      "customer_explanation": "Clothing and textiles are generally allowed. Duties may apply.",
+      "internal_notes": "",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": true,
+      "last_verified_date": "2026-12-02",
+      "verified_by": "E2E fixture"
+    },
+    {
+      "rule_type": "carrier",
+      "country": "ALL",
+      "category": "dairy_ghee",
+      "status": "limited",
+      "customer_explanation": "Liquids and oils need leak-proof packing.",
+      "internal_notes": "Only relevant where the destination allows it.",
+      "source_url": null,
+      "research_confidence": "low",
+      "max_quantity": null,
+      "verified": true,
+      "last_verified_date": "2026-12-03",
+      "verified_by": "E2E fixture"
+    }
+  ]
+}

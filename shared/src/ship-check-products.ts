@@ -28,6 +28,17 @@ const KNOWN: Array<[RegExp, HsClassification]> = [
   [/\b(books?|novels?)\b/, hit('490199', 'Printed book', 'books')],
   [/\b(perfume|attar|itr)\b/, hit('330300', 'Perfume or attar', 'perfume_attar')],
   [/\b(pickles?|achar)\b/, hit('200190', 'Vegetable pickle', 'pickles_veg')],
+  // The searches behind the "Can I send X to Y?" pages (shared/src/ship-check-topics.ts): each page's checker box is
+  // prefilled with one of these, so the live checker must classify it the same way the page does.
+  [/\b(prescription (medicines?|medication|drugs?|tablets?)|prescribed (medicines?|medication))\b/, hit('300490', 'Prescription medicine', 'prescription_meds')],
+  [/\b(ayurvedic|ayurveda|chyawanprash|kashayam|arishtam|lehyam)\b/, hit('300490', 'Ayurvedic medicine', 'ayurvedic_herbal', [{ hsCode: '121190', description: 'Herbs and plant parts (churna)' }])],
+  [/\bhair oils?\b/, hit('330590', 'Hair oil', 'cosmetics')],
+  [/\b(banana chips|jackfruit chips|tapioca chips|murukku|namkeen|bhujia)\b/, hit('200899', 'Banana chips or savoury snack', 'snacks_veg')],
+  [/\b(dried fish|dry fish|unakka meen|karuvadu|dried prawns?|dry prawns?)\b/, hit('030559', 'Dried fish', 'fish_dried')],
+  [/\b(nilavilakku|kuthuvilakku|brass lamps?|pooja items?|puja items?|pooja thali|puja thali)\b/, hit('830629', 'Brass lamp or pooja item', 'religious_metal')],
+  [/\b(mithai|indian sweets|barfi|burfi|peda|rasgulla|gulab jamun|kalakand|milk sweets?)\b/, hit('210690', 'Indian sweets (mithai)', 'milk_sweets')],
+  [/\b(rudraksha|rudraksh|seed rakhis?)\b/, hit('140490', 'Rudraksha or seed rakhi', 'religious_seed')],
+  [/\b(tea|chai)\b(?! tree)/, hit('090240', 'Tea', 'tea')],
 ];
 
 /** Lower-case, accents and punctuation removed, single spaces. */

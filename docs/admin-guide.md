@@ -121,7 +121,7 @@ Printing is blocked while the hub address in Admin → Configuration is still th
 
 ### Shop products and search engines
 A product you publish is live in the shop straight away. Its own search-engine-friendly page
-(`/shop/<slug>/`) is created at the next website build: run **Actions → Publish shop pages** in
+(`/shop/<slug>/`) is created at the next website build: run **Actions → Publish shop and Can I ship pages** in
 GitHub after adding or changing products (or wait for the next deploy). Details:
 [website](website.md#shop-product-pages).
 
@@ -247,6 +247,11 @@ checks. Customers see ❓ "We'll check this for you" until a rule is verified. W
 **To verify** tab (low confidence first) and [RULES_TO_REVIEW.md](../RULES_TO_REVIEW.md); use the
 **Review queue** for ❓ shopping-list items customers have asked us to buy. On a shopping request or
 locker item, use **Confirm result** or **Override…** before buying or shipping. Details: [ship-check.md](ship-check.md).
+
+Verified rules also publish the public "Can I send X to Y?" pages (for example `/can-i-ship-this/ghee-to-uk/`): a
+page appears only when every rule it uses is verified. Pages change at the next website build, so after verifying or
+editing rules run **Actions → Publish shop and Can I ship pages**. Details:
+[ship-check.md](ship-check.md#can-i-send-x-to-y-pages).
 
 ## Couriers (master data)
 

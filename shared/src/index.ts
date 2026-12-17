@@ -18,6 +18,7 @@ export * from './shipping-estimates';
 export * from './ship-check';
 export * from './ship-check-dataset';
 export * from './ship-check-products';
+export * from './ship-check-topics';
 export * from './couriers';
 export * from './gst';
 export * from './repack';

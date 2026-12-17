@@ -1,8 +1,12 @@
-name: Publish shop pages
+name: Publish shop and Can I ship pages
 
-# Rebuilds and uploads the frontend only, so products published since the last deploy get their
-# own pre-rendered /shop/<slug>/ page (until then they work at /shop/item/?slug=…).
-# Run it from Actions → Publish shop pages → Run workflow. No Terraform apply, no backend change.
+# Rebuilds and uploads the frontend only, so that:
+# - products published since the last deploy get their own pre-rendered /shop/<slug>/ page (until then they work at
+#   /shop/item/?slug=…), and
+# - the "Can I send X to Y?" pages (/can-i-ship-this/<product>-to-<country>/) follow the current rules: a topic whose
+#   rules were all verified since the last build gets its page, and an edited rule changes its page
+#   (docs/ship-check.md#can-i-send-x-to-y-pages).
+# Run it from Actions → Publish shop and Can I ship pages → Run workflow. No Terraform apply, no backend change.
 on:
   workflow_dispatch:
     inputs:
@@ -22,7 +26,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish shop pages (${{ inputs.environment }})
+    name: Publish shop and Can I ship pages (${{ inputs.environment }})
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     env:
@@ -64,4 +68,20 @@ jobs:
           printf '%s\n' "$TF_BACKEND_HCL" > backend.hcl
           terraform init -input=false -backend-config=backend.hcl
       - name: Build and upload the frontend
-        run: scripts/deploy-frontend.sh "$ENV_NAME"
+        run: |
+          set -o pipefail
+          scripts/deploy-frontend.sh "$ENV_NAME" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+      - name: Summary — Can I ship pages published and skipped
+        if: always()
+        run: |
+          {
+            echo '### "Can I send X to Y?" pages'
+            echo
+            echo '```'
+            if grep -q '\[ship-topics\]' "$RUNNER_TEMP/deploy.log" 2>/dev/null; then
+              grep -h '\[ship-topics\]' "$RUNNER_TEMP/deploy.log" | awk '!seen[$0]++'
+            else
+              echo 'No topic report in the build log.'
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

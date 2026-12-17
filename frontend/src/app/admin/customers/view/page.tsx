@@ -27,6 +27,7 @@ function Customer() {
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string>();
   const [editing, setEditing] = useState(false);
+  const [info, setInfo] = useState<string>();
   if (loading) return <Loading />;
   if (error || !data) return <ErrorState error={error} onRetry={reload} />;
   const p = data.profile;
@@ -42,6 +43,19 @@ function Customer() {
     }
   }
 
+  async function sendTemporaryPassword() {
+    if (!window.confirm(t('admin.customers.confirmPassword', { email: p.email }))) return;
+    setErr(undefined);
+    setInfo(undefined);
+    try {
+      await adminApi(`/admin/customers/${p.userId}/temporary-password`, { body: {} });
+      setInfo(t('admin.customers.passwordSent', { email: p.email }));
+      void reload();
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -50,16 +64,25 @@ function Customer() {
         actions={can('customers:write') && (p.status === 'ACTIVE' ? <Button variant="danger" onClick={() => setStatus('suspend')}>Suspend account</Button> : <Button onClick={() => setStatus('reactivate')}>Reactivate</Button>)}
       />
       {err && <div className="mb-4"><Alert tone="error">{err}</Alert></div>}
+      {info && <div className="mb-4" role="status"><Alert tone="success">{info}</Alert></div>}
       <p className="mb-6 text-xs text-charcoal-600">Passwords are managed exclusively by Amazon Cognito and are never visible to administrators.</p>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-bold">Profile</h2>
-            {can('customers:edit_profile') && !editing && <Button variant="secondary" onClick={() => setEditing(true)}>Edit details</Button>}
+            {!editing && (
+              <div className="flex flex-wrap justify-end gap-2">
+                {p.registeredByStaff && p.status === 'ACTIVE' && can('customers:register') && <Button variant="secondary" onClick={() => void sendTemporaryPassword()}>{t('admin.customers.sendPassword')}</Button>}
+                {can('customers:edit_profile') && <Button variant="secondary" onClick={() => setEditing(true)}>Edit details</Button>}
+              </div>
+            )}
           </div>
           {editing ? <EditProfile profile={p} onDone={(saved) => { setEditing(false); if (saved) void reload(); }} /> : <DefinitionList rows={[
             [t('common.status'), <StatusBadge key="s" entity="user" status={p.status} />],
             ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', contactPhone(p, data.addresses)], ['Joined', date(p.createdAt)],
+            ...(p.registeredByStaff ? [[t('admin.customers.registeredBy'), (
+              <span key="rbs">{p.registeredByStaff.staffEmail ?? p.registeredByStaff.staffId}, {date(p.registeredByStaff.at)}</span>
+            )] as [string, React.ReactNode]] : []),
             ['Locker', data.locker ? <AdminLink key="l" href={`/admin/lockers/view/?id=${data.locker.lockerId}`}>{data.locker.lockerId}</AdminLink> : '—'],
             ['ID verification', p.identityVerification ? (
               <span key="idv" className="flex flex-wrap items-center gap-2">

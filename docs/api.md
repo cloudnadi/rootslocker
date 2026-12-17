@@ -101,6 +101,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH | `/admin/staff/{id}` — `{name}` for another staff member | `staff:manage` |
 | GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
 | GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
+| POST | `/admin/customers` — register an account for a customer `{email, fullName, phone, country, preferredCurrency, preferredLanguage?}`; creates the customer-pool account with a temporary password (never returned), the profile (with `registeredByStaff`) and the locker, and emails the welcome with the sign-in details. 409 if the email has an account; 502 `EMAIL_FAILED` if the email could not be sent (the account stays). Audited as `customer.registered_by_staff` | `customers:register` |
+| POST | `/admin/customers/{id}/temporary-password` — email a new temporary password while the customer has not signed in yet (400 once they chose their own password, or if suspended). Audited as `customer.temporary_password_sent` | `customers:register` |
 | GET | `/admin/identity-verifications?status=&customerId=` | `identity:review` — the queue, without document links; `pendingCount` |
 | GET | `/admin/identity-verifications/{id}` | `identity:review` — with 2-minute document links (served as attachments with the verified type); each call writes an `identity.documents.viewed` audit entry |
 | POST | `/admin/identity-verifications/{id}/approve` · `/reject` | `identity:review` — `{expiresOn?}` (staff correction for a passport or licence; an expired document cannot be approved) · `{reason}` (required, shown to the customer). Either decision deletes the files at once. The customer is notified |

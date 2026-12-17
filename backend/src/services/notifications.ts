@@ -22,7 +22,7 @@ export async function notify(
   vars: Record<string, string | number | undefined> = {},
   link?: string,
   /** `email`: a purpose-built email instead of the template one (the template's copy is then used in the app and other channels). */
-  opts: { email?: (to: string) => EmailMessage } = {},
+  opts: { email?: (to: string) => EmailMessage; /** In the app only: the caller sends its own email (staff-registered accounts). */ skipEmail?: boolean } = {},
 ): Promise<AppNotification | undefined> {
   const user = await deps.repos.users.get(userId);
   if (!user) return undefined;
@@ -49,7 +49,7 @@ export async function notify(
   };
 
   // Delivery failures must never break the business operation that triggered them.
-  if (prefs.email && user.email) {
+  if (prefs.email && user.email && !opts.skipEmail) {
     try {
       const appUrl = deps.settings.appUrl;
       // The welcome email has its own layout unless an administrator replaced its copy in Configuration.

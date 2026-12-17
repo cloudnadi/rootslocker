@@ -1381,6 +1381,18 @@ const en = {
       saveOverride: 'Save',
       reviewedBy: 'Reviewed by {{by}} ({{status}})',
     },
+    customers: {
+      register: 'Register customer',
+      registerTitle: 'Register a customer',
+      registerHint: 'For someone who contacted us by phone, WhatsApp or in person. They get a welcome email with their locker ID and a temporary password, which you never see. At their first sign-in they choose their own password. The temporary password works for 3 days.',
+      registerSubmit: 'Create account and email sign-in details',
+      registered: 'Account created for {{name}}. The sign-in details were emailed to {{email}}.',
+      openCustomer: 'Open customer',
+      registeredBy: 'Registered by staff',
+      sendPassword: 'Send new temporary password',
+      confirmPassword: 'Email a new temporary password to {{email}}? Any earlier one stops working. This only works until the customer has chosen their own password.',
+      passwordSent: 'A new temporary password was emailed to {{email}}.',
+    },
     staff: {
       intro: 'Invite team members to the admin portal and choose what they can do. Every change is recorded in the audit log.',
       invite: 'Invite a team member',

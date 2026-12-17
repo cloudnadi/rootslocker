@@ -132,6 +132,9 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/identity-verifications/{id}/approve', can('identity:review', (req) => identity.decideIdentityVerification(deps(), req.params.id!, 'VERIFIED', req.body, actor(req))));
   r.post('/admin/identity-verifications/{id}/reject', can('identity:review', (req) => identity.decideIdentityVerification(deps(), req.params.id!, 'REJECTED', req.body, actor(req))));
   r.get('/admin/customers', can('customers:read', (req) => customers.searchCustomers(deps(), { q: req.query.q, ...pageParams(req.query) })));
+  // Staff register an account for a customer; the customer is emailed a temporary password and chooses their own at first sign-in.
+  r.post('/admin/customers', can('customers:register', (req) => customers.adminRegisterCustomer(deps(), req.body, actor(req))), 201);
+  r.post('/admin/customers/{id}/temporary-password', can('customers:register', (req) => customers.adminSendCustomerTemporaryPassword(deps(), req.params.id!, actor(req))));
   r.get('/admin/customers/{id}', can('customers:read', (req) => customers.getCustomer360(deps(), req.params.id!)));
   r.patch('/admin/customers/{id}/profile', can('customers:edit_profile', (req) => customers.adminUpdateCustomerProfile(deps(), req.params.id!, req.body, actor(req))));
   // Addresses: same rules as the customer's own form, plus a reason for the audit log. Delete is a POST so it can carry the reason.

@@ -22,7 +22,7 @@ export type ShipmentDetail = Shipment & {
   trackingUrl?: string;
   /** The strongest price we have: what was paid, ordered, quoted or estimated. */
   price?: { kind: 'PAID' | 'ORDERED' | 'QUOTED' | 'ESTIMATED'; amount: Money; paidAt?: string; reference?: string };
-  items: { id: string; productName: string; weightGrams?: number; status: string }[];
+  items: { id: string; productName: string; weightGrams?: number; status: string; pickupRef?: string; pickupCarrierInr?: number }[];
   events: TrackingEvent[];
   timeline: { milestone: string; reachedAt?: string; current: boolean }[];
 };

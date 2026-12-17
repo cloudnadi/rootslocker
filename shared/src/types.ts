@@ -133,6 +133,8 @@ export interface LockerItem extends BaseEntity {
   expectedPackageCount?: number;
   /** Free-text reference of the pickup we arranged for this package (set when staff register it for the customer). */
   pickupRef?: string;
+  /** The courier's charge for that pickup (INR paise), as staff entered it. Every package of the pickup carries the same value. Staff only. */
+  pickupCarrierInr?: number;
   /** Staff member who registered this package on the customer's behalf (source STAFF_REGISTERED). */
   registeredBy?: string;
   /** Courier the seller is using (one of COURIERS), when the customer knows it. */

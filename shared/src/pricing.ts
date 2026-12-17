@@ -96,6 +96,20 @@ export const serviceFeeRule: PricingRule = (input, ctx) => {
 export const domesticShippingRule: PricingRule = (input) =>
   input.domesticShippingInr ? [line('DOMESTIC_SHIPPING', 'India domestic shipping', nonNegative(input.domesticShippingInr))] : [];
 
+/**
+ * The pickup charges a set of packages brings to a shipping quotation: one pickup per distinct pickup reference,
+ * and that pickup's courier charge counted once (the packages of one pickup share the reference and the charge).
+ */
+export function pickupChargesOf(items: Array<{ pickupRef?: string; pickupCarrierInr?: number }>): { pickups: number; carrierInr: number } {
+  const byRef = new Map<string, number>();
+  for (const i of items) {
+    const ref = i.pickupRef?.trim();
+    if (!ref) continue;
+    byRef.set(ref, Math.max(byRef.get(ref) ?? 0, Math.max(0, i.pickupCarrierInr ?? 0)));
+  }
+  return { pickups: byRef.size, carrierInr: [...byRef.values()].reduce((a, b) => a + b, 0) };
+}
+
 export const PICKUP_CARRIER_LABEL = 'Pickup service (carrier charge)';
 export const PICKUP_ARRANGEMENT_LABEL = 'Pickup arrangement fee';
 

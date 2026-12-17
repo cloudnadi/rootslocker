@@ -251,6 +251,17 @@ describe('staff registering expected packages', () => {
     expect(JSON.stringify(sent[0])).toContain('2 packages');
   });
 
+  it('keeps the courier\'s pickup charge for staff, never shows it to the customer', async () => {
+    const { deps } = testDeps();
+    await customer(deps, 'u1');
+    const { items } = await adminRegisterExpectedPackages(deps, { customerId: 'u1', pickupRef: 'PKP-5', pickupCarrierInr: 15_000, packages: [{ seller: 'Shop', productDescription: 'Shoes', packageCount: 1 }, { seller: 'Shop', productDescription: 'Saree', packageCount: 1 }] }, ADMIN);
+    expect(items.map((i) => i.pickupCarrierInr)).toEqual([15_000, 15_000]);
+    const view = await getCustomerItem(deps, 'u1', items[0]!.id);
+    expect(view.pickupRef).toBe('PKP-5');
+    expect(view).not.toHaveProperty('pickupCarrierInr');
+    await expect(adminRegisterExpectedPackages(deps, { customerId: 'u1', pickupRef: 'PKP-6', pickupCarrierInr: -1, packages: [{ seller: 'Shop', productDescription: 'Shoes', packageCount: 1 }] }, ADMIN)).rejects.toThrow();
+  });
+
   it('does not let the customer cancel a pickup our team arranged', async () => {
     const { deps } = testDeps();
     await customer(deps, 'u1');

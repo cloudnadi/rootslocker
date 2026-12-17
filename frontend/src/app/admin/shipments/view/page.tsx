@@ -1,6 +1,6 @@
 'use client';
 
-import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
+import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, pickupChargesOf, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
@@ -71,7 +71,7 @@ function ShipmentAdmin() {
             </ul>
           </Card>
           {can('quotations:write') && ['PREPARING', 'QUOTATION_PENDING'].includes(s.status) && (
-            <QuotationBuilder subjectType="SHIPMENT" subjectId={s.id} repackPreset={s.repackOptions ? { removeSellerBoxes: s.repackOptions.removeSellerBoxes || undefined, fragileItems: s.repackOptions.fragileItemIds.length, giftPreparation: s.repackOptions.giftPreparation } : s.repackRequested ? { removeSellerBoxes: true, fragileItems: 0, giftPreparation: false } : undefined} defaultCurrency={s.customer?.preferredCurrency ?? 'INR'} suggestedShippingInr={s.estimate?.amountInr} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
+            <QuotationBuilder subjectType="SHIPMENT" subjectId={s.id} pickupPreset={pickupChargesOf(s.items)} repackPreset={s.repackOptions ? { removeSellerBoxes: s.repackOptions.removeSellerBoxes || undefined, fragileItems: s.repackOptions.fragileItemIds.length, giftPreparation: s.repackOptions.giftPreparation } : s.repackRequested ? { removeSellerBoxes: true, fragileItems: 0, giftPreparation: false } : undefined} defaultCurrency={s.customer?.preferredCurrency ?? 'INR'} suggestedShippingInr={s.estimate?.amountInr} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
           )}
           {can('shipments:write') && (
             <Card>

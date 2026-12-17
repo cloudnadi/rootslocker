@@ -30,6 +30,7 @@ function ItemCard({ i, checked, onToggle }: { i: CustomerItem; checked?: boolean
             {i.customerActionRequired && <Badge tone="accent">{t('common.actionRequired')}</Badge>}
             {d.group === 'ready' && <StorageBadge deadline={i.storageDeadline} />}
             <EligibilityBadge restrictions={i.restrictions} />
+            {i.source === 'STAFF_REGISTERED' && d.group !== 'history' && <Badge tone="blue">{t('locker.pickupBadge')}</Badge>}
           </div>
           <h3 className="mt-2 font-bold">
             <Link href={`/account/locker/item/?id=${i.id}`} className="hover:underline">{i.productName}</Link>

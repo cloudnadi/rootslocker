@@ -8,6 +8,7 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> 
   ACCOUNT_CREATED: { subject: 'Welcome to RootsLocker', body: 'Hi {{name}}, your RootsLocker account is ready.' },
   LOCKER_ACTIVATED: { subject: 'Your India locker {{lockerId}} is active', body: 'Use locker ID {{lockerId}} on every Indian order you send to us.' },
   PACKAGE_EXPECTED: { subject: 'We are expecting your package', body: 'We will look out for "{{item}}" and let you know when it arrives.' },
+  PICKUP_ARRANGED: { subject: 'We have arranged a pickup for you', body: 'Our team has arranged a pickup (reference {{pickupRef}}) for {{items}}. It is in your locker as expected, and we will let you know when it reaches our hub.' },
   PACKAGE_RECEIVED: { subject: 'Your package has arrived', body: 'We received "{{item}}". Weight: {{weight}}. Next: add more items or request shipping.' },
   PACKAGE_PHOTOGRAPHED: { subject: 'New photos of your package', body: 'Photos of "{{item}}" are now available in your locker.' },
   PACKAGE_STORED: { subject: 'Package stored in your locker', body: '"{{item}}" is stored safely. Free storage until {{deadline}}.' },

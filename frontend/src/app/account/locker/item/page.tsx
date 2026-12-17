@@ -49,6 +49,8 @@ function ItemDetail() {
   const f = 'locker.fields';
   // A short reference people recognise (their order reference), with the long ID kept secondary.
   const reference = i.orderReference || shortId(i.id);
+  // Registered by our team for a pickup we arranged.
+  const pickup = i.source === 'STAFF_REGISTERED';
   return (
     <>
       <Breadcrumb items={[{ label: t('locker.title'), href: '/account/locker/' }, { label: i.productName }]} />
@@ -60,10 +62,12 @@ function ItemDetail() {
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           {i.customerActionRequired && <Alert tone="warning" title={t('locker.actionFromTeam')}>{i.customerActionRequired}</Alert>}
+          {pickup && i.status === 'EXPECTED' && <div data-testid="item-pickup"><Alert tone="info" title={t('locker.pickupTitle')}>{t('locker.pickupBody', { ref: i.pickupRef ?? '—' })}</Alert></div>}
           <Card>
             <DefinitionList
               rows={[
                 [t(`${f}.seller`), i.seller],
+                ...(pickup && i.pickupRef ? ([[t('locker.pickupRef'), i.pickupRef]] as Array<[string, React.ReactNode]>) : []),
                 [t(`${f}.orderReference`), i.orderReference],
                 [t(`${f}.trackingNumber`), i.trackingNumber],
                 ...(i.courier ? ([[t(`${f}.courier`), <CourierValue key="courier" value={i.courier} tracking={i.trackingNumber} />]] as Array<[string, React.ReactNode]>) : []),
@@ -124,7 +128,13 @@ function ItemDetail() {
         </div>
         <div className="space-y-4">
           <NextActionPanel entity={d.entity} status={d.status} nextKey={d.nextAction.key} mustAct={d.nextAction.customerMustAct}>
-            {i.status === 'EXPECTED' && (
+            {i.status === 'EXPECTED' && pickup && (
+              // A pickup our team arranged: the customer asks us rather than cancelling it themselves.
+              <Link href={`/account/support/new/?item=${encodeURIComponent(i.id)}&ref=${encodeURIComponent(reference)}&name=${encodeURIComponent(i.productName)}`} className="font-semibold text-navy-800 underline underline-offset-2" data-testid="pickup-contact">
+                {t('locker.pickupChange')}
+              </Link>
+            )}
+            {i.status === 'EXPECTED' && !pickup && (
               <Button variant="secondary" onClick={async () => { await api(`/me/packages/${i.id}/cancel`, { body: {} }); void item.reload(); }}>
                 {t('locker.cancelExpected')}
               </Button>

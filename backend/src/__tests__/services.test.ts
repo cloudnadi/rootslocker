@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ensureProfile, createAddress } from '../services/profile';
-import { getCustomerLocker, receivePackage, adminUpdateItem, registerExpectedPackage, adminRegisterExpectedPackages, getCustomerItem } from '../services/locker';
+import { getCustomerLocker, receivePackage, adminUpdateItem, registerExpectedPackage, adminRegisterExpectedPackages, getCustomerItem, cancelExpectedPackage } from '../services/locker';
 import { createShoppingRequest, adminUpdateRequest, getCustomerRequest } from '../services/shopping';
 import { approveQuotation, createQuotation, sendQuotation, getCustomerQuotation } from '../services/quotations';
 import { recordPayment, createRefund } from '../services/payments';
@@ -219,7 +219,8 @@ describe('staff registering expected packages', () => {
     const u = await customer(deps, 'u1');
     const { items } = await adminRegisterExpectedPackages(deps, { customerId: 'u1', pickupRef: 'PKP-1042', packages: [{ seller: 'Local shop', productDescription: 'Kurta', packageCount: 1 }] }, ADMIN);
     expect(items[0]).toMatchObject({ userId: 'u1', source: 'STAFF_REGISTERED', status: 'EXPECTED', pickupRef: 'PKP-1042', registeredBy: ADMIN.id });
-    expect(email.outbox.some((m) => m.subject === 'We are expecting your package')).toBe(true);
+    expect(email.outbox.filter((m) => m.subject === 'We have arranged a pickup for you')).toHaveLength(1);
+    expect(email.outbox.some((m) => m.subject === 'We are expecting your package')).toBe(false);
     const view = await getCustomerItem(deps, 'u1', items[0]!.id);
     expect(view.pickupRef).toBe('PKP-1042');
     expect(view).not.toHaveProperty('registeredBy');
@@ -236,7 +237,27 @@ describe('staff registering expected packages', () => {
     await expect(adminRegisterExpectedPackages(deps, { customerId: 'u1', packages: pkg }, ADMIN)).rejects.toThrow();
     await expect(adminRegisterExpectedPackages(deps, { customerId: 'nobody', pickupRef: 'X1', packages: pkg }, ADMIN)).rejects.toThrow(/existing customer/);
     await adminRegisterExpectedPackages(deps, { customerId: 'u1', pickupRef: 'X1', notifyCustomer: false, packages: pkg }, ADMIN);
-    expect(email.outbox.some((m) => m.subject === 'We are expecting your package')).toBe(false);
+    expect(email.outbox.some((m) => m.subject === 'We are expecting your package' || m.subject === 'We have arranged a pickup for you')).toBe(false);
+  });
+
+  it('sends one pickup message for several packages, naming the pickup reference', async () => {
+    const { deps } = testDeps();
+    await customer(deps, 'u1');
+    const pkg = (name: string) => ({ seller: 'Shop', productDescription: name, packageCount: 1 });
+    await adminRegisterExpectedPackages(deps, { customerId: 'u1', pickupRef: 'PKP-7', packages: [pkg('Shoes'), pkg('Saree')] }, ADMIN);
+    const sent = (await deps.repos.notifications.listAllByOwner('u1')).filter((x) => x.event === 'PICKUP_ARRANGED');
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0])).toContain('PKP-7');
+    expect(JSON.stringify(sent[0])).toContain('2 packages');
+  });
+
+  it('does not let the customer cancel a pickup our team arranged', async () => {
+    const { deps } = testDeps();
+    await customer(deps, 'u1');
+    const { items } = await adminRegisterExpectedPackages(deps, { customerId: 'u1', pickupRef: 'PKP-9', packages: [{ seller: 'Shop', productDescription: 'Shoes', packageCount: 1 }] }, ADMIN);
+    await expect(cancelExpectedPackage(deps, 'u1', items[0]!.id, actor('u1'))).rejects.toThrow(/contact us/);
+    const own = await registerExpectedPackage(deps, 'u1', { seller: 'Amazon India', productDescription: 'Kurta', packageCount: 1 }, actor('u1'));
+    expect((await cancelExpectedPackage(deps, 'u1', own.id, actor('u1'))).status).toBe('ARCHIVED');
   });
 });
 

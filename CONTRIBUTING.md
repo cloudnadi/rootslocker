@@ -13,7 +13,8 @@ No AWS account is needed locally. See [docs/local-development.md](docs/local-dev
 
 ## Branches and pull requests
 
-- `develop` is the integration branch; open pull requests against it.
+- `develop` is the integration branch; open pull requests against it (any branch may merge into `develop`).
+- Only `develop` may be merged into `main`, as a merge commit (never squash or rebase). See [docs/releases.md](docs/releases.md#branch-rules).
 - `main` is the release branch. A push to `main` runs the [Deploy workflow](docs/deployment.md#6-cicd-github-actions) (staging only; production is deployed by hand with Actions → Deploy → Run workflow, target `production`; dev is not deployed by the pipeline), and only when the repository variable `DEPLOY_ENABLED=true`.
 - CI runs on every pull request and on pushes to `main` and `develop`.
 - Use a short-lived branch per change (for example `fix/…`, `docs/…`, `cleanup/…`). Keep each pull request to one purpose so it can be reviewed and reverted on its own.

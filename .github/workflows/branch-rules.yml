@@ -1,0 +1,76 @@
+name: Branch rules
+
+# Release flow: feature branches → develop (any branch, any merge method) → main (only from develop, only as a merge commit).
+#
+# - "Release PR source" runs on every pull request. It fails a pull request into main whose head is not this repository's
+#   develop branch, and passes every other pull request (so it can be a required check on both main and develop).
+#   It reruns when a pull request's base branch is changed.
+# - "Main moved by a release merge commit" runs after each push to main. A workflow cannot see or choose the merge method
+#   before a merge, so the main ruleset (allowed merge methods: merge commit only) is what enforces it; this job reports
+#   loudly if main ever moves by a squash, a rebase or a direct push anyway.
+# See docs/releases.md#branch-rules.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: branch-rules-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  release-source:
+    name: Release PR source
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull requests into main come from develop
+        env:
+          # Passed via env (never interpolated into the script) so a branch name cannot inject shell.
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$BASE" != "main" ]; then
+            echo "Pull request into $BASE: any branch may merge here."
+            exit 0
+          fi
+          if [ "$HEAD_REPO" != "$REPO" ] || [ "$HEAD_REF" != "develop" ]; then
+            echo "::error::Only $REPO:develop can be merged into main (this pull request is from $HEAD_REPO:$HEAD_REF). Open it against develop instead."
+            exit 1
+          fi
+          echo "Release pull request from develop into main. Merge it with \"Create a merge commit\"."
+
+  main-merge-commit:
+    name: Main moved by a release merge commit
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: The new head of main is a merge commit of a pull request from develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          parents="$(gh api "repos/$REPO/commits/$SHA" --jq '.parents | length')"
+          prs="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | map("\(.number) \(.head.repo.full_name):\(.head.ref)") | .[]')"
+          echo "Commit $SHA has $parents parent(s). Pull requests: ${prs:-none}"
+          if [ -z "$prs" ]; then
+            echo "::error::main moved to $SHA without a pull request (a direct push). Releases reach main only through a pull request from develop."
+            exit 1
+          fi
+          if ! grep -qx "[0-9]* $REPO:develop" <<<"$prs"; then
+            echo "::error::main moved to $SHA through a pull request that is not from develop ($prs)."
+            exit 1
+          fi
+          if [ "$parents" -ne 2 ]; then
+            echo "::error::main moved to $SHA by a squash or rebase merge. Release pull requests must use \"Create a merge commit\" so main and develop share history."
+            exit 1
+          fi
+          echo "main moved by a merge commit of a pull request from develop."

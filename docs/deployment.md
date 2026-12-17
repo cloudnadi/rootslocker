@@ -154,11 +154,13 @@ If a variable is missing, the deploy job stops at its **Preflight** step and nam
 
 No AWS keys are stored in GitHub (OIDC).
 
-**Publish shop pages** (`.github/workflows/publish-shop.yml`, run manually) rebuilds and uploads the
+**Publish shop and Can I ship pages** (`.github/workflows/publish-shop.yml`, run manually) rebuilds and uploads the
 frontend only, for one environment, so products added since the last deploy get their pre-rendered
-pages. It uses the same environment variables as the deploy (`AWS_DEPLOY_ROLE_ARN`, `TF_BACKEND_HCL`).
-Every frontend build reads the API's product list (`frontend/scripts/snapshot-catalog.mjs`), so the
-API must be reachable from where you build.
+pages, and the "Can I send X to Y?" pages follow the current checker rules (see
+[ship-check.md](ship-check.md#can-i-send-x-to-y-pages)). The job summary lists the topic pages published and skipped.
+It uses the same environment variables as the deploy (`AWS_DEPLOY_ROLE_ARN`, `TF_BACKEND_HCL`).
+Every frontend build reads the API's product list and checker rules (`frontend/scripts/snapshot-catalog.mjs`,
+`snapshot-ship-check.mjs`), so the API must be reachable from where you build.
 
 **Releases** (`.github/workflows/release.yml`, run manually on `main`) tag the head of `main` as the next
 `vMAJOR.MINOR.PATCH` and publish a GitHub release. Each deploy shows its release, commit and environment at the bottom

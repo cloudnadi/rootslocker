@@ -249,6 +249,24 @@ export async function previewCheck(deps: Deps, input: unknown) {
   return { result, categoryNames: categoryNames(ship, result.categoryIds), notices: noticesFor(ship.notices, data.destination, ship.euMembers), internalNotes: notes };
 }
 
+/**
+ * Every rule, category, EU member and active notice as customers may see them (no internal notes, no reviewer names),
+ * for the build-time snapshot behind the "Can I send X to Y?" pages (frontend/scripts/snapshot-ship-check.mjs).
+ * Unverified rules are included so the build can tell which topics must wait for verification.
+ */
+export async function publicRules(deps: Deps) {
+  const [ship, config] = await Promise.all([loadShipData(deps), deps.repos.config.get()]);
+  return {
+    rules: ship.rules.map(({ id, version, ruleType, country, category, status, customerExplanation, sourceUrl, maxQuantity, verified, lastVerifiedDate }) => ({
+      id, version, ruleType, country, category, status, customerExplanation, sourceUrl, maxQuantity, verified, lastVerifiedDate,
+    })),
+    categories: ship.categories.map(({ id, name, hsPrefixes }) => ({ id, name, hsPrefixes })),
+    euMembers: ship.euMembers,
+    notices: ship.notices.filter((n) => n.active).map(({ id, country, severity, text: body, sourceUrl, verified, active }) => ({ id, country, severity, text: body, sourceUrl, verified, active })),
+    whatsappNumber: config.shipCheck.whatsappNumber,
+  };
+}
+
 /** Destinations, categories and the WhatsApp number for the public page and shopping list. */
 export async function publicOptions(deps: Deps) {
   const [ship, config] = await Promise.all([loadShipData(deps), deps.repos.config.get()]);

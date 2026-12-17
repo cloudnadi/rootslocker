@@ -55,6 +55,8 @@ export function publicRouter(deps: () => Deps) {
   r.post('/public/sign-up/verify', (req) => verifySignUp(deps(), req.body, req.ip), 201);
   // "Can I ship this?" — rate-limited per IP here and by WAF; AI calls are also capped per day.
   r.get('/public/ship-check/options', () => shipCheck.publicOptions(deps()));
+  // Customer-facing rule data for the build-time snapshot of the "Can I send X to Y?" pages.
+  r.get('/public/ship-check/rules', () => shipCheck.publicRules(deps()));
   r.post('/public/ship-check/classify', async (req) => {
     shipCheck.validateQuantity(req.body); // bad input costs nothing: no captcha check, no AI call
     await requireCaptcha(deps(), req.body, req.ip, 'ship_check'); // before any AI call

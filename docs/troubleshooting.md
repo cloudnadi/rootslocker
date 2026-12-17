@@ -29,7 +29,7 @@ Symptoms we have hit, with the cause and the fix. Most come from deploying or bu
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Old pages after a deploy | CloudFront cache. | `scripts/deploy-frontend.sh` invalidates `/*`; if you synced by hand, run `aws cloudfront create-invalidation`. |
-| A newly added product has no page | Product pages are pre-rendered at build time from the API's list. | Run the **Publish shop pages** workflow for that environment ([deployment.md](deployment.md#6-cicd-github-actions)). |
+| A newly added product has no page | Product pages are pre-rendered at build time from the API's list. | Run the **Publish shop and Can I ship pages** workflow for that environment ([deployment.md](deployment.md#6-cicd-github-actions)). |
 | Payments show as manual | A value in the `payment-providers` secret is still `PLACEHOLDER`. | Set the real Razorpay keys ([payments.md](payments.md)). |
 | Sign-up codes or resets are not delivered | `cognito_email_via_ses` is still `false`, or SES is in sandbox mode. | Verify the SES identity, request production access, then set `cognito_email_via_ses = true` and apply. |
 | Forms show no bot check | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` was empty at build time. | Rebuild with `TURNSTILE_SITE_KEY=<key> scripts/deploy-frontend.sh <env>`, then set the secret ([bugfixes/BUG-002.md](bugfixes/BUG-002.md)). |

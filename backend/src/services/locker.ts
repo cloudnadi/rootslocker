@@ -258,6 +258,7 @@ export async function adminRegisterExpectedPackages(deps: Deps, input: unknown, 
   const customer = await deps.repos.users.get(customerId);
   if (!customer) throw badRequest('Choose an existing customer.');
   if (customer.status === 'SUSPENDED') throw badRequest('This customer is suspended.');
+  if (customer.status === 'DEACTIVATED') throw badRequest('This customer\'s account is deactivated. Reactivate it first.');
   return registerExpectedPackages(deps, customerId, rest, actor, { pickupRef, notifyCustomer });
 }
 
@@ -316,6 +317,7 @@ export async function presignReceivePhoto(deps: Deps, lockerId: string, input: u
 export async function receivePackage(deps: Deps, input: unknown, actor: AdminActor) {
   const data = parse(receivePackageInput, input);
   const locker = await deps.repos.lockers.getOrThrow(data.lockerId, 'Locker');
+  if (locker.status === 'CLOSED') throw badRequest('This locker is closed because the customer\'s account is deactivated. Do not accept the parcel, or ask a manager to reactivate the account.');
   if (locker.status !== 'ACTIVE') throw badRequest('Locker is not active');
   const config = await deps.repos.config.get();
   const now = deps.clock.now();

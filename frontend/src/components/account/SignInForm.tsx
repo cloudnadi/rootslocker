@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Input } from '@/components/ui';
 import { t } from '@/i18n';
 import { useOptionalAuth } from '@/lib/auth/AuthProvider';
@@ -31,6 +31,8 @@ function AuthenticatorEnrolment({ secret, otpauthUri }: { secret: string; otpaut
   );
 }
 
+const noSubscribe = () => () => undefined;
+
 export { safeNext } from '@/lib/safe-next';
 import { safeNext } from '@/lib/safe-next';
 
@@ -44,6 +46,13 @@ export function SignInForm({ realm }: { realm: Realm }) {
   const [enrolment, setEnrolment] = useState<{ secret: string; otpauthUri: string }>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // Sent here after a customer deactivated their account, or when a deactivated account's session was ended.
+  // Read from the URL in the browser only (the page is static HTML), so the server render shows no notice.
+  const deactivated = useSyncExternalStore(
+    noSubscribe,
+    () => realm === 'customer' && new URLSearchParams(window.location.search).get('deactivated') === '1',
+    () => false,
+  );
 
   async function handle(result: SignInResult) {
     if (result.status === 'SIGNED_IN') {
@@ -65,7 +74,10 @@ export function SignInForm({ realm }: { realm: Realm }) {
     try {
       await handle(await fn());
     } catch (err) {
-      setError((err as Error).message || t('common.errorGeneric'));
+      // Cognito refuses a disabled (deactivated) customer account with "User is disabled.".
+      const message = (err as Error).message;
+      if (realm === 'customer' && /user is disabled/i.test(message ?? '')) setError(t('auth.accountDeactivated'));
+      else setError(message || t('common.errorGeneric'));
     } finally {
       setBusy(false);
     }
@@ -80,6 +92,7 @@ export function SignInForm({ realm }: { realm: Realm }) {
       <p className="mt-2 text-charcoal-600">
         {step === 'mfaSetup' ? t('auth.mfaSetupIntro') : step === 'mfa' ? t('auth.mfaIntro') : step === 'newPassword' ? t('auth.passwordHint') : realm === 'admin' ? t('auth.adminLoginIntro') : t('auth.loginIntro')}
       </p>
+      {deactivated && <div className="mt-4" role="status"><Alert tone="info">{t('auth.accountDeactivated')}</Alert></div>}
       {isLocalDevAuth && (
         <div className="mt-4">
           <Alert tone="warning">

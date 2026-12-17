@@ -1,6 +1,8 @@
 import {
   AdminCreateUserCommand,
   AdminDeleteUserCommand,
+  AdminDisableUserCommand,
+  AdminEnableUserCommand,
   AdminGetUserCommand,
   AdminSetUserPasswordCommand,
   AdminUserGlobalSignOutCommand,
@@ -60,6 +62,13 @@ export interface CustomerIdentity {
   reissueTemporaryPassword(email: string): Promise<{ temporaryPassword: string }>;
   /** Removes an account (used only to undo a staff registration that could not be completed). */
   remove(email: string): Promise<void>;
+  /**
+   * Switches sign-in off for a deactivated account and signs it out everywhere (its refresh tokens stop working).
+   * Nothing is deleted. An email without a sign-in account is not an error: there is nothing to switch off.
+   */
+  disable(email: string): Promise<void>;
+  /** Switches sign-in back on for a reactivated account; the person signs in with the password they had. */
+  enable(email: string): Promise<void>;
 }
 
 export class IdentityExistsError extends Error {}
@@ -180,11 +189,29 @@ export class CognitoCustomerIdentity implements CustomerIdentity {
       if (!(err instanceof UserNotFoundException)) throw err;
     }
   }
+
+  async disable(email: string): Promise<void> {
+    try {
+      await this.client.send(new AdminDisableUserCommand({ UserPoolId: this.poolId, Username: email }));
+      // A disabled user cannot sign in again; this also revokes the refresh tokens of sessions already open.
+      await this.client.send(new AdminUserGlobalSignOutCommand({ UserPoolId: this.poolId, Username: email }));
+    } catch (err) {
+      if (!(err instanceof UserNotFoundException)) throw err;
+    }
+  }
+
+  async enable(email: string): Promise<void> {
+    try {
+      await this.client.send(new AdminEnableUserCommand({ UserPoolId: this.poolId, Username: email }));
+    } catch (err) {
+      if (!(err instanceof UserNotFoundException)) throw err;
+    }
+  }
 }
 
 /** Local runs and tests. */
 export class MemoryCustomerIdentity implements CustomerIdentity {
-  readonly accounts = new Map<string, { sub: string; status: Exclude<IdentityStatus, 'NONE'>; password: string; mustChangePassword?: boolean } & Omit<NewCustomerIdentity, 'password' | 'email'>>();
+  readonly accounts = new Map<string, { sub: string; status: Exclude<IdentityStatus, 'NONE'>; password: string; mustChangePassword?: boolean; disabled?: boolean } & Omit<NewCustomerIdentity, 'password' | 'email'>>();
 
   async status(email: string): Promise<IdentityStatus> {
     return this.accounts.get(email.toLowerCase())?.status ?? 'NONE';
@@ -218,6 +245,16 @@ export class MemoryCustomerIdentity implements CustomerIdentity {
   async remove(email: string) {
     this.accounts.delete(email.toLowerCase());
   }
+
+  async disable(email: string) {
+    const a = this.accounts.get(email.toLowerCase());
+    if (a) a.disabled = true;
+  }
+
+  async enable(email: string) {
+    const a = this.accounts.get(email.toLowerCase());
+    if (a) a.disabled = false;
+  }
 }
 
 /** An API function without access to the customer pool. */
@@ -230,4 +267,6 @@ export class UnconfiguredCustomerIdentity implements CustomerIdentity {
   async createWithTemporaryPassword(): Promise<{ sub: string; temporaryPassword: string }> { return this.fail(); }
   async reissueTemporaryPassword(): Promise<{ temporaryPassword: string }> { return this.fail(); }
   async remove(): Promise<void> { return this.fail(); }
+  async disable(): Promise<void> { return this.fail(); }
+  async enable(): Promise<void> { return this.fail(); }
 }

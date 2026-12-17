@@ -4,6 +4,7 @@ import { AppError, badRequest, forbidden } from '../lib/errors';
 import { newId } from '../lib/ids';
 import { countryCode, currency, parse, partialUpdate, phone, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
+import { accountDeactivatedError } from './account-deactivation';
 import { SYSTEM_ACTOR, type Actor, type Deps } from './context';
 import { notify } from './notifications';
 
@@ -75,6 +76,7 @@ export async function ensureProfile(
 export async function getActiveProfile(deps: Deps, userId: string) {
   const profile = await deps.repos.users.get(userId);
   if (!profile) throw badRequest('Profile not found. Complete registration first.');
+  if (profile.status === 'DEACTIVATED') throw accountDeactivatedError();
   if (profile.status !== 'ACTIVE') throw forbidden('This account is suspended. Please contact support.');
   return profile;
 }

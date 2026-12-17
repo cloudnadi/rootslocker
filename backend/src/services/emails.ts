@@ -139,6 +139,51 @@ export function customerAccessEmail(p: { appUrl: string; to: string; name: strin
   return { to: p.to, subject: c.subject, ...body };
 }
 
+export type AccountStatusChange = 'DEACTIVATED_BY_CUSTOMER' | 'DEACTIVATED_BY_STAFF' | 'REACTIVATED';
+
+/**
+ * Tells the customer their account was deactivated (by them or by our team) or reactivated. Sent whatever their
+ * notification settings, because it is about their access to the account. The staff reason is not included: it is
+ * written for the audit log, not for the customer.
+ */
+export function accountStatusEmail(p: { appUrl: string; to: string; name: string; lockerId?: string; change: AccountStatusChange }): EmailMessage {
+  const name = firstName(p.name);
+  const help = `Write to ${SUPPORT_CONTACT.email} or message us on WhatsApp at ${SUPPORT_CONTACT.phoneDisplay}.`;
+  const c = p.change === 'REACTIVATED'
+    ? {
+        subject: 'Your RootsLocker account is active again',
+        heading: `Welcome back, ${name}`,
+        blocks: [
+          { type: 'paragraph', text: `Your RootsLocker account has been reactivated${p.lockerId ? ` and your locker ${p.lockerId} is open again` : ''}. Sign in with your email and the password you had before. If you have forgotten it, use "Forgot password" on the sign-in page.` },
+          { type: 'button', label: 'Sign in', url: `${site(p.appUrl)}/login/` },
+          { type: 'paragraph', text: `Questions? ${help}` },
+        ] as EmailBlock[],
+      }
+    : {
+        subject: 'Your RootsLocker account has been deactivated',
+        heading: `Your account is deactivated, ${name}`,
+        blocks: [
+          {
+            type: 'paragraph',
+            text: p.change === 'DEACTIVATED_BY_CUSTOMER'
+              ? 'As you asked, we have deactivated your RootsLocker account. You can no longer sign in, and we will not accept new parcels for your locker.'
+              : 'Our team has deactivated your RootsLocker account. You can no longer sign in, and we will not accept new parcels for your locker.',
+          },
+          { type: 'paragraph', text: 'Nothing has been deleted: your details, history and any RootsLocker Credit are kept. If anything was still on its way to you, our team will be in touch about it.' },
+          { type: 'paragraph', text: `To use your account again, ask us to reactivate it. ${help}` },
+          { type: 'note', text: p.change === 'DEACTIVATED_BY_CUSTOMER' ? `If you did not deactivate your account, contact us straight away at ${SUPPORT_CONTACT.email}.` : `If you think this is a mistake, contact us at ${SUPPORT_CONTACT.email}.` },
+        ] as EmailBlock[],
+      };
+  const body = renderBrandedEmail({
+    appUrl: p.appUrl,
+    preheader: c.subject,
+    heading: c.heading,
+    blocks: c.blocks,
+    reason: 'You received this email because the status of your RootsLocker account changed.',
+  });
+  return { to: p.to, subject: c.subject, ...body };
+}
+
 /**
  * The welcome offer for a customer who has not ordered yet: the first reminder introduces their personal code, later
  * ones remind them, and the last says it is the last reminder. Every one has a link to stop these emails.

@@ -66,6 +66,17 @@ export function json(statusCode: number, body: unknown): HttpResult {
 
 export class Router<A extends AuthContext> {
   private routes: Route<A>[] = [];
+  /** Runs before every route of this router, after the caller is identified (e.g. refuse a deactivated account). */
+  private guard?: (req: Request<A>) => Promise<void>;
+
+  before(guard: (req: Request<A>) => Promise<void>) {
+    this.guard = guard;
+    return this;
+  }
+
+  async runGuard(req: Request<A>) {
+    await this.guard?.(req);
+  }
 
   private add(method: string, path: string, handler: RouteHandler<A>, status = 200) {
     this.routes.push({ method, segments: path.split('/').filter(Boolean), handler, status });
@@ -173,6 +184,7 @@ export function createHttpHandler<A extends AuthContext>(opts: {
         requestId,
         log: log.child({ actor: 'userId' in auth ? auth.userId : 'anonymous' }),
       };
+      await opts.router.runGuard(req);
       const result = await matched.route.handler(req);
       status = matched.route.status;
       return json(status, status === 204 ? undefined : result ?? {});

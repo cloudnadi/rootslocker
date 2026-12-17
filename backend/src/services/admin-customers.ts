@@ -75,6 +75,8 @@ export async function getCustomer360(deps: Deps, userId: string) {
 export async function setCustomerStatus(deps: Deps, userId: string, status: UserProfile['status'], input: unknown, actor: AdminActor) {
   const { reason } = parse(z.object({ reason: requiredText(500) }), input);
   const profile = await deps.repos.users.getOrThrow(userId, 'Customer');
+  // Deactivation has its own reactivation, which also switches sign-in back on (services/account-deactivation.ts).
+  if (profile.status === 'DEACTIVATED') throw badRequest('This account is deactivated. Use "Reactivate account" instead.');
   const saved = await deps.repos.users.save({ ...profile, status });
   if (profile.lockerId) {
     const locker = await deps.repos.lockers.get(profile.lockerId);

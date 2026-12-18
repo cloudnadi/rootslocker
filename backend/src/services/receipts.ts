@@ -41,7 +41,7 @@ export function buildReceiptPdf(d: ReceiptData): Buffer {
   const L = 48;
   const R = doc.pageWidth - 48;
   let y = 96;
-  drawLogo(doc, L, 36, 34);
+  drawLogo(doc, L, 30, 44);
   const { payment: p, order: o } = d;
   const configured = d.company.registeredAddress && !/TO BE CONFIGURED/i.test(d.company.registeredAddress);
 

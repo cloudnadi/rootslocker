@@ -319,7 +319,7 @@ function drawInvoice(doc: PdfDocument, inv: Invoice) {
   const R = doc.pageWidth - 40;
   const exportInvoice = inv.series === 'E';
   let y = 44;
-  drawLogo(doc, L, y - 6, 36);
+  drawLogo(doc, L, y - 8, 52);
   doc.text(exportInvoice ? 'EXPORT INVOICE' : 'TAX INVOICE', R, y + 6, { size: 15, bold: true, align: 'right' });
   if (exportInvoice) doc.text('Export of services / goods under Letter of Undertaking', R, y + 20, { size: 7.5, gray: 0.4, align: 'right' });
   y += 52;

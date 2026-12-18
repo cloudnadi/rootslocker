@@ -105,8 +105,8 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
     }
   }
 
-  const num = (k: keyof typeof v, label: string, hint?: string) => (
-    <Input label={label} type="number" min={0} step="0.01" value={v[k]} onChange={(e) => setV((s) => ({ ...s, [k]: e.target.value }))} optional hint={hint} />
+  const num = (k: keyof typeof v, label: string) => (
+    <Input label={label} type="number" min={0} step="0.01" value={v[k]} onChange={(e) => setV((s) => ({ ...s, [k]: e.target.value }))} optional />
   );
   const selectedCarrier = carriers.data?.find((c) => c.code === carrier.code);
 
@@ -118,12 +118,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
         {subjectType === 'SHOPPING_REQUEST' && num('domestic', 'India domestic shipping (₹)')}
         {num('intl', 'International shipping (₹)')}
         {num('storage', 'Storage fees (₹)')}
-        {num(
-          'taxPct',
-          'Tax rate (%) — charged on the lines ticked under Configuration → GST on',
-          // No tax line: the invoice treats the quoted fees as GST-inclusive and carves the GST out of them (docs/gst-compliance-review.md F1.8).
-          v.taxPct ? undefined : 'Left blank, the fees above are treated as including GST: the invoice takes GST out of them (₹1,000 → ₹847.46 + ₹152.54 GST at 18%). Enter 18 to add GST on top.',
-        )}
+        {num('taxPct', 'Tax rate (%) — charged on the lines ticked under Configuration → GST on')}
         {num('other', 'Other charges (₹)')}
         <Input label="Other charges label" value={v.otherLabel} onChange={(e) => setV((s) => ({ ...s, otherLabel: e.target.value }))} optional />
         {num('discount', 'Discount (₹)')}

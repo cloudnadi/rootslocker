@@ -1,4 +1,4 @@
-import { chargeKindOf, exactGstInr, quotationTaxableInr, type TaxContext } from './gst';
+import { chargeKindOf, exactGstInr, exactGstParts, gstLineLabel, gstReady, quotationTaxableInr, type TaxContext } from './gst';
 import { forwardingFeeFor, shippingHandlingFor, type CarrierConfig, type PlatformConfig } from './config';
 import { carrierWeightRule, chargeableWeightKg, isCarrierUsable, shippingHandlingFee, wholeRupees, zoneRateInr, type HandlingFeeRule } from './shipping-estimates';
 import { convertFromInr, type CurrencyCode } from './currency';
@@ -227,8 +227,16 @@ export const otherChargesRule: PricingRule = (input) =>
 export const taxRule: PricingRule = (input, ctx, linesSoFar) => {
   const g = ctx.config.gst;
   const taxInput = linesSoFar.map((l) => ({ code: l.code, description: l.label, amount: l.amount }));
+  // No tax line given: for a customer, GST is added on top by itself, from the GST settings, line by line (GST review F1.8),
+  // so a quotation never turns GST-inclusive because nobody typed a rate. Nothing is added before the GSTIN is set.
+  if (!input.taxes?.length) {
+    if (!g || !ctx.tax || !gstReady(g)) return [];
+    const parts = exactGstParts(taxInput, g, ctx.tax);
+    const total = parts.cgst + parts.sgst + parts.igst;
+    return total > 0 ? [line('TAX', gstLineLabel(parts), total)] : [];
+  }
   const taxable = quotationTaxableInr(linesSoFar, g, ctx.tax);
-  return (input.taxes ?? []).map((t) => {
+  return input.taxes.map((t) => {
     if (t.amountInr !== undefined) return line('TAX', t.label, nonNegative(t.amountInr));
     const rate = nonNegative(t.ratePct);
     return line('TAX', t.label, g && ctx.tax ? exactGstInr(taxInput, g, ctx.tax, rate) : (taxable * rate) / 100);

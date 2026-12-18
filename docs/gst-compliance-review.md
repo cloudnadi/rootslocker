@@ -12,9 +12,10 @@ the proposal as defaults), F1.5 (new kinds CONCIERGE, CONCIERGE_ON_GOODS, DELAYE
 F2.1 (mixed orders get an E invoice and a D invoice, linked), F2.2 (endorsement, "EXPORT INVOICE", destination country),
 F2.4, F2.5, F2.6, F2.7 (reimbursements in their own block, out of the taxable value), F2.8, F2.10 (proposed SAC
 defaults, per-product HSN, and an invoice with a blank SAC/HSN on a GST or export line is refused and staff alerted),
-F3.6 (an issue claim per payment, so no number is burnt).
+F3.6 (an issue claim per payment, so no number is burnt), F1.8 (every quotation adds GST on top by itself, per line, from
+the GST settings; staff no longer type a tax rate).
 
-Still open: F1.7 (state as a code at sign-up), F1.8 (GST added automatically to every quotation), F2.3 (customer GSTIN),
+Still open: F1.7 (state as a code at sign-up), F2.3 (customer GSTIN),
 F2.9 (structured bank details and terms), F3.1 to F3.5 (credit notes on refunds, immutable corrections, receipt
 vouchers, GSTR-1 export, reconciliation links). F1.4 for RootsLocker Credit (discount or payment) needs the CA.
 
@@ -88,6 +89,7 @@ failing test maps to a finding below.
 - **What is wrong:** if a quotation is sent without a tax line, the invoice treats the fees as GST-inclusive and carves 18/118 out of them (the business absorbs the tax and the taxable value is understated relative to the price list). A fixed `amountInr` tax can be any number. A single rate is applied to the sum of taxable lines, not per line.
 - **Example:** Kerala customer, storage ₹1,000 quoted without a tax line: invoice shows taxable ₹847.46 + CGST ₹76.27 + SGST ₹76.27.
 - **Fix:** compute GST automatically, per line, from the GST settings for every quotation (no manual tax lines), and show it on the quotation before payment.
+- **Status:** fixed (Dec 2026): `taxRule` in `shared/src/pricing.ts` adds the line when none is given; the quotation builder has no tax rate field.
 
 ---
 

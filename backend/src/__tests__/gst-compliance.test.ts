@@ -24,7 +24,7 @@ const PRODUCT = 850_000;
 const STORAGE = 25_000; // 5 days
 
 /** A Personal Shopper order: product cost + fee + 5 days storage + repacking + carrier, with GST at 18% as quoted. */
-async function scenarioA(opts: { now?: string; country?: string; region?: string; coupon?: boolean } = {}) {
+async function scenarioA(opts: { now?: string; country?: string; region?: string; coupon?: boolean; autoGst?: boolean } = {}) {
   const t = testDeps(opts.now ?? '2026-12-10T09:00:00.000Z');
   const country = opts.country ?? 'US';
   await updateConfig(t.deps, { expectedVersion: 0, gst: GST, business: { legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED', registeredAddress: 'Kozhikode, Kerala', supportEmail: 'support@rootslocker.com', grievanceOfficerName: 'G', grievanceOfficerEmail: 'g@rootslocker.com', jurisdiction: 'Kozhikode' } }, ADMIN);
@@ -36,7 +36,7 @@ async function scenarioA(opts: { now?: string; country?: string; region?: string
   const created = await createQuotation(t.deps, {
     subjectType: 'SHOPPING_REQUEST',
     subjectId: sr.id,
-    pricing: { productValueInr: PRODUCT, applyServiceFee: true, storageFeeInr: STORAGE, repack: true, internationalShippingInr: 400_000, taxes: [{ label: 'GST 18%', ratePct: 18 }] },
+    pricing: { productValueInr: PRODUCT, applyServiceFee: true, storageFeeInr: STORAGE, repack: true, internationalShippingInr: 400_000, ...(opts.autoGst ? {} : { taxes: [{ label: 'GST 18%', ratePct: 18 }] }) },
   }, ADMIN);
   await sendQuotation(t.deps, created.id, ADMIN);
   const q = await t.deps.repos.quotations.getOrThrow(created.id);
@@ -126,6 +126,44 @@ describe('(e) WELCOMEHOME coupon on case (a)', () => {
     // The GST on the discount came off at checkout, so the two invoices add up to what the customer paid.
     expect(order.offer!.taxReliefInr).toBeGreaterThan(0);
     expect(domestic!.totals.total + exp!.totals.total).toBe(order.baseAmountInr);
+  });
+});
+
+describe('F1.8: GST added to the quotation by itself when staff give no tax line', () => {
+  it('Kerala customer: GST on top, equal to what the invoice charges, so the invoice adds up to the amount paid', async () => {
+    const { deps, q, order } = await scenarioA({ country: 'IN', region: 'Kerala', autoGst: true });
+    const tax = q.lines.find((l) => l.code === 'TAX');
+    expect(tax?.label).toBe('GST (CGST + SGST)');
+    const [inv] = await invoicesOf(deps, order.id);
+    expect(inv!.taxBasis).toBe('QUOTATION_TAX_LINES');
+    expect(inv!.totals.cgst + inv!.totals.sgst + inv!.totals.igst).toBe(tax!.amount);
+    expect(inv!.totals.total).toBe(order.baseAmountInr);
+  });
+
+  it('customer in another state: IGST on the fees, and the totals still match', async () => {
+    const { deps, q, order } = await scenarioA({ country: 'IN', region: 'Maharashtra', autoGst: true });
+    expect(q.lines.find((l) => l.code === 'TAX')?.label).toMatch(/IGST/);
+    const [inv] = await invoicesOf(deps, order.id);
+    expect(inv!.totals.igst).toBeGreaterThan(0);
+    expect(inv!.totals.total).toBe(order.baseAmountInr);
+  });
+
+  it('a discount code takes its GST off too, and the invoices add up to what was paid', async () => {
+    const { deps, order } = await scenarioA({ country: 'IN', region: 'Kerala', autoGst: true, coupon: true });
+    expect(order.offer!.discountInr).toBeGreaterThan(0);
+    expect(order.offer!.taxReliefInr).toBeGreaterThan(0);
+    const invoices = await invoicesOf(deps, order.id);
+    expect(invoices.reduce((s, i) => s + i.totals.total, 0)).toBe(order.baseAmountInr);
+  });
+
+  it('customer abroad: GST only on the hub services, carrier and fee as exports', async () => {
+    const { deps, q, order } = await scenarioA({ country: 'US', autoGst: true });
+    const tax = q.lines.find((l) => l.code === 'TAX')!;
+    const invoices = await invoicesOf(deps, order.id);
+    const domestic = invoices.find((i) => i.series === 'D')!;
+    expect(domestic.totals.cgst + domestic.totals.sgst).toBe(tax.amount);
+    expect(invoices.find((i) => i.series === 'E')!.totals.igst).toBe(0);
+    expect(invoices.reduce((s, i) => s + i.totals.total, 0)).toBe(order.baseAmountInr);
   });
 });
 

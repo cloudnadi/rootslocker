@@ -299,8 +299,9 @@ Zero-rated lines print place of supply **96-Other Countries** with the customer'
 
 How the amounts are worked out, so the invoice always adds up to what the customer paid:
 
-- If the quotation carried **tax lines**, that tax is the GST: new quotations work it out with the same per-line rules, and on the invoice it is shared across the taxed lines. An older quotation that charged tax on what is now an export still adds up: that tax is shown as IGST.
-- If it did not (Shop and hamper prices include GST), the GST is taken out of each taxed line at the configured rate.
+- **Quotations add GST on top by themselves.** Staff do not enter a tax rate: when a quotation is previewed or created for a customer, a **GST (CGST + SGST)** or **GST (IGST)** line is added from these settings (rates, GST on switches, place-of-supply rules) and the customer's billing state, exactly as the invoice will charge it. Nothing is added until the GSTIN is set. Change a setting and every new quotation follows it; quotations already sent keep their amounts.
+- That tax line is the GST on the invoice. An older quotation that charged tax on what is now an export still adds up: that tax is shown as IGST.
+- Without a tax line (Shop and hamper prices include GST, and quotations sent before 18 Dec 2026 without a rate), the GST is taken out of each taxed line at the configured rate.
 - **Offer discounts and RootsLocker Credit** are shown without GST: the tax was charged on the amounts before them. Whether they should lower the taxable value is still open with the tax adviser.
 
 **GST on switches.** The **GST treatment** (Services only / Total cost) and the **GST on** switches still decide which kinds of charge carry GST for customers in India and for hub services; exports stay zero-rated whatever is ticked. The adviser's guidance means **Total cost** (the carrier charge is taxable) and **Goods we sell** switched on, which are the defaults; check them on each environment, because saved settings keep their old values. Quotations already sent keep the tax line they were sent with.

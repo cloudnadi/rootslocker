@@ -136,3 +136,39 @@ describe('staff shipping cost calculator: local pickup', () => {
     expect(r.lines.some((l) => l.code === 'LOCAL_PICKUP')).toBe(true);
   });
 });
+
+describe('staff shipping cost calculator: customs duty estimate', () => {
+  it('estimates duty from the contents and the carrier charge, apart from the total', async () => {
+    const deps = await setup({ exchangeRates: { GBP: 120 } });
+    // £200 of clothing (above £135): 12% duty on goods + shipping (₹3,000 = £25), then 20% VAT.
+    const r = await calculateShippingCost(deps, { ...base, contents: [{ category: 'clothing', valueInr: 2_400_000 }] });
+    expect(r.duty).toMatchObject({ status: 'ESTIMATED', currency: 'GBP', goodsValueLocal: 200 });
+    expect(r.duty!.lines.map((l) => l.amountLocal)).toEqual([27, 50.4]);
+    // The total is RootsLocker's charges only.
+    expect(r.totalInr).toBe(r.subtotalInr + r.gst.totalInr);
+  });
+
+  it('falls back to the declared value, applies gift allowances and can be switched off', async () => {
+    const deps = await setup({ exchangeRates: { GBP: 120 } });
+    const declared = await calculateShippingCost(deps, { ...base, declaredValueInr: 400_000, gift: true });
+    expect(declared.duty).toMatchObject({ status: 'NONE_DUE' });
+    const off = await setup({ customsDuty: { enabled: false, showOnQuotations: false, rules: [] } });
+    expect((await calculateShippingCost(off, { ...base, declaredValueInr: 400_000 })).duty).toBeUndefined();
+  });
+
+  it('says so when the carrier price includes duties', async () => {
+    const deps = await setup({ carriers: [{ ...INDIA_POST, dutiesIncluded: true }] });
+    const r = await calculateShippingCost(deps, { ...base, declaredValueInr: 4_000_000 });
+    expect(r.duty?.status).toBe('INCLUDED');
+  });
+
+  it('prints the estimate and the disclaimer on the PDF', async () => {
+    const deps = await setup({ exchangeRates: { GBP: 120 } });
+    const file = await shippingQuotePdf(deps, { ...base, contents: [{ category: 'clothing', valueInr: 2_400_000 }] }, ADMIN);
+    const pdf = Buffer.from(file.contentBase64, 'base64').toString('latin1');
+    expect(pdf).toContain('Estimated import charges in United Kingdom');
+    expect(pdf).toContain('Approximate import charges');
+    expect(pdf).toContain('not charged by RootsLocker');
+    expect(pdf).toContain('Declared value');
+  });
+});

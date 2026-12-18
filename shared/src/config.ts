@@ -4,6 +4,7 @@ import { DEFAULT_REWARDS_SETTINGS, type RewardsSettings } from './benefits/credi
 import { DEFAULT_REFERRAL_SETTINGS, type ReferralSettings } from './benefits/referrals';
 import { DEFAULT_WELCOME_OFFER_SETTINGS, type WelcomeOfferSettings } from './benefits/welcome';
 import { DEFAULT_REPACK_EFFECTS, type RepackEffects } from './repack';
+import { DEFAULT_CUSTOMS_DUTY, type CustomsDutySettings } from './customs-duty';
 import type { CurrencyCode } from './currency';
 import type { NotificationEvent, RestrictionFlag } from './statuses';
 import type { OptionalServiceKey, ServiceAvailability, ServiceKey } from './site';
@@ -159,6 +160,8 @@ export interface PlatformConfig {
    */
   fxAutoUpdate: { enabled: boolean; marginPct: number; maxDailyChangePct: number };
   carriers: CarrierConfig[];
+  /** Approximate destination customs duty and import tax, shown in the staff calculator and on shipping quotations. */
+  customsDuty: CustomsDutySettings;
   /** Courier master data for the expected-package form (Admin → Couriers). */
   couriers: CourierConfig[];
   /** GST invoice settings (Admin → Configuration → GST). */
@@ -266,6 +269,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     { code: 'UPS', name: 'UPS', enabled: false, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'INDIA_POST', name: 'India Post', enabled: true, shippingHandlingFeePct: 6, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
   ],
+  customsDuty: DEFAULT_CUSTOMS_DUTY,
   couriers: DEFAULT_COURIERS,
   gst: DEFAULT_GST,
   rewards: DEFAULT_REWARDS_SETTINGS,

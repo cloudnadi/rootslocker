@@ -4,7 +4,7 @@ import { useDocumentTitle } from '@/lib/page-title';
 import { BilledMoney } from '@/components/account/BilledMoney';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { customerFacingLines, type Quotation } from '@rootslocker/shared';
+import { customerFacingLines, type DutyEstimate, type Quotation } from '@rootslocker/shared';
 import { RelatedPayment } from '@/components/account/RelatedPayment';
 import { OfferCode, OFFER_RETRY_CODES, type OfferSelection } from '@/components/account/OfferCode';
 import Link from 'next/link';
@@ -15,6 +15,34 @@ import { date, inr } from '@/lib/format';
 import { usePublicConfig } from '@/lib/public-config';
 
 /** The shipment or shopping request this quotation is for. */
+const local = (currency: string | undefined, n: number) => `${currency ?? ''} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim();
+
+/** Approximate import duty and tax the recipient pays on arrival: shown apart from the total, never charged by us. */
+function QuotationDuty({ duty }: { duty: DutyEstimate }) {
+  return (
+    <section className="mt-4 rounded-xl border border-charcoal-900/10 bg-mist-100 p-4 text-sm" data-testid="quotation-duty" aria-labelledby="duty-title">
+      <h3 id="duty-title" className="mb-2 font-semibold">{t('quotations.duty.title')}</h3>
+      {duty.status === 'INCLUDED' && <p>{t('quotations.duty.included')}</p>}
+      {duty.status === 'NO_VALUE' && <p>{t('quotations.duty.noValue')}</p>}
+      {(duty.status === 'ESTIMATED' || duty.status === 'NONE_DUE') && (
+        <>
+          {duty.lines.length > 0 && (
+            <ul className="space-y-1">
+              {duty.lines.map((l, i) => <li key={i} className="flex justify-between gap-3"><span>{l.label}</span><span className="shrink-0 tabular-nums">{local(duty.currency, l.amountLocal)} <span className="text-charcoal-600">(≈ {inr(l.amountInr)})</span></span></li>)}
+            </ul>
+          )}
+          <p className="mt-2 flex justify-between gap-3 border-t border-charcoal-900/10 pt-2 font-semibold">
+            <span>{t(duty.status === 'ESTIMATED' ? 'quotations.duty.paidOnArrival' : 'quotations.duty.noneDue')}</span>
+            {duty.status === 'ESTIMATED' && <span className="shrink-0 tabular-nums">{local(duty.currency, duty.totalLocal)} <span className="font-normal text-charcoal-600">(≈ {inr(duty.totalInr)})</span></span>}
+          </p>
+          {duty.reasons.length > 0 && <ul className="mt-2 list-disc pl-4 text-xs text-charcoal-700">{duty.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+        </>
+      )}
+      <p className="mt-2 text-xs text-charcoal-600">{t('quotations.duty.disclaimer')}</p>
+    </section>
+  );
+}
+
 function QuotationRecords({ q }: { q: Quotation }) {
   const href = q.subjectType === 'SHIPMENT' ? `/account/shipments/view/?id=${q.subjectId}` : q.subjectType === 'SHOPPING_REQUEST' ? `/account/shopping-requests/view/?id=${q.subjectId}` : undefined;
   if (!href) return null;
@@ -239,6 +267,7 @@ function QuotationDetail() {
             <span className="text-2xl font-bold" data-testid="quotation-total"><BilledMoney amount={{ amount: payable, currency: 'INR' }} /></span>
           </div>
           <p className="mt-2 text-xs text-charcoal-600">{t('quotations.billedNote')}</p>
+          {q.dutyEstimate && <QuotationDuty duty={q.dutyEstimate} />}
           {q.subjectType === 'SHOPPING_REQUEST' && (
             <p className="mt-4 rounded-xl bg-mist-100 p-3 text-sm" data-testid="shopper-price-note">{t('quotations.shopperPriceNote', { pct: config.personalShopperPriceTolerancePct ?? 5 })}</p>
           )}

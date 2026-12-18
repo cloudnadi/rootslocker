@@ -18,8 +18,10 @@ env_name="${1:-${ENV_NAME:-}}"
 if [ $# -ge 2 ]; then content="$(cat "$2")"; else content="${TF_BACKEND_HCL:-}"; fi
 
 errors=()
-value() { printf '%s\n' "$content" | sed -n -E "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"?([^\"#]*)\"?[[:space:]]*(#.*)?$/\1/p" | head -1 | sed -E 's/[[:space:]]+$//'; }
-has() { printf '%s\n' "$content" | grep -Eq "^[[:space:]]*$1[[:space:]]*="; }
+# No pipes from printf here: with pipefail, `printf | grep -q` (or `| head -1`) can fail with SIGPIPE when the reader exits
+# early, so a setting that IS present would read as missing on a busy runner. Here-strings and shell trimming avoid that.
+value() { local v; v="$(sed -n -E "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"?([^\"#]*)\"?[[:space:]]*(#.*)?$/\1/p" <<<"$content")"; v="${v%%$'\n'*}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
+has() { grep -Eq "^[[:space:]]*$1[[:space:]]*=" <<<"$content"; }
 
 [ -n "$env_name" ] || errors+=("no environment name given (ENV_NAME or first argument)")
 [ -n "$content" ] || errors+=("the backend settings are empty (TF_BACKEND_HCL)")

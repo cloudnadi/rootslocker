@@ -28,6 +28,7 @@ import {
   type SupportTicket,
   type TrackingEvent,
   type UserProfile,
+  type WalkInQuote,
 } from '@rootslocker/shared';
 import { conflict } from '../lib/errors';
 import { formatLockerId } from '../lib/ids';
@@ -161,6 +162,12 @@ export class InvoiceRepository extends EntityRepository<Invoice> {
   async forPayment(paymentId: string): Promise<Invoice[]> {
     const found = await Promise.all([this.get(paymentId), this.get(`${paymentId}-D`)]);
     return found.filter((i): i is Invoice => !!i);
+  }
+}
+
+export class WalkInQuoteRepository extends EntityRepository<WalkInQuote> {
+  constructor(store: Store) {
+    super(store, { type: 'WALK_IN_QUOTE', prefix: 'WALKINQUOTE', status: (q) => q.status });
   }
 }
 
@@ -395,6 +402,7 @@ export interface Repositories extends ShipCheckRepos {
   orders: OrderRepository;
   payments: PaymentRepository;
   invoices: InvoiceRepository;
+  walkInQuotes: WalkInQuoteRepository;
   refunds: RefundRepository;
   shipments: ShipmentRepository;
   giftOrders: GiftOrderRepository;
@@ -430,6 +438,7 @@ export function createRepositories(store: Store): Repositories {
     orders: new OrderRepository(store),
     payments: new PaymentRepository(store),
     invoices: new InvoiceRepository(store),
+    walkInQuotes: new WalkInQuoteRepository(store),
     refunds: new RefundRepository(store),
     shipments: new ShipmentRepository(store),
     giftOrders: new GiftOrderRepository(store),

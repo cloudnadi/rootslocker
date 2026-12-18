@@ -1,10 +1,11 @@
-import { exactGstInr, stateNameFromCode, type ChargeKind, type GstSettings, type TaxContext, type TaxInputLine } from './gst';
-import type { QuotationLineCode } from './types';
+import { exactGstInr, stateNameFromCode, type ChargeKind, type GstSettings, type InvoiceLine, type InvoiceTotals, type TaxContext, type TaxInputLine } from './gst';
+import type { BaseEntity, ProviderCheckout, QuotationLineCode } from './types';
 
 /**
- * Walk-in invoices: GST invoices staff raise on demand for a customer who may have no account, for a pickup and
- * delivery or a shipment within India. Staff enter the customer's name, phone, the pickup and delivery addresses
- * (India only) and the charges; the invoice is numbered in the domestic (D) series with every other domestic invoice.
+ * Walk-in quotes and invoices, for a customer who may have no account: a pickup and delivery or a shipment within
+ * India. Staff enter the customer's name, phone, the pickup and delivery addresses (India only) and the charges, and
+ * send the customer a quote with a payment link. Once it is paid (online, or recorded by staff) the GST invoice is
+ * issued, numbered in the domestic (D) series with every other domestic invoice, e-mailed and downloadable.
  */
 
 /** The `userId` every walk-in invoice is stored under: they belong to no customer account. */
@@ -33,9 +34,57 @@ export const WALK_IN_SERVICES = {
 export type WalkInService = keyof typeof WALK_IN_SERVICES;
 export const WALK_IN_SERVICE_TYPES = Object.keys(WALK_IN_SERVICES) as WalkInService[];
 
+/** Ways staff can record a payment taken in person. */
 export const WALK_IN_PAYMENT_METHODS = ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'] as const;
-export type WalkInPaymentMethod = (typeof WALK_IN_PAYMENT_METHODS)[number];
-export const WALK_IN_PAYMENT_LABELS: Record<WalkInPaymentMethod, string> = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card', BANK_TRANSFER: 'Bank transfer' };
+/** Every way a walk-in quote can be paid: in person, or online through the payment link. */
+export type WalkInPaymentMethod = (typeof WALK_IN_PAYMENT_METHODS)[number] | 'ONLINE';
+export const WALK_IN_PAYMENT_LABELS: Record<WalkInPaymentMethod, string> = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card', BANK_TRANSFER: 'Bank transfer', ONLINE: 'Paid online' };
+
+/** Days a payment link stays valid unless staff choose otherwise. */
+export const WALK_IN_QUOTE_DEFAULT_DAYS = 7;
+
+export type WalkInQuoteStatus = 'AWAITING_PAYMENT' | 'PAID' | 'CANCELLED';
+/** What staff and the customer see: an unpaid quote past its date shows as EXPIRED. */
+export type WalkInQuoteDisplayStatus = WalkInQuoteStatus | 'EXPIRED';
+
+/** A quote with a payment link, for a walk-in customer. */
+export interface WalkInQuote extends BaseEntity {
+  /** "WI-7K3M9Q": printed on the quote and, once paid, on the invoice. */
+  reference: string;
+  status: WalkInQuoteStatus;
+  customer: { name: string; phone: string; email?: string; gstin?: string };
+  pickup: IndianAddress;
+  delivery: IndianAddress;
+  billTo: 'PICKUP' | 'DELIVERY';
+  lines: WalkInLine[];
+  pricesIncludeGst: boolean;
+  /** The GST worked out when the quote was made: what the invoice will show. */
+  tax: { lines: InvoiceLine[]; totals: InvoiceTotals; supply: string; placeOfSupply: string };
+  /** What the customer pays, INR paise (tax.totals.total). */
+  amountInr: number;
+  /** The end of the day (IST) the payment link works until. */
+  validUntil: string;
+  /** The secret in the payment link. Only staff see it (to share the link); the public page needs it. */
+  payToken: string;
+  createdBy: string;
+  /** The online checkout, once the customer has started paying (a Razorpay order). */
+  checkout?: ProviderCheckout;
+  payment?: { method: WalkInPaymentMethod; reference?: string; providerPaymentId?: string; paidAt: string; recordedBy?: string };
+  invoiceId?: string;
+  invoiceNumber?: string;
+  /** Where the invoice was e-mailed, last first. */
+  invoiceEmailedTo?: string[];
+  cancelledAt?: string;
+  cancelledBy?: string;
+}
+
+/** The quote's status as shown: unpaid and past its date = EXPIRED. */
+export function walkInQuoteStatus(q: Pick<WalkInQuote, 'status' | 'validUntil'>, now: Date): WalkInQuoteDisplayStatus {
+  return q.status === 'AWAITING_PAYMENT' && now.getTime() > Date.parse(q.validUntil) ? 'EXPIRED' : q.status;
+}
+
+/** The payment page for a quote (path and query on the website). */
+export const walkInPayPath = (q: Pick<WalkInQuote, 'id' | 'payToken'>) => `/pay/?q=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.payToken)}`;
 
 /** A charge as staff enter it: INR paise, including or excluding GST as the invoice says. */
 export interface WalkInLine {
@@ -49,6 +98,8 @@ export interface WalkInLine {
 export interface WalkInInvoiceDetails {
   /** Staff reference printed as the order, e.g. "WI-7K3M9Q". */
   reference: string;
+  /** The quote it was issued for (invoices issued before quotes existed have none). */
+  quoteId?: string;
   phone: string;
   pickup: IndianAddress;
   delivery: IndianAddress;
@@ -58,7 +109,7 @@ export interface WalkInInvoiceDetails {
   paymentReference?: string;
   /** Whether staff entered the charges including GST (taken out) or excluding it (added). */
   pricesIncludeGst: boolean;
-  /** Staff member who raised it (email). */
+  /** Staff member who raised the quote (email). */
   issuedBy: string;
 }
 

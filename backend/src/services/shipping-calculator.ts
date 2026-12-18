@@ -85,7 +85,7 @@ export function buildShippingQuotePdf(d: QuotePdfData): Buffer {
   const { input, result } = d;
 
   // Letterhead: logo left, title right, an orange rule under it.
-  drawLogo(doc, L, 34, 34);
+  drawLogo(doc, L, 32, 46);
   doc.text('SHIPPING COST ESTIMATE', R, 50, { size: 14, bold: true, align: 'right', rgb: NAVY });
   doc.text(d.reference, R, 66, { size: 10, align: 'right' });
   doc.rect(L, 84, R - L, 2.5, ORANGE);

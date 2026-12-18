@@ -84,8 +84,13 @@ export async function presignReferenceImage(deps: Deps, userId: string, input: u
 
 /** The customer's own submission (POST /me/shopping-requests, and "request these" from the shopping list). */
 export async function createShoppingRequest(deps: Deps, userId: string, input: unknown, actor: Actor) {
-  return withNextAction(forCustomer(await createRequest(deps, userId, input, actor)) as ShoppingRequest);
+  const request = await createRequest(deps, userId, input, actor);
+  // Acknowledge a request the customer sent themselves (staff requests have their own, optional, message).
+  await notify(deps, userId, 'SHOPPING_REQUEST_RECEIVED', { requestNumber: request.requestNumber, itemCount: itemCountLabel(request) }, `/account/shopping-requests/view/?id=${request.id}`);
+  return withNextAction(forCustomer(request) as ShoppingRequest);
 }
+
+const itemCountLabel = (request: Pick<ShoppingRequest, 'items'>) => `${request.items.length} ${request.items.length === 1 ? 'item' : 'items'}`;
 
 /**
  * The one place a shopping request is created, for the customer and for staff acting on their behalf, so
@@ -228,8 +233,7 @@ export async function adminCreateRequestForCustomer(deps: Deps, input: unknown, 
     notifyCustomer,
   });
   if (notifyCustomer) {
-    const n = request.items.length;
-    await notify(deps, customerId, 'SHOPPING_REQUEST_REGISTERED', { requestNumber: request.requestNumber, itemCount: `${n} ${n === 1 ? 'item' : 'items'}` }, `/account/shopping-requests/view/?id=${request.id}`);
+    await notify(deps, customerId, 'SHOPPING_REQUEST_REGISTERED', { requestNumber: request.requestNumber, itemCount: itemCountLabel(request) }, `/account/shopping-requests/view/?id=${request.id}`);
   }
   return { request: withNextAction(request), duplicate: false, customerNotified: notifyCustomer };
 }

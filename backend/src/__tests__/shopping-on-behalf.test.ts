@@ -124,6 +124,30 @@ describe('shopping requests created on behalf of a customer', () => {
     expect((await deps.repos.notifications.listAllByOwner('u1')).some((x) => x.event === 'SHOPPING_REQUEST_REGISTERED')).toBe(false);
   });
 
+  it('acknowledges a request the customer sends themselves, by e-mail and in the app', async () => {
+    const { deps, email, customerApi } = setup();
+    await customer(deps, 'u1');
+    const res = await customerApi(event('POST', '/me/shopping-requests', { claims: as('u1'), body: { items: [item, { ...item, productName: 'Mundu' }] } }));
+    expect(res.statusCode).toBe(201);
+    const request = json(res);
+    const mail = email.outbox.at(-1)!;
+    expect(mail.to).toBe('u1@example.com');
+    expect(mail.subject).toBe(`We received your shopping request ${request.requestNumber}`);
+    expect(mail.text).toContain('(2 items)');
+    expect(mail.text).toContain(`/account/shopping-requests/view/?id=${request.id}`);
+    const inApp = (await deps.repos.notifications.listAllByOwner('u1')).filter((x) => x.event === 'SHOPPING_REQUEST_RECEIVED');
+    expect(inApp).toHaveLength(1);
+    expect(inApp[0]?.link).toBe(`/account/shopping-requests/view/?id=${request.id}`);
+  });
+
+  it('does not send the customer acknowledgement for a request staff register', async () => {
+    const { deps, create } = setup();
+    await customer(deps, 'u1');
+    await create(body({ notifyCustomer: true }));
+    await create(body({ notifyCustomer: false }));
+    expect((await deps.repos.notifications.listAllByOwner('u1')).some((x) => x.event === 'SHOPPING_REQUEST_RECEIVED')).toBe(false);
+  });
+
   it('audits the action with the staff member and customer', async () => {
     const { deps, create } = setup();
     await customer(deps, 'u1');

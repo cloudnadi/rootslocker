@@ -325,3 +325,40 @@ export function staffAccessEmail(p: {
   });
   return { to: p.to, subject: c.subject, ...body };
 }
+
+const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** A walk-in customer's quote with the link to pay it online. */
+export function walkInQuoteEmail(p: { appUrl: string; to: string; name: string; reference: string; amountInr: number; validUntil: string; payPath: string; services: string[] }): EmailMessage {
+  const body = renderBrandedEmail({
+    appUrl: p.appUrl,
+    preheader: `Your RootsLocker quote ${p.reference}: ${rupees(p.amountInr)}, GST included.`,
+    heading: `Your quote ${p.reference}`,
+    blocks: [
+      { type: 'paragraph', text: `Hi ${firstName(p.name)}, here is your quote for ${p.services.join(', ').toLowerCase()} within India. You can pay it online by card, UPI or net banking.` },
+      { type: 'details', rows: [['Quote', p.reference], ['Amount (GST included)', rupees(p.amountInr)], ['Pay by', p.validUntil]] },
+      { type: 'button', label: `Pay ${rupees(p.amountInr)}`, url: `${site(p.appUrl)}${p.payPath}` },
+      { type: 'paragraph', text: 'Once you have paid, your GST invoice is e-mailed to you and you can download it from the same page.' },
+      { type: 'note', text: `Questions about this quote? Write to ${SUPPORT_CONTACT.email} or message us on WhatsApp at ${SUPPORT_CONTACT.phoneDisplay}.` },
+    ],
+    reason: 'You received this email because you asked RootsLocker for a quote.',
+  });
+  return { to: p.to, subject: `Your RootsLocker quote ${p.reference}`, ...body };
+}
+
+/** The GST invoice for a paid walk-in quote, with the PDF attached. */
+export function walkInInvoiceEmail(p: { appUrl: string; to: string; name: string; reference: string; invoiceNumber: string; amountInr: number; payPath: string; pdf: { filename: string; content: Buffer } }): EmailMessage {
+  const body = renderBrandedEmail({
+    appUrl: p.appUrl,
+    preheader: `Payment received. Your GST invoice ${p.invoiceNumber} is attached.`,
+    heading: 'Thank you for your payment',
+    blocks: [
+      { type: 'paragraph', text: `Hi ${firstName(p.name)}, we have received your payment for quote ${p.reference}. Your GST invoice is attached to this email.` },
+      { type: 'details', rows: [['Invoice', p.invoiceNumber], ['Quote', p.reference], ['Amount paid', rupees(p.amountInr)]] },
+      { type: 'button', label: 'Download the invoice again', url: `${site(p.appUrl)}${p.payPath}` },
+      { type: 'note', text: `Questions? Write to ${SUPPORT_CONTACT.email} or message us on WhatsApp at ${SUPPORT_CONTACT.phoneDisplay}.` },
+    ],
+    reason: 'You received this email because you paid a RootsLocker quote.',
+  });
+  return { to: p.to, subject: `Your RootsLocker invoice ${p.invoiceNumber}`, ...body, attachments: [{ filename: p.pdf.filename, contentType: 'application/pdf', content: p.pdf.content }] };
+}

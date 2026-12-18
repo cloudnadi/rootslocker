@@ -61,7 +61,15 @@ function ItemDetail() {
       </p>
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          {i.customerActionRequired && <Alert tone="warning" title={t('locker.actionFromTeam')}>{i.customerActionRequired}</Alert>}
+          {i.customerActionRequired && (
+            <Alert tone="warning" title={t('locker.actionFromTeam')}>
+              <p className="whitespace-pre-line">{i.customerActionRequired}</p>
+              {/* The answer goes to the team as a support ticket linked to this item. */}
+              <Link href={`/account/support/new/?item=${encodeURIComponent(i.id)}&ref=${encodeURIComponent(reference)}&name=${encodeURIComponent(i.productName)}&about=reply`} className="mt-2 inline-block font-semibold text-navy-800 underline underline-offset-2" data-testid="action-reply">
+                {t('locker.actionReply')}
+              </Link>
+            </Alert>
+          )}
           {pickup && i.status === 'EXPECTED' && <div data-testid="item-pickup"><Alert tone="info" title={t('locker.pickupTitle')}>{t('locker.pickupBody', { ref: i.pickupRef ?? '—' })}</Alert></div>}
           <Card>
             <DefinitionList

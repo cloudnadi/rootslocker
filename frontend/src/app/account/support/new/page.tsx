@@ -15,6 +15,10 @@ function NewTicketForm() {
   const itemId = params.get('item') ?? undefined;
   const ref = params.get('ref') ?? '';
   const name = params.get('name') ?? '';
+  // "Reply to our team" on an item the team asked a question about, else "Contact support" about missing photos.
+  const reply = Boolean(itemId) && params.get('about') === 'reply';
+  const subject = reply ? t('support.replySubject', { ref }) : itemId ? `Photos missing for parcel ${ref}` : undefined;
+  const message = reply ? `${t('support.replyMessage', { name, ref })}\n\n` : itemId ? `There are no photos for my parcel "${name}" (reference ${ref}). Could you add them or tell me what happened?` : undefined;
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   return (
@@ -39,8 +43,8 @@ function NewTicketForm() {
           <Select name="category" label={t('support.category')} defaultValue={itemId ? 'PACKAGE_ISSUE' : undefined}>
             {TICKET_CATEGORIES.map((c) => <option key={c} value={c}>{t(`support.categories.${c}`)}</option>)}
           </Select>
-          <Input name="subject" label={t('support.subject')} required maxLength={160} defaultValue={itemId ? `Photos missing for parcel ${ref}` : undefined} />
-          <Textarea name="message" label={t('support.message')} required maxLength={5000} rows={6} defaultValue={itemId ? `There are no photos for my parcel "${name}" (reference ${ref}). Could you add them or tell me what happened?` : undefined} />
+          <Input name="subject" label={t('support.subject')} required maxLength={160} defaultValue={subject} />
+          <Textarea name="message" label={t('support.message')} required maxLength={5000} rows={6} defaultValue={message} autoFocus={reply} />
           {error && <Alert tone="error">{error}</Alert>}
           <Button type="submit" loading={busy}>{t('support.send')}</Button>
         </form>

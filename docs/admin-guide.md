@@ -299,8 +299,9 @@ Zero-rated lines print place of supply **96-Other Countries** with the customer'
 
 How the amounts are worked out, so the invoice always adds up to what the customer paid:
 
-- If the quotation carried **tax lines**, that tax is the GST: new quotations work it out with the same per-line rules, and on the invoice it is shared across the taxed lines. An older quotation that charged tax on what is now an export still adds up: that tax is shown as IGST.
-- If it did not (Shop and hamper prices include GST), the GST is taken out of each taxed line at the configured rate.
+- **Quotations add GST on top by themselves.** Staff do not enter a tax rate: when a quotation is previewed or created for a customer, a **GST (CGST + SGST)** or **GST (IGST)** line is added from these settings (rates, GST on switches, place-of-supply rules) and the customer's billing state, exactly as the invoice will charge it. Nothing is added until the GSTIN is set. Change a setting and every new quotation follows it; quotations already sent keep their amounts.
+- That tax line is the GST on the invoice. An older quotation that charged tax on what is now an export still adds up: that tax is shown as IGST.
+- Without a tax line (Shop and hamper prices include GST, and quotations sent before 18 Dec 2026 without a rate), the GST is taken out of each taxed line at the configured rate.
 - **Offer discounts and RootsLocker Credit** are shown without GST: the tax was charged on the amounts before them. Whether they should lower the taxable value is still open with the tax adviser.
 
 **GST on switches.** The **GST treatment** (Services only / Total cost) and the **GST on** switches still decide which kinds of charge carry GST for customers in India and for hub services; exports stay zero-rated whatever is ticked. The adviser's guidance means **Total cost** (the carrier charge is taxable) and **Goods we sell** switched on, which are the defaults; check them on each environment, because saved settings keep their old values. Quotations already sent keep the tax line they were sent with.
@@ -316,6 +317,21 @@ npm run invoices:backfill -- --apply
 ```
 
 Refunds and credit notes are not generated yet.
+
+### Walk-in quotes and invoices
+
+For a customer who may not have an account (someone at the counter or on the phone), staff send a **quote with a payment link** under **Admin → Finance → Walk-in quotes** (or the button on **GST Invoices**). It covers services within India only: pickup and delivery, shipping within India by courier, packing, and other services.
+
+1. Enter the customer's **name** and **phone** (with +91), and optionally their **e-mail** (needed to e-mail the link and the invoice) and, for a GST-registered business, their **GSTIN**.
+2. Enter the **pickup address** and the **delivery address** (India only: state and 6-digit PIN code), and choose which one the customer is **billed at** (the sender's pickup address by default). Its state decides CGST + SGST (Kerala) or IGST (another state). A GSTIN must be registered in that state.
+3. Add the **charges**. By default the amounts **include GST**, which is taken out of them; untick the box to add GST on top. The GST is worked out now, exactly as the invoice will show it.
+4. Choose how many days the link is **valid** (7 by default, up to 30) and whether to **e-mail** it, then select **Create quote and payment link**. Copy the link, send it on **WhatsApp** (opens a message to the customer's number), or e-mail it again from the list.
+
+The customer opens the link (`/pay/…`), sees the quote with the GST and pays online by card, UPI, net banking or wallet (Razorpay). When the payment is confirmed (by their browser or by Razorpay's webhook, if they close the page), the **GST invoice is issued**, **e-mailed** with the PDF attached when we have their address, and can be **downloaded** from the same page, where they can also have it e-mailed to any address.
+
+If the customer pays **in person** (cash, UPI to our account, card machine, bank transfer), select **Record payment** on the quote: the invoice is issued the same way. An unpaid quote can be **cancelled**; after its last day the link shows as expired. A payment that still arrives for a cancelled or expired quote is recorded and the invoice issued (the money is in); the audit log notes it.
+
+No invoice number is taken until the quote is paid. Each paid quote gets the next number in the domestic series (`RL/26-27/D/…`) with its reference (`WI-7K3M9Q`), never edited or deleted; it also appears under **GST Invoices**, marked *Walk-in*. Operations and Finance can make quotes and record payments (`invoices:create_walk_in`); anyone with `payments:read` can see them. Walk-in payments are not orders, so they are not counted in the dashboard revenue or the profit and loss yet. Online payment needs Razorpay to be live (see [payments](payments.md)); until then the page tells the customer to pay us directly.
 
 ## Offers and discount codes
 

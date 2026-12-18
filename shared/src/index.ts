@@ -31,3 +31,4 @@ export * from './payroll';
 export * from './books';
 export * from './shipping-calculator';
 export * from './account-deactivation';
+export * from './walk-in-invoices';

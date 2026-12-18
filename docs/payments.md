@@ -31,6 +31,8 @@ still recorded, as **Failed** ("We could not start the payment"). The customer s
 Payments and on the quotation, with **Try again**, which restarts that same payment (see
 [BUG-011](bugfixes/BUG-011.md)).
 
+**Walk-in quotes** (Admin → Walk-in quotes) use the same Razorpay account, keys and webhook without a customer account or order: the payment page creates one Razorpay order per quote with `notes.paymentId = walkin:<quote id>`, verifies the browser's signature the same way, and the webhook pays the quote if the customer closes the page. Then the GST invoice is issued and e-mailed. See the [admin guide](admin-guide.md#walk-in-quotes-and-invoices). Refund a walk-in payment from the Razorpay Dashboard for now.
+
 **Refunds** issued in Admin → Payments are sent to Razorpay (`POST /v1/payments/{pay_id}/refund`).
 
 ## Placeholders and the automatic fallback

@@ -700,6 +700,7 @@ const en = {
     noPhotosMissing: 'Photos were not added for this parcel. Please contact support.',
     noPhotosContact: 'Contact support about parcel {{ref}}',
     actionFromTeam: 'Message from our team',
+    actionReply: 'Reply to our team',
     cancelExpected: 'Cancel expected package',
     pickupBadge: 'Pickup by RootsLocker',
     pickupTitle: 'Pickup arranged by RootsLocker',
@@ -1048,6 +1049,8 @@ const en = {
     ticket: 'Ticket',
     you: 'You',
     team: 'RootsLocker team',
+    replySubject: 'Reply about parcel {{ref}}',
+    replyMessage: 'About my parcel "{{name}}" (reference {{ref}}):',
     categories: {
       GENERAL: 'General enquiry',
       SHOPPING_REQUEST: 'Shopping request',

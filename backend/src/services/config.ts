@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS, PLACE_RULES, withoutRetiredKinds, WELCOME_AUDIENCES } from '@rootslocker/shared';
+import { CURRENCIES, DEFAULT_CONFIG, OPTIONAL_SERVICE_KEYS, SERVICE_AVAILABILITY, SERVICE_KEYS, NOTIFICATION_EVENTS, RESTRICTION_FLAGS, type PlatformConfig, GST_STATES, gstApplyTo, gstReady, isValidGstin, OFFER_LINE_CODES, CHARGE_KINDS, PLACE_RULES, withoutRetiredKinds, WELCOME_AUDIENCES, DUTY_CATEGORY_IDS } from '@rootslocker/shared';
 import { badRequest } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { parse, text } from '../lib/validation';
@@ -65,6 +65,36 @@ const carrierSchema = z.object({
   validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').optional(),
   extraCharges: z.array(text(160).pipe(z.string().min(1))).max(10).optional(),
   volumetricDivisor: z.number().int().min(1000).max(10000),
+});
+
+/** Customs duty estimates: one row per destination (money in the destination currency, major units). */
+const amountLocal = z.number().min(0).max(1e9);
+const pct = z.number().min(0).max(500);
+const dutyRuleSchema = z.strictObject({
+  country: z.string().trim().toUpperCase().length(2),
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code'),
+  inrPerUnit: z.number().positive().max(100_000),
+  dutyFreeUpTo: amountLocal,
+  taxFreeUpTo: amountLocal,
+  giftAllowance: amountLocal.optional(),
+  lowValueDutyPerLine: amountLocal.optional(),
+  taxPct: pct,
+  foodTaxPct: pct.optional(),
+  valueBasis: z.enum(['GOODS', 'GOODS_AND_SHIPPING']),
+  taxableValuePct: z.number().min(1).max(100).optional(),
+  dutyPct: z.partialRecord(z.enum(DUTY_CATEGORY_IDS), pct),
+  extraDutyPct: pct.optional(),
+  waiveIfTotalBelow: amountLocal.optional(),
+  clearanceFee: amountLocal.optional(),
+  confidence: z.enum(['GOOD', 'FAIR', 'LOW']),
+  lastChecked: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
+  sourceUrl: z.string().trim().url().max(400).optional(),
+  note: text(600).optional(),
+});
+const customsDutySchema = z.strictObject({
+  enabled: z.boolean(),
+  showOnQuotations: z.boolean(),
+  rules: z.array(dutyRuleSchema).max(100).refine((l) => new Set(l.map((r) => r.country)).size === l.length, 'One row per country'),
 });
 
 const courierSchema = z.object({
@@ -189,6 +219,7 @@ export const configUpdateInput = z
       maxDailyChangePct: z.number().min(0.5).max(50),
     }),
     carriers: z.array(carrierSchema).max(20),
+    customsDuty: customsDutySchema,
     couriers: z
       .array(courierSchema)
       .min(1, 'Keep at least one courier')

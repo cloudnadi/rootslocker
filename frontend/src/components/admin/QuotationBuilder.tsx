@@ -1,12 +1,33 @@
 'use client';
 
-import { type QuotationLine } from '@rootslocker/shared';
+import { DUTY_DISCLAIMER, type DutyEstimate, type QuotationLine } from '@rootslocker/shared';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Input, Select, Textarea } from '@/components/ui';
 import { inr } from '@/lib/format';
 import { adminApi, errorText, useAdminApi } from './common';
 
 interface Carrier { code: string; name: string; enabled: boolean; serviceLevels: { code: string; name: string }[] }
+
+/** The duty estimate the customer will see under the quotation total (from the packages' declared values). */
+function DutyPreview({ duty }: { duty: DutyEstimate }) {
+  const local = (n: number) => `${duty.currency} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return (
+    <div className="mt-3 border-t border-charcoal-900/10 pt-3" data-testid="quotation-duty-preview">
+      <p className="font-semibold">Import duty &amp; taxes at destination (shown to the customer, not charged)</p>
+      {duty.status === 'NO_VALUE' && <p className="text-charcoal-700">No declared values on the packages, so no estimate. Add declared values to show one.</p>}
+      {duty.status === 'INCLUDED' && <p className="text-charcoal-700">Included in the carrier’s price.</p>}
+      {(duty.status === 'ESTIMATED' || duty.status === 'NONE_DUE') && (
+        <>
+          <ul className="mt-1 space-y-1">{duty.lines.map((l, i) => <li key={i} className="flex justify-between"><span>{l.label}</span><span>{local(l.amountLocal)} (≈ {inr(l.amountInr)})</span></li>)}</ul>
+          <p className="mt-1 flex justify-between font-semibold"><span>{duty.status === 'ESTIMATED' ? 'Approx. paid by recipient' : 'Likely nothing due'}</span>{duty.status === 'ESTIMATED' && <span>{local(duty.totalLocal)} (≈ {inr(duty.totalInr)})</span>}</p>
+          {duty.reasons.map((r) => <p key={r} className="text-xs text-charcoal-700">{r}</p>)}
+        </>
+      )}
+      {duty.note && <p className="mt-1 text-xs text-charcoal-700">Staff note: {duty.note}</p>}
+      <p className="mt-1 text-xs text-charcoal-600">{DUTY_DISCLAIMER}{duty.lastChecked ? ` Rates last checked ${duty.lastChecked}.` : ''}</p>
+    </div>
+  );
+}
 
 /**
  * Builds a quotation using the server-side pricing engine (preview → create DRAFT → send).
@@ -43,7 +64,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
   const [localPickups, setLocalPickups] = useState(String(pickupPreset?.pickups ?? 0));
   const [carrier, setCarrier] = useState({ code: '', service: '', min: '', max: '' });
   const [notes, setNotes] = useState('');
-  const [preview, setPreview] = useState<{ lines: QuotationLine[]; totalInr: number }>();
+  const [preview, setPreview] = useState<{ lines: QuotationLine[]; totalInr: number; dutyEstimate?: DutyEstimate }>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -68,11 +89,12 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
     discountInr: paise(v.discount),
   };
   // The subject lets the server add what it decides (Personal Shopper wording, price differences on a shipping quotation).
-  const pricingKey = JSON.stringify({ ...pricing, subjectType, subjectId });
+  // The chosen carrier too, so the preview uses its handling fee % and "duties included" setting, as the quotation will.
+  const pricingKey = JSON.stringify({ ...pricing, ...(isShipment && carrier.code ? { carrierCode: carrier.code } : {}), subjectType, subjectId });
 
   useEffect(() => {
     const h = setTimeout(() => {
-      adminApi<{ lines: QuotationLine[]; totalInr: number }>('/admin/quotations/preview', { body: JSON.parse(pricingKey) })
+      adminApi<{ lines: QuotationLine[]; totalInr: number; dutyEstimate?: DutyEstimate }>('/admin/quotations/preview', { body: JSON.parse(pricingKey) })
         .then((p) => { setPreview(p); setError(undefined); })
         .catch((e) => setError(errorText(e)));
     }, 300);
@@ -159,6 +181,7 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
           <p className="mt-2 flex justify-between border-t border-charcoal-900/10 pt-2 font-bold"><span>Total (INR)</span><span>{inr(preview.totalInr)}</span></p>
           {/* GST is never typed in: the server adds it on top, line by line, from Admin → Configuration → GST. */}
           <p className="mt-2 text-xs text-charcoal-600" data-testid="gst-auto-note">GST is added on top automatically from the GST settings (rates, GST on switches and place of supply), by the customer’s billing state.</p>
+          {preview.dutyEstimate && <DutyPreview duty={preview.dutyEstimate} />}
         </div>
       )}
       {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}

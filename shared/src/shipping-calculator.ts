@@ -19,6 +19,7 @@ import {
   type PricingInput,
   type PricingRule,
 } from './pricing';
+import { estimateCustomsDuty, type DutyContentLine, type DutyEstimate } from './customs-duty';
 import { estimateLabel, estimateShipment, type ParcelDimensionsCm } from './shipping-estimates';
 import type { ShippingServiceType } from './site';
 import type { QuotationLine } from './types';
@@ -84,8 +85,12 @@ export interface StaffCalculatorInput {
   pickupCarrierInr?: number;
   /** Insurance premium agreed with the customer (no insurance rate is configured, so staff enter it). */
   insuranceInr?: number;
-  /** Declared value of the contents, printed on the quote. */
+  /** Declared value of the contents, printed on the quote (the sum of `contents` when they are given). */
   declaredValueInr?: number;
+  /** What is in the parcel, by duty category, for the customs duty estimate. */
+  contents?: DutyContentLine[];
+  /** Sent as a personal gift (destination gift allowances apply to the duty estimate). */
+  gift?: boolean;
   otherCharges?: { label: string; amountInr: number }[];
   discountInr?: number;
   /** Services switched on (true) or off (false) by staff; others follow the defaults. */
@@ -137,6 +142,8 @@ export interface StaffCalculatorResult {
   totalInr: number;
   billing: { country: string; state?: string; gstin?: string; abroad: boolean };
   validityDays: number;
+  /** Approximate destination duty and import tax: paid by the recipient on arrival, never part of `totalInr`. */
+  duty?: DutyEstimate;
 }
 
 export type CalculatorConfig = Pick<
@@ -157,7 +164,7 @@ export type CalculatorConfig = Pick<
   | 'quotationValidityDays'
   | 'carriers'
   | 'gst'
->;
+> & Partial<Pick<PlatformConfig, 'customsDuty' | 'exchangeRates'>>;
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const sum = (lines: QuotationLine[]) => lines.reduce((s, l) => s + l.amount, 0);
@@ -307,6 +314,7 @@ export function staffShippingQuote(input: StaffCalculatorInput, config: Calculat
   const taxableInr = split ? split.lines.filter((l) => l.taxStatus === 'INTRA_STATE' || l.taxStatus === 'INTER_STATE').reduce((s, l) => s + l.taxableValue, 0) : 0;
 
   const lines = [...chosen, ...discount, ...taxLines];
+  const duty = config.customsDuty?.enabled ? calculatorDuty(input, config, carrierInr + fuelInr, carrierCode, insurance) : undefined;
   return {
     options,
     ...(option ? { option } : {}),
@@ -327,5 +335,22 @@ export function staffShippingQuote(input: StaffCalculatorInput, config: Calculat
     totalInr: Math.max(0, sum(lines)),
     billing,
     validityDays: config.quotationValidityDays,
+    ...(duty ? { duty } : {}),
   };
+}
+
+/** The parcel's contents for duty: the listed contents, else the declared value as "other goods". */
+export function calculatorContents(input: Pick<StaffCalculatorInput, 'contents' | 'declaredValueInr'>): DutyContentLine[] {
+  const listed = (input.contents ?? []).filter((c) => c.valueInr > 0).map((c) => ({ category: c.category, valueInr: Math.round(c.valueInr) }));
+  if (listed.length) return listed;
+  return input.declaredValueInr && input.declaredValueInr > 0 ? [{ category: 'other', valueInr: Math.round(input.declaredValueInr) }] : [];
+}
+
+function calculatorDuty(input: StaffCalculatorInput, config: CalculatorConfig, shippingInr: number, carrierCode: string | undefined, insuranceInr: number): DutyEstimate {
+  const dutiesIncluded = !!carrierCode && !!config.carriers.find((c) => c.code === carrierCode)?.dutiesIncluded;
+  return estimateCustomsDuty(
+    { country: input.country, contents: calculatorContents(input), shippingInr, insuranceInr, gift: input.gift, dutiesIncluded },
+    config.customsDuty!,
+    config.exchangeRates,
+  );
 }

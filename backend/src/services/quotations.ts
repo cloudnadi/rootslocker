@@ -8,7 +8,13 @@ import {
   calculateQuotation,
   BASE_CURRENCY,
   formatMoney,
+  dutyCategoryFor,
+  estimateCustomsDuty,
+  toMajor,
   type CurrencyCode,
+  type DutyEstimate,
+  type PlatformConfig,
+  type QuotationLine,
   type GiftOrder,
   type Order,
   type Payment,
@@ -100,6 +106,28 @@ async function subjectPricing(deps: Deps, type?: 'SHOPPING_REQUEST' | 'SHIPMENT'
   return { extra: {}, requestIds: [] as string[] };
 }
 
+/**
+ * A shipment quotation's approximate destination duty: the packages' declared values by Ship Check category, the
+ * international shipping on the quotation (for destinations that tax goods plus shipping) and the carrier's
+ * "duties included" setting. Undefined when estimates are switched off or the destination has no duty rules.
+ */
+export async function shipmentDutyEstimate(deps: Deps, shipment: Shipment, config: PlatformConfig, lines: QuotationLine[], carrierCode?: string): Promise<DutyEstimate | undefined> {
+  if (!config.customsDuty?.enabled) return undefined;
+  const items = (await Promise.all(shipment.itemIds.map((id) => deps.repos.items.get(id)))).filter((i) => !!i);
+  const contents = items.flatMap((i) => {
+    const v = i.declaredValue;
+    if (!v || !(v.amount > 0)) return [];
+    const rate = v.currency === 'INR' ? 1 : config.exchangeRates[v.currency];
+    if (!rate) return [];
+    return [{ category: dutyCategoryFor(i.shipCheck?.category), valueInr: Math.round(toMajor(v.amount, v.currency) * rate * 100) }];
+  });
+  const shippingInr = lines.filter((l) => l.code === 'INTERNATIONAL_SHIPPING').reduce((sum, l) => sum + l.amount, 0);
+  const code = carrierCode ?? shipment.carrierCode;
+  const dutiesIncluded = !!code && !!config.carriers.find((c) => c.code === code)?.dutiesIncluded;
+  const estimate = estimateCustomsDuty({ country: shipment.destinationAddress.country, contents, shippingInr, dutiesIncluded }, config.customsDuty, config.exchangeRates);
+  return estimate.status === 'NO_RULE' ? undefined : estimate;
+}
+
 /** Preview totals without saving (used by the admin quotation builder). */
 export async function previewQuotation(deps: Deps, input: unknown) {
   const data = parse(pricingInputSchema.extend({ subjectType: z.enum(['SHOPPING_REQUEST', 'SHIPMENT', 'GIFT_ORDER']).optional(), subjectId: z.string().min(1).optional() }), input);
@@ -109,7 +137,9 @@ export async function previewQuotation(deps: Deps, input: unknown) {
   // With a subject, the preview charges GST as the quotation will: by the customer's location (tax adviser, Dec 2026).
   const subject = subjectType && subjectId ? await loadSubject(deps, subjectType, subjectId).catch(() => undefined) : undefined;
   const tax = subject ? await taxContextFor(deps, subject.userId, { subjectType, subjectId, ...(subjectType === 'GIFT_ORDER' ? { gift: subject as GiftOrder } : {}) }) : undefined;
-  return calculateQuotation({ ...pricing, ...extra }, { config, ...(tax ? { tax } : {}) });
+  const result = calculateQuotation({ ...pricing, ...extra }, { config, ...(tax ? { tax } : {}) });
+  const dutyEstimate = subjectType === 'SHIPMENT' && subject ? await shipmentDutyEstimate(deps, subject as Shipment, config, result.lines, pricing.carrierCode) : undefined;
+  return { ...result, ...(dutyEstimate ? { dutyEstimate } : {}) };
 }
 
 export async function createQuotation(deps: Deps, input: unknown, actor: AdminActor) {
@@ -130,6 +160,9 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
     if (data.carrierCode && !config.carriers.some((c) => c.code === data.carrierCode && c.enabled)) throw badRequest('Unknown or disabled carrier');
     shipmentTerms = await resolveShipmentTerms(deps, subject as Shipment, { carrierCode: data.carrierCode, serviceLevel: data.serviceLevel, estimatedDeliveryDays: data.estimatedDeliveryDays, packageDimensions: data.packageDimensions }, config);
   }
+  const dutyEstimate = data.subjectType === 'SHIPMENT' && config.customsDuty?.showOnQuotations
+    ? await shipmentDutyEstimate(deps, subject as Shipment, config, lines, data.pricing.carrierCode ?? data.carrierCode)
+    : undefined;
   const now = deps.clock.now();
   const q: Quotation = {
     id: newId(),
@@ -145,6 +178,7 @@ export async function createQuotation(deps: Deps, input: unknown, actor: AdminAc
     exchangeRate: converted.rate,
     totalDisplay: converted.amount,
     ...(shipmentTerms ? { shipmentTerms } : {}),
+    ...(dutyEstimate ? { dutyEstimate } : {}),
     validUntil: addDays(now, data.validDays ?? config.quotationValidityDays).toISOString(),
     notesToCustomer: data.notesToCustomer,
     ...(requestIds.length ? { priceAdjustmentRequestIds: requestIds } : {}),
@@ -231,12 +265,19 @@ export async function cancelQuotation(deps: Deps, id: string, actor: AdminActor)
   return saved;
 }
 
+function customerDutyEstimate(d: DutyEstimate): DutyEstimate {
+  const { note: _note, confidence: _confidence, sourceUrl: _source, lastChecked: _checked, ...rest } = d;
+  return rest;
+}
+
 /** Customer-visible quotation (drafts are never exposed). */
 export async function getCustomerQuotation(deps: Deps, userId: string, id: string) {
   const q = await deps.repos.quotations.getOwned(id, userId, 'Quotation');
   if (q.status === 'DRAFT') throw new AppError(404, 'NOT_FOUND', 'Quotation not found');
   const expired = q.status === 'SENT' && q.validUntil && q.validUntil < deps.clock.now().toISOString();
-  return { ...q, status: expired ? ('EXPIRED' as const) : q.status };
+  // The duty estimate's staff notes (confidence, sources, what to confirm) stay internal.
+  const dutyEstimate = q.dutyEstimate ? customerDutyEstimate(q.dutyEstimate) : undefined;
+  return { ...q, ...(dutyEstimate ? { dutyEstimate } : {}), status: expired ? ('EXPIRED' as const) : q.status };
 }
 
 /** Where payment stands for an approved quotation: its order and the latest payment attempt, if any. */

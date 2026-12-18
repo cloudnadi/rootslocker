@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CALCULATOR_SERVICE_KEYS, getCountry, stateNameFromCode, staffShippingQuote, type StaffCalculatorInput, type StaffCalculatorResult } from '@rootslocker/shared';
+import { CALCULATOR_SERVICE_KEYS, DUTY_CATEGORY_IDS, DUTY_DISCLAIMER, calculatorContents, dutyCategoryLabel, getCountry, stateNameFromCode, staffShippingQuote, type StaffCalculatorInput, type StaffCalculatorResult } from '@rootslocker/shared';
 import { humanRef } from '../lib/ids';
 import { drawLogo, NAVY, ORANGE } from '../lib/letterhead';
 import { PdfDocument, textWidth } from '../lib/pdf';
@@ -32,6 +32,8 @@ export const calculatorInput = z.object({
   pickupCarrierInr: paise.optional(),
   insuranceInr: paise.optional(),
   declaredValueInr: paise.optional(),
+  contents: z.array(z.object({ category: z.enum(DUTY_CATEGORY_IDS), valueInr: paise })).max(20).optional(),
+  gift: z.boolean().optional(),
   otherCharges: z.array(z.object({ label: z.string().max(80), amountInr: paise })).max(10).optional(),
   discountInr: paise.optional(),
   selected: z.partialRecord(z.enum(CALCULATOR_SERVICE_KEYS), z.boolean()).optional(),
@@ -117,6 +119,8 @@ export function buildShippingQuotePdf(d: QuotePdfData): Buffer {
   const billingText = result.billing.abroad ? countryName(result.billing.country) : ['India', stateNameFromCode(result.billing.state) ?? result.billing.state, result.billing.gstin ? `GSTIN ${result.billing.gstin}` : undefined].filter(Boolean).join(', ');
   left.push(['Billed in', billingText]);
   const o = result.option;
+  const contents = calculatorContents(input);
+  const declared = input.declaredValueInr || contents.reduce((sum, c) => sum + c.valueInr, 0);
   const dimsText = input.dimensionsCm ? `${input.dimensionsCm.lengthCm} x ${input.dimensionsCm.widthCm} x ${input.dimensionsCm.heightCm} cm` : 'Not given';
   const right: [string, string][] = [
     ['Route', `India (Kerala) to ${countryName(input.country)}`],
@@ -125,7 +129,7 @@ export function buildShippingQuotePdf(d: QuotePdfData): Buffer {
     ...(o?.chargeableWeightKg ? ([['Chargeable weight', `${o.chargeableWeightKg} kg`]] as [string, string][]) : []),
     ...(o ? ([['Service', o.label]] as [string, string][]) : []),
     ...(o?.transitDays ? ([['Transit (estimate)', `${o.transitDays.min}-${o.transitDays.max} business days`]] as [string, string][]) : []),
-    ...(input.declaredValueInr ? ([['Declared value', inr(input.declaredValueInr)]] as [string, string][]) : []),
+    ...(declared ? ([['Declared value', inr(declared)]] as [string, string][]) : []),
   ];
   const rows = Math.max(left.length, right.length);
   for (let i = 0; i < rows; i++) {
@@ -172,6 +176,30 @@ export function buildShippingQuotePdf(d: QuotePdfData): Buffer {
   total('Estimated total', inr(result.totalInr), true);
   y += 8;
 
+  // Destination duty and import tax: an approximation the recipient pays on arrival, kept apart from the total.
+  const duty = result.duty;
+  if (duty && (duty.status === 'ESTIMATED' || duty.status === 'NONE_DUE' || duty.status === 'INCLUDED')) {
+    if (y > doc.pageHeight - 200) { doc.addPage(); y = 60; }
+    const local = (n: number) => `${duty.currency} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    doc.text(`Estimated import charges in ${countryName(input.country)} (paid by the recipient)`, L, y, { size: 9.5, bold: true, rgb: NAVY });
+    y += 14;
+    const what = contents.length > 1 || contents[0]?.category !== 'other' ? contents.map((c) => `${dutyCategoryLabel(c.category)} ${inr(c.valueInr)}`).join('; ') : `Declared value ${inr(declared)}`;
+    for (const p of wrap(`Contents: ${what}`, 110)) { doc.text(p, L, y, { size: 8.5, gray: 0.35 }); y += 11; }
+    y += 3;
+    const row = (label: string, a: string, b: string, bold = false) => {
+      doc.text(label, L + 8, y, { size: 9, bold });
+      doc.text(a, R - 110, y, { size: 9, bold, align: 'right' });
+      doc.text(b, R - 8, y, { size: 9, bold, align: 'right' });
+      y += 13;
+    };
+    if (duty.status === 'INCLUDED') row("Included in the carrier's price", '', '');
+    for (const l of duty.lines) row(l.label, local(l.amountLocal), inr(l.amountInr));
+    row(duty.status === 'ESTIMATED' ? 'Approximate import charges' : duty.status === 'INCLUDED' ? 'Due on arrival' : 'Likely nothing due on arrival', local(duty.totalLocal), inr(duty.totalInr), true);
+    for (const r of duty.reasons) for (const p of wrap(r, 110)) { doc.text(p, L + 8, y, { size: 8.5, gray: 0.35 }); y += 11; }
+    for (const p of wrap(DUTY_DISCLAIMER, 110)) { doc.text(p, L + 8, y, { size: 8.5, gray: 0.35 }); y += 11; }
+    y += 10;
+  }
+
   // Notes and terms
   const notes: string[] = [];
   if (d.notes?.trim()) notes.push(...d.notes.trim().split(/\n+/));
@@ -179,7 +207,9 @@ export function buildShippingQuotePdf(d: QuotePdfData): Buffer {
   if (!result.gst.applied) notes.push('GST is not included in this estimate.');
   notes.push(
     'This is an estimate, not an invoice. The final price is confirmed in a quotation after the parcel is received, weighed and measured.',
-    'Destination customs duty, import taxes and any carrier surcharges (remote area, oversize) are not included unless listed above.',
+    duty && duty.status !== 'NO_RULE' && duty.status !== 'NO_VALUE'
+      ? 'Destination customs duty and import taxes are shown above as an approximation only and are not part of the total. Carrier surcharges (remote area, oversize) are not included unless listed above.'
+      : 'Destination customs duty, import taxes and any carrier surcharges (remote area, oversize) are not included unless listed above.',
     'All amounts are in Indian Rupees (INR).',
   );
   if (y > doc.pageHeight - 60 - notes.length * 24) { doc.addPage(); y = 60; }

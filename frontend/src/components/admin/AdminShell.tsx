@@ -69,6 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
   { key: 'settings', items: [
     ['/admin/ship-check/', 'shipCheck', 'shipcheck:manage'],
     ['/admin/couriers/', 'couriers', 'config:read'],
+    ['/admin/customs-duty/', 'customsDuty', 'config:read'],
     ['/admin/config/', 'config', 'config:read'],
     ['/admin/staff/', 'staff', 'staff:manage'],
     ['/admin/audit/', 'audit', 'audit:read'],

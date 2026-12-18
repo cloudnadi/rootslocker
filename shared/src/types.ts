@@ -1,5 +1,6 @@
 import type { CurrencyCode, Money } from './currency';
 import type { ItemShipCheck } from './ship-check';
+import type { DutyEstimate } from './customs-duty';
 import type { OrderCredit, OrderEarning, OrderOffer } from './benefits';
 import type { ProfileIdentityVerification } from './identity';
 import type {
@@ -296,6 +297,11 @@ export interface Quotation extends BaseEntity {
   totalDisplay: number;
   /** Shipment quotations: carrier, service, transit estimate and package size being quoted. */
   shipmentTerms?: ShipmentTerms;
+  /**
+   * Shipment quotations: approximate destination duty and import tax, worked out from the packages' declared values
+   * when the quotation was created. Paid by the recipient on arrival; never part of the total or charged by us.
+   */
+  dutyEstimate?: DutyEstimate;
   validUntil?: string;
   notesToCustomer?: string;
   /** Shipment quotations: the shopping requests whose price difference is on this quotation (marked applied on approval). */

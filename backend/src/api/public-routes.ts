@@ -16,6 +16,7 @@ import { handlePaymentWebhook } from '../services/payments';
 import { createQuoteRequest } from '../services/quote-requests';
 import * as shipCheck from '../services/ship-check';
 import { trackShipmentPublic } from '../services/public-tracking';
+import * as walkIn from '../services/walk-in-quotes';
 import * as benefits from '../benefits';
 
 /** Public tracking lookups per IP: enough for a person checking a few parcels, too few to guess shipment numbers. */
@@ -71,6 +72,18 @@ export function publicRouter(deps: () => Deps) {
   r.post('/public/track', async (req) => {
     await limitByIp(deps(), { scope: 'track', ...TRACK_LIMIT }, req.ip);
     return trackShipmentPublic(deps(), req.body);
+  });
+  // A walk-in quote's payment page: the secret token in the link is the only key, always sent in the body (POST), so it
+  // never sits in an API log line.
+  const walkInLimit = (req: { ip?: string }) => limitByIp(deps(), { scope: 'walk-in-quote', max: 60, windowSeconds: 600 }, req.ip);
+  const tokenOf = (body: unknown) => String((body as { token?: unknown } | undefined)?.token ?? '');
+  r.post('/public/walk-in-quotes/{id}', async (req) => { await walkInLimit(req); return walkIn.publicWalkInQuote(deps(), req.params.id!, tokenOf(req.body)); });
+  r.post('/public/walk-in-quotes/{id}/checkout', async (req) => { await walkInLimit(req); return walkIn.startWalkInCheckout(deps(), req.params.id!, req.body); });
+  r.post('/public/walk-in-quotes/{id}/confirm', async (req) => { await walkInLimit(req); return walkIn.confirmWalkInPayment(deps(), req.params.id!, req.body); });
+  r.post('/public/walk-in-quotes/{id}/invoice', async (req) => { await walkInLimit(req); return walkIn.publicWalkInInvoice(deps(), req.params.id!, tokenOf(req.body)); });
+  r.post('/public/walk-in-quotes/{id}/email-invoice', async (req) => {
+    await limitByIp(deps(), { scope: 'walk-in-invoice-email', max: 5, windowSeconds: 600 }, req.ip);
+    return walkIn.emailWalkInInvoice(deps(), req.params.id!, req.body);
   });
   r.post('/public/ship-check/check', (req) => shipCheck.checkSelection(deps(), req.body));
   r.post('/public/shipping-estimate', async (req) => {

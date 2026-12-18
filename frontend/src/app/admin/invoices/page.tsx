@@ -25,7 +25,7 @@ export default function AdminInvoices() {
   }
   return (
     <RequirePermission permission="payments:read">
-      <PageHeader title={t('admin.nav.invoices')} intro="GST tax invoices, issued automatically when a payment is marked paid, and walk-in invoices raised by staff. An issued invoice is never edited." actions={can('invoices:create_walk_in') ? <LinkButton href="/admin/invoices/walk-in/" variant="accent">{t('admin.nav.walkInInvoice')}</LinkButton> : undefined} />
+      <PageHeader title={t('admin.nav.invoices')} intro="GST tax invoices, issued automatically when a payment is marked paid, and when a walk-in quote is paid. An issued invoice is never edited." actions={can('invoices:create_walk_in') ? <LinkButton href="/admin/walk-in-quotes/" variant="accent">{t('admin.nav.walkInQuotes')}</LinkButton> : undefined} />
       {error && <div className="mb-4"><Alert tone="error">{error}</Alert></div>}
       <StatusFilteredList<Invoice>
         basePath="/admin/invoices"

@@ -135,6 +135,8 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH | `/admin/gift-orders/{id}` (status, carrier, tracking) | `shipments:write` |
 | GET | `/admin/payments?status=` · `/admin/orders` | `payments:read` |
 | GET | `/admin/invoices` · `/admin/invoices/{id}/pdf` | `payments:read` (GST invoices, newest first · one invoice as a PDF) |
+| POST | `/admin/walk-in-invoices` | `invoices:create_walk_in` — issue a GST invoice for a walk-in customer (no account needed), domestic only: `{requestId, customerName, phone, email?, gstin?, pickup, delivery, billTo: PICKUP\|DELIVERY, lines:[{service: PICKUP_DELIVERY\|DOMESTIC_SHIPPING\|PACKING\|OTHER, description?, amountInr}], pricesIncludeGst, paymentMethod: CASH\|UPI\|CARD\|BANK_TRANSFER, paymentReference?}`; addresses are `{line1, line2?, city, stateCode, pincode}` in India. The same `requestId` returns the same invoice. D series; `GST_NOT_CONFIGURED` until GST is set up |
+| GET | `/admin/walk-in-invoices` · `/admin/walk-in-invoices/{id}/pdf` | `invoices:create_walk_in` or `payments:read` (walk-in invoices, newest first · one as a PDF) |
 | GET | `/admin/offers` · `/admin/offers/{id}` | `offers:read` (offers and discount codes with usage · one offer with its audit trail) |
 | POST · PUT | `/admin/offers` · `/admin/offers/{id}` | `offers:manage` (create · replace the editable fields, with `expectedVersion`; 409 when the code is already used). Fields include `personalCodes` (single-use codes can be generated) and `returnOnRefund` (default true) |
 | GET | `/admin/customers/{id}/rewards` | `rewards:read` (account totals, lots, ledger) |

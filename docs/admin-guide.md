@@ -317,6 +317,17 @@ npm run invoices:backfill -- --apply
 
 Refunds and credit notes are not generated yet.
 
+### Walk-in invoices
+
+For a customer who may not have an account (someone at the counter or on the phone), staff raise a GST invoice on demand under **Admin → Finance → Walk-in invoice** (or the button on **GST Invoices**). It covers services within India only: pickup and delivery, shipping within India by courier, packing, and other services.
+
+1. Enter the customer's **name** and **phone** (with +91), and optionally their e-mail and, for a GST-registered business, their **GSTIN**.
+2. Enter the **pickup address** and the **delivery address** (India only: state and 6-digit PIN code), and choose which one the customer is **billed at** (the sender's pickup address by default). That address is printed on the invoice, and its state decides CGST + SGST (Kerala) or IGST (another state). A GSTIN must be registered in that state.
+3. Add the **charges**. By default the amounts **include GST**, which is taken out of them; untick the box to add GST on top.
+4. Record how the customer **paid** (cash, UPI, card or bank transfer, with an optional reference) and select **Issue invoice**. The PDF downloads straight away and stays in the list below.
+
+A walk-in invoice takes the next number in the domestic series (`RL/26-27/D/…`), like any other domestic invoice, and carries a reference such as `WI-7K3M9Q`. It cannot be edited or deleted, so check the details before issuing. Operations and Finance can raise them (`invoices:create_walk_in`); they also appear under **GST Invoices**, marked *Walk-in*. The payment is not recorded as an order, so it is not counted in the dashboard revenue or the profit and loss yet.
+
 ## Offers and discount codes
 
 **Admin → Offers & codes** lists every discount code and automatic offer with its uses (paid, and awaiting payment) and the discount given. Use **+ New offer** or **Edit** to set the code, the discount, which charges and order types it covers, dates, limits and budget.

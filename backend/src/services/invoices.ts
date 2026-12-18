@@ -2,6 +2,7 @@ import {
   computeInvoiceTax,
   countryLabel,
   financialYear,
+  formatIndianAddress,
   formatInvoiceNumber,
   gstReady,
   rupeesInWords,
@@ -339,7 +340,7 @@ function drawInvoice(doc: PdfDocument, inv: Invoice) {
   doc.text('Date', 340, y, { size: 8.5, gray: 0.4 });
   doc.text(indianDate(inv.issuedAt), 400, y, { size: 9 });
   y += 13;
-  doc.text('Order', 340, y, { size: 8.5, gray: 0.4 });
+  doc.text(inv.walkIn ? 'Reference' : 'Order', 340, y, { size: 8.5, gray: 0.4 });
   doc.text(inv.orderNumber, 400, y, { size: 9 });
   y += 13;
   doc.text('Payment', 340, y, { size: 8.5, gray: 0.4 });
@@ -360,12 +361,29 @@ function drawInvoice(doc: PdfDocument, inv: Invoice) {
   doc.text(inv.customer.name, L, y, { size: 10, bold: true });
   doc.text(inv.placeOfSupply, 340, y, { size: 9 });
   y += 12;
-  doc.text(inv.customer.email, L, y, { size: 8.5, gray: 0.3 });
+  // A walk-in customer may have no e-mail: their phone is printed with it.
+  const contact = [inv.customer.email, inv.customer.phone].filter(Boolean).join('  |  ');
+  doc.text(contact, L, y, { size: 8.5, gray: 0.3 });
   doc.text(SUPPLY_LABEL[inv.supply], 340, y, { size: 8.5, gray: 0.3 });
   y += 11;
-  if (inv.customer.address) { doc.text(inv.customer.address.slice(0, 70), L, y, { size: 8.5, gray: 0.3 }); y += 11; }
+  if (inv.customer.address) {
+    for (const line of inv.walkIn ? wrapText(inv.customer.address, 70).slice(0, 2) : [inv.customer.address.slice(0, 70)]) { doc.text(line, L, y, { size: 8.5, gray: 0.3 }); y += 11; }
+  }
   const state = inv.customer.stateCode ? `  |  State: ${stateNameFromCode(inv.customer.stateCode) ?? ''} (${inv.customer.stateCode})` : '';
   doc.text(`${exportInvoice ? 'Destination country' : 'Country'}: ${countryLabel(inv.customer.country)}${state}${inv.customer.lockerId ? `  |  Locker ${inv.customer.lockerId}` : ''}`, L, y, { size: 8.5, gray: 0.3 });
+  if (inv.customer.gstin) { y += 11; doc.text(`GSTIN: ${inv.customer.gstin}`, L, y, { size: 9 }); }
+  if (inv.walkIn) {
+    y += 18;
+    doc.text('Pickup from', L, y, { size: 8.5, gray: 0.4 });
+    doc.text('Deliver to', 300, y, { size: 8.5, gray: 0.4 });
+    const from = wrapText(formatIndianAddress(inv.walkIn.pickup), 48).slice(0, 3);
+    const to = wrapText(formatIndianAddress(inv.walkIn.delivery), 48).slice(0, 3);
+    for (let i = 0; i < Math.max(from.length, to.length); i++) {
+      y += 11;
+      if (from[i]) doc.text(from[i]!, L, y, { size: 8.5, gray: 0.3 });
+      if (to[i]) doc.text(to[i]!, 300, y, { size: 8.5, gray: 0.3 });
+    }
+  }
   y += 24;
 
   // Lines: CGST, SGST and IGST columns. Pure agent reimbursements are not GST lines: they get their own block below.

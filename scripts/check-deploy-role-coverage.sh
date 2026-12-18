@@ -54,7 +54,7 @@ for t in $types; do
     "-") ;;
     "?") unknown="$unknown $t" ;;
     iam) ;; # covered by the role-scoped IAM statement
-    *) printf '%s\n' "$allowed" | grep -qx "$svc" || missing="$missing $svc($t)" ;;
+    *) grep -qx "$svc" <<<"$allowed" || missing="$missing $svc($t)" ;;
   esac
 done
 

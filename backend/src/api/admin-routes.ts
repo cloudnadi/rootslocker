@@ -13,6 +13,7 @@ import { adminActor, type Deps } from '../services/context';
 import { adminDashboard } from '../services/dashboard';
 import * as locker from '../services/locker';
 import * as invoices from '../services/invoices';
+import * as walkInInvoices from '../services/walk-in-invoices';
 import * as payments from '../services/payments';
 import * as recovery from '../services/payment-recovery';
 import * as quotations from '../services/quotations';
@@ -244,6 +245,10 @@ export function adminRouter(deps: () => Deps) {
   ));
   r.get('/admin/invoices', can('payments:read', (req) => invoices.listInvoices(deps(), pageParams(req.query))));
   r.get('/admin/invoices/{id}/pdf', can('payments:read', (req) => invoices.adminInvoiceFile(deps(), req.params.id!)));
+  // Walk-in invoices: raised on demand for a customer who may have no account (pickup and delivery, shipping within India).
+  r.get('/admin/walk-in-invoices', canAny(['invoices:create_walk_in', 'payments:read'], (req) => walkInInvoices.listWalkInInvoices(deps(), pageParams(req.query))));
+  r.post('/admin/walk-in-invoices', can('invoices:create_walk_in', (req) => walkInInvoices.createWalkInInvoice(deps(), req.body, actor(req))), 201);
+  r.get('/admin/walk-in-invoices/{id}/pdf', canAny(['invoices:create_walk_in', 'payments:read'], (req) => walkInInvoices.walkInInvoiceFile(deps(), req.params.id!)));
   r.get('/admin/orders', can('payments:read', (req) => deps().repos.orders.listAll(pageParams(req.query))));
   r.post('/admin/payments/{id}/record', can('payments:write', (req) => payments.recordPayment(deps(), req.params.id!, req.body, actor(req))));
   // Payment recovery: unpaid orders with no payment or a failed one (Admin → Payments → Needs attention).

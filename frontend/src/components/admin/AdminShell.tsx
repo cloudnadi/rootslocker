@@ -50,6 +50,7 @@ const NAV_GROUPS: NavGroup[] = [
   { key: 'finance', items: [
     ['/admin/payments/', 'payments', 'payments:read'],
     ['/admin/invoices/', 'invoices', 'payments:read'],
+    ['/admin/invoices/walk-in/', 'walkInInvoice', 'invoices:create_walk_in'],
     ['/admin/expenses/', 'expenses', ['expenses:write', 'expenses:view']],
     ['/admin/overheads/', 'overheads', ['overheads:write', 'overheads:view']],
     ['/admin/claims/', 'claims', ['claims:submit', 'claims:view']],

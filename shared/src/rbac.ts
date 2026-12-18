@@ -44,6 +44,8 @@ export const PERMISSIONS = [
   'payments:read',
   'payments:write',
   'refunds:write',
+  /** Raise a GST invoice on demand for a walk-in customer (pickup and delivery, shipping within India); see and download those. */
+  'invoices:create_walk_in',
   'catalog:write',
   'content:write',
   'support:read',
@@ -126,6 +128,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'customers:edit_profile',
     'customers:register',
     'customers:deactivate',
+    'invoices:create_walk_in',
   ],
   SHOPPING_AGENT: [
     'claims:submit',
@@ -149,6 +152,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'payments:read',
     'payments:write',
     'refunds:write',
+    'invoices:create_walk_in',
     'shipments:read',
     'shopping:read',
     'config:read',

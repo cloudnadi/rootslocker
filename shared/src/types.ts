@@ -619,7 +619,8 @@ export interface Invoice extends BaseEntity {
   issuedAt: string;
   status: 'ISSUED';
   supplier: { legalName: string; gstin: string; address: string; stateCode: string; email: string };
-  customer: { name: string; email: string; lockerId?: string; country: string; stateCode?: string; address?: string };
+  /** `email` is empty on a walk-in invoice raised without one; `phone` and `gstin` are on walk-in invoices only. */
+  customer: { name: string; email: string; lockerId?: string; country: string; stateCode?: string; address?: string; phone?: string; gstin?: string };
   supply: import('./gst').SupplyType;
   placeOfSupply: string;
   taxBasis: import('./gst').TaxBasis;
@@ -632,4 +633,6 @@ export interface Invoice extends BaseEntity {
   notes?: string;
   /** The other invoice(s) for the same order and payment: an order with domestic and export lines gets one of each. */
   linkedInvoiceNumbers?: string[];
+  /** Raised by staff for a walk-in customer (userId WALK_IN; paymentId and orderId are the invoice's own id). */
+  walkIn?: import('./walk-in-invoices').WalkInInvoiceDetails;
 }

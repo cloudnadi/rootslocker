@@ -33,7 +33,6 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
     pickupCarrier: pickupPreset?.carrierInr ? String(pickupPreset.carrierInr / 100) : '',
     intl: suggestedShippingInr ? String(suggestedShippingInr / 100) : '',
     storage: '',
-    taxPct: '',
     other: '',
     otherLabel: 'Other charges',
     discount: '',
@@ -65,7 +64,6 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
     storageFeeInr: paise(v.storage),
     internationalShippingInr: paise(v.intl),
     internationalShippingEstimated: flags.estimatedIntl,
-    taxes: v.taxPct ? [{ label: `Taxes (${v.taxPct}%)`, ratePct: Number(v.taxPct) }] : undefined,
     otherCharges: v.other ? [{ label: v.otherLabel || 'Other charges', amountInr: paise(v.other)! }] : undefined,
     discountInr: paise(v.discount),
   };
@@ -118,7 +116,6 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
         {subjectType === 'SHOPPING_REQUEST' && num('domestic', 'India domestic shipping (₹)')}
         {num('intl', 'International shipping (₹)')}
         {num('storage', 'Storage fees (₹)')}
-        {num('taxPct', 'Tax rate (%) — charged on the lines ticked under Configuration → GST on')}
         {num('other', 'Other charges (₹)')}
         <Input label="Other charges label" value={v.otherLabel} onChange={(e) => setV((s) => ({ ...s, otherLabel: e.target.value }))} optional />
         {num('discount', 'Discount (₹)')}
@@ -160,6 +157,8 @@ export function QuotationBuilder({ subjectType, subjectId, suggestedProductInr, 
         <div className="mt-5 rounded-xl bg-mist-100 p-4 text-sm">
           <ul className="space-y-1">{preview.lines.map((l, i) => <li key={i} className="flex justify-between"><span>{l.label}</span><span>{inr(l.amount)}</span></li>)}</ul>
           <p className="mt-2 flex justify-between border-t border-charcoal-900/10 pt-2 font-bold"><span>Total (INR)</span><span>{inr(preview.totalInr)}</span></p>
+          {/* GST is never typed in: the server adds it on top, line by line, from Admin → Configuration → GST. */}
+          <p className="mt-2 text-xs text-charcoal-600" data-testid="gst-auto-note">GST is added on top automatically from the GST settings (rates, GST on switches and place of supply), by the customer’s billing state.</p>
         </div>
       )}
       {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}

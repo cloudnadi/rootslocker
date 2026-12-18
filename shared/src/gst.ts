@@ -608,7 +608,7 @@ export function placeOfSupplyLabel(status: LineTaxStatus, rule: PlaceRule, ctx: 
   return where.stateCode ? `${where.stateCode}-${stateNameFromCode(where.stateCode) ?? ''}` : 'India (state not known)';
 }
 
-interface TaxPart { cgst: number; sgst: number; igst: number }
+export interface TaxPart { cgst: number; sgst: number; igst: number }
 const NO_TAX: TaxPart = { cgst: 0, sgst: 0, igst: 0 };
 
 /** GST on a value before tax: CGST and SGST each at half the rate, rounded on their own, so they are always equal. */
@@ -698,8 +698,23 @@ const rateFor = (g: Pick<GstSettings, 'rateByCode' | 'defaultRatePct'>, l: TaxIn
  * SGST each rounded at half the rate. `ratePct` replaces the configured rates (a quotation tax line with its own rate).
  */
 export function exactGstInr(input: TaxInputLine[], g: GstSettings, ctx: TaxContext, ratePct?: number): number {
+  return partTotal(exactGstParts(input, g, ctx, ratePct));
+}
+
+/** `exactGstInr` split into CGST, SGST and IGST, so a quotation can say which GST it charges. */
+export function exactGstParts(input: TaxInputLine[], g: GstSettings, ctx: TaxContext, ratePct?: number): TaxPart {
   const { items } = prepare(input, g, ctx);
-  return items.reduce((s, it) => s + (isTaxed(it.status) ? partTotal(taxOn(it.net, ratePct ?? rateFor(g, it.line), it.status)) : 0), 0);
+  return items.reduce<TaxPart>((sum, it) => {
+    if (!isTaxed(it.status)) return sum;
+    const t = taxOn(it.net, ratePct ?? rateFor(g, it.line), it.status);
+    return { cgst: sum.cgst + t.cgst, sgst: sum.sgst + t.sgst, igst: sum.igst + t.igst };
+  }, { ...NO_TAX });
+}
+
+/** The label of the GST line a quotation adds by itself: which taxes it holds. */
+export function gstLineLabel(t: TaxPart): string {
+  const parts = [...(t.cgst || t.sgst ? ['CGST + SGST'] : []), ...(t.igst ? ['IGST'] : [])];
+  return parts.length ? `GST (${parts.join(' + ')})` : 'GST';
 }
 
 /**

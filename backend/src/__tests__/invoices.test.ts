@@ -63,7 +63,7 @@ describe('GST invoices', () => {
     const inter = await setup({ country: 'IN', currency: 'INR', region: 'Maharashtra' });
     await recordPayment(inter.deps, inter.payment.id, { status: 'PAID' }, ADMIN);
     const i = (await inter.deps.repos.invoices.get(inter.payment.id))!;
-    expect(i).toMatchObject({ supply: 'INTER_STATE', taxBasis: 'INCLUSIVE_RATES', placeOfSupply: '27-Maharashtra', invoiceNumber: 'RL/26-27/D/00001', series: 'D' });
+    expect(i).toMatchObject({ supply: 'INTER_STATE', taxBasis: 'QUOTATION_TAX_LINES', placeOfSupply: '27-Maharashtra', invoiceNumber: 'RL/26-27/D/00001', series: 'D' });
     expect(i.lutNumber).toBeUndefined();
     expect(i.totals.igst).toBeGreaterThan(0);
     expect(i.totals.cgst).toBe(0);

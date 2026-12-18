@@ -9,6 +9,7 @@ import {
   storageFeeInr,
 } from '../pricing';
 import { DEFAULT_CONFIG, type CarrierConfig } from '../config';
+import { DEFAULT_PLACE_RULES, exactGstInr } from '../gst';
 import { convertFromInr, formatMoney, toMinor } from '../currency';
 
 const ctx = { config: DEFAULT_CONFIG };
@@ -50,6 +51,56 @@ describe('quotation engine', () => {
     expect(goods.lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round(850000 * 0.18));
     // Older saved settings without the switches: the defaults (every charge; the product cost is a pure agent reimbursement).
     expect(calculateQuotation(input, { config: { ...base, gst: { ...base.gst, applyTo: undefined } } }).lines.find((l) => l.code === 'TAX')!.amount).toBe(Math.round((85000 + 10000 + 300000 + 37500) * 0.18));
+  });
+
+  describe('GST added by itself when the quotation has no tax line (GST review F1.8)', () => {
+    const gst = { ...DEFAULT_CONFIG.gst, gstin: '32AAAAA0000A1ZB', stateCode: '32' };
+    const config = { ...DEFAULT_CONFIG, gst };
+    // Storage ₹1,000 and forwarding ₹249 (hub services) and the carrier charge ₹3,000.
+    const input = { storageFeeInr: 100000, applyPackagingFee: true, internationalShippingInr: 300000 };
+    const run = (customer: { country: string; stateCode?: string }, over: typeof config = config) => calculateQuotation(input, { config: over, tax: { customer } });
+    const taxLine = (r: ReturnType<typeof run>) => r.lines.find((l) => l.code === 'TAX');
+
+    it('Kerala customer: CGST + SGST on top of the fees, never taken out of them', () => {
+      const r = run({ country: 'IN', stateCode: '32' });
+      const fees = r.lines.filter((l) => l.code !== 'TAX').reduce((s, l) => s + l.amount, 0);
+      expect(taxLine(r)?.label).toBe('GST (CGST + SGST)');
+      expect(taxLine(r)!.amount).toBeGreaterThan(0);
+      expect(r.totalInr).toBe(fees + taxLine(r)!.amount);
+      expect(r.lines.find((l) => l.code === 'STORAGE')!.amount).toBe(100000); // the fee itself is unchanged
+    });
+
+    it('customer in another state: IGST on the fees (the carrier charge follows its own rule, so the label names both)', () => {
+      const fees = calculateQuotation({ storageFeeInr: 100000, applyPackagingFee: true }, { config, tax: { customer: { country: 'IN', stateCode: '27' } } });
+      expect(taxLine(fees)?.label).toBe('GST (IGST)');
+      expect(taxLine(run({ country: 'IN', stateCode: '27' }))?.label).toBe('GST (CGST + SGST + IGST)');
+    });
+
+    it('equals the per-line GST the invoice will charge, so the invoice uses it as quoted', () => {
+      const r = run({ country: 'IN', stateCode: '27' });
+      const lines = r.lines.filter((l) => l.code !== 'TAX').map((l) => ({ code: l.code, description: l.label, amount: l.amount }));
+      expect(taxLine(r)!.amount).toBe(exactGstInr(lines, gst, { customer: { country: 'IN', stateCode: '27' } }));
+    });
+
+    it('customer abroad: only the lines the place-of-supply rules tax in India (hub services), the rest is an export', () => {
+      const abroad = taxLine(run({ country: 'JP' }));
+      const kerala = taxLine(run({ country: 'IN', stateCode: '32' }));
+      expect(abroad?.label).toBe('GST (CGST + SGST)');
+      expect(abroad!.amount).toBeLessThan(kerala!.amount);
+      // With every abroad line set to the customer's location (export), there is no GST at all.
+      const allExport = Object.fromEntries(Object.keys(DEFAULT_PLACE_RULES.abroad).map((k) => [k, 'CUSTOMER']));
+      expect(taxLine(run({ country: 'JP' }, { ...config, gst: { ...gst, placeRules: { abroad: allExport } } }))).toBeUndefined();
+    });
+
+    it('adds nothing without a customer or before the GSTIN is set', () => {
+      expect(calculateQuotation(input, { config }).lines.some((l) => l.code === 'TAX')).toBe(false);
+      expect(taxLine(run({ country: 'IN', stateCode: '32' }, { ...config, gst: { ...gst, gstin: '' } }))).toBeUndefined();
+    });
+
+    it('a tax line given explicitly still replaces the automatic one', () => {
+      const r = calculateQuotation({ ...input, taxes: [{ label: 'GST 5%', ratePct: 5 }] }, { config, tax: { customer: { country: 'IN', stateCode: '32' } } });
+      expect(r.lines.filter((l) => l.code === 'TAX').map((l) => l.label)).toEqual(['GST 5%']);
+    });
   });
 
   it('uses the launch Personal Shopper fee: 7%, minimum ₹199 (₹5,000 → ₹350)', () => {

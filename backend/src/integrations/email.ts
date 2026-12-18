@@ -11,6 +11,8 @@ export interface EmailMessage {
   html?: string;
   /** Where replies go (e.g. the customer, on a team alert). */
   replyTo?: string;
+  /** Files sent with the message (e.g. a GST invoice PDF). */
+  attachments?: { filename: string; contentType: string; content: Buffer }[];
 }
 
 export interface EmailSender {
@@ -38,6 +40,9 @@ export class SesEmailSender implements EmailSender {
               Text: { Data: msg.text, Charset: 'UTF-8' },
               ...(msg.html ? { Html: { Data: msg.html, Charset: 'UTF-8' } } : {}),
             },
+            ...(msg.attachments?.length
+              ? { Attachments: msg.attachments.map((a) => ({ FileName: a.filename, ContentType: a.contentType, RawContent: new Uint8Array(a.content), ContentDisposition: 'ATTACHMENT' as const, ContentTransferEncoding: 'BASE64' as const })) }
+              : {}),
           },
         },
       }),

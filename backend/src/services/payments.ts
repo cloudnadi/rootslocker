@@ -21,6 +21,7 @@ import { getActiveProfile, requireBillingAddress, requireShippingAddress } from 
 import { transitionShipment } from './shipments';
 import { onGiftPaid } from './gifts';
 import { invoiceStates, tryIssueInvoice } from './invoices';
+import { WALK_IN_PAYMENT_PREFIX, handleWalkInWebhook } from './walk-in-quotes';
 import { RECEIPT_STATUSES } from './receipts';
 import { completeIfDone } from './rewards-hooks';
 import { benefitsPaid, benefitsRefunded, placeOrderWithOffer, withCredit, withOffer } from '../benefits';
@@ -409,6 +410,8 @@ export async function handlePaymentWebhook(deps: Deps, providerCode: string, hea
     throw unauthorized('Invalid webhook signature');
   }
   if (!event) return { received: true, ignored: true };
+  // A walk-in quote's payment link (no customer account, no order): see services/walk-in-quotes.ts.
+  if (event.paymentId.startsWith(WALK_IN_PAYMENT_PREFIX)) return handleWalkInWebhook(deps, event);
   const payment = await deps.repos.payments.get(event.paymentId);
   if (!payment || payment.provider !== providerCode || payment.providerReference !== event.providerReference) {
     return { received: true, ignored: true };

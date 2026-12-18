@@ -38,7 +38,6 @@ const NUMBER_FIELDS: [keyof PlatformConfig, string][] = [
 const JSON_FIELDS: [keyof PlatformConfig, string][] = [
   ['exchangeRates', 'Exchange rates (INR per 1 unit)'],
   ['carriers', 'Carriers, service levels & rate cards (INR paise)'],
-  ['customsDuty', 'Customs duty estimates (per destination; shown in the shipping calculator and on shipping quotations)'],
   ['countryRestrictions', 'Country restrictions (country → blocked restriction flags)'],
   ['serviceAvailability', 'Website service availability (AVAILABLE · ENQUIRE · COMING_SOON · DISABLED)'],
   ['notificationTemplates', 'Notification template overrides'],
@@ -46,9 +45,6 @@ const JSON_FIELDS: [keyof PlatformConfig, string][] = [
   ['warehouse', 'India warehouse address'],
   ['giftLocalDeliveryDays', 'Gift delivery within India: typical days { min, max }'],
 ];
-
-const DUTY_HINT =
-  'Approximations only: the recipient pays duty to the carrier or customs, RootsLocker never charges it. "enabled" shows estimates in the shipping calculator; "showOnQuotations" also shows them to customers under a shipping quotation total. One row per country; money is in the row\'s "currency" (major units). "dutyFreeUpTo" / "taxFreeUpTo": goods value at or below which nothing is due (0 = always due). "taxPct" (VAT/GST) and "foodTaxPct" (reduced rate on food). "valueBasis": GOODS or GOODS_AND_SHIPPING (CIF). "dutyPct" by category: food, spices_tea, ghee, ayurvedic, cosmetics, clothing, jewellery, electronics, books, handicrafts, other (missing categories use "other"). Optional: "giftAllowance", "lowValueDutyPerLine" (EU €3 per item line), "taxableValuePct" (Japan 60), "extraDutyPct", "waiveIfTotalBelow", "clearanceFee", "inrPerUnit" (used when Exchange rates has no rate for the currency). Update "lastChecked" (YYYY-MM-DD) and "confidence" (GOOD | FAIR | LOW) whenever you check a row.';
 
 const CARRIER_HINT =
   'Zones use EITHER "steps" OR "baseInr" + "perKgInr" (paise; ₹1 = 100). A step covers weights up to "upToKg" with a fixed "amountInr" or a "ratePerKgInr" (rate × weight); "fromKg" on the first step sets a minimum weight; nothing outside the steps is priced. Per carrier: "serviceType" (ECONOMY | EXPRESS — needed for custom vendor services), "weightStepKg" (rounding, default 0.5), "dutiesIncluded", "validUntil" (YYYY-MM-DD), "extraCharges" (shown to customers) and "vendor" (internal only). The cheapest covering service is shown.';
@@ -382,9 +378,9 @@ export default function ConfigPage() {
               <Textarea
                 name={k}
                 label={label}
-                hint={k === 'carriers' ? CARRIER_HINT : k === 'customsDuty' ? DUTY_HINT : undefined}
+                hint={k === 'carriers' ? CARRIER_HINT : undefined}
                 defaultValue={JSON.stringify(data[k], null, 2)}
-                rows={k === 'carriers' || k === 'customsDuty' ? 16 : 6}
+                rows={k === 'carriers' ? 16 : 6}
                 className="font-mono"
               />
             </Card>

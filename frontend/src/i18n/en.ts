@@ -1282,7 +1282,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer', shipmentNew: 'Request shipment for customer', packageNew: 'Register expected package',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', identity: 'ID verification', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', shippingCalculator: 'Shipping calculator', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', invoices: 'GST Invoices', walkInInvoice: 'Walk-in invoice', offers: 'Offers & codes', welcomeOffer: 'Welcome offer', rewards: 'RootsLocker Credit',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', identity: 'ID verification', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', shippingCalculator: 'Shipping calculator', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', customsDuty: 'Customs duty', invoices: 'GST Invoices', walkInInvoice: 'Walk-in invoice', offers: 'Offers & codes', welcomeOffer: 'Welcome offer', rewards: 'RootsLocker Credit',
     },
     navGroups: { operations: 'Operations', customers: 'Customers', finance: 'Finance', marketing: 'Marketing', settings: 'Settings' },
     shipCheck: {

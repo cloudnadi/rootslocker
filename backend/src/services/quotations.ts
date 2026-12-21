@@ -306,17 +306,22 @@ export interface QuotationPaymentState {
  */
 export async function getCustomerQuotationDetail(deps: Deps, userId: string, id: string) {
   const q = await getCustomerQuotation(deps, userId, id);
-  if (q.status !== 'APPROVED') return q;
-  const order = (await deps.repos.orders.listAllByOwner(userId)).filter((o) => o.quotationId === q.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  if (!order) return q;
-  const payments = (await deps.repos.payments.listAllByOwner(userId)).filter((p) => p.orderId === order.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const payment = q.status === 'APPROVED' ? await quotationPaymentState(deps, q) : undefined;
+  return payment ? { ...q, payment } : q;
+}
+
+/** The order made when this quotation was approved, and its latest payment attempt; undefined before approval. */
+async function quotationPaymentState(deps: Deps, q: Quotation): Promise<QuotationPaymentState | undefined> {
+  const order = (await deps.repos.orders.listAllByOwner(q.userId)).filter((o) => o.quotationId === q.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  if (!order) return undefined;
+  const payments = (await deps.repos.payments.listAllByOwner(q.userId)).filter((p) => p.orderId === order.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const latest = payments[0];
   const config = await deps.repos.config.get();
   const holdUntil = offerHoldEndsAt(order, config.offerHoldHours);
   const canChangeOffer =
     order.status === 'PENDING_PAYMENT' &&
     !payments.some((p) => ['PAID', 'AUTHORIZED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(p.status));
-  const payment: QuotationPaymentState = {
+  return {
     orderId: order.id,
     orderNumber: order.orderNumber,
     orderStatus: order.status,
@@ -328,7 +333,30 @@ export async function getCustomerQuotationDetail(deps: Deps, userId: string, id:
     ...(latest?.provider === 'MANUAL' && latest.status === 'PENDING' ? { bankTransfer: true } : {}),
     canChangeOffer,
   };
-  return { ...q, payment };
+}
+
+/**
+ * A quotation for staff, in any status (drafts and sent ones alike): every line as stored (the invoice's split, not the
+ * customer's merged view), the full duty estimate with its staff notes, the customer, where payment stands once
+ * approved, and the quotation's history (who created, sent, cancelled it and when). A sent quotation past its date
+ * shows as EXPIRED, as the customer sees it.
+ */
+export async function getAdminQuotationDetail(deps: Deps, id: string) {
+  const q = await deps.repos.quotations.getOrThrow(id, 'Quotation');
+  const [user, payment, history] = await Promise.all([
+    deps.repos.users.get(q.userId),
+    q.status === 'APPROVED' ? quotationPaymentState(deps, q) : undefined,
+    deps.repos.audit.forEntity('QUOTATION', q.id),
+  ]);
+  const expired = q.status === 'SENT' && q.validUntil && q.validUntil < deps.clock.now().toISOString();
+  return {
+    ...q,
+    status: expired ? ('EXPIRED' as const) : q.status,
+    customer: user ? { userId: user.id, fullName: user.fullName, email: user.email, lockerId: user.lockerId } : undefined,
+    ...(payment ? { payment } : {}),
+    // Newest first from the store; shown oldest first, as a timeline.
+    history: [...history].reverse(),
+  };
 }
 
 export async function listCustomerQuotations(deps: Deps, userId: string) {

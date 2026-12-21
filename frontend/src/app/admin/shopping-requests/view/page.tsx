@@ -7,6 +7,7 @@ import { JobCosting } from '@/components/admin/JobCosting';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminShipCheck } from '@/components/admin/AdminShipCheck';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
+import { quotationHref } from '@/components/admin/quotation-links';
 import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, Checkbox, DataTable, DefinitionList, ErrorState, Input, LinkButton, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
 import { uploadToPresignedUrl } from '@/lib/api';
@@ -249,7 +250,7 @@ function RequestAdmin() {
             <ul className="space-y-2 text-sm">
               {r.quotations.map((q) => (
                 <li key={q.id} className="flex items-center justify-between gap-2">
-                  <span>{q.quotationNumber}</span>
+                  <AdminLink href={quotationHref(q.id)}>{q.quotationNumber}</AdminLink>
                   <StatusBadge entity="quotation" status={q.status} />
                   <span className="font-semibold">{inCurrency(q.totalDisplay, q.displayCurrency)}</span>
                   {q.status === 'DRAFT' && can('quotations:write') && <Button variant="secondary" onClick={async () => { await adminApi(`/admin/quotations/${q.id}/send`, { body: {} }); void reload(); }}>Send</Button>}

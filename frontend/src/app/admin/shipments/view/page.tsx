@@ -8,6 +8,7 @@ import { DeleteRecordPanel } from '@/components/admin/DeleteRecordPanel';
 import { JobCosting } from '@/components/admin/JobCosting';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { QuotationBuilder } from '@/components/admin/QuotationBuilder';
+import { quotationHref } from '@/components/admin/quotation-links';
 import { AdminLink, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Textarea } from '@/components/ui';
 import { MilestoneTimeline, RestrictionNotice } from '@/components/ui/workflow';
@@ -151,7 +152,7 @@ function ShipmentAdmin() {
             <ul className="space-y-2 text-sm">
               {s.quotations.map((q) => (
                 <li key={q.id} className="flex items-center justify-between gap-2">
-                  {q.quotationNumber} <StatusBadge entity="quotation" status={q.status} /> <b>{inCurrency(q.totalDisplay, q.displayCurrency)}</b>
+                  <AdminLink href={quotationHref(q.id)}>{q.quotationNumber}</AdminLink> <StatusBadge entity="quotation" status={q.status} /> <b>{inCurrency(q.totalDisplay, q.displayCurrency)}</b>
                   {q.status === 'DRAFT' && can('quotations:write') && <Button variant="secondary" onClick={async () => { await adminApi(`/admin/quotations/${q.id}/send`, { body: {} }); void reload(); }}>Send</Button>}
                 </li>
               ))}

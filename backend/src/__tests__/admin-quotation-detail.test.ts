@@ -26,8 +26,10 @@ async function preparingShipment() {
 
 describe('staff view of a quotation', () => {
   it('shows a sent quotation in full: lines, customer and who created and sent it', async () => {
-    const { deps, s } = await preparingShipment();
+    const { deps, s, advance } = await preparingShipment();
     const q = await createQuotation(deps, { subjectType: 'SHIPMENT', subjectId: s.id, pricing: { internationalShippingInr: 300_000 }, notesToCustomer: 'Packed in two boxes' }, ADMIN);
+    // Audit entries in the same millisecond sort by their random id, so the history order needs distinct times.
+    advance(1 / 24);
     await sendQuotation(deps, q.id, ADMIN);
 
     const detail = await getAdminQuotationDetail(deps, q.id);

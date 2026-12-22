@@ -7,6 +7,9 @@
  * notifications that link to it; its items go back to STORED. Refused once money is involved: an order, a payment, an
  * approved quotation, or a status from PAID onwards. A locker item is deleted with its notifications; refused while it
  * is in a shipment that stays, or once packed or shipped. Each deleted record is written in full to the audit log.
+ *
+ * A quotation can be deleted on its own from its admin page once it is CANCELLED, with its notifications; refused if an
+ * order was ever made from it (approved, then reopened after an unpaid order), because that order still refers to it.
  */
 import type { LockerItem, Quotation, Shipment } from '@rootslocker/shared';
 import { z } from 'zod';
@@ -161,7 +164,7 @@ export async function applyDeletion(deps: Deps, plan: DeletionPlan, actor: Admin
 
 const deleteInput = z.object({
   reason: z.string().trim().min(3, 'Give a reason (kept in the audit log).').max(500),
-  /** The shipment number, or the locker item id, typed by the staff member to confirm. */
+  /** The shipment or quotation number, or the locker item id, typed by the staff member to confirm. */
   confirm: z.string().trim(),
 });
 
@@ -193,4 +196,31 @@ export async function deleteLockerItem(deps: Deps, id: string, input: unknown, a
   if (plan.blocked) throw badRequest(`Cannot delete "${item.productName}": ${plan.items[0]!.blockers.join(' ')}`);
   const notes = await applyDeletion(deps, plan, actor, reason);
   return { deleted: true, id, lockerId: item.lockerId, notes };
+}
+
+async function planQuotationDeletion(deps: Deps, q: Quotation) {
+  const [orders, notifications] = await Promise.all([
+    deps.repos.orders.listAllByOwner(q.userId),
+    deps.repos.notifications.listAllByOwner(q.userId),
+  ]);
+  const blockers: string[] = [];
+  if (q.status !== 'CANCELLED') blockers.push(`Status is ${q.status}: only a cancelled quotation can be deleted.`);
+  for (const o of orders.filter((x) => x.quotationId === q.id)) blockers.push(`Order ${o.orderNumber} (${o.status}) was made from it.`);
+  return { notificationIds: notifications.filter((n) => n.link?.includes(`id=${q.id}`)).map((n) => n.id), blockers };
+}
+
+export async function previewQuotationDeletion(deps: Deps, id: string) {
+  return planQuotationDeletion(deps, await deps.repos.quotations.getOrThrow(id, 'Quotation'));
+}
+
+export async function deleteQuotation(deps: Deps, id: string, input: unknown, actor: AdminActor) {
+  const { reason, confirm } = parse(deleteInput, input);
+  const q = await deps.repos.quotations.getOrThrow(id, 'Quotation');
+  if (confirm.toUpperCase() !== q.quotationNumber.toUpperCase()) throw badRequest(`Type the quotation number ${q.quotationNumber} to confirm.`);
+  const plan = await planQuotationDeletion(deps, q);
+  if (plan.blockers.length) throw badRequest(`Cannot delete ${q.quotationNumber}: ${plan.blockers.join(' ')}`);
+  for (const n of plan.notificationIds) await deps.repos.notifications.delete(n);
+  await deps.repos.quotations.delete(q.id);
+  await audit(deps, actor, 'quotation.deleted', { type: 'QUOTATION', id: q.id, userId: q.userId }, q, { reason, notifications: plan.notificationIds.length });
+  return { deleted: true, quotationNumber: q.quotationNumber };
 }

@@ -209,6 +209,8 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/quotations/{id}', can('quotations:write', (req) => quotations.getAdminQuotationDetail(deps(), req.params.id!)));
   r.post('/admin/quotations/{id}/send', can('quotations:write', (req) => quotations.sendQuotation(deps(), req.params.id!, actor(req))));
   r.post('/admin/quotations/{id}/cancel', can('quotations:write', (req) => quotations.cancelQuotation(deps(), req.params.id!, actor(req))));
+  r.get('/admin/quotations/{id}/deletion-preview', can('records:delete', (req) => recordDeletion.previewQuotationDeletion(deps(), req.params.id!)));
+  r.post('/admin/quotations/{id}/delete', can('records:delete', (req) => recordDeletion.deleteQuotation(deps(), req.params.id!, req.body, actor(req))));
 
   // Shipments
   r.get('/admin/shipments', can('shipments:read', (req) =>

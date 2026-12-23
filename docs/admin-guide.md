@@ -490,6 +490,13 @@ npm run records:delete -- --by you@rootslocker.com --shipment SH-ABC123 --shipme
 - Refused once money is involved (an order, a payment, an approved quotation, or a status from PAID onwards): cancel or refund in Admin → Shipments instead. Refused for an item inside a shipment that stays.
 - Each deleted record is written in full to the audit log (`shipment.deleted`, `locker_item.deleted`). Uploaded photos stay in S3.
 
+### Deleting a cancelled quotation
+
+A **Super Admin** can delete a cancelled quotation (permission `records:delete`): choose **Delete** beside it under **Quotations**, or open it and use **Delete this quotation**. Enter a reason and type the quotation number to confirm. It disappears from the staff list and from the customer's account, along with the notifications linking to it. This cannot be undone, but the full quotation is kept in the audit log (`quotation.deleted`).
+
+- Only a **Cancelled** quotation can be deleted; cancel a draft or sent one first.
+- Refused if an order was ever made from it, even an unpaid order that was later cancelled, because that order still refers to the quotation.
+
 ## Registering a customer
 
 For someone who contacts us by phone, WhatsApp or in person and has no account yet: **Customers → Register customer** (Super Admin, Operations and Support; permission `customers:register`).

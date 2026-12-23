@@ -3,8 +3,9 @@
 import { customerFacingLines, type AuditLogEntry, type DutyEstimate, type Quotation } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { RequirePermission } from '@/components/admin/AdminShell';
+import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, adminApi, errorText, useAdminApi } from '@/components/admin/common';
+import { DeleteRecordPanel } from '@/components/admin/DeleteRecordPanel';
 import { quotationSubjectHref } from '@/components/admin/quotation-links';
 import { Alert, Button, Card, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { t } from '@/i18n';
@@ -52,6 +53,7 @@ function DutyCard({ duty }: { duty: DutyEstimate }) {
 
 function QuotationAdmin() {
   const id = useSearchParams().get('id');
+  const { can } = useAdmin();
   const { data: q, error, loading, reload } = useAdminApi<Detail>(id ? `/admin/quotations/${id}` : null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string }>();
   if (loading) return <Loading />;
@@ -178,6 +180,7 @@ function QuotationAdmin() {
               </div>
             </Card>
           )}
+          {q.status === 'CANCELLED' && can('records:delete') && <DeleteRecordPanel kind="quotation" id={q.id} quotationNumber={q.quotationNumber} />}
         </div>
       </div>
     </>

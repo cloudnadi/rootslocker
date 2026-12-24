@@ -26,6 +26,7 @@ import { env } from '@/lib/env';
 import { useCustomerSession } from '@/lib/auth/useCustomerSession';
 import { date, inrShort } from '@/lib/format';
 import { usePublicConfig, type PublicConfig } from '@/lib/public-config';
+import { storageVars } from '@/lib/storage-policy';
 import { transitLabel } from '@/lib/transit';
 import { Approx, CurrencyControl, CurrencyNote } from './Approx';
 import { SiteSection } from './Landing';
@@ -83,9 +84,7 @@ function Plans({ c }: { c: PublicConfig }) {
           <Bullets items={messages<string[]>('site.plans.forwarding.separate')} tone="muted" />
         </div>
         <p className="rounded-2xl bg-mist-100 p-4 text-sm text-charcoal-800">
-          {c.storagePolicyConfirmed
-            ? t('site.plans.forwarding.storageConfirmed', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr), month: inrShort(c.storageFeePerDayInr * 30) })
-            : t('site.plans.forwarding.storagePending')}
+          {t('site.plans.forwarding.storage', storageVars(c))}
         </p>
       </PlanCard>
 
@@ -123,7 +122,7 @@ function Plans({ c }: { c: PublicConfig }) {
 function OptionalServices({ c }: { c: PublicConfig }) {
   const price = (key: (typeof OPTIONAL_SERVICE_KEYS)[number]): ReactNode => {
     if (key === 'GIFT_PACKAGING') return <>{t('site.plans.optional.GIFT_PACKAGING.price', { price: inrShort(c.giftPackagingFromInr) })}<Approx paise={c.giftPackagingFromInr} /></>;
-    if (key === 'EXTRA_STORAGE') return c.storagePolicyConfirmed ? <>{t('site.plans.optional.EXTRA_STORAGE.price', { price: inrShort(c.storageFeePerDayInr) })}<Approx paise={c.storageFeePerDayInr} /></> : t('site.plans.optional.EXTRA_STORAGE.pricePending');
+    if (key === 'EXTRA_STORAGE') return t('site.plans.optional.EXTRA_STORAGE.price', storageVars(c));
     return t(`site.plans.optional.${key}.price`);
   };
   const keys = OPTIONAL_SERVICE_KEYS.filter((k) => c.serviceAvailability[k] !== 'DISABLED');
@@ -180,9 +179,7 @@ function FeeTable({ c }: { c: PublicConfig }) {
     { key: 'repack', amount: t('site.plans.fees.repack.amount', { price: inrShort(c.repackFeeInr) }) },
     { key: 'fragile', amount: t('site.plans.fees.fragile.amount', { price: inrShort(c.fragileProtectionPerItemInr) }) },
     { key: 'gift', amount: t('site.plans.fees.gift.amount', { price: inrShort(c.giftPackagingFromInr) }) },
-    c.storagePolicyConfirmed
-      ? { key: 'storage', amount: t('site.plans.fees.storage.amount', { days: c.freeStorageDays, fee: inrShort(c.storageFeePerDayInr) }) }
-      : { key: 'storagePending', amount: t('site.plans.fees.storagePending.amount') },
+    { key: 'storage', amount: t('site.plans.fees.storage.amount', storageVars(c)) },
     // GST wording from the tax adviser (Dec 2026): each line's place of supply decides CGST + SGST, IGST or export.
     ...(c.feeGstPct > 0 && gstScope !== 'none' ? [{ key: 'gst', amount: t('site.plans.fees.gst.amount', { pct: c.feeGstPct }) }] : []),
     { key: 'carrier', amount: t('site.plans.fees.carrier.amount') },

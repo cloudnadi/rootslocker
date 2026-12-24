@@ -1,3 +1,5 @@
+import { STORAGE_SUMMARY } from './storage-en';
+
 /**
  * Copy for the public website core pages (landing, Pricing, Shipping Calculator).
  * Fees, percentages and day counts are NOT written here — they are interpolated from
@@ -180,8 +182,7 @@ const siteEn = {
       summary: 'For purchases you send to us yourself.',
       includes: ['Receiving and registering eligible parcels', 'We photograph every parcel on arrival', 'Shipment coordination', 'Standard consolidation handling where appropriate'],
       separate: ['International shipping', 'Domestic delivery from the seller to our receiving address', 'Storage beyond the published allowance', 'Repacking materials and unusual packaging', 'Insurance or declared-value protection', 'Special handling', 'Customs duties and destination taxes'],
-      storageConfirmed: 'Each item is stored free for {{days}} days. After that, storage is {{fee}} per day for your whole locker, however many items are in it (about {{month}} for 30 days). We remind you before the free period ends.',
-      storagePending: 'Storage allowance: to be confirmed with your quote.',
+      storage: `${STORAGE_SUMMARY}.`,
     },
     shopper: {
       name: 'Personal Shopper',
@@ -205,7 +206,7 @@ const siteEn = {
     optionalIntro: 'Only if you ask for them. Ask us about anything else.',
     optional: {
       GIFT_PACKAGING: { name: 'Gift preparation', price: 'From {{price}}' },
-      EXTRA_STORAGE: { name: 'Additional storage', price: '{{price}} per locker per day', pricePending: 'Price to be confirmed' },
+      EXTRA_STORAGE: { name: 'Additional storage', price: STORAGE_SUMMARY },
       SPECIAL_REPACKING: { name: 'Special repacking', price: 'Quote required' },
       INSURANCE: { name: 'Insurance', price: 'Subject to carrier availability and policy' },
       URGENT_SOURCING: { name: 'Urgent sourcing or unusual local collection', price: 'Quote required' },
@@ -221,8 +222,7 @@ const siteEn = {
       repack: { name: 'Seller-box removal', amount: '{{price}} per shipment', when: 'Only if you ask us to remove the sellers’ boxes.' },
       fragile: { name: 'Fragile-item protection', amount: '{{price}} per item', when: 'Only if you ask for extra protection.' },
       gift: { name: 'Gift preparation', amount: 'From {{price}}', when: 'Only if you ask.' },
-      storage: { name: 'Storage', amount: 'Free for {{days}} days per item, then {{fee}} per locker per day', when: 'Only when an item stays longer than the free period. Items are treated as abandoned if storage charges stay unpaid for 60 days after the free period ends and we have sent you at least two reminders (Locker Terms).' },
-      storagePending: { name: 'Storage', amount: 'To be confirmed with your quote', when: 'We tell you the storage allowance before you ship.' },
+      storage: { name: 'Storage', amount: STORAGE_SUMMARY, when: 'Only when an item stays longer than the free period. Items are treated as abandoned if storage charges stay unpaid for 60 days after the free period ends and we have sent you at least two reminders (Locker Terms).' },
       gst: { name: 'GST', amount: '{{pct}}% where it applies', when: 'Prices are before GST. GST at 18% is added where it applies, subject to applicable exemptions. CGST + SGST applies for services performed in Kerala (including storage and hub services, regardless of the customer’s state). IGST applies for services whose place of supply is the customer’s state (such as freight forwarding and Personal Shopper fee). Services that qualify as exports are charged without GST. The final tax is shown on your invoice and before you pay.' },
       carrier: { name: 'Shipping charge', amount: 'Depends on weight, box size, destination and service', when: 'The carrier rate and our handling in one price. Use the shipping calculator for an estimate.' },
       duties: { name: 'Destination duties and taxes', amount: 'Set by the destination country', when: 'Usually paid by the recipient to the carrier on delivery.' },

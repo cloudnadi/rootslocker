@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CONTACT_TOPICS, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, verdictOf, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, isContactTopic } from '@rootslocker/shared';
-import { messages, t } from '@/i18n';
+import { CONTACT_TOPICS, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, verdictOf, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, STORAGE_POLICY, isContactTopic } from '@rootslocker/shared';
+import { en, messages, t } from '@/i18n';
+import { FALLBACK_CONFIG } from '@/lib/public-config';
 import { CALCULATOR_EUROPE_HREF, SERVICE_HREF, calculatorHref, contactHref } from '@/lib/site';
+import { fillStorage, storageVars } from '@/lib/storage-policy';
 
 describe('home page service cards lead somewhere useful', () => {
   it('maps each service to its page', () => {
@@ -74,9 +76,23 @@ describe('launch statements are consistent', () => {
     expect(dest).toContain('Europe (11 countries: Belgium,');
   });
   it('FAQ and locker storage promise', () => {
-    const storage = 'Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.';
-    expect(faq.find((f) => f.q === 'How long can you store my items?')?.a).toBe(storage);
-    expect(t('lockerPage.storageText')).toBe(storage);
+    const storage = 'Each item is stored free for 45 days from the day we receive it. After that, storage is ₹25 per day for your whole locker, however many items are in it. We email you before the free period ends.';
+    expect(faq.find((f) => f.q === 'How long can you store my items?')?.a).toContain('{{storageDays}}');
+    expect(fillStorage(faq.find((f) => f.q === 'How long can you store my items?')?.a ?? '')).toBe(storage);
+    expect(fillStorage(t('lockerPage.storageText'))).toBe(storage);
+    expect(messages<string[]>('lockerPage.points').map((p) => fillStorage(p))).toContain(storage);
+    expect(fillStorage(faq.find((f) => f.q === 'What fees will I pay?')?.a ?? '')).toContain('Storage is free for 45 days per item, then ₹25 per day for your whole locker, however many items are in it.');
+  });
+  it('Plans & Pricing states the storage rule in all three places', () => {
+    const summary = 'Free for 45 days per item, then ₹25 per day for your whole locker';
+    expect(t('site.plans.forwarding.storage', storageVars())).toBe(`${summary}.`);
+    expect(t('site.plans.optional.EXTRA_STORAGE.price', storageVars())).toBe(summary);
+    expect(t('site.plans.fees.storage.amount', storageVars())).toBe(summary);
+  });
+  it('page text follows the configured days and rate, and never types them in', () => {
+    expect(fillStorage('{{storageDays}} / {{storageFee}} / {{other}}', { freeStorageDays: 60, storageFeePerDayInr: 4000 })).toBe('60 / ₹40 / {{other}}');
+    expect(FALLBACK_CONFIG).toMatchObject({ freeStorageDays: STORAGE_POLICY.freeDays, storageFeePerDayInr: STORAGE_POLICY.feePerDayInr });
+    expect(JSON.stringify(en)).not.toMatch(/₹ ?75 per|(stored|storage is|item is) free for \d+ days|free for 30 days/i);
   });
   it('FAQ consolidation and photo promises', () => {
     expect(faq.find((f) => f.q.startsWith('Can you combine items'))?.a).toContain('Combining parcels often lowers the total, but not always. We show you the price before you decide.');

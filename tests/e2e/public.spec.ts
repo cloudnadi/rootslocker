@@ -34,7 +34,11 @@ test.describe('public website', () => {
     await expect(page.getByTestId('all-in-examples')).toContainText('All-in, door to door, 1 kg parcel');
     await expect(page.getByTestId('all-in-examples').locator('li').filter({ hasText: 'Japan' })).toContainText('from ₹1,752');
     await expect(page.locator('#forwarding')).toContainText('₹249');
-    await expect(page.locator('#forwarding')).toContainText('Storage allowance: to be confirmed');
+    // The storage rule, the same in all three places (the local API serves the published 45 days and ₹25).
+    const storageRule = 'Free for 45 days per item, then ₹25 per day for your whole locker';
+    await expect(page.locator('#forwarding')).toContainText(storageRule);
+    await expect(page.locator('#optional').getByRole('listitem').filter({ hasText: 'Additional storage' })).toContainText(storageRule);
+    await expect(page.getByTestId('fee-table').getByRole('row', { name: /^Storage/ })).toContainText(storageRule);
     await expect(page.locator('#personal-shopper')).toContainText('7%');
     await expect(page.locator('#personal-shopper')).toContainText('minimum ₹199 per request');
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,000');

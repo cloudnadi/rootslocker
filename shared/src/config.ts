@@ -207,6 +207,12 @@ export interface PlatformConfig {
  * administrator enters verified carrier rates. The warehouse address is a placeholder
  * that MUST be replaced before launch (flagged in the admin portal).
  */
+/**
+ * The published storage rule (Locker Terms): free days per item, then a daily fee for the whole locker (paise).
+ * The website shows these until the live configuration has loaded; after that Admin → Configuration decides.
+ */
+export const STORAGE_POLICY = { freeDays: 45, feePerDayInr: 2500 } as const;
+
 export const DEFAULT_CONFIG: PlatformConfig = {
   version: 0,
   updatedAt: '1970-01-01T00:00:00.000Z',
@@ -250,7 +256,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
       'tatacliq.com', 'bigbasket.com', 'jiomart.com', 'firstcry.com', 'snapdeal.com', 'purplle.com', 'croma.com',
     ],
   },
-  freeStorageDays: 45,
+  freeStorageDays: STORAGE_POLICY.freeDays,
   storageFeePerDayInr: 2000,
   storageReminderDaysBefore: 7,
   minimumShipmentValueInr: 0,

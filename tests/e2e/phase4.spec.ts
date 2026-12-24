@@ -195,7 +195,7 @@ test.describe('India Locker page', () => {
     await expect(card).toContainText('ROOTSLOCKER GLOBAL PRIVATE LIMITED, Sample Street 12');
     await expect(page.getByRole('heading', { name: 'Amazon.in', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Flipkart', exact: true })).toBeVisible();
-    await expect(page.locator('#storage')).toContainText('Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.');
+    await expect(page.locator('#storage')).toContainText('Each item is stored free for 45 days from the day we receive it. After that, storage is ₹25 per day for your whole locker, however many items are in it. We email you before the free period ends.');
     await expect(page.locator('#consolidation')).toContainText('once for each outbound shipment');
   });
 });

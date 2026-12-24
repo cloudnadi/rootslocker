@@ -53,7 +53,7 @@ test.describe('account help', () => {
 
     await page.goto('/account/help/');
     await page.getByText('How long can you store my items?').click();
-    await expect(page.getByText('After that, storage is ₹75 per day for your whole locker')).toBeVisible();
+    await expect(page.getByText('After that, storage is ₹25 per day for your whole locker')).toBeVisible();
     await page.getByText('How do I tell you a package is coming?').click();
     await page.getByRole('link', { name: /Register an expected package/ }).click();
     await expect(page).toHaveURL(/\/account\/packages\/new\/$/);

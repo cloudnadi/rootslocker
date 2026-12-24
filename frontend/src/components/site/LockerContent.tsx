@@ -2,6 +2,7 @@ import { LockerCta } from './LockerCta';
 import Link from 'next/link';
 import { messages, t } from '@/i18n';
 import { Eyebrow, SiteSection } from './Landing';
+import { StorageText } from './StorageText';
 
 /** A sample address with dummy data: the real one appears in the customer's account after sign-up. */
 function SampleAddressCard() {
@@ -44,7 +45,7 @@ export function LockerContent() {
               {messages<string[]>('lockerPage.points').map((i) => (
                 <li key={i} className="flex gap-3 text-charcoal-800">
                   <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-navy-800 text-[10px] text-accent-400" aria-hidden="true">✓</span>
-                  {i}
+                  <StorageText template={i} />
                 </li>
               ))}
             </ul>
@@ -76,7 +77,7 @@ export function LockerContent() {
       </SiteSection>
 
       <SiteSection id="storage" title={t('lockerPage.storageTitle')}>
-        <p className="max-w-3xl text-charcoal-800">{t('lockerPage.storageText')}</p>
+        <p className="max-w-3xl text-charcoal-800"><StorageText template={t('lockerPage.storageText')} /></p>
       </SiteSection>
 
       <SiteSection id="consolidation" title={t('site.locker.oneFeeTitle')} tone="tint">

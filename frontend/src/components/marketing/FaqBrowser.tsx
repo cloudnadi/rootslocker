@@ -5,7 +5,7 @@ import { t } from '@/i18n';
 import { useDestinationsText } from '@/components/site/DestinationsText';
 import { faqSlug, filterFaq, type FaqItem } from '@/lib/faq';
 import { usePublicConfig } from '@/lib/public-config';
-import { fillStorage } from '@/lib/storage-policy';
+import { fillConfig } from '@/lib/config-text';
 
 interface Group {
   id: string;
@@ -19,7 +19,7 @@ interface Group {
 export function FaqBrowser({ groups, items: rawItems }: { groups: Group[]; items: FaqItem[] }) {
   const { fill } = useDestinationsText();
   const { config } = usePublicConfig();
-  const items = useMemo(() => rawItems.map((i) => ({ ...i, a: fillStorage(fill(i.a), config) })), [rawItems, fill, config]);
+  const items = useMemo(() => rawItems.map((i) => ({ ...i, a: fillConfig(fill(i.a), config) })), [rawItems, fill, config]);
   const [query, setQuery] = useState('');
   const [openSlug, setOpenSlug] = useState<string>();
   const searchRef = useRef<HTMLInputElement>(null);

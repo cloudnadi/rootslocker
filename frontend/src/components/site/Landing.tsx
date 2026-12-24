@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { JsonLd } from '@/components/JsonLd';
 import { LinkButton } from '@/components/ui';
 import { messages, t } from '@/i18n';
+import { fillConfig } from '@/lib/config-text';
 import { siteConfig } from '@/lib/site';
+import { ConfigText } from './ConfigText';
 import { DestinationTiles } from './DestinationTiles';
 import { LockerCta } from './LockerCta';
 import { ParcelIllustration } from './ParcelIllustration';
@@ -191,7 +193,7 @@ export function FaqSection() {
         data={{
           '@context': 'https://schema.org',
           '@type': 'FAQPage',
-          mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })),
+          mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: fillConfig(i.a) } })),
         }}
       />
       <div className="max-w-3xl space-y-3">
@@ -203,7 +205,7 @@ export function FaqSection() {
                 <span className="text-xl text-accent-700 transition group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true">+</span>
               </span>
             </summary>
-            <p className="mt-3 leading-relaxed text-muted">{i.a}</p>
+            <p className="mt-3 leading-relaxed text-muted"><ConfigText template={i.a} /></p>
           </details>
         ))}
       </div>

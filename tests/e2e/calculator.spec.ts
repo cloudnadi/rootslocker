@@ -34,9 +34,9 @@ test('shows verified rates with one shipping charge and updates live', async ({ 
   // The calculator opens at 5 kg (the 2 kg preset was removed). Economy: the RootsLocker Economy card (India Post tariff incl. GST), a verified rate.
   await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
   await expect(economy(page)).toContainText('RootsLocker Economy');
-  // One shipping charge: carrier ₹3,198 + India Post handling 6% (₹192). The carrier rate is never shown apart.
+  // One shipping charge: carrier ₹3,198 + India Post handling 7.5% (₹240). The carrier rate is never shown apart.
   await expect(economy(page)).toContainText('Shipping charge');
-  await expect(economy(page)).toContainText('₹3,390');
+  await expect(economy(page)).toContainText('₹3,438');
   await expect(economy(page)).not.toContainText('₹3,198');
   await expect(economy(page)).toContainText('5–10 business days');
   // Express: the contracted FedEx rate (Japan is zone H) comes first.
@@ -267,7 +267,7 @@ test('Japan, 5 kg, Medium box: explains the rounding, shows one exact price and 
   // Economy: the RootsLocker Economy card, 6 kg (5.25 kg rounded up to a whole kilo).
   await expect(economy(page).getByTestId('estimate-badge')).toHaveText('Based on our current rates');
   await expect(economy(page)).toContainText('RootsLocker Economy');
-  await expect(economy(page)).toContainText('₹3,865'); // carrier ₹3,646 + India Post handling 6% (₹219)
+  await expect(economy(page)).toContainText('₹3,919'); // carrier ₹3,646 + India Post handling 7.5% (₹273)
   await expect(economy(page)).not.toContainText(/this is not a confirmed price/); // a verified rate is not marked illustrative
   await expect(page.getByText('will not guess')).toHaveCount(0);
 
@@ -345,8 +345,8 @@ test('shows the volumetric formula and an all-in total for the way the customer 
   await expect(express(page).getByTestId('all-in')).toContainText('GST (18%)');
   await expect(express(page).getByTestId('all-in')).toContainText('₹1,884');
   await expect(express(page).getByTestId('all-in')).toContainText('₹12,351');
-  // Economy (India Post parcel to Japan): ₹3,390 + ₹700 + ₹249 = ₹4,339, + 18% GST (₹781) = ₹5,120.
-  await expect(economy(page).getByTestId('all-in')).toContainText('₹5,120');
+  // Economy (India Post parcel to Japan): ₹3,438 + ₹700 + ₹249 = ₹4,387, + 18% GST (₹790) = ₹5,177.
+  await expect(economy(page).getByTestId('all-in')).toContainText('₹5,177');
 });
 
 test('a service with no price never shows an all-in total', async ({ page }) => {

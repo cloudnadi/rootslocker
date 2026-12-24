@@ -209,7 +209,7 @@ export interface PlatformConfig {
  */
 /**
  * The published storage rule (Locker Terms): free days per item, then a daily fee for the whole locker (paise).
- * The website shows these until the live configuration has loaded; after that Admin → Configuration decides.
+ * The defaults for billing and the website until a value is saved in Admin → Configuration, which then decides.
  */
 export const STORAGE_POLICY = { freeDays: 45, feePerDayInr: 2500 } as const;
 
@@ -257,7 +257,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     ],
   },
   freeStorageDays: STORAGE_POLICY.freeDays,
-  storageFeePerDayInr: 2000,
+  storageFeePerDayInr: STORAGE_POLICY.feePerDayInr,
   storageReminderDaysBefore: 7,
   minimumShipmentValueInr: 0,
   quotationValidityDays: 7,

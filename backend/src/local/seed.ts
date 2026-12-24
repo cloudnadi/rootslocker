@@ -5,7 +5,7 @@
  * Populates the in-memory store so every screen can be explored locally.
  * Never imported by Lambda handlers.
  */
-import { STORAGE_POLICY, type PlatformConfig, type Product } from '@rootslocker/shared';
+import type { PlatformConfig, Product } from '@rootslocker/shared';
 import type { AdminActor, Deps } from '../services/context';
 import { ensureProfile, createAddress } from '../services/profile';
 import { receivePackage, registerExpectedPackage, adminUpdateItem } from '../services/locker';
@@ -32,8 +32,6 @@ const seedAdmin: AdminActor = { type: 'ADMIN', id: 'local-admin-super', email: '
 const SAMPLE_CONFIG: Partial<PlatformConfig> = {
   // SAMPLE GST details (a well-formed but made-up GSTIN) so invoices can be tried locally. Never use in production.
   gst: { gstin: '32AAAAA0000A1ZB', stateCode: '32', invoicePrefix: 'RL', defaultRatePct: 18, rateByCode: {}, sacByCode: { DEFAULT: '998599', DOMESTIC_SHIPPING: '996812', INTERNATIONAL_SHIPPING: '996812' }, sacByKind: { GOODS: '21069099' }, exportZeroRated: true, lutNumber: 'SAMPLE-LUT-0000', invoiceNotes: 'SAMPLE invoice from local test data.' },
-  freeStorageDays: STORAGE_POLICY.freeDays,
-  storageFeePerDayInr: STORAGE_POLICY.feePerDayInr,
   exchangeRates: { JPY: 0.58, USD: 84, GBP: 106, EUR: 91, AUD: 55, CAD: 61, SGD: 62, AED: 22.9 },
   carriers: [
     {

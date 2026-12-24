@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTACT_TOPICS, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, verdictOf, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, STORAGE_POLICY, isContactTopic } from '@rootslocker/shared';
+import { CONTACT_TOPICS, DEFAULT_CONFIG, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, verdictOf, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, STORAGE_POLICY, isContactTopic } from '@rootslocker/shared';
 import { en, messages, t } from '@/i18n';
 import { FALLBACK_CONFIG } from '@/lib/public-config';
 import { CALCULATOR_EUROPE_HREF, SERVICE_HREF, calculatorHref, contactHref } from '@/lib/site';
@@ -91,6 +91,7 @@ describe('launch statements are consistent', () => {
   });
   it('page text follows the configured days and rate, and never types them in', () => {
     expect(fillStorage('{{storageDays}} / {{storageFee}} / {{other}}', { freeStorageDays: 60, storageFeePerDayInr: 4000 })).toBe('60 / ₹40 / {{other}}');
+    expect(DEFAULT_CONFIG).toMatchObject({ freeStorageDays: 45, storageFeePerDayInr: 2500 });
     expect(FALLBACK_CONFIG).toMatchObject({ freeStorageDays: STORAGE_POLICY.freeDays, storageFeePerDayInr: STORAGE_POLICY.feePerDayInr });
     expect(JSON.stringify(en)).not.toMatch(/₹ ?75 per|(stored|storage is|item is) free for \d+ days|free for 30 days/i);
   });

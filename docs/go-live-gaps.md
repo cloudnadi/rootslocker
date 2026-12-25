@@ -6,7 +6,7 @@ Complements the [go-live checklist](deployment.md#go-live-checklist). Tick items
 ## Blockers
 
 - [ ] **Rate card renewals before they expire.** FedEx International Priority is valid to **31 Dec 2026** and India Post (RootsLocker Economy) to **15 Jan 2027**; after that the calculator and Plans & Pricing show "quote required". Load the 2027 cards and ask FedEx whether GST is included and which zone covers the US Western Region ([rate-cards.md](rate-cards.md#contracted-rate-cards-fedex-and-india-post)).
-- [ ] **Storage policy** confirmed (`storagePolicyConfirmed` is `false`; currently 45 free days, ₹20/day).
+- [ ] **Storage policy** confirmed (`storagePolicyConfirmed` is `false`; defaults: 45 free days, ₹25/day).
 - [ ] **Warehouse address** set (code uses `ADDRESS TO BE CONFIGURED` until then). The India Post card assumes origin PIN 673001.
 - [ ] **Registered address and jurisdiction** set in Admin → Configuration → Business (both still say `… TO BE CONFIGURED` and appear on the legal pages).
 - [ ] **Legal pages** reviewed by a lawyer and saved under Content; business details and grievance officer filled in.

@@ -317,6 +317,7 @@ export async function getPublicConfig(deps: Deps) {
     shippingHandlingFeeMinInr: c.shippingHandlingFeeMinInr,
     serviceAvailability: { ...DEFAULT_CONFIG.serviceAvailability, ...c.serviceAvailability },
     storagePolicyConfirmed: c.storagePolicyConfirmed,
+    quotationValidityDays: c.quotationValidityDays,
     freeStorageDays: c.freeStorageDays,
     storageFeePerDayInr: c.storageFeePerDayInr,
     giftLocalDeliveryFeeInr: c.giftLocalDeliveryFeeInr,

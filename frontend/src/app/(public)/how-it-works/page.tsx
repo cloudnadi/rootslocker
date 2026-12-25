@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { CtaBand, Section } from '@/components/marketing/Sections';
 import { HowItWorksSection } from '@/components/site/Landing';
+import { ConfigText } from '@/components/site/ConfigText';
 import { messages, t } from '@/i18n';
 import { pageMetadata } from '@/lib/seo';
 
@@ -20,7 +21,7 @@ export default function HowItWorksPage() {
               <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-800 font-semibold text-mist-50">{i + 1}</span>
               <div>
                 <h3 className="text-lg font-bold">{w.title}</h3>
-                <p className="mt-2 text-charcoal-600">{w.text}</p>
+                <p className="mt-2 text-charcoal-600"><ConfigText template={w.text} /></p>
                 {w.link && <Link href={w.link.href} className="mt-2 inline-block font-semibold text-navy-800 underline underline-offset-2">{w.link.label}</Link>}
               </div>
             </li>

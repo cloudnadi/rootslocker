@@ -40,7 +40,7 @@ describe('staff shipping cost calculator', () => {
     expect(svc.SHIPPING_HANDLING!.amountInr).toBe(30000);
     expect(svc.FORWARDING!.amountInr).toBe(24900);
     expect(svc.RECEIVING!.amountInr).toBe(15000);
-    expect(svc.STORAGE!.amountInr).toBe(5 * 2000); // 45 days free
+    expect(svc.STORAGE!.amountInr).toBe(5 * 2500); // 45 days free
     expect(svc.FRAGILE_PROTECTION!.amountInr).toBe(2 * 14900);
     // Optional extras are priced but off until ticked.
     expect(svc.REPACK).toMatchObject({ available: true, selected: false, amountInr: 25000 });

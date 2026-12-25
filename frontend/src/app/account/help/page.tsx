@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { SUPPORT_CONTACT } from '@rootslocker/shared';
 import { Card, LinkButton, PageHeader } from '@/components/ui';
-import { StorageText } from '@/components/site/StorageText';
+import { ConfigText } from '@/components/site/ConfigText';
 import { messages, t } from '@/i18n';
 
 type Item = { q: string; a: string; link?: { label: string; href: string } };
@@ -45,7 +45,7 @@ export default function HelpPage() {
                       <span className="text-xl text-accent-700 transition group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true">+</span>
                     </span>
                   </summary>
-                  <p className="mt-3 leading-relaxed text-charcoal-800"><StorageText template={i.a} /></p>
+                  <p className="mt-3 leading-relaxed text-charcoal-800"><ConfigText template={i.a} /></p>
                   {i.link && <p className="mt-3"><Link href={i.link.href} className="text-sm font-bold text-navy-800 underline underline-offset-2">{i.link.label} →</Link></p>}
                 </details>
               ))}

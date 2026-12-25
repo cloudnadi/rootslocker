@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CONTACT_TOPICS, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, verdictOf, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, STORAGE_POLICY, isContactTopic } from '@rootslocker/shared';
+import { CONTACT_TOPICS, DEFAULT_CONFIG, FEATURED_DESTINATIONS, SUPPORTED_DESTINATION_CODES, describeDestinations, fillDestinations, verdictOf, OPTIONAL_SERVICE_KEYS, OPTIONAL_SERVICE_TOPIC, SERVICE_KEYS, STORAGE_POLICY, isContactTopic } from '@rootslocker/shared';
 import { en, messages, t } from '@/i18n';
 import { FALLBACK_CONFIG } from '@/lib/public-config';
 import { CALCULATOR_EUROPE_HREF, SERVICE_HREF, calculatorHref, contactHref } from '@/lib/site';
-import { fillStorage, storageVars } from '@/lib/storage-policy';
+import { fillConfig, configVars } from '@/lib/config-text';
 
 describe('home page service cards lead somewhere useful', () => {
   it('maps each service to its page', () => {
@@ -78,19 +78,29 @@ describe('launch statements are consistent', () => {
   it('FAQ and locker storage promise', () => {
     const storage = 'Each item is stored free for 45 days from the day we receive it. After that, storage is ₹25 per day for your whole locker, however many items are in it. We email you before the free period ends.';
     expect(faq.find((f) => f.q === 'How long can you store my items?')?.a).toContain('{{storageDays}}');
-    expect(fillStorage(faq.find((f) => f.q === 'How long can you store my items?')?.a ?? '')).toBe(storage);
-    expect(fillStorage(t('lockerPage.storageText'))).toBe(storage);
-    expect(messages<string[]>('lockerPage.points').map((p) => fillStorage(p))).toContain(storage);
-    expect(fillStorage(faq.find((f) => f.q === 'What fees will I pay?')?.a ?? '')).toContain('Storage is free for 45 days per item, then ₹25 per day for your whole locker, however many items are in it.');
+    expect(fillConfig(faq.find((f) => f.q === 'How long can you store my items?')?.a ?? '')).toBe(storage);
+    expect(fillConfig(t('lockerPage.storageText'))).toBe(storage);
+    expect(messages<string[]>('lockerPage.points').map((p) => fillConfig(p))).toContain(storage);
+    expect(fillConfig(faq.find((f) => f.q === 'What fees will I pay?')?.a ?? '')).toContain('Storage is free for 45 days per item, then ₹25 per day for your whole locker, however many items are in it.');
   });
   it('Plans & Pricing states the storage rule in all three places', () => {
     const summary = 'Free for 45 days per item, then ₹25 per day for your whole locker';
-    expect(t('site.plans.forwarding.storage', storageVars())).toBe(`${summary}.`);
-    expect(t('site.plans.optional.EXTRA_STORAGE.price', storageVars())).toBe(summary);
-    expect(t('site.plans.fees.storage.amount', storageVars())).toBe(summary);
+    expect(t('site.plans.forwarding.storage', configVars())).toBe(`${summary}.`);
+    expect(t('site.plans.optional.EXTRA_STORAGE.price', configVars())).toBe(summary);
+    expect(t('site.plans.fees.storage.amount', configVars())).toBe(summary);
+  });
+  it('the fees answer and other copy take their numbers from the settings', () => {
+    const fees = faq.find((f) => f.q === 'What fees will I pay?')!.a;
+    expect(fees).not.toMatch(/₹\d|\d%/);
+    for (const text of ['₹249 per outbound shipment', '7.5% for India Post, minimum ₹99', '7% of the product value (minimum ₹199 per request)', '₹250 per shipment', '₹149 per item', 'from ₹199', 'GST at 18%']) expect(fillConfig(fees)).toContain(text);
+    const live = { ...FALLBACK_CONFIG, packagingFeeInr: 30000, carriers: FALLBACK_CONFIG.carriers.map((c) => ({ ...c, shippingHandlingFeePct: 9 })) };
+    expect(fillConfig(fees, live)).toContain('₹300 per outbound shipment');
+    expect(fillConfig(fees, live)).toContain('9% for India Post');
+    expect(fillConfig(t('site.shopper.metaDescription'))).toContain('A 7% fee, minimum ₹199.');
   });
   it('page text follows the configured days and rate, and never types them in', () => {
-    expect(fillStorage('{{storageDays}} / {{storageFee}} / {{other}}', { freeStorageDays: 60, storageFeePerDayInr: 4000 })).toBe('60 / ₹40 / {{other}}');
+    expect(fillConfig('{{storageDays}} / {{storageFee}} / {{other}}', { ...FALLBACK_CONFIG, freeStorageDays: 60, storageFeePerDayInr: 4000 })).toBe('60 / ₹40 / {{other}}');
+    expect(DEFAULT_CONFIG).toMatchObject({ freeStorageDays: 45, storageFeePerDayInr: 2500 });
     expect(FALLBACK_CONFIG).toMatchObject({ freeStorageDays: STORAGE_POLICY.freeDays, storageFeePerDayInr: STORAGE_POLICY.feePerDayInr });
     expect(JSON.stringify(en)).not.toMatch(/₹ ?75 per|(stored|storage is|item is) free for \d+ days|free for 30 days/i);
   });

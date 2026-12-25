@@ -2,6 +2,7 @@ import { DEFAULT_COURIERS, type CourierConfig } from './couriers';
 import { DEFAULT_GST, type GstSettings } from './gst';
 import { DEFAULT_REWARDS_SETTINGS, type RewardsSettings } from './benefits/credit';
 import { DEFAULT_REFERRAL_SETTINGS, type ReferralSettings } from './benefits/referrals';
+import { DEFAULT_NEW_YEAR_OFFER_SETTINGS, type NewYearOfferSettings } from './benefits/new-year';
 import { DEFAULT_WELCOME_OFFER_SETTINGS, type WelcomeOfferSettings } from './benefits/welcome';
 import { DEFAULT_REPACK_EFFECTS, type RepackEffects } from './repack';
 import { DEFAULT_CUSTOMS_DUTY, type CustomsDutySettings } from './customs-duty';
@@ -172,6 +173,8 @@ export interface PlatformConfig {
   referrals: ReferralSettings;
   /** Welcome offer for customers who signed up but have not ordered yet (Admin → Offers & codes → Welcome offer). */
   welcomeOffer: WelcomeOfferSettings;
+  /** New Year offer on shopping requests made during it (Admin → New Year offer). */
+  newYearOffer: NewYearOfferSettings;
   /** Restriction flags that block shipping to specific countries. */
   countryRestrictions: Record<string, RestrictionFlag[]>;
   notificationTemplates: Partial<Record<NotificationEvent, NotificationTemplate>>;
@@ -281,6 +284,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
   rewards: DEFAULT_REWARDS_SETTINGS,
   referrals: DEFAULT_REFERRAL_SETTINGS,
   welcomeOffer: DEFAULT_WELCOME_OFFER_SETTINGS,
+  newYearOffer: DEFAULT_NEW_YEAR_OFFER_SETTINGS,
   countryRestrictions: {},
   notificationTemplates: {},
   business: {

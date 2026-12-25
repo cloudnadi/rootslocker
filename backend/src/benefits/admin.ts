@@ -114,7 +114,7 @@ export async function updateOffer(deps: Deps, id: string, input: unknown, actor:
   const { expectedVersion, ...data } = parse(offerUpdateInput, input);
   checkRules(data);
   const prev = await deps.repos.offers.getOrThrow(id, 'Offer');
-  if (prev.system) throw badRequest(`This offer is run by the platform. Change it in its own settings (${prev.system === 'WELCOME' ? 'Admin → Offers & codes → Welcome offer' : 'Admin → RootsLocker Credit → Referrals'}).`);
+  if (prev.system) throw badRequest(`This offer is run by the platform. Change it in its own settings (${{ WELCOME: 'Admin → Offers & codes → Welcome offer', NEW_YEAR: 'Admin → New Year offer', REFERRAL: 'Admin → RootsLocker Credit → Referrals' }[prev.system]}).`);
   if (prev.version !== expectedVersion) throw badRequest('This offer was changed by someone else. Reload it and try again.');
   const saved = await deps.repos.offers.saveWithCode(prev, { ...prev, ...editable(data) }, deps.clock.now().toISOString());
   await audit(deps, actor, 'offer.updated', { type: 'OFFER', id }, prev, saved);

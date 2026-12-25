@@ -87,8 +87,9 @@ export interface Offer extends BaseEntity {
    * Run by the platform, not edited in Admin → Offers. REFERRAL: the referred friend's first-order discount, which
    * applies automatically only to customers who signed up with a referral code (amount from the referral settings).
    * WELCOME: the welcome offer's personal codes, one per customer who has not ordered yet (Admin → Welcome offer).
+   * NEW_YEAR: applies automatically to orders from a shopping request made during the offer (Admin → New Year offer).
    */
-  system?: 'REFERRAL' | 'WELCOME';
+  system?: 'REFERRAL' | 'WELCOME' | 'NEW_YEAR';
 }
 
 /** The offer applied to an order: what it took off and whether that use is held, spent or given back. */

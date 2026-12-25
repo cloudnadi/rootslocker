@@ -50,6 +50,8 @@ export interface BrandedEmail {
   reason?: string;
   /** A link in the footer to stop this kind of email (offers and reminders). */
   unsubscribe?: { label: string; url: string };
+  /** The company's full postal address, shown in the footer of offer emails in place of the town. */
+  address?: string;
 }
 
 export interface RenderedEmail {
@@ -127,7 +129,7 @@ function blockText(b: EmailBlock): string {
   }
 }
 
-const COMPANY_LINE = `${BRAND.legalName} · Kozhikode, Kerala, India`;
+const companyLine = (address = 'Kozhikode, Kerala, India') => `${BRAND.legalName} · ${address.replace(/\s*\n\s*/g, ', ')}`;
 
 export function renderBrandedEmail(e: BrandedEmail): RenderedEmail {
   const site = e.appUrl.replace(/\/+$/, '');
@@ -161,7 +163,7 @@ ${e.blocks.map(blockHtml).join('\n')}
 <p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:18px;color:#DDE1F0;">Questions? <a href="mailto:${SUPPORT_CONTACT.email}" style="color:${C.white};text-decoration:underline;">${SUPPORT_CONTACT.email}</a> · WhatsApp ${escapeHtml(SUPPORT_CONTACT.phoneDisplay)} (${escapeHtml(SUPPORT_CONTACT.hours)})</p>
 ${e.reason ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:18px;color:#B9C0DE;">${escapeHtml(e.reason)}</p>` : ''}
 ${e.unsubscribe ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;line-height:18px;color:#B9C0DE;"><a href="${escapeHtml(safeUrl(e.unsubscribe.url))}" target="_blank" style="color:#DDE1F0;text-decoration:underline;">${escapeHtml(e.unsubscribe.label)}</a></p>` : ''}
-<p style="margin:0;font-family:${FONT};font-size:11px;line-height:16px;color:#8E98C6;">${escapeHtml(COMPANY_LINE)}</p>
+<p style="margin:0;font-family:${FONT};font-size:11px;line-height:16px;color:#8E98C6;">${escapeHtml(companyLine(e.address))}</p>
 </td></tr>
 </table>
 </td></tr>
@@ -180,7 +182,7 @@ ${e.unsubscribe ? `<p style="margin:0 0 6px;font-family:${FONT};font-size:12px;l
     `Questions? ${SUPPORT_CONTACT.email} · WhatsApp ${SUPPORT_CONTACT.phoneDisplay} (${SUPPORT_CONTACT.hours})`,
     ...(e.reason ? [e.reason] : []),
     ...(e.unsubscribe ? [`${e.unsubscribe.label}: ${e.unsubscribe.url}`] : []),
-    COMPANY_LINE,
+    companyLine(e.address),
   ].join('\n');
 
   return { html, text };

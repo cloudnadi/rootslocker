@@ -29,7 +29,7 @@ export async function checkoutPreview(deps: Deps, userId: string, input: unknown
   let checkout: OfferCheckout;
   if (context.type === 'QUOTATION') {
     const q = await getCustomerQuotation(deps, userId, context.quotationId);
-    checkout = { userId, orderType: transactionTypeFor(q.subjectType), lines: q.lines, destination: profile.country, tax: await taxContextFor(deps, userId, { subjectType: q.subjectType, subjectId: q.subjectId }) };
+    checkout = { userId, orderType: transactionTypeFor(q.subjectType), subjectId: q.subjectId, lines: q.lines, destination: profile.country, tax: await taxContextFor(deps, userId, { subjectType: q.subjectType, subjectId: q.subjectId }) };
   } else if (context.type === 'STORE_ORDER') {
     const items: { unitPriceInr: number; quantity: number }[] = [];
     for (const line of context.items) {

@@ -400,7 +400,7 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
   // Approval, the order and any offer use are written together: all or nothing.
   const { order, quotation: saved } = await placeOrderWithOffer(
     deps,
-    { userId, orderType: transactionType, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil, tax: await taxContextFor(deps, userId, { subjectType: q.subjectType, subjectId: q.subjectId }) },
+    { userId, orderType: transactionType, subjectId: q.subjectId, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil, tax: await taxContextFor(deps, userId, { subjectType: q.subjectType, subjectId: q.subjectId }) },
     { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr, creditInr: data.creditInr },
     (offer, credit) => {
       const approved = deps.repos.quotations.saveOp({ ...q, status: 'APPROVED', approvedAt }, approvedAt);

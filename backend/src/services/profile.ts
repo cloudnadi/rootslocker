@@ -47,7 +47,7 @@ export async function ensureProfile(
     preferredLanguage: data.preferredLanguage,
     lockerId,
     status: 'ACTIVE',
-    notificationPreferences: { email: true, inApp: true, sms: false, whatsapp: false, marketing: false },
+    notificationPreferences: { email: true, inApp: true, sms: false, whatsapp: false, marketing: true },
     onboardingCompleted: false,
     ...(opts.registeredByStaff ? { registeredByStaff: opts.registeredByStaff } : {}),
     createdAt: now,
@@ -103,9 +103,12 @@ export async function updateProfile(deps: Deps, userId: string, input: unknown, 
   if (data.fullName && data.fullName !== profile.fullName && profile.identityVerification && !['REJECTED', 'EXPIRED'].includes(profile.identityVerification.status)) {
     throw badRequest('Your name is being checked against your ID, so it cannot be changed here. Contact support to change it.', { fullName: 'locked' });
   }
+  const marketing = data.notificationPreferences?.marketing;
   const next: UserProfile = {
     ...profile,
     ...data,
+    // Remembered, so an offer e-mail sent to every customer still leaves out those who said no.
+    ...(marketing === true ? { marketingOptOutAt: undefined } : marketing === false && profile.notificationPreferences.marketing ? { marketingOptOutAt: deps.clock.now().toISOString() } : {}),
     whatsappNumber: (data.whatsappNumber ?? profile.whatsappNumber) || undefined,
     // In-app notifications are always on: they're the audit trail customers rely on.
     notificationPreferences: { ...profile.notificationPreferences, ...data.notificationPreferences, inApp: true },

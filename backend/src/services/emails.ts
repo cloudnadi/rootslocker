@@ -244,6 +244,51 @@ export function welcomeOfferEmail(p: {
   return { to: p.to, subject: copy.subject, replyTo: SUPPORT_CONTACT.email, ...body };
 }
 
+/** The New Year greeting with its offer, sent once by staff to customers who agreed to news and offers. */
+export function newYearOfferEmail(p: {
+  appUrl: string;
+  to: string;
+  name: string;
+  serviceFeePercent: number;
+  handlingPercent: number;
+  /** "31 December 2026, 23:59 IST", and the same moment in other countries. */
+  deadline: { india: string; elsewhere: string };
+  /** Registered office, shown in the footer. */
+  address?: string;
+  unsubscribeUrl: string;
+}): EmailMessage {
+  const free = p.serviceFeePercent === 100;
+  const shopping = free ? 'Free personal shopping' : `${p.serviceFeePercent}% off personal shopping`;
+  const body = renderBrandedEmail({
+    appUrl: p.appUrl,
+    preheader: `Plus ${p.handlingPercent}% off the shipping handling fee. Offer ends ${p.deadline.india}.`,
+    heading: 'Happy New Year from all of us at RootsLocker',
+    blocks: [
+      { type: 'paragraph', text: `Hello ${firstName(p.name)},` },
+      { type: 'paragraph', text: 'Thank you for being with us in our early days. Wherever you live, we hope the new year brings you good health, happy times and a little taste of home.' },
+      { type: 'paragraph', text: `To start the year together, we have a small gift for you. Send us a shopping request by ${p.deadline.india} and enjoy both of these offers.` },
+      { type: 'details', rows: [['Personal shopping fee', free ? 'Free' : `${p.serviceFeePercent}% off`], ['Shipping handling fee', `${p.handlingPercent}% off`]] },
+      { type: 'button', label: 'Create a shopping request', url: `${site(p.appUrl)}/personal-shopper/request/` },
+      { type: 'paragraph', text: `The offer ends ${p.deadline.india}. That is ${p.deadline.elsewhere}.` },
+      {
+        type: 'steps',
+        title: 'How to use it',
+        items: [
+          { title: 'Send your request', text: 'Share product links or a shopping list. You do not need a code.' },
+          { title: 'Check your quotation', text: 'We check the items and send you a quotation. The offer comes off before you pay.' },
+          { title: 'We buy and ship', text: 'We buy, check, pack and ship to your door. The handling discount comes off your shipping quotation, even if it ships after the offer ends.' },
+        ],
+      },
+      { type: 'note', text: `The ${p.handlingPercent}% discount is on our handling fee only, not on the carrier's shipping charge. Product cost, delivery within India, the carrier charge, the forwarding and consolidation fee, and any taxes or customs duties are payable as usual. Local sourcing requests are not included. One offer applies per order: if another offer gives you a bigger discount, you get that one.` },
+      { type: 'paragraph', text: `Not sure what to order? Reply to this email or message us on WhatsApp at ${SUPPORT_CONTACT.phoneDisplay}. We are happy to help.` },
+    ],
+    reason: 'You received this email because you agreed to get news and offers from RootsLocker.',
+    unsubscribe: { label: 'Unsubscribe from news and offers', url: p.unsubscribeUrl },
+    address: p.address,
+  });
+  return { to: p.to, subject: `Happy New Year! ${shopping} until ${p.deadline.india.split(/ \d{4},/)[0]}`, replyTo: SUPPORT_CONTACT.email, ...body };
+}
+
 /** Any other customer notification: the (admin-editable) subject and body in the branded layout. */
 export function notificationEmail(p: { appUrl: string; to: string; subject: string; body: string; link?: string }): EmailMessage {
   const blocks: EmailBlock[] = p.body.split(/\n{2,}/).map((text) => ({ type: 'paragraph', text }));

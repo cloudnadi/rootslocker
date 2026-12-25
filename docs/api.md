@@ -27,6 +27,7 @@ owned by someone else), `CONFLICT` / `INVALID_TRANSITION` / `QUOTATION_CHANGED` 
 | POST | `/public/track` | `{shipmentNumber,postalCode}` → public shipment progress (status, milestones, customer-visible events, carrier tracking link). Both must match; no personal data returned. 20 lookups per IP per 10 min |
 | POST | `/public/walk-in-quotes/{id}` · `/checkout` · `/confirm` · `/invoice` · `/email-invoice` | A walk-in quote's payment page. Every call sends `{token}` from the link (never in the URL): the quote (no token, masked e-mail) · open Razorpay checkout (one order per quote, reused) · verify the signed Razorpay result, then the invoice is issued and e-mailed · the invoice PDF once paid · e-mail the invoice to `{email}` (5 per IP per 10 min). A wrong token answers 404; 60 calls per IP per 10 min. Razorpay's webhook also pays a quote (order notes `walkin:<id>`) |
 | POST | `/public/welcome-offer/opt-out` | `{u, t}` from the signed "Stop welcome offer emails" link → stops the customer's welcome-offer reminders (their code keeps working). 20 per IP per 10 min |
+| POST | `/public/marketing/unsubscribe` | `{u, t}` from the signed "Unsubscribe" link in offer emails → switches news and offers off on the customer's profile. 20 per IP per 10 min |
 | POST | `/public/gift-quote` | `{productId,quantity,mode:LOCAL|INTERNATIONAL,country?}` → local price breakdown, or hamper total + shipping estimate + restriction check (international is always quoted) |
 | POST | `/public/shipping-estimate` | `{weightGrams,country}` → indicative carrier estimates (empty = quote on request) |
 | GET | `/public/ship-check/options` | Countries (EU members by name), categories, WhatsApp number |
@@ -151,6 +152,9 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | POST | `/admin/offers/{id}/codes` | `offers:manage` (generate a batch `{count: 1-1000, prefix: 2-10 letters/digits}` → `{batchId, items}`; the offer must have `personalCodes` on) |
 | GET | `/admin/welcome-offer` | `offers:read` (welcome offer settings, codes sent and used, every customer's series with a pre-filled WhatsApp link) |
 | POST | `/admin/welcome-offer/existing` | `offers:manage` (`{dryRun: true}` (default) counts customers who signed up earlier and have not ordered; `{dryRun: false}` sends them the first reminder now, 100 per call → `{started, failed, remaining}`) |
+| GET | `/admin/new-year-offer` | `offers:read` (New Year offer settings, use of its two discounts, who was sent the email) |
+| POST | `/admin/new-year-offer/send` | `offers:manage` (`{dryRun: true}` (default) lists who would get it; `{dryRun: false}` emails customers who agreed to news and offers, 100 per call, once each → `{sent, failed, remaining}`) |
+| POST | `/admin/new-year-offer/test` | `offers:manage` (emails the offer to the signed-in staff member only) |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
 | GET | `/admin/payment-issues` | `payments:read` (unpaid orders with no payment or a failed latest payment: order, customer, quotation, latest attempt, `canReopen`) |
 | POST | `/admin/orders/{id}/start-payment` | `payments:write` (starts a payment for an unpaid order; 400 if one is already waiting; comes back `FAILED` if the provider still fails) |

@@ -840,6 +840,12 @@ const en = {
     changeConfirm: 'Cancel this unpaid order and go back to approval?',
     changeCancel: 'Keep this order',
   },
+  marketingUnsubscribe: {
+    title: 'Unsubscribe from news and offers',
+    intro: 'We will stop sending you news and offers by email.',
+    confirm: 'Unsubscribe',
+    done: 'Done. We won’t send you any more news and offers. You can turn them on again in your profile.',
+  },
   welcomeOptOut: {
     title: 'Stop welcome offer emails',
     intro: 'We will stop sending you reminders about your welcome offer.',
@@ -1283,7 +1289,7 @@ const en = {
     nav: {
       dashboard: 'Dashboard', customers: 'Customers', lockers: 'Lockers & Packages', receive: 'Receive package', shopping: 'Shopping Requests', shoppingNew: 'Create request for customer', shipmentNew: 'Request shipment for customer', packageNew: 'Register expected package',
       quotations: 'Quotations', shipments: 'Shipments', payments: 'Payments', support: 'Support', products: 'Products', content: 'Content',
-      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', identity: 'ID verification', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', shippingCalculator: 'Shipping calculator', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', customsDuty: 'Customs duty', invoices: 'GST Invoices', walkInQuotes: 'Walk-in quotes', offers: 'Offers & codes', welcomeOffer: 'Welcome offer', rewards: 'RootsLocker Credit',
+      config: 'Configuration', audit: 'Audit Log', gifts: 'Gift Orders', expenses: 'Order costs', overheads: 'Overheads', claims: 'Staff claims', identity: 'ID verification', payroll: 'Payroll', profitLoss: 'Profit & loss', monthEnd: 'Month-end close', costing: 'Costing & margin', shippingCalculator: 'Shipping calculator', staff: 'Staff', shipCheck: 'Can I Ship rules', couriers: 'Couriers', customsDuty: 'Customs duty', invoices: 'GST Invoices', walkInQuotes: 'Walk-in quotes', offers: 'Offers & codes', welcomeOffer: 'Welcome offer', newYearOffer: 'New Year offer', rewards: 'RootsLocker Credit',
     },
     navGroups: { operations: 'Operations', customers: 'Customers', finance: 'Finance', marketing: 'Marketing', settings: 'Settings' },
     shipCheck: {

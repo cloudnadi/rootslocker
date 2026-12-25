@@ -37,6 +37,7 @@ import { OfferRepository } from '../benefits/repository';
 import { CreditRepository } from '../benefits/credit-repository';
 import { ReferralRepository } from '../benefits/referral-repository';
 import { WelcomeCampaignRepository } from '../benefits/welcome-repository';
+import { NewYearSendRepository } from '../benefits/new-year-repository';
 import { createShipCheckRepos, type ShipCheckRepos } from './ship-check-repos';
 import type { Store, WriteOp } from './store';
 
@@ -437,6 +438,7 @@ export interface Repositories extends ShipCheckRepos {
   credit: CreditRepository;
   referrals: ReferralRepository;
   welcomeCampaigns: WelcomeCampaignRepository;
+  newYearSends: NewYearSendRepository;
 }
 
 export function createRepositories(store: Store): Repositories {
@@ -472,6 +474,7 @@ export function createRepositories(store: Store): Repositories {
     credit: new CreditRepository(store),
     referrals: new ReferralRepository(store),
     welcomeCampaigns: new WelcomeCampaignRepository(store),
+    newYearSends: new NewYearSendRepository(store),
     ...createShipCheckRepos(store),
   };
 }

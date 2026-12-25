@@ -141,7 +141,7 @@ function notReachable(u: UserProfile, s: WelcomeOfferSettings): string | undefin
 }
 
 /** Every active customer who signed up between `from` and `to` (ISO), oldest first. */
-async function activeCustomers(deps: Deps, range: { from?: string; to?: string } = {}): Promise<UserProfile[]> {
+export async function activeCustomers(deps: Deps, range: { from?: string; to?: string } = {}): Promise<UserProfile[]> {
   const out: UserProfile[] = [];
   let cursor: string | undefined;
   do {

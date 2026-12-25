@@ -29,6 +29,7 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> 
   GIFT_DELIVERED: { subject: 'Your gift has been delivered', body: 'Gift order {{giftOrderNumber}} was delivered to {{recipient}}.' },
   SHOPPING_REQUEST_REGISTERED: { subject: 'We registered your shopping request {{requestNumber}}', body: 'Hi {{name}}, as you asked, our team has registered shopping request {{requestNumber}} for you ({{itemCount}}). You can follow it in your account.' },
   SHOPPING_REQUEST_RECEIVED: { subject: 'We received your shopping request {{requestNumber}}', body: 'Hi {{name}}, thank you for your shopping request {{requestNumber}} ({{itemCount}}). Our team will check the items and prices and send you a quotation. You can follow it in your account.' },
+  NEW_YEAR_OFFER: { subject: 'Happy New Year from RootsLocker', body: 'Hi {{name}}, create a shopping request by {{ends}} and get {{shopping}}, plus {{handling}} when it ships.' },
   WELCOME_OFFER: { subject: 'A welcome gift for your first order', body: 'Hi {{name}}, use code {{code}} for {{offer}} on your first order. It works until {{expires}}.' },
   ID_VERIFIED: { subject: 'Your profile is verified', body: 'Hi {{name}}, we checked your {{document}} and your RootsLocker profile is now verified. We have deleted the copy you uploaded.' },
   ID_REJECTED: { subject: 'We could not verify your ID', body: 'Hi {{name}}, we could not verify your {{document}}: {{reason}} The file has been deleted. You can upload a new one in Profile & Addresses.' },

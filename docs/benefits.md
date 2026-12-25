@@ -107,6 +107,17 @@ A gesture for customers who signed up but have not placed a shopping request, sh
 - **Channels**: a branded email (replies go to support), an in-app notification, and any extra channel registered in `notifications.ts` that the customer opted in to. There is no WhatsApp Business API sender yet, so the admin page gives each customer a **WhatsApp** button that opens a chat with their message and code filled in, for staff to send by hand.
 - **The code** belongs to the platform-run *Welcome offer* (`welcome-first-order`, `system: WELCOME`): first paid order only, one use, only for the customer it was sent to (`NOT_YOURS` for anyone else), and refused after its own expiry (`CODE_EXPIRED`). A refunded order does not give the use back. It is applied like any other offer, so the discount is a line on the order, receipt and GST invoice and lowers the taxable value of the charges it covers (see [Invoices and receipts](#invoices-and-receipts)). Changing the discount applies to every unused code from the next daily run or send.
 
+## New Year offer
+
+For every **shopping request created during the offer** (default 25 to 31 December 2026, days in India): the Personal Shopper fee is free, and the handling fee on the shipment that carries its items is 50% off. There is no code. Settings are in **Admin → New Year offer** (stored in the configuration as `newYearOffer`): on/off (**off** by default), first and last day, and the two percentages.
+
+- **What counts is when the request was created**, not when it is paid or shipped. The discounts still apply after the last day, as long as the offer stays switched on: keep it on until those orders have shipped. Requests staff register for a customer count too, and so do requests made during the offer before it was switched on.
+- **Two platform-run offers** carry the discounts (`system: NEW_YEAR`): `new-year-shopping` (`SERVICE_FEE` on personal shopping orders) and `new-year-handling` (`HANDLING` on shipping orders: the shipping handling fee, and the receiving fee if staff added one). They behave like any automatic offer: one offer per order, the larger discount wins, and the discount is a line on the order, receipt and GST invoice.
+- **Shipments** get the handling discount when at least one item came from a request made during the offer.
+- **The email** goes only to active customers with email notifications **and** *News and festival offers* on, once per customer and year. *Send a test to me* emails the signed-in staff member, *Check who would get it* lists the customers and says how many have not agreed to offers, *Send now* emails 100 per press. A failed email can be sent again by pressing Send again. It can only be sent while the offer is on and running, and once the registered address is set in Configuration (it is in the footer).
+- **Unsubscribe** in the footer (`/offers/unsubscribe/`, a signed link, no sign-in) switches *News and festival offers* off on the customer's profile.
+- Each customer who was sent the email has a **WhatsApp** button with the message filled in, while the offer runs.
+
 ## RootsLocker Credit
 
 The rewards wallet, shown to customers in rupees: **1 credit = ₹1**. Credit is earned only. It can't be bought, topped up, withdrawn or transferred, which keeps it a loyalty programme and not a prepaid payment instrument (the accountant and RBI position to confirm before it is switched on in production).

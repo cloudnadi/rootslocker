@@ -28,12 +28,15 @@ import { audit } from '../services/audit';
 import type { Actor, Deps } from '../services/context';
 import type { OfferClaim } from './repository';
 import { planCredit, type CreditDraft } from './credit';
+import { newYearOfferFor } from './new-year';
 import { isReferralCode, referralCandidate, referralCreateOp, referrerFor } from './referrals';
 
 /** What checkout knows about the order being placed. */
 export interface OfferCheckout {
   userId: string;
   orderType: TransactionType;
+  /** The shopping request or shipment the order is for (quotations): the New Year offer goes by when the request was made. */
+  subjectId?: string;
   lines: (Pick<QuotationLine, 'code' | 'amount'> & { label?: string })[];
   /** Who the order is for, for GST: with it, a discount on a quotation that charges GST also takes off the GST on it. */
   tax?: TaxContext;
@@ -111,6 +114,8 @@ async function resolve(deps: Deps, ctx: OfferCheckout, code?: string): Promise<R
   const autos = (await deps.repos.offers.listByStatus('ACTIVE', { limit: 500 })).items.filter((o) => o.automatic && !o.system && o.id !== codeCandidate?.offer.id);
   const automatic = await Promise.all(autos.map(evaluate));
   if (referralCand && !typedReferral) automatic.push(referralCand);
+  const newYear = await newYearOfferFor(deps, ctx);
+  if (newYear) automatic.push(await evaluate(newYear));
   const best = chooseOffer(codeCandidate, automatic);
 
   let codeStatus: OfferCodeStatus | undefined;

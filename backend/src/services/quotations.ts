@@ -3,6 +3,7 @@ import {
   CURRENCIES,
   offerHoldEndsAt,
   QUOTATION_TRANSITIONS,
+  SHIPMENT_STATUSES,
   SHOPPING_REQUEST_TRANSITIONS,
   WALK_IN_PAYMENT_LABELS,
   WALK_IN_PAYMENT_METHODS,
@@ -431,7 +432,8 @@ async function placeApprovedOrder(
 
   if (q.subjectType === 'SHOPPING_REQUEST') {
     const sr = await deps.repos.shoppingRequests.getOrThrow(q.subjectId);
-    assertTransition('ShoppingRequest', SHOPPING_REQUEST_TRANSITIONS, sr.status, 'APPROVED');
+    // Already APPROVED only when staff moved it by hand and then approve for the customer (see openQuotationForStaff).
+    if (!(onBehalf && sr.status === 'APPROVED')) assertTransition('ShoppingRequest', SHOPPING_REQUEST_TRANSITIONS, sr.status, 'APPROVED');
     await deps.repos.shoppingRequests.save({ ...sr, status: 'APPROVED', orderId: order.id });
   } else if (q.subjectType === 'GIFT_ORDER') {
     const g = await deps.repos.giftOrders.getOrThrow(q.subjectId);
@@ -440,7 +442,14 @@ async function placeApprovedOrder(
     const s = await deps.repos.shipments.getOrThrow(q.subjectId);
     // What the customer accepted (carrier, service, transit time, package size) goes onto the shipment now.
     const terms = await resolveShipmentTerms(deps, s, q.shipmentTerms);
-    await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id, ...termsToShipmentChanges(s, terms) }, 'Quotation approved — awaiting payment');
+    const changes = termsToShipmentChanges(s, terms);
+    if (onBehalf && s.status !== 'QUOTATION_PENDING') {
+      // Staff already moved it on by hand: it keeps its status and whatever carrier details were set since, and gains its order.
+      const { carrierCode = changes.carrierCode, serviceLevel = changes.serviceLevel, estimatedDeliveryDays = changes.estimatedDeliveryDays } = s;
+      await deps.repos.shipments.save({ ...s, ...changes, carrierCode, serviceLevel, estimatedDeliveryDays, orderId: order.id });
+    } else {
+      await transitionShipment(deps, s, 'PAYMENT_PENDING', { orderId: order.id, ...changes }, 'Quotation approved — awaiting payment');
+    }
     // The Personal Shopper price differences on this final bill are now billed.
     if (q.priceAdjustmentRequestIds?.length) await markPriceAdjustmentsApplied(deps, q.priceAdjustmentRequestIds, q.id);
   }
@@ -477,9 +486,17 @@ export const approveOnBehalfInput = z.object({
   reference: text(80).optional(),
 }).refine((d) => d.payment !== 'RECEIVED' || d.method, { path: ['method'], message: 'Choose how the customer paid' });
 
+/** Statuses a record can have when its sent quotation was never approved: still waiting, or moved on by hand since. */
+const APPROVABLE_ON_BEHALF: Record<'SHOPPING_REQUEST' | 'SHIPMENT' | 'GIFT_ORDER', readonly string[]> = {
+  SHOPPING_REQUEST: ['CUSTOMER_APPROVAL_REQUIRED', 'APPROVED'],
+  SHIPMENT: SHIPMENT_STATUSES.filter((s) => !['CONSOLIDATION_REQUESTED', 'PREPARING', 'CANCELLED'].includes(s)),
+  GIFT_ORDER: ['QUOTATION_SENT'],
+};
+
 /**
  * A quotation staff may approve for the customer: sent and not yet answered. One past its valid-until date is allowed,
- * because a customer often pays in time and staff only record it later.
+ * because a customer often pays in time and staff only record it later. So is one whose shipment or request staff
+ * already moved on by hand (for example set to Paid when the money came in): it still has no order, payment or invoice.
  */
 async function openQuotationForStaff(deps: Deps, id: string) {
   const q = await deps.repos.quotations.getOrThrow(id, 'Quotation');
@@ -487,8 +504,10 @@ async function openQuotationForStaff(deps: Deps, id: string) {
   // Checked before anything is written: a record cancelled or moved on meanwhile could not follow the approval.
   if (q.subjectType === 'STORE_ORDER') throw badRequest('Shop orders are not quoted');
   const subject = await loadSubject(deps, q.subjectType, q.subjectId);
-  const awaiting = { SHOPPING_REQUEST: 'CUSTOMER_APPROVAL_REQUIRED', SHIPMENT: 'QUOTATION_PENDING', GIFT_ORDER: 'QUOTATION_SENT' }[q.subjectType];
-  if (subject.status !== awaiting) throw badRequest(`What this quotation is for is ${subject.status.toLowerCase().replace(/_/g, ' ')}, not waiting for the customer's approval.`);
+  if (!APPROVABLE_ON_BEHALF[q.subjectType].includes(subject.status)) throw badRequest(`What this quotation is for is ${subject.status.toLowerCase().replace(/_/g, ' ')}, so it cannot be approved.`);
+  // Never billed twice: a live order for the same record means it was approved another way.
+  const billed = (await deps.repos.orders.listAllByOwner(q.userId)).find((o) => o.subjectType === q.subjectType && o.subjectId === q.subjectId && o.status !== 'CANCELLED');
+  if (billed) throw badRequest(`Order ${billed.orderNumber} was already made for this, so approving would bill the customer twice.`);
   return q;
 }
 

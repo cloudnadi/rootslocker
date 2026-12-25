@@ -407,6 +407,31 @@ export const adminUpdateShipmentInput = z.object({
   eventVisibleToCustomer: z.boolean().optional(),
 });
 
+/**
+ * Why staff cannot set this status by hand, if they cannot. The quotation and payment statuses follow the quotation and
+ * its order, which set them automatically: set by hand without them, the shipment would look paid with no order,
+ * payment or invoice behind it.
+ */
+export async function shipmentStatusBlocker(deps: Deps, s: Shipment, to: ShipmentStatus): Promise<string | undefined> {
+  if (!['QUOTATION_PENDING', 'PAYMENT_PENDING', 'PAID'].includes(to)) return undefined;
+  const q = s.activeQuotationId ? await deps.repos.quotations.get(s.activeQuotationId) : undefined;
+  if (to === 'QUOTATION_PENDING') {
+    if (q?.status === 'SENT') return undefined;
+    return q?.status === 'APPROVED' ? `Quotation ${q.quotationNumber} is already approved.` : 'Send the customer a quotation first. The shipment then moves by itself.';
+  }
+  if (!q) return 'This shipment has no quotation. Send one to the customer first.';
+  if (q.status !== 'APPROVED') return `Quotation ${q.quotationNumber} is not approved yet. If the customer agreed or paid directly, open the quotation and use "Approve for the customer".`;
+  if (to === 'PAYMENT_PENDING') return undefined;
+  const order = s.orderId ? await deps.repos.orders.get(s.orderId) : undefined;
+  return order && order.status !== 'PENDING_PAYMENT' && order.status !== 'CANCELLED' ? undefined : `The payment for quotation ${q.quotationNumber} is not recorded yet. Record it in Payments and the shipment moves to Paid by itself.`;
+}
+
+/** The next statuses staff cannot choose now, each with the reason. */
+export async function shipmentStatusBlockers(deps: Deps, s: Shipment): Promise<Partial<Record<ShipmentStatus, string>>> {
+  const all = await Promise.all(SHIPMENT_TRANSITIONS[s.status].map(async (to) => [to, await shipmentStatusBlocker(deps, s, to)] as const));
+  return Object.fromEntries(all.filter(([, reason]) => reason));
+}
+
 export async function adminUpdateShipment(deps: Deps, id: string, input: unknown, actor: AdminActor) {
   const data = parse(adminUpdateShipmentInput, input);
   const s = await deps.repos.shipments.getOrThrow(id, 'Shipment');
@@ -421,6 +446,8 @@ export async function adminUpdateShipment(deps: Deps, id: string, input: unknown
 
   if (status && status !== s.status) {
     assertTransition('Shipment', SHIPMENT_TRANSITIONS, s.status, status);
+    const blocked = await shipmentStatusBlocker(deps, s, status);
+    if (blocked) throw badRequest(blocked);
     if (status === 'PACKED' && !(next.packedWeightGrams && next.packedDimensions)) {
       throw badRequest('Enter packed weight and dimensions before marking as packed');
     }

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { getCountry, isAddressCountry, type Address, type Locker, type UserProfile } from '@rootslocker/shared';
 import { AppError, badRequest, forbidden } from '../lib/errors';
 import { newId } from '../lib/ids';
-import { countryCode, currency, parse, partialUpdate, phone, requiredText, text } from '../lib/validation';
+import { countryCode, currency, parse, optionalPhone, partialUpdate, phone, requiredText, text } from '../lib/validation';
 import { audit } from './audit';
 import { accountDeactivatedError } from './account-deactivation';
 import { SYSTEM_ACTOR, type Actor, type Deps } from './context';
@@ -84,6 +84,7 @@ export async function getActiveProfile(deps: Deps, userId: string) {
 const updateInput = z.object({
   fullName: requiredText(120).optional(),
   phone: phone.optional(),
+  whatsappNumber: optionalPhone.optional(),
   country: countryCode.optional(),
   preferredCurrency: currency.optional(),
   preferredLanguage: z.enum(['en', 'ja', 'hi', 'ml']).optional(),
@@ -105,6 +106,7 @@ export async function updateProfile(deps: Deps, userId: string, input: unknown, 
   const next: UserProfile = {
     ...profile,
     ...data,
+    whatsappNumber: (data.whatsappNumber ?? profile.whatsappNumber) || undefined,
     // In-app notifications are always on: they're the audit trail customers rely on.
     notificationPreferences: { ...profile.notificationPreferences, ...data.notificationPreferences, inApp: true },
   };

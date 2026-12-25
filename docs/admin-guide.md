@@ -11,7 +11,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
 | Dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View customers | ✓ | ✓ | ✓ | ✓ | | ✓ |
-| Edit customer details and addresses (name, phone, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
+| Edit customer details and addresses (name, phone, WhatsApp number, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
 | Register a customer account (temporary password by email) | ✓ | ✓ | | | | ✓ |
 | Download customer contacts (CSV) | ✓ | | | | | |
 | Suspend customers / notes | ✓ | | | | | |

@@ -58,6 +58,8 @@ export interface UserProfile extends BaseEntity {
   email: string;
   fullName: string;
   phone?: string;
+  /** The customer's WhatsApp number, only when they gave one that differs from `phone`. */
+  whatsappNumber?: string;
   country: string;
   /** Where the customer ships to — used by "Can I ship this?" (asked once on the shopping list). */
   destinationCountry?: string;

@@ -57,6 +57,32 @@ describe('staff editing a customer profile', () => {
   });
 });
 
+describe('the optional WhatsApp number', () => {
+  const SELF = { type: 'CUSTOMER', id: 'u1' } as const;
+
+  it('stays absent until given, survives other edits, and can be cleared by the customer', async () => {
+    const { deps } = testDeps();
+    await customer(deps, 'u1');
+    expect((await updateProfile(deps, 'u1', { fullName: 'New Name', whatsappNumber: '' }, SELF)).whatsappNumber).toBeUndefined();
+    await expect(updateProfile(deps, 'u1', { whatsappNumber: '98765 43210' }, SELF)).rejects.toThrow(/invalid/);
+    await updateProfile(deps, 'u1', { whatsappNumber: '+91 98765 43210' }, SELF);
+    expect((await updateProfile(deps, 'u1', { fullName: 'Other Name' }, SELF)).whatsappNumber).toBe('+91 98765 43210');
+    await updateProfile(deps, 'u1', { whatsappNumber: '' }, SELF);
+    expect((await deps.repos.users.get('u1'))?.whatsappNumber).toBeUndefined();
+  });
+
+  it('can be set and cleared by staff with an audited reason, and an empty value on an empty field changes nothing', async () => {
+    const { deps } = testDeps();
+    const p = await customer(deps, 'u1');
+    expect((await adminUpdateCustomerProfile(deps, 'u1', { whatsappNumber: '', reason: 'r' }, ADMIN)).version).toBe(p.version);
+    expect((await adminUpdateCustomerProfile(deps, 'u1', { whatsappNumber: '+81 90 1234 5678', reason: 'Told us in chat' }, ADMIN)).whatsappNumber).toBe('+81 90 1234 5678');
+    expect((await adminUpdateCustomerProfile(deps, 'u1', { fullName: 'Kept', reason: 'r' }, ADMIN)).whatsappNumber).toBe('+81 90 1234 5678');
+    expect((await adminUpdateCustomerProfile(deps, 'u1', { whatsappNumber: '', reason: 'r' }, ADMIN)).whatsappNumber).toBeUndefined();
+    const entry = (await deps.repos.audit.forUser('u1')).find((a) => JSON.stringify(a.newValue).includes('Told us in chat'));
+    expect(entry?.newValue).toMatchObject({ whatsappNumber: '+81 90 1234 5678' });
+  });
+});
+
 describe('staff editing a customer address', () => {
   const addr = { type: 'SHIPPING', name: 'Customer u1', line1: '1-2-3 Sample', city: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 1234 5678' };
 

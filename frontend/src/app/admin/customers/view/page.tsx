@@ -120,7 +120,7 @@ function Customer() {
           </div>
           {editing ? <EditProfile profile={p} onDone={(saved) => { setEditing(false); if (saved) void reload(); }} /> : <DefinitionList rows={[
             [t('common.status'), <StatusBadge key="s" entity="user" status={p.status} />],
-            ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', contactPhone(p, data.addresses)], ['Joined', date(p.createdAt)],
+            ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', contactPhone(p, data.addresses)], ...(p.whatsappNumber ? [['WhatsApp', p.whatsappNumber] as [string, React.ReactNode]] : []), ['Joined', date(p.createdAt)],
             ...(p.registeredByStaff ? [[t('admin.customers.registeredBy'), (
               <span key="rbs">{p.registeredByStaff.staffEmail ?? p.registeredByStaff.staffId}, {date(p.registeredByStaff.at)}</span>
             )] as [string, React.ReactNode]] : []),
@@ -272,7 +272,7 @@ function EditProfile({ profile, onDone }: { profile: UserProfile; onDone: (saved
     try {
       await adminApi(`/admin/customers/${profile.userId}/profile`, {
         method: 'PATCH',
-        body: { fullName: f.get('fullName'), phone: f.get('phone'), country: f.get('country'), preferredCurrency: f.get('currency'), reason: f.get('reason') },
+        body: { fullName: f.get('fullName'), phone: f.get('phone'), whatsappNumber: f.get('whatsappNumber'), country: f.get('country'), preferredCurrency: f.get('currency'), reason: f.get('reason') },
       });
       onDone(true);
     } catch (e2) {
@@ -287,6 +287,7 @@ function EditProfile({ profile, onDone }: { profile: UserProfile; onDone: (saved
       {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
       <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required hint={idLocked ? 'The customer can\'t change this while their ID is pending or verified. Check it against the ID.' : undefined} />
       <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone} required />
+      <Input name="whatsappNumber" {...PHONE_INPUT} autoComplete="off" label={t('profile.whatsappNumber')} hint={t('profile.whatsappNumberHint')} defaultValue={profile.whatsappNumber} optional />
       <CountrySelect residence name="country" label={t('auth.country')} defaultValue={profile.country} />
       <Select name="currency" label={t('auth.currency')} defaultValue={profile.preferredCurrency}>
         {CURRENCIES.map((c) => <option key={c}>{c}</option>)}

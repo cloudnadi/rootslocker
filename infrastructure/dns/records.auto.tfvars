@@ -7,6 +7,13 @@ records = [
   { zone = "rootslocker.com", name = "xqcguwwkgvpfb5ggduzsftpvhaksn752._domainkey", type = "CNAME", ttl = 600, values = ["xqcguwwkgvpfb5ggduzsftpvhaksn752.dkim.amazonses.com"] },
   { zone = "rootslocker.com", name = "sbqjmscd5zekaij2a4zyen3s5imtbk6s._domainkey", type = "CNAME", ttl = 600, values = ["sbqjmscd5zekaij2a4zyen3s5imtbk6s.dkim.amazonses.com"] },
 
+  # Brevo: DKIM signing (brevo1, brevo2), then the branded sending domain and its link and image redirects (em, r.em, img.em)
+  { zone = "rootslocker.com", name = "brevo1._domainkey", type = "CNAME", values = ["b1.rootslocker-com.dkim.brevo.com"] },
+  { zone = "rootslocker.com", name = "brevo2._domainkey", type = "CNAME", values = ["b2.rootslocker-com.dkim.brevo.com"] },
+  { zone = "rootslocker.com", name = "em", type = "CNAME", values = ["em-rootslocker-com.brand.brevosend.com"] },
+  { zone = "rootslocker.com", name = "r.em", type = "CNAME", values = ["em-rootslocker-com.r.brand.brevosend.com"] },
+  { zone = "rootslocker.com", name = "img.em", type = "CNAME", values = ["em-rootslocker-com.img.brand.brevosend.com"] },
+
   # MX (priority and host); several values in one entry
   { zone = "rootslocker.com", name = "@", type = "MX", ttl = 3600, values = ["1 SMTP.GOOGLE.COM"] },
 

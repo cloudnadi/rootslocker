@@ -262,7 +262,7 @@ export async function newYearOverview(deps: Deps) {
       const text = `Hi ${u?.fullName.trim().split(/\s+/)[0] || 'there'}, Happy New Year from RootsLocker! Create a shopping request by ${newYearDeadline(s).india} and get ${w.shopping}, plus ${w.handling} when it ships: ${site(deps.settings.appUrl)}/personal-shopper/request/`;
       return {
         userId: x.userId, name: u?.fullName, email: u?.email, status: x.status, sentAt: x.sentAt, unsubscribed,
-        whatsappUrl: open && !unsubscribed ? whatsAppLink(u!.phone, text) : undefined,
+        whatsappUrl: open && !unsubscribed ? whatsAppLink(u!.whatsappNumber || u!.phone, text) : undefined,
       };
     }),
   );

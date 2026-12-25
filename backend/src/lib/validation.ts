@@ -55,3 +55,5 @@ export const dimensions = z.object({
 });
 /** A phone number must include its country code (+91 …): see isInternationalPhone. */
 export const phone = z.string().trim().max(25).refine(isInternationalPhone, PHONE_FORMAT_HINT);
+/** A phone number that may be left empty; an empty value clears a saved one. */
+export const optionalPhone = z.string().trim().max(25).refine((v) => !v || isInternationalPhone(v), PHONE_FORMAT_HINT);

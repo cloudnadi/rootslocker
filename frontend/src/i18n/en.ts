@@ -1129,6 +1129,8 @@ const en = {
     inApp: 'In-app notifications (always on)',
     sms: 'SMS (coming soon)',
     whatsapp: 'WhatsApp (coming soon)',
+    whatsappNumber: 'WhatsApp number',
+    whatsappNumberHint: 'Only if it is different from the phone number. Include the country code, e.g. +91.',
     marketing: 'News and festival offers',
     saved: 'Saved',
     addressFields: {
@@ -1419,6 +1421,8 @@ const en = {
     },
     customers: {
       register: 'Register customer',
+      downloadContacts: 'Download contacts (CSV)',
+      downloadingContacts: 'Preparing file…',
       registerTitle: 'Register a customer',
       registerHint: 'For someone who contacted us by phone, WhatsApp or in person. They get a welcome email with their locker ID and a temporary password, which you never see. At their first sign-in they choose their own password. The temporary password works for 3 days.',
       registerSubmit: 'Create account and email sign-in details',

@@ -32,6 +32,7 @@ import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { orderFromQuotation, startPaymentOrComplete } from './payments';
 import { requireBillingAddress } from './profile';
+import { wasSentToCustomer } from './quotation-pdf';
 import { placeOrderWithOffer, withCredit, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
@@ -354,6 +355,8 @@ export async function getAdminQuotationDetail(deps: Deps, id: string) {
     status: expired ? ('EXPIRED' as const) : q.status,
     customer: user ? { userId: user.id, fullName: user.fullName, email: user.email, lockerId: user.lockerId } : undefined,
     ...(payment ? { payment } : {}),
+    /** Sent to the customer at some point, so its PDF can be downloaded. */
+    wasSent: wasSentToCustomer(q, history),
     // Newest first from the store; shown oldest first, as a timeline.
     history: [...history].reverse(),
   };

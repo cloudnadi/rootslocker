@@ -7,6 +7,7 @@ import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { DeleteRecordPanel } from '@/components/admin/DeleteRecordPanel';
 import { quotationSubjectHref } from '@/components/admin/quotation-links';
+import { QuotationPdfButton } from '@/components/admin/QuotationPdfButton';
 import { Alert, Button, Card, DefinitionList, ErrorState, Loading, PageHeader, StatusBadge } from '@/components/ui';
 import { t } from '@/i18n';
 import { date, inCurrency, inr } from '@/lib/format';
@@ -15,6 +16,8 @@ type Detail = Quotation & {
   customer?: { userId: string; fullName: string; email: string; lockerId?: string };
   payment?: { orderNumber: string; orderStatus: string; payableInr?: number; offer?: { label: string; discountInr: number }; creditInr?: number; latest?: { paymentId: string; status: string; failureReason?: string } };
   history: AuditLogEntry[];
+  /** Sent to the customer at some point, so its PDF can be downloaded. */
+  wasSent: boolean;
 };
 
 const HISTORY_LABELS: Record<string, string> = {
@@ -79,7 +82,7 @@ function QuotationAdmin() {
       <PageHeader
         title={`Quotation ${q.quotationNumber}`}
         intro={t(`quotations.subject.${q.subjectType}`)}
-        actions={<StatusBadge entity="quotation" status={q.status} />}
+        actions={<><span className="self-center"><StatusBadge entity="quotation" status={q.status} /></span>{q.wasSent && <QuotationPdfButton id={q.id} quotationNumber={q.quotationNumber} label="Download PDF" />}</>}
       />
       {msg && <div className="mb-6"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       {q.status === 'CHANGES_REQUESTED' && q.changeRequest && <div className="mb-6"><Alert tone="warning" title="Customer requested changes">{q.changeRequest}</Alert></div>}

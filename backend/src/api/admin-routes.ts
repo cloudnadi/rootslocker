@@ -17,6 +17,7 @@ import * as walkIn from '../services/walk-in-quotes';
 import * as payments from '../services/payments';
 import * as recovery from '../services/payment-recovery';
 import * as quotations from '../services/quotations';
+import { adminQuotationFile } from '../services/quotation-pdf';
 import * as shipments from '../services/shipments';
 import * as shippingCalculator from '../services/shipping-calculator';
 import * as recordDeletion from '../services/record-deletion';
@@ -211,6 +212,7 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/quotations/preview', can('quotations:write', (req) => quotations.previewQuotation(deps(), req.body)));
   r.post('/admin/quotations', can('quotations:write', (req) => quotations.createQuotation(deps(), req.body, actor(req))), 201);
   r.get('/admin/quotations/{id}', can('quotations:write', (req) => quotations.getAdminQuotationDetail(deps(), req.params.id!)));
+  r.get('/admin/quotations/{id}/pdf', can('quotations:write', (req) => adminQuotationFile(deps(), req.params.id!)));
   r.post('/admin/quotations/{id}/send', can('quotations:write', (req) => quotations.sendQuotation(deps(), req.params.id!, actor(req))));
   r.post('/admin/quotations/{id}/cancel', can('quotations:write', (req) => quotations.cancelQuotation(deps(), req.params.id!, actor(req))));
   r.get('/admin/quotations/{id}/deletion-preview', can('records:delete', (req) => recordDeletion.previewQuotationDeletion(deps(), req.params.id!)));

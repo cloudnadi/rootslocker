@@ -9,6 +9,8 @@ import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/compone
 import { CustomerCosting } from '@/components/admin/CustomerCosting';
 import { CustomerCredit } from '@/components/admin/CustomerCredit';
 import { DeactivateCustomer } from '@/components/admin/DeactivateCustomer';
+import { quotationHref } from '@/components/admin/quotation-links';
+import { QuotationPdfButton, listOffersPdf } from '@/components/admin/QuotationPdfButton';
 import { AddressForm } from '@/components/account/AddressForm';
 import { Alert, Badge, Button, Card, DataTable, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
@@ -170,7 +172,7 @@ function Customer() {
         <div>
           <h2 className="mb-3 font-bold">Quotations & orders</h2>
           <DataTable head={['Ref', t('common.status'), t('common.total')]}>
-            {data.quotations.map((q) => <tr key={q.id}><Td>{q.quotationNumber}</Td><Td><StatusBadge entity="quotation" status={q.status} /></Td><Td>{inCurrency(q.totalDisplay, q.displayCurrency)}</Td></tr>)}
+            {data.quotations.map((q) => <tr key={q.id}><Td>{can('quotations:write') ? <AdminLink href={quotationHref(q.id)}>{q.quotationNumber}</AdminLink> : q.quotationNumber}{can('quotations:write') && listOffersPdf(q) && <span className="mt-1 block"><QuotationPdfButton id={q.id} quotationNumber={q.quotationNumber} /></span>}</Td><Td><StatusBadge entity="quotation" status={q.status} /></Td><Td>{inCurrency(q.totalDisplay, q.displayCurrency)}</Td></tr>)}
             {data.orders.map((o) => <tr key={o.id}><Td>{o.orderNumber} <span className="text-xs text-charcoal-600">{o.transactionType}</span></Td><Td><StatusBadge entity="order" status={o.status} /></Td><Td>{money(o.amount)}</Td></tr>)}
           </DataTable>
         </div>

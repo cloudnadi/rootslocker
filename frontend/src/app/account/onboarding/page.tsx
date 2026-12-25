@@ -89,7 +89,7 @@ export default function OnboardingPage() {
             <Checkbox name="email" label={t('profile.email')} defaultChecked />
             <Checkbox label={t('profile.inApp')} checked disabled readOnly />
             <Checkbox label={t('profile.whatsapp')} disabled />
-            <Checkbox name="marketing" label={t('profile.marketing')} />
+            <Checkbox name="marketing" label={t('profile.marketing')} defaultChecked={profile.notificationPreferences.marketing} />
             <Button type="submit" className="mt-4">{t('onboarding.done')}</Button>
           </form>
         </Card>

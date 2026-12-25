@@ -4,7 +4,7 @@ import type { BaseEntity } from '../types';
  * New Year offer (Customer Benefits). Every shopping request created between `startsOn` and `endsOn` (days in India,
  * both included) gets the Personal Shopper fee and the shipping handling fee reduced. What counts is when the request
  * was created, not when it is paid or shipped, so the discounts still apply to orders placed after the offer ends.
- * Staff e-mail it once to customers who agreed to news and offers (Admin → New Year offer).
+ * Staff e-mail it once to customers (Admin → New Year offer).
  */
 
 /** The platform-run offers that carry the two discounts. */

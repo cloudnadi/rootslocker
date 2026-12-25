@@ -19,7 +19,10 @@ test('an admin switches the New Year offer on, sends a test and checks who would
   await page.getByRole('button', { name: 'Send a test to me' }).click();
   await expect(page.getByText(/^Test sent to /)).toBeVisible();
   await page.getByRole('button', { name: 'Check who would get it' }).click();
-  await expect(page.getByText(/have not agreed to news and offers/)).toBeVisible();
+  await expect(page.getByText(/not included: they have not switched news and offers on/)).toBeVisible();
+  await page.getByLabel(/^Send to everyone/).check();
+  await page.getByRole('button', { name: 'Check who would get it' }).click();
+  await expect(page.getByText(/included who have not switched news and offers on/)).toBeVisible();
 
   // Off again, so the specs that run after this one see their usual totals.
   await settings.getByLabel(/Give the New Year offer/).uncheck();

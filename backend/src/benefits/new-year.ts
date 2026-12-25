@@ -27,8 +27,8 @@ import { activeCustomers, whatsAppLink } from './welcome';
 /**
  * New Year offer (see docs/benefits.md#new-year-offer). A shopping request created during the offer gets its Personal
  * Shopper fee reduced (free by default) and, when its items ship, the handling fee reduced (half by default). No code:
- * the discount is found from the request behind the order. Staff e-mail the offer once to customers who agreed to news
- * and offers.
+ * the discount is found from the request behind the order. Staff e-mail the offer once to customers with news
+ * and offers on, or to everyone who has not switched them off.
  */
 
 /** Most customers e-mailed in one call. */
@@ -104,8 +104,10 @@ export async function unsubscribeFromMarketing(deps: Deps, body: unknown) {
   const given = Buffer.from(t);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw badRequest('This link is not valid. Sign in and change your email settings in your profile instead.');
   const user = await deps.repos.users.get(u);
-  if (!user?.notificationPreferences.marketing) return { ok: true };
-  await deps.repos.users.save({ ...user, notificationPreferences: { ...user.notificationPreferences, marketing: false } }, deps.clock.now().toISOString());
+  if (!user || user.marketingOptOutAt) return { ok: true };
+  // Recorded even when news and offers were already off: a send to every customer must leave them out from now on.
+  const now = deps.clock.now().toISOString();
+  await deps.repos.users.save({ ...user, notificationPreferences: { ...user.notificationPreferences, marketing: false }, marketingOptOutAt: now }, now);
   await audit(deps, { type: 'CUSTOMER', id: u }, 'marketing.unsubscribed', { type: 'CUSTOMER', id: u, userId: u });
   return { ok: true };
 }
@@ -147,11 +149,26 @@ function sendBlocker(deps: Deps, config: PlatformConfig): string | undefined {
 const campaignOf = (s: NewYearOfferSettings) => s.endsOn.slice(0, 4);
 const sendId = (campaign: string, userId: string) => `${campaign}:${userId}`;
 
-/** Active customers with e-mail on, split into those who agreed to news and offers and how many did not. */
-async function audience(deps: Deps): Promise<{ agreed: UserProfile[]; notAgreed: number }> {
+/** The customer switched news and offers off themselves. The audit log covers changes made before the profile recorded it. */
+async function optedOut(deps: Deps, u: UserProfile): Promise<boolean> {
+  if (u.notificationPreferences.marketing) return false;
+  if (u.marketingOptOutAt) return true;
+  const marketing = (v: unknown) => (v as { notificationPreferences?: { marketing?: boolean } } | undefined)?.notificationPreferences?.marketing;
+  return (await deps.repos.audit.forEntity('USER', u.userId)).some((e) => e.action === 'customer.profile.updated' && marketing(e.previousValue) === true && marketing(e.newValue) === false);
+}
+
+/** Active customers with e-mail on: those with news and offers on, those who never chose, and how many switched them off. */
+async function audience(deps: Deps): Promise<{ agreed: UserProfile[]; notAgreed: UserProfile[]; optedOut: number }> {
   const reachable = (await activeCustomers(deps)).filter((u) => u.email && u.notificationPreferences?.email);
-  const agreed = reachable.filter((u) => u.notificationPreferences.marketing);
-  return { agreed, notAgreed: reachable.length - agreed.length };
+  const agreed: UserProfile[] = [];
+  const notAgreed: UserProfile[] = [];
+  let out = 0;
+  for (const u of reachable) {
+    if (u.notificationPreferences.marketing) agreed.push(u);
+    else if (await optedOut(deps, u)) out++;
+    else notAgreed.push(u);
+  }
+  return { agreed, notAgreed, optedOut: out };
 }
 
 /** E-mails one customer. False when they already have it. Throws (and forgets the attempt) when the e-mail fails. */
@@ -188,19 +205,23 @@ const offerWords = (s: NewYearOfferSettings) => ({
   handling: `${s.handlingPercent}% off the shipping handling fee`,
 });
 
-export const newYearSendInput = z.object({ dryRun: z.boolean().default(true) });
+export const newYearSendInput = z.object({
+  dryRun: z.boolean().default(true),
+  /** Also send to customers who have not switched news and offers on. Never to those who switched them off. */
+  everyone: z.boolean().default(false),
+});
 
-/** Sends the offer to every customer who agreed to news and offers and has not had it. `dryRun` (the default) only lists them. */
+/** Sends the offer to customers with news and offers on who have not had it, or to `everyone` who has not opted out. `dryRun` (the default) only lists them. */
 export async function sendNewYearOffer(deps: Deps, body: unknown, actor: AdminActor) {
-  const { dryRun } = parse(newYearSendInput, body ?? {});
+  const { dryRun, everyone } = parse(newYearSendInput, body ?? {});
   const config = await deps.repos.config.get();
   const s = newYearOfferSettings(config);
   const blocker = sendBlocker(deps, config);
-  const { agreed, notAgreed } = await audience(deps);
+  const { agreed, notAgreed, optedOut: optedOutCount } = await audience(deps);
   const had = new Set((await deps.repos.newYearSends.listCampaign(campaignOf(s))).map((x) => x.userId));
-  const waiting = agreed.filter((u) => !had.has(u.userId));
+  const waiting = (everyone ? [...agreed, ...notAgreed] : agreed).filter((u) => !had.has(u.userId));
   if (dryRun) {
-    return { dryRun: true, count: waiting.length, notAgreed, alreadySent: had.size, blocker, customers: waiting.slice(0, 200).map((u) => ({ userId: u.userId, name: u.fullName, email: u.email })) };
+    return { dryRun: true, everyone, count: waiting.length, notAgreed: notAgreed.filter((u) => !had.has(u.userId)).length, optedOut: optedOutCount, alreadySent: had.size, blocker, customers: waiting.slice(0, 200).map((u) => ({ userId: u.userId, name: u.fullName, email: u.email })) };
   }
   if (blocker) throw badRequest(blocker);
   let sent = 0;
@@ -213,7 +234,7 @@ export async function sendNewYearOffer(deps: Deps, body: unknown, actor: AdminAc
       logger.error('new year offer not sent', { userId: u.userId, err });
     }
   }
-  await audit(deps, actor, 'new_year_offer.sent', { type: 'OFFER', id: NEW_YEAR_SHOPPING_OFFER_ID }, undefined, { sent, failed });
+  await audit(deps, actor, 'new_year_offer.sent', { type: 'OFFER', id: NEW_YEAR_SHOPPING_OFFER_ID }, undefined, { everyone, sent, failed });
   return { dryRun: false, sent, failed, remaining: Math.max(0, waiting.length - SEND_BATCH) };
 }
 
@@ -237,10 +258,11 @@ export async function newYearOverview(deps: Deps) {
   const rows = await Promise.all(
     sends.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 300).map(async (x) => {
       const u = await deps.repos.users.get(x.userId);
+      const unsubscribed = !u || (await optedOut(deps, u));
       const text = `Hi ${u?.fullName.trim().split(/\s+/)[0] || 'there'}, Happy New Year from RootsLocker! Create a shopping request by ${newYearDeadline(s).india} and get ${w.shopping}, plus ${w.handling} when it ships: ${site(deps.settings.appUrl)}/personal-shopper/request/`;
       return {
-        userId: x.userId, name: u?.fullName, email: u?.email, status: x.status, sentAt: x.sentAt, unsubscribed: !u?.notificationPreferences.marketing,
-        whatsappUrl: open && u?.notificationPreferences.marketing ? whatsAppLink(u.phone, text) : undefined,
+        userId: x.userId, name: u?.fullName, email: u?.email, status: x.status, sentAt: x.sentAt, unsubscribed,
+        whatsappUrl: open && !unsubscribed ? whatsAppLink(u!.phone, text) : undefined,
       };
     }),
   );

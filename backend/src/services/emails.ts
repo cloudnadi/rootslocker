@@ -244,7 +244,7 @@ export function welcomeOfferEmail(p: {
   return { to: p.to, subject: copy.subject, replyTo: SUPPORT_CONTACT.email, ...body };
 }
 
-/** The New Year greeting with its offer, sent once by staff to customers who agreed to news and offers. */
+/** The New Year greeting with its offer, sent once by staff (see benefits/new-year.ts for who gets it). */
 export function newYearOfferEmail(p: {
   appUrl: string;
   to: string;
@@ -282,7 +282,7 @@ export function newYearOfferEmail(p: {
       { type: 'note', text: `The ${p.handlingPercent}% discount is on our handling fee only, not on the carrier's shipping charge. Product cost, delivery within India, the carrier charge, the forwarding and consolidation fee, and any taxes or customs duties are payable as usual. Local sourcing requests are not included. One offer applies per order: if another offer gives you a bigger discount, you get that one.` },
       { type: 'paragraph', text: `Not sure what to order? Reply to this email or message us on WhatsApp at ${SUPPORT_CONTACT.phoneDisplay}. We are happy to help.` },
     ],
-    reason: 'You received this email because you agreed to get news and offers from RootsLocker.',
+    reason: 'You received this email because you have a RootsLocker account. You can stop news and offers at any time.',
     unsubscribe: { label: 'Unsubscribe from news and offers', url: p.unsubscribeUrl },
     address: p.address,
   });

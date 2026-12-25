@@ -153,7 +153,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | GET | `/admin/welcome-offer` | `offers:read` (welcome offer settings, codes sent and used, every customer's series with a pre-filled WhatsApp link) |
 | POST | `/admin/welcome-offer/existing` | `offers:manage` (`{dryRun: true}` (default) counts customers who signed up earlier and have not ordered; `{dryRun: false}` sends them the first reminder now, 100 per call → `{started, failed, remaining}`) |
 | GET | `/admin/new-year-offer` | `offers:read` (New Year offer settings, use of its two discounts, who was sent the email) |
-| POST | `/admin/new-year-offer/send` | `offers:manage` (`{dryRun: true}` (default) lists who would get it; `{dryRun: false}` emails customers who agreed to news and offers, 100 per call, once each → `{sent, failed, remaining}`) |
+| POST | `/admin/new-year-offer/send` | `offers:manage` (`{dryRun: true}` (default) lists who would get it; `{dryRun: false}` emails customers with news and offers on, 100 per call; `everyone: true` adds those who have not switched them on, never those who opted out, once each → `{sent, failed, remaining}`) |
 | POST | `/admin/new-year-offer/test` | `offers:manage` (emails the offer to the signed-in staff member only) |
 | POST | `/admin/payments/{id}/record` | `payments:write` |
 | GET | `/admin/payment-issues` | `payments:read` (unpaid orders with no payment or a failed latest payment: order, customer, quotation, latest attempt, `canReopen`) |

@@ -66,6 +66,8 @@ export interface UserProfile extends BaseEntity {
   lockerId?: string;
   status: UserStatus;
   notificationPreferences: NotificationPreferences;
+  /** When the customer switched news and offers off (unsubscribe link or their settings). Cleared when they switch them on again. */
+  marketingOptOutAt?: string;
   onboardingCompleted: boolean;
   /** Government-ID verification summary; absent until the customer submits an ID. Set only by the identity service. */
   identityVerification?: ProfileIdentityVerification;

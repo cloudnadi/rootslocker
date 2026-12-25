@@ -16,7 +16,9 @@ interface Overview {
 
 interface Preview {
   count: number;
+  everyone: boolean;
   notAgreed: number;
+  optedOut: number;
   alreadySent: number;
   /** Why it can't be sent now. */
   blocker?: string;
@@ -79,6 +81,7 @@ function Settings({ config, onSaved }: { config: PlatformConfig; onSaved: () => 
 function SendEmail({ onSent }: { onSent: () => void }) {
   const { can } = useAdmin();
   const [preview, setPreview] = useState<Preview>();
+  const [everyone, setEveryone] = useState(false);
   const [busy, setBusy] = useState<'test' | 'check' | 'send'>();
   const [msg, setMsg] = useState<{ tone: 'success' | 'warning' | 'error'; text: string }>();
 
@@ -90,9 +93,9 @@ function SendEmail({ onSent }: { onSent: () => void }) {
         const r = await adminApi<{ sentTo: string }>('/admin/new-year-offer/test', { method: 'POST', body: {} });
         setMsg({ tone: 'success', text: `Test sent to ${r.sentTo}.` });
       } else if (what === 'check') {
-        setPreview(await adminApi<Preview>('/admin/new-year-offer/send', { method: 'POST', body: { dryRun: true } }));
+        setPreview(await adminApi<Preview>('/admin/new-year-offer/send', { method: 'POST', body: { dryRun: true, everyone } }));
       } else {
-        const r = await adminApi<{ sent: number; failed: number; remaining: number }>('/admin/new-year-offer/send', { method: 'POST', body: { dryRun: false } });
+        const r = await adminApi<{ sent: number; failed: number; remaining: number }>('/admin/new-year-offer/send', { method: 'POST', body: { dryRun: false, everyone } });
         setPreview(undefined);
         setMsg({ tone: r.failed ? 'warning' : 'success', text: `Sent to ${customers(r.sent)}.${r.failed ? ` ${r.failed} failed: press Check and Send to try them again.` : ''}${r.remaining ? ` ${r.remaining} more waiting: press Check and Send again.` : ''}` });
         onSent();
@@ -107,7 +110,13 @@ function SendEmail({ onSent }: { onSent: () => void }) {
   return (
     <Card>
       <h2 className="font-bold">Send the email</h2>
-      <p className="mt-1 text-sm text-charcoal-700">Goes to customers who agreed to news and festival offers. Each customer gets it once, however often you press Send.</p>
+      <p className="mt-1 text-sm text-charcoal-700">Goes to customers with news and festival offers switched on. Each customer gets it once, however often you press Send.</p>
+      {can('offers:manage') && (
+        <div className="mt-4">
+          <Checkbox name="everyone" checked={everyone} disabled={!!busy} onChange={(e) => { setEveryone(e.target.checked); setPreview(undefined); }} label="Send to everyone, including customers who have not switched news and offers on" />
+          <p className="mt-1 text-xs text-charcoal-600">For this send only. Customers who unsubscribed, switched offers off or turned email off are always left out.</p>
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap gap-3">
         {can('offers:manage') && <Button variant="secondary" onClick={() => run('test')} loading={busy === 'test'} disabled={!!busy}>Send a test to me</Button>}
         {can('offers:manage') && <Button variant="secondary" onClick={() => run('check')} loading={busy === 'check'} disabled={!!busy}>Check who would get it</Button>}
@@ -120,7 +129,7 @@ function SendEmail({ onSent }: { onSent: () => void }) {
         <div className="mt-4 space-y-3">
           {preview.blocker && <Alert tone="warning">{preview.blocker}</Alert>}
           <p className="text-sm text-charcoal-700">
-            {preview.count === 0 ? 'Nobody is waiting for it.' : `${customers(preview.count)} would get it.`} {customers(preview.alreadySent)} already had it. {customers(preview.notAgreed)} not included: they have not agreed to news and offers.
+            {preview.count === 0 ? 'Nobody is waiting for it.' : `${customers(preview.count)} would get it.`} {customers(preview.alreadySent)} already had it. {customers(preview.notAgreed)} {preview.everyone ? 'included who have' : 'not included: they have'} not switched news and offers on. {customers(preview.optedOut)} left out: they switched offers off.
           </p>
           {preview.count > 0 && (
             <DataTable head={['Customer', 'Email']}>

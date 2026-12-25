@@ -6,6 +6,7 @@ import { checkoutPreview } from '../services/checkout-preview';
 import { updateConfig } from '../services/config';
 import type { Deps } from '../services/context';
 import { adminUpdateItem, receivePackage } from '../services/locker';
+import { updateProfile } from '../services/profile';
 import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
 import { adminUpdateShipment, requestConsolidation } from '../services/shipments';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
@@ -147,6 +148,38 @@ describe('New Year offer e-mail', () => {
     }
     expect((await deps.repos.notifications.listByOwner('yes')).items.some((n) => n.event === 'NEW_YEAR_OFFER' && n.body.includes('free personal shopping'))).toBe(true);
     expect(await newYearOverview(deps)).toMatchObject({ sentCount: 1, customers: [{ userId: 'yes', status: 'SENT', unsubscribed: false }] });
+  });
+
+  it('goes to everyone when asked, but never to a customer who switched offers off', async () => {
+    const { deps, email } = testDeps('2026-12-26T09:00:00.000Z');
+    await enable(deps);
+    await subscriber(deps, 'yes');
+    await subscriber(deps, 'never-chose', false);
+    await subscriber(deps, 'link');
+    await subscriber(deps, 'link-while-off', false);
+    await subscriber(deps, 'settings');
+    await subscriber(deps, 'before-we-recorded-it');
+    const noEmail = await subscriber(deps, 'no-email', false);
+    await deps.repos.users.save({ ...noEmail, notificationPreferences: { ...noEmail.notificationPreferences, email: false } });
+    for (const u of ['link', 'link-while-off']) await unsubscribeFromMarketing(deps, { u, t: new URL(marketingUnsubscribeUrl(deps.settings.appUrl, u)).searchParams.get('t') });
+    for (const u of ['settings', 'before-we-recorded-it']) await updateProfile(deps, u, { notificationPreferences: { marketing: false } }, actor(u));
+    // As it was for a customer who switched offers off before the profile kept the date: only the audit log knows.
+    await deps.repos.users.save({ ...(await deps.repos.users.getOrThrow('before-we-recorded-it')), marketingOptOutAt: undefined });
+
+    expect(await sendNewYearOffer(deps, {}, ADMIN)).toMatchObject({ count: 1, notAgreed: 1, optedOut: 4 });
+    expect(await sendNewYearOffer(deps, { everyone: true }, ADMIN)).toMatchObject({ dryRun: true, count: 2 });
+    const before = email.outbox.length;
+    expect(await sendNewYearOffer(deps, { dryRun: false, everyone: true }, ADMIN)).toMatchObject({ sent: 2 });
+    expect(email.outbox.slice(before).map((m) => m.to).sort()).toEqual(['never-chose@example.com', 'yes@example.com']);
+
+    // Switching offers on again includes them again.
+    await updateProfile(deps, 'settings', { notificationPreferences: { marketing: true } }, actor('settings'));
+    expect(await sendNewYearOffer(deps, {}, ADMIN)).toMatchObject({ count: 1, customers: [{ userId: 'settings' }] });
+  });
+
+  it('has news and offers on for a new registration', async () => {
+    const { deps } = testDeps('2026-12-26T09:00:00.000Z');
+    expect((await customer(deps, 'new')).notificationPreferences.marketing).toBe(true);
   });
 
   it('can be tried again when the e-mail could not be handed over', async () => {

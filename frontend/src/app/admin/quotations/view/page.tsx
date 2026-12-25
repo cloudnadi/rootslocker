@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
 import { AdminLink, adminApi, errorText, useAdminApi } from '@/components/admin/common';
+import { ApproveOnBehalfPanel } from '@/components/admin/ApproveOnBehalfPanel';
 import { DeleteRecordPanel } from '@/components/admin/DeleteRecordPanel';
 import { quotationSubjectHref } from '@/components/admin/quotation-links';
 import { QuotationPdfButton } from '@/components/admin/QuotationPdfButton';
@@ -25,9 +26,13 @@ const HISTORY_LABELS: Record<string, string> = {
   'quotation.sent': 'Sent to customer',
   'quotation.cancelled': 'Cancelled',
   'quotation.approved': 'Approved by customer',
+  'quotation.approved_on_behalf': 'Approved by staff for the customer',
   'quotation.changes_requested': 'Customer asked for changes',
   'quotation.reopened': 'Reopened (unpaid order cancelled)',
 };
+
+/** The reason staff gave when they approved for the customer. */
+const historyNote = (a: AuditLogEntry) => (a.action === 'quotation.approved_on_behalf' ? (a.newValue as { reason?: string } | undefined)?.reason : undefined);
 
 const local = (currency: string | undefined, n: number) => `${currency ?? ''} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim();
 
@@ -138,7 +143,7 @@ function QuotationAdmin() {
               <ul className="space-y-2 text-sm" data-testid="admin-quotation-history">
                 {q.history.map((a) => (
                   <li key={a.id} className="flex flex-wrap justify-between gap-2">
-                    <span>{HISTORY_LABELS[a.action] ?? a.action}</span>
+                    <span>{HISTORY_LABELS[a.action] ?? a.action}{historyNote(a) && <span className="block text-xs text-charcoal-600">{historyNote(a)}</span>}</span>
                     <span className="text-charcoal-600">{date(a.timestamp, true)} · {a.actorEmail ?? (a.actorType === 'CUSTOMER' ? 'Customer' : a.actorType === 'SYSTEM' ? 'System' : a.actorId)}</span>
                   </li>
                 ))}
@@ -182,6 +187,10 @@ function QuotationAdmin() {
                 {q.status === 'EXPIRED' && <p className="text-sm text-charcoal-700">This quotation is past its valid-until date. Make a new one from the {subjectHref ? <AdminLink href={subjectHref}>{t(`quotations.subject.${q.subjectType}`).toLowerCase()}</AdminLink> : 'record'} page.</p>}
               </div>
             </Card>
+          )}
+          {/* An expired one too: a customer often pays in time and staff only record it later. */}
+          {['SENT', 'EXPIRED'].includes(q.status) && can('quotations:approve_on_behalf') && (
+            <ApproveOnBehalfPanel quotation={q} expired={q.status === 'EXPIRED'} onApproved={(text) => { setMsg({ tone: 'success', text }); void reload(); }} />
           )}
           {q.status === 'CANCELLED' && can('records:delete') && <DeleteRecordPanel kind="quotation" id={q.id} quotationNumber={q.quotationNumber} />}
         </div>

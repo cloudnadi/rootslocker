@@ -18,6 +18,7 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, NotificationTemplate> 
   CREDIT_EARNED: { subject: '{{amount}} RootsLocker Credit added', body: '{{amount}} RootsLocker Credit is now in your wallet ({{reason}}). Use it on your next order before {{expires}}.' },
   CREDIT_EXPIRING: { subject: 'Your RootsLocker Credit expires soon', body: '{{amount}} of your RootsLocker Credit expires on {{expires}}. Use it on an order before then.' },
   QUOTATION_READY: { subject: 'Your quotation {{quotationNumber}} is ready', body: 'Total: {{total}}. Please review and approve, or request changes.' },
+  QUOTATION_APPROVED_BY_STAFF: { subject: 'We approved quotation {{quotationNumber}} for you', body: 'As you agreed with our team, we have approved quotation {{quotationNumber}} for you. Total: {{total}}. {{next}} If you did not ask for this, please contact us.' },
   PAYMENT_SUCCESSFUL: { subject: 'Payment received', body: 'We received your payment of {{amount}} for order {{orderNumber}}. Thank you!' },
   CONSOLIDATION_COMPLETED: { subject: 'Your items are packed', body: 'Shipment {{shipmentNumber}} has been consolidated and packed.' },
   SHIPMENT_CREATED: { subject: 'Shipping request received', body: 'We received shipping request {{shipmentNumber}}. We will prepare a quotation.' },

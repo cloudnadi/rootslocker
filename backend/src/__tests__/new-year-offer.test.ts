@@ -7,7 +7,7 @@ import { updateConfig } from '../services/config';
 import type { Deps } from '../services/context';
 import { adminUpdateItem, receivePackage } from '../services/locker';
 import { updateProfile } from '../services/profile';
-import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
+import { approveQuotation, approveQuotationOnBehalf, createQuotation, previewApprovalOnBehalf, sendQuotation } from '../services/quotations';
 import { adminUpdateShipment, requestConsolidation } from '../services/shipments';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
 import { ADMIN, addShippingAddress, customer, testDeps } from './helpers';
@@ -68,6 +68,20 @@ describe('New Year offer at checkout', () => {
     const { order } = await approveQuotation(deps, 'u1', q.id, { confirm: true, acceptTerms: true, expectedTotal: q.totalDisplay, expectedCurrency: 'INR', expectedDiscountInr: fee }, actor('u1'));
     expect(order.offer).toMatchObject({ offerId: NEW_YEAR_SHOPPING_OFFER_ID, discountInr: fee, status: 'RESERVED' });
     expect(order.baseAmountInr).toBe(q.totalBase - fee);
+  });
+
+  it('applies when staff approve the quotation for the customer, unless they paid the full price', async () => {
+    const { deps } = testDeps('2026-12-26T09:00:00.000Z');
+    await enable(deps);
+    for (const id of ['u1', 'u2']) await customer(deps, id);
+    const onBehalf = (q: { id: string; totalDisplay: number }, expectedDiscountInr: number, applyOffers: boolean) =>
+      approveQuotationOnBehalf(deps, q.id, { confirm: true, reason: 'Paid by UPI', expectedTotal: q.totalDisplay, expectedDiscountInr, applyOffers, payment: 'RECEIVED', method: 'UPI' }, ADMIN, true);
+    const q1 = await shoppingQuote(deps, (await request(deps, 'u1')).id);
+    const fee = q1.lines.find((l) => l.code === 'SERVICE_FEE')!.amount;
+    expect(await previewApprovalOnBehalf(deps, q1.id, {})).toMatchObject({ discountInr: fee, applied: { offerId: NEW_YEAR_SHOPPING_OFFER_ID } });
+    expect((await onBehalf(q1, fee, true)).payment).toMatchObject({ status: 'PAID', amount: { amount: q1.totalDisplay - fee } });
+    const q2 = await shoppingQuote(deps, (await request(deps, 'u2')).id);
+    expect((await onBehalf(q2, 0, false)).payment).toMatchObject({ status: 'PAID', amount: { amount: q2.totalDisplay } });
   });
 
   it('gives a customer the discount on every request made during the offer', async () => {

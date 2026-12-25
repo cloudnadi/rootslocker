@@ -18,7 +18,7 @@ records = [
   { zone = "rootslocker.com", name = "@", type = "MX", ttl = 3600, values = ["1 SMTP.GOOGLE.COM"] },
 
   # TXT: verification tokens, SPF, DKIM, DMARC (plain text; split text over 255 characters into several quoted strings)
-  { zone = "rootslocker.com", name = "@", type = "TXT", values = ["google-site-verification=aPP3eA0uDUNTlFaE-MCKiQ3aZA_VWE6t1fZ-m4YqwXI", "v=spf1 include:_spf.google.com ~all"] },
+  { zone = "rootslocker.com", name = "@", type = "TXT", values = ["google-site-verification=aPP3eA0uDUNTlFaE-MCKiQ3aZA_VWE6t1fZ-m4YqwXI", "v=spf1 include:_spf.google.com ~all", "brevo-code:ef691d816350c097454f8deb1bcb5239"] },
   { zone = "rootslocker.com", name = "google._domainkey", type = "TXT", values = ["v=DKIM1;k=rsa;p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCT0QPneT64drQ9z5cm68E3xbfjSjW6bYm3HROLfB3gRDF3M4GWb12PFj9YG4zDNIGMm2gDo+s7qgIkjcsXm//2qjT/7Yyzz+PhaSZQAuYY/BH33U68lAE4m5sU24Hj+rFh7N12kQa+cq+Ron6W/AWbj7Php+DSm/7PFVdP6mDvDQIDAQAB"] },
   # DMARC step 2 of 3 (security audit 2026-12-01, F5), stage 1: p=quarantine for 25% of failing mail (pct=25), relaxed alignment,
   # failure reports on any SPF or DKIM failure (fo=1). Raise pct to 100 once the aggregate reports stay clean, then p=reject.

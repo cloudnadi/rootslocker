@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getCountry, type UserProfile } from '@rootslocker/shared';
+import { customerContactsCsv, getCountry, type UserProfile } from '@rootslocker/shared';
 import { IdentityExistsError, NotAwaitingFirstSignInError } from '../integrations/customer-identity';
 import { AppError, badRequest, conflict } from '../lib/errors';
 import { LOCKER_ID_PATTERN, newId } from '../lib/ids';
@@ -51,6 +51,23 @@ async function findCustomers(deps: Deps, q: { q?: string; limit?: number; cursor
     return { items: recent.items.filter((u) => u.fullName.toLowerCase().includes(t) || u.email.includes(t) || byPhone(u)).slice(0, 50) };
   }
   return deps.repos.users.listAll({ limit: q.limit ?? 25, cursor: q.cursor });
+}
+
+/**
+ * Every customer's contact details as one CSV file (columns in shared/customer-contacts.ts). Deactivated accounts are
+ * left out: those customers have closed their account and should not be contacted. Audited, because it is personal data in bulk.
+ */
+export async function exportCustomerContacts(deps: Deps, actor: AdminActor) {
+  const customers: UserProfile[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await deps.repos.users.listAll({ limit: 200, cursor });
+    const { items } = await withContactPhone(deps, { items: page.items.filter((u) => u.status !== 'DEACTIVATED') });
+    customers.push(...items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  await audit(deps, actor, 'customer.contacts_exported', { type: 'CUSTOMER_EXPORT', id: newId() }, undefined, { count: customers.length });
+  return { count: customers.length, csv: customerContactsCsv(customers) };
 }
 
 export async function getCustomer360(deps: Deps, userId: string) {

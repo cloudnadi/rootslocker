@@ -104,6 +104,7 @@ Every call is scoped to the caller's `sub`. Mutations additionally require an `A
 | PATCH | `/admin/staff/{id}` — `{name}` for another staff member | `staff:manage` |
 | GET | `/admin/dashboard?from=&to=` | `dashboard:read` |
 | GET | `/admin/customers?q=` · `/admin/customers/{id}` | `customers:read` |
+| GET | `/admin/customers/export` — `{count, csv}`: every customer's contact details in Brevo's import columns (`CONTACT ID,EMAIL,FIRSTNAME,LASTNAME,SMS,LANDLINE_NUMBER,WHATSAPP`; fields we do not hold are empty), without deactivated accounts. Audited as `customer.contacts_exported` | `customers:export` (Super Admin) |
 | POST | `/admin/customers` — register an account for a customer `{email, fullName, phone, country, preferredCurrency, preferredLanguage?}`; creates the customer-pool account with a temporary password (never returned), the profile (with `registeredByStaff`) and the locker, and emails the welcome with the sign-in details. 409 if the email has an account; 502 `EMAIL_FAILED` if the email could not be sent (the account stays). Audited as `customer.registered_by_staff` | `customers:register` |
 | POST | `/admin/customers/{id}/temporary-password` — email a new temporary password while the customer has not signed in yet (400 once they chose their own password, or if suspended). Audited as `customer.temporary_password_sent` | `customers:register` |
 | GET | `/admin/customers/{id}/deactivation` — open items and credit, for the confirmation | `customers:deactivate` |

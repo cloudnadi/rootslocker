@@ -13,6 +13,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | View customers | ✓ | ✓ | ✓ | ✓ | | ✓ |
 | Edit customer details and addresses (name, phone, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
 | Register a customer account (temporary password by email) | ✓ | ✓ | | | | ✓ |
+| Download customer contacts (CSV) | ✓ | | | | | |
 | Suspend customers / notes | ✓ | | | | | |
 | Deactivate / reactivate customer accounts | ✓ | ✓ | | | | ✓ |
 | Lockers & packages (view) | ✓ | ✓ | ✓ | | | ✓ |

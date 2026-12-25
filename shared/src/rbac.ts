@@ -26,6 +26,8 @@ export const PERMISSIONS = [
   'customers:register',
   /** Deactivate a customer account (sign-in disabled, nothing deleted) and reactivate it. */
   'customers:deactivate',
+  /** Download every customer's name, email and phone as one file. Super Admin only; every download is audited. */
+  'customers:export',
   'lockers:read',
   'lockers:write',
   'shopping:read',

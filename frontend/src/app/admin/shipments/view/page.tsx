@@ -1,6 +1,6 @@
 'use client';
 
-import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, pickupChargesOf, type Quotation, type UserProfile, countryLabel } from '@rootslocker/shared';
+import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, pickupChargesOf, type Quotation, type ShipmentStatus, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
@@ -15,7 +15,12 @@ import { MilestoneTimeline, RestrictionNotice } from '@/components/ui/workflow';
 import { t } from '@/i18n';
 import { date, dims, inCurrency, inr, weight } from '@/lib/format';
 
-type Detail = ShipmentDetail & { customer?: UserProfile; quotations: Quotation[] };
+type Detail = ShipmentDetail & {
+  customer?: UserProfile;
+  quotations: Quotation[];
+  /** Next statuses that cannot be chosen now, with the reason (the quotation is not approved, the payment is not recorded). */
+  statusBlockers?: Partial<Record<ShipmentStatus, string>>;
+};
 
 function ShipmentAdmin() {
   const id = useSearchParams().get('id');
@@ -25,7 +30,11 @@ function ShipmentAdmin() {
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string }>();
   if (loading) return <Loading />;
   if (error || !s) return <ErrorState error={error} onRetry={reload} />;
-  const next = SHIPMENT_TRANSITIONS[s.status];
+  const blockers = s.statusBlockers ?? {};
+  const next = SHIPMENT_TRANSITIONS[s.status].filter((x) => !blockers[x]);
+  const active = s.quotations.find((q) => q.id === s.activeQuotationId);
+  // Moved on by hand before the quotation was approved: there is no order, payment or invoice until it is.
+  const unapproved = active?.status === 'SENT' && !['PREPARING', 'QUOTATION_PENDING', 'CANCELLED'].includes(s.status) ? active : undefined;
   const d = s.destinationAddress;
 
   async function update(body: Record<string, unknown>) {
@@ -42,6 +51,9 @@ function ShipmentAdmin() {
     <>
       <PageHeader title={`Shipment ${s.shipmentNumber}`} intro={s.customer ? `${s.customer.fullName} · ${s.lockerId}` : s.lockerId} actions={<div className="flex items-center gap-3">{canPrintShipmentLabel(s.status) && <AdminLink href={`/admin/shipments/label/?id=${s.id}`}>Print shipping label</AdminLink>}<StatusBadge entity="shipment" status={s.status} /></div>} />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+      {unapproved && (
+        <div className="mb-4"><Alert tone="warning" title={`Quotation ${unapproved.quotationNumber} was never approved`}>This shipment was moved on without it, so there is no order, payment or invoice. If the customer agreed or paid directly, <AdminLink href={quotationHref(unapproved.id)}>open the quotation</AdminLink> and use &ldquo;Approve for the customer&rdquo;.</Alert></div>
+      )}
       <div className="mb-6"><JobCosting jobType="SHIPMENT" jobId={s.id} /></div>
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-6">
@@ -106,18 +118,22 @@ function ShipmentAdmin() {
           )}
         </div>
         <div className="space-y-6">
-          {can('shipments:write') && next.length > 0 && (
+          {can('shipments:write') && (next.length > 0 || Object.keys(blockers).length > 0) && (
             <Card>
               <h2 className="mb-3 font-bold">Update status</h2>
-              <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void update({ status: f.get('status'), eventDescription: f.get('desc') || undefined, eventLocation: f.get('loc') || undefined, eventVisibleToCustomer: f.get('visible') === 'on' }); }}>
-                <Select name="status" label="Move to" defaultValue={next[0]}>
+              {Object.entries(blockers).map(([status, reason]) => (
+                <div key={status} className="mb-3"><Alert title={`Not ready for "${t(`status.shipment.${status}`)}"`}>{reason}{active?.status === 'SENT' && <> <AdminLink href={quotationHref(active.id)}>Open {active.quotationNumber}</AdminLink></>}</Alert></div>
+              ))}
+              {next.length > 0 && <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void update({ status: f.get('status'), eventDescription: f.get('desc') || undefined, eventLocation: f.get('loc') || undefined, eventVisibleToCustomer: f.get('visible') === 'on' }); }}>
+                <Select key={s.version} name="status" label="Move to" defaultValue={Object.keys(blockers).length ? '' : next[0]} required>
+                  {Object.keys(blockers).length > 0 && <option value="">Choose…</option>}
                   {SHIPMENT_STATUSES.filter((x) => next.includes(x)).map((x) => <option key={x} value={x}>{t(`status.shipment.${x}`)}</option>)}
                 </Select>
                 <Input name="desc" label="Note on this step" optional />
                 <Input name="loc" label="Location" optional />
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="visible" className="h-4 w-4" /> {t('admin.visibleToCustomer')}</label>
                 <Button type="submit">Update</Button>
-              </form>
+              </form>}
               <p className="mt-3 text-xs text-charcoal-600">Payment status moves automatically when Finance records the payment.</p>
             </Card>
           )}

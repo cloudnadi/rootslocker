@@ -8,7 +8,7 @@ import { approveQuotation, approveQuotationOnBehalf, createQuotation, previewApp
 import { recordPayment } from '../services/payments';
 import { createAddress } from '../services/profile';
 import { adminUpdateItem, receivePackage } from '../services/locker';
-import { adminUpdateShipment, requestConsolidation } from '../services/shipments';
+import { adminUpdateShipment, requestConsolidation, shipmentStatusBlockers } from '../services/shipments';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
 import { ADMIN, customer, event, testDeps } from './helpers';
 
@@ -150,15 +150,17 @@ describe('approving after staff already moved the record on by hand', () => {
     const load = () => deps.repos.shipments.getOrThrow(shipment.id);
     const move = async (...statuses: string[]) => { for (const status of statuses) await adminUpdateShipment(deps, shipment.id, { expectedVersion: (await load()).version, status }, ADMIN); };
     await move('PREPARING');
+    // How shipments were left before statuses were checked against the quotation: moved on with nothing behind them.
+    const setByHand = async (status: 'PAYMENT_PENDING' | 'PAID') => { await deps.repos.shipments.save({ ...(await load()), status }); };
     const draft = await createQuotation(deps, { subjectType: 'SHIPMENT', subjectId: shipment.id, pricing: { internationalShippingInr: 300_000 }, carrierCode: 'DHL' }, ADMIN);
     const q = await sendQuotation(deps, draft.id, ADMIN);
     const approve = () => approveQuotationOnBehalf(deps, q.id, { confirm: true, reason: 'Paid by UPI', expectedTotal: q.totalDisplay, expectedDiscountInr: 0, payment: 'RECEIVED', method: 'UPI' }, ADMIN, true);
-    return { deps, q, load, move, approve };
+    return { deps, q, load, move, setByHand, approve };
   }
 
   it('makes the order and payment for a shipment set to Paid by hand, and leaves the shipment Paid', async () => {
-    const { deps, q, load, move, approve } = await quotedShipment();
-    await move('PAYMENT_PENDING', 'PAID');
+    const { deps, q, load, setByHand, approve } = await quotedShipment();
+    await setByHand('PAID');
     expect(await deps.repos.orders.listAllByOwner('u1')).toHaveLength(0);
     expect(await previewApprovalOnBehalf(deps, q.id, {})).toMatchObject({ payableInr: q.totalBase });
     const { order, payment } = await approve();
@@ -170,16 +172,16 @@ describe('approving after staff already moved the record on by hand', () => {
   });
 
   it('keeps the carrier staff chose after the quotation, and the later status', async () => {
-    const { deps, load, move, approve } = await quotedShipment();
-    await move('PAYMENT_PENDING', 'PAID');
+    const { deps, load, setByHand, approve } = await quotedShipment();
+    await setByHand('PAID');
     await adminUpdateShipment(deps, (await load()).id, { expectedVersion: (await load()).version, carrierCode: 'UPS', packedWeightGrams: 900, packedDimensions: { lengthCm: 20, widthCm: 20, heightCm: 10 }, status: 'PACKED' }, ADMIN);
     const { order } = await approve();
     expect(await load()).toMatchObject({ status: 'PACKED', carrierCode: 'UPS', orderId: order.id });
   });
 
   it('moves a shipment set to payment pending by hand to Paid', async () => {
-    const { load, move, approve } = await quotedShipment();
-    await move('PAYMENT_PENDING');
+    const { load, setByHand, approve } = await quotedShipment();
+    await setByHand('PAYMENT_PENDING');
     await approve();
     expect((await load()).status).toBe('PAID');
   });
@@ -204,5 +206,30 @@ describe('approving after staff already moved the record on by hand', () => {
     const moved = await deps.repos.shoppingRequests.getOrThrow(sr.id);
     expect(moved).toMatchObject({ status: 'APPROVED', orderId: json.order.id });
     expect(await adminUpdateRequest(deps, sr.id, { expectedVersion: moved.version, status: 'PURCHASE_IN_PROGRESS' }, ADMIN)).toMatchObject({ status: 'PURCHASE_IN_PROGRESS' });
+  });
+
+  it('refuses to set a shipment to payment pending or paid by hand until its quotation is approved and paid', async () => {
+    const { deps, q, load, move } = await quotedShipment();
+    await expect(move('PAYMENT_PENDING')).rejects.toThrow(`Quotation ${q.quotationNumber} is not approved yet`);
+    expect((await load()).status).toBe('QUOTATION_PENDING');
+    expect(Object.keys(await shipmentStatusBlockers(deps, await load()))).toEqual(['PAYMENT_PENDING']);
+
+    const { payment } = await approveQuotationOnBehalf(deps, q.id, { confirm: true, reason: 'Agreed by phone', expectedTotal: q.totalDisplay, expectedDiscountInr: 0, payment: 'BANK_TRANSFER' }, ADMIN, false);
+    await expect(move('PAID')).rejects.toThrow('is not recorded yet');
+    await expect(move('QUOTATION_PENDING')).rejects.toThrow('already approved');
+    expect((await load()).status).toBe('PAYMENT_PENDING');
+
+    await recordPayment(deps, payment.id, { status: 'PAID' }, ADMIN);
+    expect((await load()).status).toBe('PAID');
+    expect(await shipmentStatusBlockers(deps, await load())).toEqual({});
+  });
+
+  it('refuses "quotation pending" by hand when no quotation was sent, and still lets staff go back or cancel', async () => {
+    const { deps, q, load, move } = await quotedShipment();
+    await move('PREPARING');
+    await deps.repos.quotations.save({ ...(await deps.repos.quotations.getOrThrow(q.id)), status: 'CANCELLED' });
+    await expect(move('QUOTATION_PENDING')).rejects.toThrow('Send the customer a quotation first');
+    await move('CANCELLED');
+    expect((await load()).status).toBe('CANCELLED');
   });
 });

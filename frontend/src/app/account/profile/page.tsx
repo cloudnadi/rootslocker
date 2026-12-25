@@ -34,6 +34,7 @@ export default function ProfilePage() {
         body: {
           fullName: f.get('fullName'),
           phone: f.get('phone'),
+          whatsappNumber: f.get('whatsappNumber'),
           country: f.get('country'),
           preferredCurrency: f.get('currency'),
           notificationPreferences: { email: f.get('email') === 'on', marketing: f.get('marketing') === 'on' },
@@ -59,6 +60,7 @@ export default function ProfilePage() {
               : <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required />}
             <Input label={t('auth.email')} value={profile.email} readOnly disabled />
             <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone ?? billingPhone} required key={profile.phone ?? billingPhone ?? ''} />
+            <Input name="whatsappNumber" {...PHONE_INPUT} autoComplete="off" label={t('profile.whatsappNumber')} hint={t('profile.whatsappNumberHint')} defaultValue={profile.whatsappNumber} optional />
             <CountrySelect residence name="country" label={t('auth.country')} defaultValue={profile.country} />
             <Select name="currency" label={t('auth.currency')} defaultValue={profile.preferredCurrency}>
               {CURRENCIES.map((c) => <option key={c}>{c}</option>)}

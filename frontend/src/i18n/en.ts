@@ -1123,6 +1123,8 @@ const en = {
     inApp: 'In-app notifications (always on)',
     sms: 'SMS (coming soon)',
     whatsapp: 'WhatsApp (coming soon)',
+    whatsappNumber: 'WhatsApp number',
+    whatsappNumberHint: 'Only if it is different from the phone number. Include the country code, e.g. +91.',
     marketing: 'News and festival offers',
     saved: 'Saved',
     addressFields: {

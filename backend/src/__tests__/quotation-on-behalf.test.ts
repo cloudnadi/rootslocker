@@ -4,8 +4,11 @@ import { resolveAdminAuth } from '../auth/context';
 import { createHttpHandler } from '../lib/http';
 import { createOffer } from '../benefits';
 import { updateConfig } from '../services/config';
-import { approveQuotation, createQuotation, sendQuotation } from '../services/quotations';
+import { approveQuotation, approveQuotationOnBehalf, createQuotation, previewApprovalOnBehalf, sendQuotation } from '../services/quotations';
 import { recordPayment } from '../services/payments';
+import { createAddress } from '../services/profile';
+import { adminUpdateItem, receivePackage } from '../services/locker';
+import { adminUpdateShipment, requestConsolidation } from '../services/shipments';
 import { adminUpdateRequest, createShoppingRequest } from '../services/shopping';
 import { ADMIN, customer, event, testDeps } from './helpers';
 
@@ -129,5 +132,77 @@ describe('approving a quotation for the customer', () => {
     expect((await world.approve()).status).toBe(200);
     expect((await world.approve()).status).toBe(400);
     expect(await world.orders()).toHaveLength(1);
+  });
+});
+
+describe('approving after staff already moved the record on by hand', () => {
+  const CARRIER = { code: 'DHL', name: 'DHL', enabled: true, volumetricDivisor: 5000, serviceLevels: [{ code: 'EXPRESS', name: 'Express' }], rateCard: [{ zone: 'JP', countries: ['JP'], baseInr: 100_000, perKgInr: 80_000, estimatedDays: { min: 3, max: 6 } }] };
+
+  /** A shipment whose quotation was sent and never approved. */
+  async function quotedShipment() {
+    const { deps } = testDeps('2026-12-20T09:00:00.000Z');
+    await updateConfig(deps, { expectedVersion: 0, carriers: [CARRIER, { ...CARRIER, code: 'UPS', name: 'UPS' }] }, ADMIN);
+    const u = await customer(deps, 'u1');
+    const addr = await createAddress(deps, 'u1', { type: 'SHIPPING', name: 'A', line1: 'x', city: 'Tokyo', postalCode: '106-0032', country: 'JP', phone: '+81 90 0000 0000' });
+    const item = await receivePackage(deps, { lockerId: u.lockerId!, noPhotosReason: 'test fixture', productName: 'Saree', weightGrams: 900, condition: 'GOOD' }, ADMIN);
+    await adminUpdateItem(deps, item.id, { expectedVersion: item.version, shippingEligibility: 'ALLOWED' }, ADMIN);
+    const { shipment } = (await requestConsolidation(deps, 'u1', { itemIds: [item.id], addressId: addr.id, acknowledgeWarnings: true }, actor('u1'))) as { shipment: { id: string } };
+    const load = () => deps.repos.shipments.getOrThrow(shipment.id);
+    const move = async (...statuses: string[]) => { for (const status of statuses) await adminUpdateShipment(deps, shipment.id, { expectedVersion: (await load()).version, status }, ADMIN); };
+    await move('PREPARING');
+    const draft = await createQuotation(deps, { subjectType: 'SHIPMENT', subjectId: shipment.id, pricing: { internationalShippingInr: 300_000 }, carrierCode: 'DHL' }, ADMIN);
+    const q = await sendQuotation(deps, draft.id, ADMIN);
+    const approve = () => approveQuotationOnBehalf(deps, q.id, { confirm: true, reason: 'Paid by UPI', expectedTotal: q.totalDisplay, expectedDiscountInr: 0, payment: 'RECEIVED', method: 'UPI' }, ADMIN, true);
+    return { deps, q, load, move, approve };
+  }
+
+  it('makes the order and payment for a shipment set to Paid by hand, and leaves the shipment Paid', async () => {
+    const { deps, q, load, move, approve } = await quotedShipment();
+    await move('PAYMENT_PENDING', 'PAID');
+    expect(await deps.repos.orders.listAllByOwner('u1')).toHaveLength(0);
+    expect(await previewApprovalOnBehalf(deps, q.id, {})).toMatchObject({ payableInr: q.totalBase });
+    const { order, payment } = await approve();
+    expect(payment).toMatchObject({ status: 'PAID', amount: { amount: q.totalDisplay } });
+    expect(await load()).toMatchObject({ status: 'PAID', orderId: order.id });
+    expect((await deps.repos.orders.getOrThrow(order.id)).status).toBe('PAID');
+    expect((await deps.repos.quotations.getOrThrow(q.id)).status).toBe('APPROVED');
+    await expect(approve()).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('keeps the carrier staff chose after the quotation, and the later status', async () => {
+    const { deps, load, move, approve } = await quotedShipment();
+    await move('PAYMENT_PENDING', 'PAID');
+    await adminUpdateShipment(deps, (await load()).id, { expectedVersion: (await load()).version, carrierCode: 'UPS', packedWeightGrams: 900, packedDimensions: { lengthCm: 20, widthCm: 20, heightCm: 10 }, status: 'PACKED' }, ADMIN);
+    const { order } = await approve();
+    expect(await load()).toMatchObject({ status: 'PACKED', carrierCode: 'UPS', orderId: order.id });
+  });
+
+  it('moves a shipment set to payment pending by hand to Paid', async () => {
+    const { load, move, approve } = await quotedShipment();
+    await move('PAYMENT_PENDING');
+    await approve();
+    expect((await load()).status).toBe('PAID');
+  });
+
+  it('refuses a cancelled shipment, and one that already has a live order', async () => {
+    const cancelled = await quotedShipment();
+    await cancelled.move('CANCELLED');
+    await expect(cancelled.approve()).rejects.toMatchObject({ statusCode: 400 });
+
+    const billed = await quotedShipment();
+    await billed.deps.repos.orders.create({ id: 'o1', orderNumber: 'ORD-OTHER1', userId: 'u1', status: 'PAID', subjectType: 'SHIPMENT', subjectId: (await billed.load()).id, createdAt: billed.q.createdAt, updatedAt: billed.q.createdAt, version: 1 } as never);
+    await expect(billed.approve()).rejects.toThrow('ORD-OTHER1');
+    expect((await billed.deps.repos.quotations.getOrThrow(billed.q.id)).status).toBe('SENT');
+  });
+
+  it('gives a shopping request set to Approved by hand its order, so purchasing can start', async () => {
+    const { deps, sr, approve } = await sent();
+    const r = await deps.repos.shoppingRequests.getOrThrow(sr.id);
+    await adminUpdateRequest(deps, sr.id, { expectedVersion: r.version, status: 'APPROVED' }, ADMIN);
+    const { status, json } = await approve();
+    expect(status).toBe(200);
+    const moved = await deps.repos.shoppingRequests.getOrThrow(sr.id);
+    expect(moved).toMatchObject({ status: 'APPROVED', orderId: json.order.id });
+    expect(await adminUpdateRequest(deps, sr.id, { expectedVersion: moved.version, status: 'PURCHASE_IN_PROGRESS' }, ADMIN)).toMatchObject({ status: 'PURCHASE_IN_PROGRESS' });
   });
 });

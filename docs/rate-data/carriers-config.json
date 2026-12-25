@@ -2,16 +2,12 @@
   {
     "code": "INDIA_POST",
     "enabled": true,
-    "shippingHandlingFeePct": 6,
+    "shippingHandlingFeePct": 7.5,
     "name": "India Post",
     "serviceType": "ECONOMY",
     "weightStepKg": 1,
     "dutiesIncluded": false,
     "validUntil": "2027-01-15",
-    "extraCharges": [
-      "Customs clearance and origin handling are charged separately",
-      "GST is added to the final invoice"
-    ],
     "rateCard": [
       {
         "zone": "INDIA_POST_AE",

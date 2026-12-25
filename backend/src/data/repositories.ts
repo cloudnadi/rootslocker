@@ -366,6 +366,18 @@ export class AuditRepository {
   }
 }
 
+/**
+ * Text saved before Dec 2026 that is no longer right: carrier notes that contradict the all-in prices and Admin → GST,
+ * and the job title typed in place of the grievance officer's name. Only these exact texts are replaced.
+ */
+const OUTDATED_CARRIER_NOTES = new Set(['Customs clearance and origin handling are charged separately', 'GST is added to the final invoice']);
+
+function withoutOutdatedText(c: PlatformConfig): PlatformConfig {
+  const carriers = c.carriers.map((x) => (x.extraCharges ? { ...x, extraCharges: x.extraCharges.filter((n) => !OUTDATED_CARRIER_NOTES.has(n.trim())) } : x));
+  const officer = c.business.grievanceOfficerName?.trim() === 'Grievance Officer' ? DEFAULT_CONFIG.business.grievanceOfficerName : c.business.grievanceOfficerName;
+  return { ...c, carriers, business: { ...c.business, grievanceOfficerName: officer } };
+}
+
 export class ConfigRepository {
   constructor(private readonly store: Store) {}
 
@@ -374,7 +386,7 @@ export class ConfigRepository {
     if (!item) return structuredClone(DEFAULT_CONFIG);
     // `supportedCountries` was once an admin setting; the destination list now lives only in shared/src/destinations.ts.
     const { PK: _pk, SK: _sk, _type: _t, supportedCountries: _legacy, ...rest } = item;
-    return { ...structuredClone(DEFAULT_CONFIG), ...(rest as unknown as PlatformConfig) };
+    return withoutOutdatedText({ ...structuredClone(DEFAULT_CONFIG), ...(rest as unknown as PlatformConfig) });
   }
 
   async save(config: PlatformConfig, expectedVersion: number) {

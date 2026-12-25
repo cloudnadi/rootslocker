@@ -1,4 +1,4 @@
-import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, gstApplyTo, shippingHandlingPctText, type PlatformConfig } from '@rootslocker/shared';
+import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, gstApplyTo, isTaxed, lineTaxStatus, shippingHandlingPctText, type ChargeKind, type PlatformConfig } from '@rootslocker/shared';
 
 /**
  * Built-in legal pages, served until an administrator saves their own version under
@@ -9,7 +9,7 @@ import { SUPPORTED_DESTINATION_CODES, describeDestinations, formatMoney, gstAppl
  * These are drafts written for RootsLocker's service model. They must be reviewed by a
  * qualified lawyer before launch.
  */
-export const LEGAL_DEFAULTS_UPDATED_AT = '2026-11-27T00:00:00.000Z';
+export const LEGAL_DEFAULTS_UPDATED_AT = '2026-12-24T00:00:00.000Z';
 
 export const LEGAL_DEFAULTS: Record<string, { title: string; body: string }> = {
   terms: {
@@ -487,7 +487,7 @@ export function legalPlaceholders(config: PlatformConfig): Record<string, string
     storageTerms: config.storagePolicyConfirmed
       ? `- Each item is stored free for **${config.freeStorageDays} days** from the day it is received.\n- After that, storage is charged at ${inr(config.storageFeePerDayInr)} per day for the whole locker, however many items it holds. The charge runs from the day the longest-stored item's free period ends.\n- We email you before the storage allowance ends.`
       : '- The storage allowance and any storage fees are confirmed with you before items are received, and shown in your locker.\n- We email you before any storage fee applies.',
-    // GST on the shipping charge and RootsLocker's fees, shown as CGST + SGST.
+    // What GST is charged on, from Admin → GST.
     feeGstSentence: gstSentence(config),
     quotationValidityDays: String(config.quotationValidityDays),
     giftMinLeadDays: String(config.giftMinLeadDays),
@@ -502,16 +502,31 @@ export function fillPlaceholders(body: string, values: Record<string, string>): 
   return body.replace(/\{\{(\w+)\}\}/g, (match, name: string) => values[name] ?? match);
 }
 
-/** The policy pages' GST sentence, following Admin → GST (rate and what it is charged on). */
+/**
+ * The policy pages' GST wording, following Admin → GST: the rate, the kinds of charge switched on, and how customers
+ * abroad are treated (worked out by the same rules as quotations and invoices).
+ */
 export function gstSentence(config: Pick<PlatformConfig, 'gst'>): string {
-  const pct = config.gst.defaultRatePct;
-  const on = gstApplyTo(config.gst);
-  const parts = [
-    on.carrierCharges && on.serviceCharges ? 'the shipping charge and our fees' : on.serviceCharges ? 'our fees (including the shipping handling fee)' : on.carrierCharges ? 'the carrier’s shipping charge' : '',
-    on.domesticShipping ? 'domestic shipping within India' : '',
-    on.productPrice ? 'the product price' : '',
-  ].filter(Boolean);
-  if (!(pct > 0) || !parts.length) return '';
-  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
-  return `GST at ${pct}% (CGST ${pct / 2}% + SGST ${pct / 2}%) is added to ${list} and shown on your quotation.`;
+  const g = config.gst;
+  const pct = g.defaultRatePct;
+  const on = gstApplyTo(g);
+  if (!(pct > 0)) return '';
+  const join = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]);
+  const taxed = [
+    ...(on.serviceCharges ? ['our fees (including the shipping handling fee)'] : []),
+    ...(on.carrierCharges ? ['the carrier’s shipping charge'] : []),
+    ...(on.domesticShipping ? ['domestic shipping within India'] : []),
+  ];
+  const out: string[] = [];
+  if (taxed.length) {
+    out.push(`GST at ${pct}% is added to ${join(taxed)} where it applies, as CGST + SGST or IGST depending on the place of supply, and shown on your quotation.`);
+    const abroad = (kind: ChargeKind) => lineTaxStatus(kind, { customer: { country: 'US' } }, g);
+    if (abroad('FORWARDING') === 'EXPORT' && abroad('CARRIER') === 'EXPORT') {
+      const hub = isTaxed(abroad('STORAGE')) ? ', except storage and hub services in Kerala, which carry CGST + SGST' : '';
+      out.push(`For customers outside India, our fees and the shipping charge are exports without GST${hub}.`);
+    }
+  }
+  if (on.productPrice) out.push('Prices of goods we sell (Shop products and hampers) include GST.');
+  out.push('We do not add GST to the cost of products we buy for you as your agent.');
+  return out.join(' ');
 }

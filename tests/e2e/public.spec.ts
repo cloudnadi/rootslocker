@@ -30,11 +30,15 @@ test.describe('public website', () => {
     await page.goto('/plans-pricing/');
     await expect(page).toHaveTitle('Pricing | RootsLocker');
     await expect(page.getByRole('heading', { level: 1, name: 'Simple services. Transparent pricing.' })).toBeVisible();
-    // All-in 1 kg examples at the top: Japan by India Post ₹1,404 + ₹99 minimum handling + ₹249 forwarding = ₹1,752.
+    // All-in 1 kg examples at the top: Japan by India Post ₹1,404 + 7.5% handling (₹105) + ₹249 forwarding = ₹1,758.
     await expect(page.getByTestId('all-in-examples')).toContainText('All-in, door to door, 1 kg parcel');
-    await expect(page.getByTestId('all-in-examples').locator('li').filter({ hasText: 'Japan' })).toContainText('from ₹1,752');
+    await expect(page.getByTestId('all-in-examples').locator('li').filter({ hasText: 'Japan' })).toContainText('from ₹1,758');
     await expect(page.locator('#forwarding')).toContainText('₹249');
-    await expect(page.locator('#forwarding')).toContainText('Storage allowance: to be confirmed');
+    // The storage rule, the same in all three places (the local API serves the published 45 days and ₹25).
+    const storageRule = 'Free for 45 days per item, then ₹25 per day for your whole locker';
+    await expect(page.locator('#forwarding')).toContainText(storageRule);
+    await expect(page.locator('#optional').getByRole('listitem').filter({ hasText: 'Additional storage' })).toContainText(storageRule);
+    await expect(page.getByTestId('fee-table').getByRole('row', { name: /^Storage/ })).toContainText(storageRule);
     await expect(page.locator('#personal-shopper')).toContainText('7%');
     await expect(page.locator('#personal-shopper')).toContainText('minimum ₹199 per request');
     await expect(page.getByTestId('shopper-example')).toContainText('₹5,000');
@@ -50,12 +54,12 @@ test.describe('public website', () => {
     // The rate table opens at 5 kg (the 2 kg preset was removed): every featured destination has both services priced.
     const japan = page.locator('#rates tr').filter({ hasText: 'Japan' });
     // All-in prices (carrier + our handling + ₹249 forwarding fee); the carrier rate alone is never shown.
-    await expect(japan).toContainText('₹3,639'); // Economy: India Post ₹3,198 + 6% handling (₹192) + ₹249
+    await expect(japan).toContainText('₹3,687'); // Economy: India Post ₹3,198 + 7.5% handling (₹240) + ₹249
     await expect(japan).toContainText('₹9,767'); // Express: FedEx ₹8,653 + ₹865 + ₹249
     await expect(japan).not.toContainText('₹3,198');
     await expect(japan).not.toContainText('From ₹');
     const uk = page.locator('#rates tr').filter({ hasText: 'United Kingdom' });
-    await expect(uk).toContainText('₹5,058'); // Economy: ₹4,537 + 6% handling (₹272) + ₹249
+    await expect(uk).toContainText('₹5,126'); // Economy: ₹4,537 + 7.5% handling (₹340) + ₹249
     await expect(uk).toContainText('₹9,306'); // Express: FedEx ₹8,234 + ₹823 + ₹249
     await expect(page.locator('#rates')).not.toContainText('supplied by the owner');
     await expect(page.locator('#rates')).not.toContainText('special account rates');

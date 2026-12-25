@@ -7,6 +7,7 @@ import { messages, t } from '@/i18n';
 import { inrShort } from '@/lib/format';
 import { usePublicConfig } from '@/lib/public-config';
 import { Approx, CurrencyControl } from './Approx';
+import { ConfigText } from './ConfigText';
 import { Eyebrow, SiteSection } from './Landing';
 
 const EXAMPLE_PRODUCTS_INR = 500000; // ₹5,000 in paise
@@ -105,7 +106,7 @@ export function PersonalShopperContent() {
                   <span className="text-xl text-accent-700 transition group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true">+</span>
                 </span>
               </summary>
-              <p className="mt-3 leading-relaxed text-muted">{i.a}</p>
+              <p className="mt-3 leading-relaxed text-muted"><ConfigText template={i.a} /></p>
             </details>
           ))}
         </div>

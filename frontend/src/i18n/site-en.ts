@@ -1,3 +1,5 @@
+import { STORAGE_SUMMARY } from './storage-en';
+
 /**
  * Copy for the public website core pages (landing, Pricing, Shipping Calculator).
  * Fees, percentages and day counts are NOT written here — they are interpolated from
@@ -119,7 +121,7 @@ const siteEn = {
     faqTitle: 'Frequently asked questions',
     faq: [
       { q: 'How does RootsLocker work?', a: 'You tell us what you want to buy or send. We buy it for you or receive purchases you have sent to our address in India, check and register each parcel, combine eligible items where it makes sense, and arrange international shipping once you have approved the quote.' },
-      { q: 'Can you buy products on my behalf?', a: 'Yes, through our Personal Shopper service. We confirm availability, the product cost (shop prices including GST) and any domestic delivery first, and only buy after you approve and pay that amount. The shop’s final bill may differ by up to ±5%; the difference is added to or deducted from your final bill, and you see the shop invoice and photos of your items in your account. Some sellers do not accept orders placed this way; we tell you if that happens.' },
+      { q: 'Can you buy products on my behalf?', a: 'Yes, through our Personal Shopper service. We confirm availability, the product cost (shop prices including GST) and any domestic delivery first, and only buy after you approve and pay that amount. The shop’s final bill may differ by up to ±{{priceTolerance}}%; the difference is added to or deducted from your final bill, and you see the shop invoice and photos of your items in your account. Some sellers do not accept orders placed this way; we tell you if that happens.' },
       { q: 'Can I ship purchases from multiple Indian sellers?', a: 'Yes. Eligible parcels from different sellers can be received and, where practical, consolidated into one outbound shipment. Consolidation does not always lower the cost, so we review it with you.' },
       { q: 'How is international shipping calculated?', a: 'Carriers charge on chargeable weight — the greater of the actual weight and the volumetric weight worked out from the box dimensions — together with the route, the service, the contents and any applicable surcharges. Our handling fee is shown separately from the carrier charge.' },
       { q: 'Do you offer economy and express shipping?', a: 'We aim to offer both where available for your route. Economy is usually cheaper but slower and less predictable; express is faster on supported routes. The options and prices are confirmed in your quote.' },
@@ -180,8 +182,7 @@ const siteEn = {
       summary: 'For purchases you send to us yourself.',
       includes: ['Receiving and registering eligible parcels', 'We photograph every parcel on arrival', 'Shipment coordination', 'Standard consolidation handling where appropriate'],
       separate: ['International shipping', 'Domestic delivery from the seller to our receiving address', 'Storage beyond the published allowance', 'Repacking materials and unusual packaging', 'Insurance or declared-value protection', 'Special handling', 'Customs duties and destination taxes'],
-      storageConfirmed: 'Each item is stored free for {{days}} days. After that, storage is {{fee}} per day for your whole locker, however many items are in it (about {{month}} for 30 days). We remind you before the free period ends.',
-      storagePending: 'Storage allowance: to be confirmed with your quote.',
+      storage: `${STORAGE_SUMMARY}.`,
     },
     shopper: {
       name: 'Personal Shopper',
@@ -205,7 +206,7 @@ const siteEn = {
     optionalIntro: 'Only if you ask for them. Ask us about anything else.',
     optional: {
       GIFT_PACKAGING: { name: 'Gift preparation', price: 'From {{price}}' },
-      EXTRA_STORAGE: { name: 'Additional storage', price: '{{price}} per locker per day', pricePending: 'Price to be confirmed' },
+      EXTRA_STORAGE: { name: 'Additional storage', price: STORAGE_SUMMARY },
       SPECIAL_REPACKING: { name: 'Special repacking', price: 'Quote required' },
       INSURANCE: { name: 'Insurance', price: 'Subject to carrier availability and policy' },
       URGENT_SOURCING: { name: 'Urgent sourcing or unusual local collection', price: 'Quote required' },
@@ -221,9 +222,8 @@ const siteEn = {
       repack: { name: 'Seller-box removal', amount: '{{price}} per shipment', when: 'Only if you ask us to remove the sellers’ boxes.' },
       fragile: { name: 'Fragile-item protection', amount: '{{price}} per item', when: 'Only if you ask for extra protection.' },
       gift: { name: 'Gift preparation', amount: 'From {{price}}', when: 'Only if you ask.' },
-      storage: { name: 'Storage', amount: 'Free for {{days}} days per item, then {{fee}} per locker per day', when: 'Only when an item stays longer than the free period. Items are treated as abandoned if storage charges stay unpaid for 60 days after the free period ends and we have sent you at least two reminders (Locker Terms).' },
-      storagePending: { name: 'Storage', amount: 'To be confirmed with your quote', when: 'We tell you the storage allowance before you ship.' },
-      gst: { name: 'GST', amount: '{{pct}}% where it applies', when: 'Prices are before GST. GST at 18% is added where it applies, subject to applicable exemptions. CGST + SGST applies for services performed in Kerala (including storage and hub services, regardless of the customer’s state). IGST applies for services whose place of supply is the customer’s state (such as freight forwarding and Personal Shopper fee). Services that qualify as exports are charged without GST. The final tax is shown on your invoice and before you pay.' },
+      storage: { name: 'Storage', amount: STORAGE_SUMMARY, when: 'Only when an item stays longer than the free period. Items are treated as abandoned if storage charges stay unpaid for 60 days after the free period ends and we have sent you at least two reminders (Locker Terms).' },
+      gst: { name: 'GST', amount: '{{pct}}% where it applies', when: 'Prices are before GST. GST at {{pct}}% is added where it applies, subject to applicable exemptions. CGST + SGST applies for services performed in Kerala (including storage and hub services, regardless of the customer’s state). IGST applies for services whose place of supply is the customer’s state (such as freight forwarding and Personal Shopper fee). Services that qualify as exports are charged without GST. The final tax is shown on your invoice and before you pay.' },
       carrier: { name: 'Shipping charge', amount: 'Depends on weight, box size, destination and service', when: 'The carrier rate and our handling in one price. Use the shipping calculator for an estimate.' },
       duties: { name: 'Destination duties and taxes', amount: 'Set by the destination country', when: 'Usually paid by the recipient to the carrier on delivery.' },
     },
@@ -770,7 +770,7 @@ const siteEn = {
     passwordRules: 'Your password does not meet all the requirements yet.',
   },
   shopper: {
-    metaDescription: 'RootsLocker buys from Indian stores for you: send a link, approve a quotation, and we buy, receive and ship it. A 7% fee, minimum ₹199.',
+    metaDescription: 'RootsLocker buys from Indian stores for you: send a link, approve a quotation, and we buy, receive and ship it. A {{shopperPct}}% fee, minimum {{shopperMin}}.',
     eyebrow: 'Personal Shopper',
     title: 'We buy it in India. You get it wherever you live.',
     intro: 'Some Indian stores do not ship abroad or do not accept international cards. Send us what you want, approve a clear quotation, and we buy it, receive it at our India hub and ship it to you.',
@@ -797,7 +797,7 @@ const siteEn = {
     faqTitle: 'Questions we hear often',
     faqMore: 'Read all FAQs',
     faq: [
-      { q: 'Will you buy things for me?', a: 'Yes. Submit a Personal Shopper request with product links or descriptions. We send a quotation first and only purchase after you approve and pay. The shop’s final bill may differ by up to ±5%; the difference goes on your final bill.' },
+      { q: 'Will you buy things for me?', a: 'Yes. Submit a Personal Shopper request with product links or descriptions. We send a quotation first and only purchase after you approve and pay. The shop’s final bill may differ by up to ±{{priceTolerance}}%; the difference goes on your final bill.' },
       { q: 'Can I pay a seller cash on delivery?', a: 'No. We cannot pay sellers on delivery, so orders must be prepaid.' },
       { q: 'What happens when my parcel arrives?', a: 'We match it to your locker, weigh and measure it and photograph it on arrival. You get an email and can see the photos in your account.' },
       { q: 'Can you combine items from different sellers?', a: 'Yes. Combining parcels often lowers the total, but not always. We show you the price before you decide.' },

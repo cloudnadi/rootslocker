@@ -6,6 +6,7 @@
 import helpEn from './help-en';
 import prohibitedEn from './prohibited-en';
 import siteEn from './site-en';
+import { STORAGE_RULE } from './storage-en';
 
 const en = {
   site: siteEn,
@@ -126,7 +127,7 @@ const en = {
       { title: 'Tell us what is coming (optional)', text: 'Add an expected package in your locker with the store, courier and tracking number. It helps us match the parcel to you quickly.' },
       { title: 'We receive and photograph it', text: 'Within 1–2 business days of arrival we weigh and measure the parcel, photograph it and add it to your locker. You get an email and can see the photos in your account. Each item is stored free for the free storage period.' },
       { title: 'Choose what to ship together', text: 'In your locker, select the items to send, choose the delivery address — yours or someone else’s — and say whether you prefer Economy or Express. You can ask us to remove seller boxes or add protection for fragile items.' },
-      { title: 'Approve the quotation and pay', text: 'We prepare your shipment and send you a quotation with every line: the shipping charge, our fees and GST. It is valid for 7 days. Nothing ships until you approve and pay.', link: { label: 'See every fee', href: '/plans-pricing/#fees' } },
+      { title: 'Approve the quotation and pay', text: 'We prepare your shipment and send you a quotation with every line: the shipping charge, our fees and GST. It is valid for {{quotationDays}} days. Nothing ships until you approve and pay.', link: { label: 'See every fee', href: '/plans-pricing/#fees' } },
       { title: 'We dispatch it and you track it', text: 'After payment we pack the parcel and hand it to the carrier, usually within 1–2 business days, and email you the tracking number. You, or the person receiving it, can follow it with the shipment number and destination postcode.', link: { label: 'Track a shipment', href: '/track/' } },
     ],
   },
@@ -139,14 +140,14 @@ const en = {
   lockerPage: {
     title: 'Your personal India locker',
     intro: 'Get an Indian delivery address with your own locker ID. Shop on any Indian website, ship to us, and we will store your purchases until you are ready to ship.',
-    points: ['Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.', 'We photograph every parcel on arrival.', 'Register expected packages so we can match them quickly', 'Combining parcels often lowers the total, but not always. We show you the price before you decide.'],
+    points: [STORAGE_RULE, 'We photograph every parcel on arrival.', 'Register expected packages so we can match them quickly', 'Combining parcels often lowers the total, but not always. We show you the price before you decide.'],
     cta: 'Get my free India address',
     ctaSignedIn: 'View my India address',
     consolidationTitle: 'Consolidation',
     consolidationText: 'Combining parcels often lowers the total, but not always. We show you the price before you decide.',
     consolidationLink: 'Estimate your shipping cost',
     storageTitle: 'Storage',
-    storageText: 'Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.',
+    storageText: STORAGE_RULE,
   },
   shippingPage: {
     title: 'International shipping from India',
@@ -335,7 +336,7 @@ const en = {
         'Consolidate: wait for several purchases and ship them together in one parcel. This often lowers the total, but not always.',
         'Repack: ask us to replace bulky seller boxes with a snug, well-padded box.',
         'Compare services: postal services cost less; express couriers are faster and include better tracking.',
-        'Plan storage: each item is free for 30 days, then ₹75 per day for your whole locker. Ship within that time to avoid storage fees.',
+        'Plan storage: each item is free for {{storageDays}} days, then {{storageFee}} per day for your whole locker. Ship within that time to avoid storage fees.',
       ],
     },
     paying: {
@@ -382,12 +383,12 @@ const en = {
       { g: 'getting-started', q: 'What is RootsLocker?', a: 'An India-based personal shopping, locker, consolidation and international shipping service for people living outside India. We also deliver Indian gift hampers within India and abroad.' },
       { g: 'shipping-delivery', q: 'Which countries do you ship to?', a: 'We currently ship to {{destinations}}. Ask us about other countries.' },
       { g: 'getting-started', q: 'How do I get an Indian address?', a: 'Create a free account. You will receive your RootsLocker locker ID and our India hub address — use both when you check out on Indian websites, with your locker ID in the address.' },
-      { g: 'prices-fees', q: 'What fees will I pay?', a: 'Your India address is free. When you ship, you pay our forwarding & consolidation fee of ₹249 per outbound shipment, the carrier\'s charge, and our shipping handling fee (a percentage of the carrier charge, 6% for India Post, minimum ₹99). Personal Shopper requests also pay 7% of the product value (minimum ₹199 per request). Optional extras, only if you ask: removing seller boxes ₹250 per shipment, extra protection for fragile items ₹149 per item, gift preparation from ₹199. Storage is free for 30 days per item, then ₹75 per day for your whole locker. GST at 18% is added where it applies: for customers outside India our fees and the shipping charge are exports without GST, while storage and hub services in Kerala always carry CGST + SGST. The tax is shown on your quotation before you pay, and destination duties are paid by the recipient. Every charge is on your quotation before you pay.' },
+      { g: 'prices-fees', q: 'What fees will I pay?', a: 'Your India address is free. When you ship, you pay our forwarding & consolidation fee of {{forwardingFee}} per outbound shipment, the carrier\'s charge, and our shipping handling fee (a percentage of the carrier charge, {{indiaPostPct}}% for India Post, minimum {{handlingMin}}). Personal Shopper requests also pay {{shopperPct}}% of the product value (minimum {{shopperMin}} per request). Optional extras, only if you ask: removing seller boxes {{repackFee}} per shipment, extra protection for fragile items {{fragileFee}} per item, gift preparation from {{giftFee}}. Storage is free for {{storageDays}} days per item, then {{storageFee}} per day for your whole locker, however many items are in it. GST at {{gstPct}}% is added where it applies: for customers outside India our fees and the shipping charge are exports without GST, while storage and hub services in Kerala always carry CGST + SGST. The tax is shown on your quotation before you pay, and destination duties are paid by the recipient. Every charge is on your quotation before you pay.' },
       { g: 'prices-fees', q: 'Is there a membership or subscription fee?', a: 'No. The locker is free. You pay only for the services you use, and every charge appears on a quotation before you pay.' },
       { g: 'getting-started', q: 'Will you buy things for me?', a: 'Yes. Submit a Personal Shopper request with product links or descriptions. We send a quotation first and only purchase after you approve and pay. This helps when a seller does not accept international cards.' },
       { g: 'getting-started', q: 'Can I pay a seller cash on delivery?', a: 'No. We cannot pay sellers on delivery, so please pay online in full when you order to your locker. Cash-on-delivery parcels are refused.' },
       { g: 'getting-started', q: 'What happens when my parcel arrives?', a: 'We match it to your locker, weigh and measure it and add it to your locker. We photograph every parcel on arrival; you get an email and can see the photos in your account.' },
-      { g: 'prices-fees', q: 'How long can you store my items?', a: 'Each item is stored free for 30 days. After that, storage is ₹75 per day for your whole locker, however many items are in it. We remind you before the free period ends.' },
+      { g: 'prices-fees', q: 'How long can you store my items?', a: STORAGE_RULE },
       { g: 'shipping-delivery', q: 'Can you combine items from different sellers?', a: 'Yes. Combining parcels often lowers the total, but not always. We show you the price before you decide. Choose the items in your locker and we pack them into one parcel, removing bulky seller boxes where safe.' },
       { g: 'prices-fees', q: 'How is shipping calculated?', a: 'By chargeable weight — the greater of actual weight and volumetric weight (length × width × height in cm ÷ 5,000) — and by destination and service. You see the price before you pay.' },
       { g: 'restricted-items', q: 'Can you ship food?', a: 'Many sealed, packaged and labelled foods can be shipped, but rules differ by country and item. Homemade and fresh food, and meat or most dairy, usually cannot. Every item is checked before shipping.' },

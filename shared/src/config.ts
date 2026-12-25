@@ -207,6 +207,12 @@ export interface PlatformConfig {
  * administrator enters verified carrier rates. The warehouse address is a placeholder
  * that MUST be replaced before launch (flagged in the admin portal).
  */
+/**
+ * The published storage rule (Locker Terms): free days per item, then a daily fee for the whole locker (paise).
+ * The defaults for billing and the website until a value is saved in Admin → Configuration, which then decides.
+ */
+export const STORAGE_POLICY = { freeDays: 45, feePerDayInr: 2500 } as const;
+
 export const DEFAULT_CONFIG: PlatformConfig = {
   version: 0,
   updatedAt: '1970-01-01T00:00:00.000Z',
@@ -250,8 +256,8 @@ export const DEFAULT_CONFIG: PlatformConfig = {
       'tatacliq.com', 'bigbasket.com', 'jiomart.com', 'firstcry.com', 'snapdeal.com', 'purplle.com', 'croma.com',
     ],
   },
-  freeStorageDays: 45,
-  storageFeePerDayInr: 2000,
+  freeStorageDays: STORAGE_POLICY.freeDays,
+  storageFeePerDayInr: STORAGE_POLICY.feePerDayInr,
   storageReminderDaysBefore: 7,
   minimumShipmentValueInr: 0,
   quotationValidityDays: 7,
@@ -267,7 +273,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     { code: 'DHL', name: 'DHL Express', enabled: false, serviceLevels: [{ code: 'EXPRESS', name: 'Express Worldwide' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'FEDEX', name: 'FedEx', enabled: false, serviceLevels: [{ code: 'IP', name: 'International Priority' }, { code: 'IE', name: 'International Economy' }], rateCard: [], volumetricDivisor: 5000 },
     { code: 'UPS', name: 'UPS', enabled: false, serviceLevels: [{ code: 'SAVER', name: 'Worldwide Saver' }], rateCard: [], volumetricDivisor: 5000 },
-    { code: 'INDIA_POST', name: 'India Post', enabled: true, shippingHandlingFeePct: 6, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
+    { code: 'INDIA_POST', name: 'India Post', enabled: true, shippingHandlingFeePct: 7.5, serviceLevels: [{ code: 'EMS', name: 'EMS Speed Post' }, { code: 'AIR', name: 'International Air Parcel' }], rateCard: [], volumetricDivisor: 5000 },
   ],
   customsDuty: DEFAULT_CUSTOMS_DUTY,
   couriers: DEFAULT_COURIERS,
@@ -281,7 +287,7 @@ export const DEFAULT_CONFIG: PlatformConfig = {
     legalName: 'ROOTSLOCKER GLOBAL PRIVATE LIMITED',
     registeredAddress: 'ADDRESS TO BE CONFIGURED',
     supportEmail: 'support@rootslocker.com',
-    grievanceOfficerName: 'Anushree KS',
+    grievanceOfficerName: 'Manager',
     grievanceOfficerEmail: 'grievance@rootslocker.com',
     jurisdiction: 'JURISDICTION TO BE CONFIGURED',
   },

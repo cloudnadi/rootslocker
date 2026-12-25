@@ -5,6 +5,7 @@ import { SUPPORTED_DESTINATION_CODES, fillDestinations } from '@rootslocker/shar
 import { messages, t } from '@/i18n';
 import type { FaqItem } from '@/lib/faq';
 import { pageMetadata } from '@/lib/seo';
+import { fillConfig } from '@/lib/config-text';
 
 export const metadata = pageMetadata({ title: t('faq.title'), description: t('brand.proposition'), path: '/faq/' });
 
@@ -17,7 +18,7 @@ export default function FaqPage() {
         data={{
           '@context': 'https://schema.org',
           '@type': 'FAQPage',
-          mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: fillDestinations(i.a, SUPPORTED_DESTINATION_CODES) } })),
+          mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: fillConfig(fillDestinations(i.a, SUPPORTED_DESTINATION_CODES)) } })),
         }}
       />
       <FaqBrowser groups={groups} items={items} />

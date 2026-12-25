@@ -112,9 +112,10 @@ export function orderFromQuotation(deps: Deps, params: { userId: string; transac
 /**
  * Starts the payment for a new order, or, when an offer has brought the amount to zero, records it as paid at once
  * with no payment gateway (Razorpay cannot take a zero amount). Either way the order moves on exactly as if paid.
+ * `providerCode` forces a provider, as for `startPayment`.
  */
-export async function startPaymentOrComplete(deps: Deps, order: Order, customerEmail: string, actor: Actor): Promise<Payment> {
-  if (order.amount.amount > 0) return startPayment(deps, order, customerEmail);
+export async function startPaymentOrComplete(deps: Deps, order: Order, customerEmail: string, actor: Actor, providerCode?: string): Promise<Payment> {
+  if (order.amount.amount > 0) return startPayment(deps, order, customerEmail, undefined, providerCode);
   const now = deps.clock.now().toISOString();
   const payment: Payment = {
     id: newId(),

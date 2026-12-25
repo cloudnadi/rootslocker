@@ -4,7 +4,7 @@ import { countryLabel } from '@rootslocker/shared';
 import { useState } from 'react';
 import type { PaginatedResult, UserProfile } from '@rootslocker/shared';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
-import { AdminLink, useAdminApi } from '@/components/admin/common';
+import { AdminLink, adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { RegisterCustomer } from '@/components/admin/RegisterCustomer';
 import { Alert, Button, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader, StatusBadge, Td } from '@/components/ui';
 import { t } from '@/i18n';
@@ -17,12 +17,39 @@ export default function CustomersPage() {
   const [registering, setRegistering] = useState(false);
   const [registered, setRegistered] = useState<UserProfile>();
   const { data, error, loading, reload } = useAdminApi<PaginatedResult<UserProfile>>(`/admin/customers?${new URLSearchParams(query ? { q: query } : {})}`);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string>();
+
+  async function downloadContacts() {
+    setDownloading(true);
+    setDownloadError(undefined);
+    try {
+      const { csv } = await adminApi<{ count: number; csv: string }>('/admin/customers/export');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `customer-contacts-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setDownloadError(errorText(err));
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <RequirePermission permission="customers:read">
       <PageHeader
         title={t('admin.nav.customers')}
-        actions={can('customers:register') && !registering && <Button onClick={() => { setRegistered(undefined); setRegistering(true); }}>{t('admin.customers.register')}</Button>}
+        actions={(
+          <>
+            {can('customers:export') && <Button variant="secondary" onClick={() => void downloadContacts()} disabled={downloading}>{downloading ? t('admin.customers.downloadingContacts') : t('admin.customers.downloadContacts')}</Button>}
+            {can('customers:register') && !registering && <Button onClick={() => { setRegistered(undefined); setRegistering(true); }}>{t('admin.customers.register')}</Button>}
+          </>
+        )}
       />
+      {downloadError && <div className="mb-4"><Alert tone="error">{downloadError}</Alert></div>}
       {registered && (
         <div className="mb-4" role="status">
           <Alert tone="success">

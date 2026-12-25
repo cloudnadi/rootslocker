@@ -146,6 +146,18 @@ const welcomeOfferSchema = z.object({
   audience: z.enum(WELCOME_AUDIENCES),
 });
 
+const offerDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date').refine((v) => { const d = new Date(`${v}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v); }, 'Expected a date');
+
+const newYearOfferSchema = z
+  .object({
+    enabled: z.boolean(),
+    startsOn: offerDay,
+    endsOn: offerDay,
+    serviceFeePercent: z.number().int().min(1).max(100),
+    handlingPercent: z.number().int().min(1).max(100),
+  })
+  .refine((o) => o.endsOn >= o.startsOn, { message: 'The last day must not be before the first day', path: ['endsOn'] });
+
 /** Saved settings may still name a merged kind (e.g. DELAYED_COLLECTION): drop it instead of refusing the save. */
 const retiredKindsDropped = <S extends z.ZodType>(schema: S) =>
   z.preprocess((v) => (v && typeof v === 'object' && !Array.isArray(v) ? withoutRetiredKinds(v as Record<string, unknown>) : v), schema);
@@ -230,6 +242,7 @@ export const configUpdateInput = z
     rewards: rewardsSchema,
     referrals: referralsSchema,
     welcomeOffer: welcomeOfferSchema,
+    newYearOffer: newYearOfferSchema,
     countryRestrictions: z.record(z.string().length(2), z.array(z.enum(RESTRICTION_FLAGS))),
     notificationTemplates: z.partialRecord(z.enum(NOTIFICATION_EVENTS), z.object({ subject: text(200), body: text(2000) })),
     business: z.object({

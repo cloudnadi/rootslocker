@@ -36,6 +36,19 @@ test('a super admin deletes a cancelled quotation; operations cannot', async ({ 
   await expect(admin.getByRole('heading', { level: 1, name: `Quotation ${number}` })).toBeVisible();
   const detail = admin.url();
 
+  // The PDF of what the customer was sent, from the quotation, the list and the customer's page.
+  const [fromPage] = await Promise.all([admin.waitForEvent('download'), admin.getByRole('button', { name: `Download PDF ${number}` }).click()]);
+  expect(fromPage.suggestedFilename()).toBe(`RootsLocker-quotation-${number}.pdf`);
+  await admin.goto('/admin/quotations/');
+  const [fromList] = await Promise.all([admin.waitForEvent('download'), admin.getByRole('button', { name: `Download ${number}` }).click()]);
+  expect(fromList.suggestedFilename()).toBe(`RootsLocker-quotation-${number}.pdf`);
+  await admin.goto(detail);
+  await admin.locator('main a[href*="/admin/customers/view"]').first().click();
+  const onCustomer = admin.getByRole('button', { name: `Download ${number}` });
+  const [fromCustomer] = await Promise.all([admin.waitForEvent('download'), onCustomer.click()]);
+  expect(fromCustomer.suggestedFilename()).toBe(`RootsLocker-quotation-${number}.pdf`);
+  await admin.goto(detail);
+
   // Not offered until the quotation is cancelled.
   await expect(admin.getByRole('button', { name: 'Cancel quotation' })).toBeVisible();
   await expect(admin.getByRole('heading', { name: 'Delete this quotation' })).toHaveCount(0);

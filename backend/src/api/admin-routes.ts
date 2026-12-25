@@ -17,6 +17,7 @@ import * as walkIn from '../services/walk-in-quotes';
 import * as payments from '../services/payments';
 import * as recovery from '../services/payment-recovery';
 import * as quotations from '../services/quotations';
+import { adminQuotationFile } from '../services/quotation-pdf';
 import * as shipments from '../services/shipments';
 import * as shippingCalculator from '../services/shipping-calculator';
 import * as recordDeletion from '../services/record-deletion';
@@ -124,6 +125,9 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/rewards/report', can('rewards:read', (req) => benefits.creditReport(deps(), String(req.query.from ?? '2000-01-01'), String(req.query.to ?? '9999-12-31'))));
   r.get('/admin/welcome-offer', can('offers:read', () => benefits.welcomeOverview(deps())));
   r.post('/admin/welcome-offer/existing', can('offers:manage', (req) => benefits.startWelcomeForExisting(deps(), req.body, actor(req))));
+  r.get('/admin/new-year-offer', can('offers:read', () => benefits.newYearOverview(deps())));
+  r.post('/admin/new-year-offer/send', can('offers:manage', (req) => benefits.sendNewYearOffer(deps(), req.body, actor(req))));
+  r.post('/admin/new-year-offer/test', can('offers:manage', (req) => benefits.testNewYearOffer(deps(), actor(req))));
   r.get('/admin/offers/{id}/codes', can('offers:read', (req) => benefits.listPersonalCodes(deps(), req.params.id!)));
   r.post('/admin/offers/{id}/codes', can('offers:manage', (req) => benefits.generatePersonalCodes(deps(), req.params.id!, req.body, actor(req))), 201);
 
@@ -134,6 +138,7 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/identity-verifications/{id}/approve', can('identity:review', (req) => identity.decideIdentityVerification(deps(), req.params.id!, 'VERIFIED', req.body, actor(req))));
   r.post('/admin/identity-verifications/{id}/reject', can('identity:review', (req) => identity.decideIdentityVerification(deps(), req.params.id!, 'REJECTED', req.body, actor(req))));
   r.get('/admin/customers', can('customers:read', (req) => customers.searchCustomers(deps(), { q: req.query.q, ...pageParams(req.query) })));
+  r.get('/admin/customers/export', can('customers:export', (req) => customers.exportCustomerContacts(deps(), actor(req))));
   // Staff register an account for a customer; the customer is emailed a temporary password and chooses their own at first sign-in.
   r.post('/admin/customers', can('customers:register', (req) => customers.adminRegisterCustomer(deps(), req.body, actor(req))), 201);
   r.post('/admin/customers/{id}/temporary-password', can('customers:register', (req) => customers.adminSendCustomerTemporaryPassword(deps(), req.params.id!, actor(req))));
@@ -207,8 +212,12 @@ export function adminRouter(deps: () => Deps) {
   r.post('/admin/quotations/preview', can('quotations:write', (req) => quotations.previewQuotation(deps(), req.body)));
   r.post('/admin/quotations', can('quotations:write', (req) => quotations.createQuotation(deps(), req.body, actor(req))), 201);
   r.get('/admin/quotations/{id}', can('quotations:write', (req) => quotations.getAdminQuotationDetail(deps(), req.params.id!)));
+  r.get('/admin/quotations/{id}/pdf', can('quotations:write', (req) => adminQuotationFile(deps(), req.params.id!)));
   r.post('/admin/quotations/{id}/send', can('quotations:write', (req) => quotations.sendQuotation(deps(), req.params.id!, actor(req))));
   r.post('/admin/quotations/{id}/cancel', can('quotations:write', (req) => quotations.cancelQuotation(deps(), req.params.id!, actor(req))));
+  // Approve a sent quotation for a customer who agreed or paid outside the website; recording the money needs payments:write.
+  r.post('/admin/quotations/{id}/approval-preview', can('quotations:approve_on_behalf', (req) => quotations.previewApprovalOnBehalf(deps(), req.params.id!, req.body)));
+  r.post('/admin/quotations/{id}/approve-on-behalf', can('quotations:approve_on_behalf', (req) => quotations.approveQuotationOnBehalf(deps(), req.params.id!, req.body, actor(req), req.auth.permissions.has('payments:write'))));
   r.get('/admin/quotations/{id}/deletion-preview', can('records:delete', (req) => recordDeletion.previewQuotationDeletion(deps(), req.params.id!)));
   r.post('/admin/quotations/{id}/delete', can('records:delete', (req) => recordDeletion.deleteQuotation(deps(), req.params.id!, req.body, actor(req))));
 

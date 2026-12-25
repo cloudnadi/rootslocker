@@ -90,3 +90,6 @@ matches (RootsLocker stores JPY with no decimals).
   `api.razorpay.com` (iframe/XHR) and `lumberjack.razorpay.com` (Razorpay telemetry) only.
 - Finance can still record a payment manually in Admin → Payments (e.g. if Razorpay and the
   customer confirm a capture that never reached us).
+- A customer who pays us directly without approving their quotation: open it in Admin → Quotations and use
+  **Approve for the customer**. Finance permission (`payments:write`) can record the money in the same step;
+  other staff approve it as awaiting the transfer, and Finance records it in Admin → Payments.

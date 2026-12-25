@@ -347,7 +347,7 @@ export default function AdminOffers() {
               <Td>
                 <div className="flex flex-wrap gap-2">
                   {can('offers:manage') && !o.system && <Button variant="secondary" onClick={() => { setSaved(false); setCodesFor(undefined); setEditing(o); }}>Edit</Button>}
-                  {o.system && <span className="text-xs text-charcoal-600">Set in {o.system === 'WELCOME' ? 'Admin → Welcome offer' : 'Admin → RootsLocker Credit'}</span>}
+                  {o.system && <span className="text-xs text-charcoal-600">Set in {{ WELCOME: 'Admin → Welcome offer', NEW_YEAR: 'Admin → New Year offer', REFERRAL: 'Admin → RootsLocker Credit' }[o.system]}</span>}
                   {o.personalCodes && <Button variant="secondary" onClick={() => { setEditing(undefined); setCodesFor(o); }}>Codes</Button>}
                 </div>
               </Td>

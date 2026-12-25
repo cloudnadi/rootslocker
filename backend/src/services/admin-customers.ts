@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { getCountry, type UserProfile } from '@rootslocker/shared';
+import { customerContactsCsv, getCountry, type UserProfile } from '@rootslocker/shared';
 import { IdentityExistsError, NotAwaitingFirstSignInError } from '../integrations/customer-identity';
 import { AppError, badRequest, conflict } from '../lib/errors';
 import { LOCKER_ID_PATTERN, newId } from '../lib/ids';
 import { logger } from '../lib/logger';
-import { countryCode, currency, parse, phone, requiredText } from '../lib/validation';
+import { countryCode, currency, optionalPhone, parse, phone, requiredText } from '../lib/validation';
 import { audit } from './audit';
 import { createAddress, deleteAddress, ensureProfile, profileInput, updateAddress } from './profile';
 import type { AdminActor, Deps } from './context';
@@ -53,6 +53,23 @@ async function findCustomers(deps: Deps, q: { q?: string; limit?: number; cursor
   return deps.repos.users.listAll({ limit: q.limit ?? 25, cursor: q.cursor });
 }
 
+/**
+ * Every customer's contact details as one CSV file (columns in shared/customer-contacts.ts). Deactivated accounts are
+ * left out: those customers have closed their account and should not be contacted. Audited, because it is personal data in bulk.
+ */
+export async function exportCustomerContacts(deps: Deps, actor: AdminActor) {
+  const customers: UserProfile[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await deps.repos.users.listAll({ limit: 200, cursor });
+    const { items } = await withContactPhone(deps, { items: page.items.filter((u) => u.status !== 'DEACTIVATED') });
+    customers.push(...items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  await audit(deps, actor, 'customer.contacts_exported', { type: 'CUSTOMER_EXPORT', id: newId() }, undefined, { count: customers.length });
+  return { count: customers.length, csv: customerContactsCsv(customers) };
+}
+
 export async function getCustomer360(deps: Deps, userId: string) {
   const profile = await deps.repos.users.getOrThrow(userId, 'Customer');
   const [addresses, items, requests, quotations, orders, payments, shipments, tickets, notes, auditTrail] = await Promise.all([
@@ -98,12 +115,13 @@ export async function addCustomerNote(deps: Deps, userId: string, input: unknown
 const profileEditInput = z.object({
   fullName: requiredText(120).optional(),
   phone: phone.optional(),
+  whatsappNumber: optionalPhone.optional(),
   country: countryCode.optional(),
   preferredCurrency: currency.optional(),
   reason: requiredText(500),
 });
 
-const EDITABLE = ['fullName', 'phone', 'country', 'preferredCurrency'] as const;
+const EDITABLE = ['fullName', 'phone', 'whatsappNumber', 'country', 'preferredCurrency'] as const;
 
 /**
  * Staff correct a customer's details. Unlike the customer's own form this may change a name that is locked by a
@@ -111,10 +129,12 @@ const EDITABLE = ['fullName', 'phone', 'country', 'preferredCurrency'] as const;
  * Works on suspended accounts too.
  */
 export async function adminUpdateCustomerProfile(deps: Deps, userId: string, input: unknown, actor: AdminActor) {
-  const { reason, ...data } = parse(profileEditInput, input);
-  if (data.country && !getCountry(data.country)) throw badRequest('Unsupported country');
+  const { reason, ...edits } = parse(profileEditInput, input);
+  if (edits.country && !getCountry(edits.country)) throw badRequest('Unsupported country');
   const profile = await deps.repos.users.getOrThrow(userId, 'Customer');
-  const changed = EDITABLE.filter((k) => data[k] !== undefined && data[k] !== profile[k]);
+  // An empty WhatsApp number clears the saved one.
+  const data = { ...edits, whatsappNumber: edits.whatsappNumber || undefined };
+  const changed = EDITABLE.filter((k) => edits[k] !== undefined && data[k] !== profile[k]);
   if (!changed.length) return profile;
   const saved = await deps.repos.users.save({ ...profile, ...Object.fromEntries(changed.map((k) => [k, data[k]])) });
   const before = Object.fromEntries(changed.map((k) => [k, profile[k]]));

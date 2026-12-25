@@ -69,6 +69,11 @@ export function publicRouter(deps: () => Deps) {
     await limitByIp(deps(), { scope: 'welcome-opt-out', ...TRACK_LIMIT }, req.ip);
     return benefits.optOutOfWelcome(deps(), req.body);
   });
+  // "Unsubscribe" link in offer emails: signed per customer in the same way.
+  r.post('/public/marketing/unsubscribe', async (req) => {
+    await limitByIp(deps(), { scope: 'marketing-unsubscribe', ...TRACK_LIMIT }, req.ip);
+    return benefits.unsubscribeFromMarketing(deps(), req.body);
+  });
   r.post('/public/track', async (req) => {
     await limitByIp(deps(), { scope: 'track', ...TRACK_LIMIT }, req.ip);
     return trackShipmentPublic(deps(), req.body);

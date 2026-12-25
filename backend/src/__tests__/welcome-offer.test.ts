@@ -105,9 +105,10 @@ describe('welcome offer series', () => {
   it('respects the marketing-consent audience and e-mail preferences', async () => {
     const { deps, advance } = testDeps('2026-12-01T09:00:00.000Z');
     await enable(deps, { audience: 'MARKETING_OPT_IN' });
-    await customer(deps, 'u1', 'IN', 'INR');
-    const u2 = await customer(deps, 'u2', 'IN', 'INR');
-    await deps.repos.users.save({ ...u2, notificationPreferences: { ...u2.notificationPreferences, marketing: true } });
+    // News and offers are on for a new customer: u1 switched them off.
+    const u1 = await customer(deps, 'u1', 'IN', 'INR');
+    await customer(deps, 'u2', 'IN', 'INR');
+    await deps.repos.users.save({ ...u1, notificationPreferences: { ...u1.notificationPreferences, marketing: false } });
     advance(2);
     expect(await runWelcomeOffers(deps)).toMatchObject({ started: 1, sent: 1 });
     expect(await deps.repos.welcomeCampaigns.get('u1')).toBeUndefined();

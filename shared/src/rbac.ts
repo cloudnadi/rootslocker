@@ -26,6 +26,8 @@ export const PERMISSIONS = [
   'customers:register',
   /** Deactivate a customer account (sign-in disabled, nothing deleted) and reactivate it. */
   'customers:deactivate',
+  /** Download every customer's name, email and phone as one file. Super Admin only; every download is audited. */
+  'customers:export',
   'lockers:read',
   'lockers:write',
   'shopping:read',
@@ -33,6 +35,8 @@ export const PERMISSIONS = [
   /** Register a shopping request for a customer who contacted us another way. */
   'shopping:create_on_behalf',
   'quotations:write',
+  /** Approve a sent quotation for a customer who agreed or paid outside the website. Recording the money needs payments:write too. */
+  'quotations:approve_on_behalf',
   /** Staff shipping cost calculator: price a parcel with every applicable service and download a PDF quote. Saves nothing. */
   'calculator:use',
   'shipments:read',
@@ -118,6 +122,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'shipments:create_on_behalf',
     'packages:create_on_behalf',
     'quotations:write',
+    'quotations:approve_on_behalf',
     'shopping:read',
     'support:read',
     'config:read',
@@ -140,6 +145,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
     'shopping:write',
     'shopping:create_on_behalf',
     'quotations:write',
+    'quotations:approve_on_behalf',
     'support:read',
     'config:read',
     'expenses:write',

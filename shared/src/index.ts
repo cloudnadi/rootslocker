@@ -32,4 +32,5 @@ export * from './books';
 export * from './shipping-calculator';
 export * from './customs-duty';
 export * from './account-deactivation';
+export * from './customer-contacts';
 export * from './walk-in-invoices';

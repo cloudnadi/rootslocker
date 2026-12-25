@@ -4,6 +4,8 @@ import {
   offerHoldEndsAt,
   QUOTATION_TRANSITIONS,
   SHOPPING_REQUEST_TRANSITIONS,
+  WALK_IN_PAYMENT_LABELS,
+  WALK_IN_PAYMENT_METHODS,
   assertTransition,
   calculateQuotation,
   BASE_CURRENCY,
@@ -26,13 +28,14 @@ import {
 import { addDays } from '../lib/clock';
 import { AppError, badRequest } from '../lib/errors';
 import { humanRef, newId } from '../lib/ids';
-import { parse, text } from '../lib/validation';
+import { parse, requiredText, text } from '../lib/validation';
 import { audit, buildAudit } from './audit';
 import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
-import { orderFromQuotation, startPaymentOrComplete } from './payments';
-import { requireBillingAddress } from './profile';
-import { placeOrderWithOffer, withCredit, withOffer } from '../benefits';
+import { markPaymentPaid, orderFromQuotation, startPaymentOrComplete } from './payments';
+import { billingAddressOf, requireBillingAddress } from './profile';
+import { wasSentToCustomer } from './quotation-pdf';
+import { placeOrderWithOffer, previewOffer, withCredit, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
 import { transitionGift } from './gifts';
@@ -354,6 +357,8 @@ export async function getAdminQuotationDetail(deps: Deps, id: string) {
     status: expired ? ('EXPIRED' as const) : q.status,
     customer: user ? { userId: user.id, fullName: user.fullName, email: user.email, lockerId: user.lockerId } : undefined,
     ...(payment ? { payment } : {}),
+    /** Sent to the customer at some point, so its PDF can be downloaded. */
+    wasSent: wasSentToCustomer(q, history),
     // Newest first from the store; shown oldest first, as a timeline.
     history: [...history].reverse(),
   };
@@ -392,16 +397,31 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
   if (q.totalDisplay !== data.expectedTotal || q.displayCurrency !== data.expectedCurrency) {
     throw new AppError(409, 'QUOTATION_CHANGED', 'The quotation total changed. Please review it again.');
   }
-  const customer = await deps.repos.users.getOrThrow(userId);
   await requireBillingAddress(deps, userId);
+  return placeApprovedOrder(deps, q, { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr, creditInr: data.creditInr }, actor);
+}
+
+/**
+ * Turns an open quotation into an approved one with its order, moves what it is for on to "awaiting payment" and starts
+ * the payment. Shared by the customer's own approval and staff approving for them; the caller has checked it may be approved.
+ */
+async function placeApprovedOrder(
+  deps: Deps,
+  q: Quotation,
+  offers: { code?: string; expectedDiscountInr?: number; creditInr?: number; noOffers?: boolean },
+  actor: Actor,
+  onBehalf?: { audit: Record<string, unknown>; providerCode?: string },
+) {
+  const { id, userId } = q;
+  const customer = await deps.repos.users.getOrThrow(userId);
   const approvedAt = deps.clock.now().toISOString();
   const transactionType = transactionTypeFor(q.subjectType);
 
   // Approval, the order and any offer use are written together: all or nothing.
   const { order, quotation: saved } = await placeOrderWithOffer(
     deps,
-    { userId, orderType: transactionType, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil, tax: await taxContextFor(deps, userId, { subjectType: q.subjectType, subjectId: q.subjectId }) },
-    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr, creditInr: data.creditInr },
+    { userId, orderType: transactionType, subjectId: q.subjectId, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil, tax: await taxContextFor(deps, userId, { subjectType: q.subjectType, subjectId: q.subjectId }) },
+    offers,
     (offer, credit) => {
       const approved = deps.repos.quotations.saveOp({ ...q, status: 'APPROVED', approvedAt }, approvedAt);
       const o = withCredit(withOffer(orderFromQuotation(deps, { userId, transactionType, quotation: approved.entity }), offer), credit.draft, credit.earnableInr);
@@ -425,9 +445,101 @@ export async function approveQuotation(deps: Deps, userId: string, id: string, i
     if (q.priceAdjustmentRequestIds?.length) await markPriceAdjustmentsApplied(deps, q.priceAdjustmentRequestIds, q.id);
   }
   // Started after the subject has moved on, so an order an offer made free can be marked paid straight away.
-  const payment = await startPaymentOrComplete(deps, order, customer.email, actor);
-  await deps.repos.audit.add(buildAudit(deps, actor, 'quotation.approved', { type: 'QUOTATION', id, userId }, q, saved));
+  const payment = await startPaymentOrComplete(deps, order, customer.email, actor, onBehalf?.providerCode);
+  await deps.repos.audit.add(buildAudit(deps, actor, onBehalf ? 'quotation.approved_on_behalf' : 'quotation.approved', { type: 'QUOTATION', id, userId }, q, onBehalf ? { ...saved, ...onBehalf.audit } : saved));
   return { quotation: saved, order, payment };
+}
+
+/** How the money arrives when staff approve for a customer. */
+export const ON_BEHALF_PAYMENTS = ['RECEIVED', 'BANK_TRANSFER', 'ONLINE'] as const;
+
+const onBehalfOffers = {
+  /** Discount code the customer asked to use. */
+  offerCode: z.string().trim().max(40).optional(),
+  /** False: full price, without even an automatic offer, because that is what the customer agreed to or paid. */
+  applyOffers: z.boolean().default(true),
+};
+
+export const approvalPreviewInput = z.object(onBehalfOffers);
+
+export const approveOnBehalfInput = z.object({
+  ...onBehalfOffers,
+  /** Staff confirm the customer agreed to this quotation. */
+  confirm: z.literal(true),
+  /** How the customer agreed ("paid by UPI and confirmed on WhatsApp"); kept in the audit log. */
+  reason: requiredText(500),
+  /** What the staff member was shown: refused if the quotation or its discount changed since. */
+  expectedTotal: z.number().int(),
+  expectedDiscountInr: z.number().int().nonnegative(),
+  /** RECEIVED: the money is in, record it now. BANK_TRANSFER: finance records it when it arrives. ONLINE: the customer pays on the website. */
+  payment: z.enum(ON_BEHALF_PAYMENTS),
+  method: z.enum(WALK_IN_PAYMENT_METHODS).optional(),
+  reference: text(80).optional(),
+}).refine((d) => d.payment !== 'RECEIVED' || d.method, { path: ['method'], message: 'Choose how the customer paid' });
+
+/**
+ * A quotation staff may approve for the customer: sent and not yet answered. One past its valid-until date is allowed,
+ * because a customer often pays in time and staff only record it later.
+ */
+async function openQuotationForStaff(deps: Deps, id: string) {
+  const q = await deps.repos.quotations.getOrThrow(id, 'Quotation');
+  if (q.status !== 'SENT') throw badRequest(`Only a quotation waiting for the customer can be approved for them. This one is ${q.status.toLowerCase().replace(/_/g, ' ')}.`);
+  // Checked before anything is written: a record cancelled or moved on meanwhile could not follow the approval.
+  if (q.subjectType === 'STORE_ORDER') throw badRequest('Shop orders are not quoted');
+  const subject = await loadSubject(deps, q.subjectType, q.subjectId);
+  const awaiting = { SHOPPING_REQUEST: 'CUSTOMER_APPROVAL_REQUIRED', SHIPMENT: 'QUOTATION_PENDING', GIFT_ORDER: 'QUOTATION_SENT' }[q.subjectType];
+  if (subject.status !== awaiting) throw badRequest(`What this quotation is for is ${subject.status.toLowerCase().replace(/_/g, ' ')}, not waiting for the customer's approval.`);
+  return q;
+}
+
+/** What the order would come to if staff approved now, with the offer the customer would get. Changes nothing. */
+export async function previewApprovalOnBehalf(deps: Deps, id: string, input: unknown) {
+  const data = parse(approvalPreviewInput, input ?? {});
+  const q = await openQuotationForStaff(deps, id);
+  const customer = await deps.repos.users.getOrThrow(q.userId, 'Customer');
+  const tax = await taxContextFor(deps, q.userId, { subjectType: q.subjectType, subjectId: q.subjectId });
+  const offer = await previewOffer(deps, { userId: q.userId, orderType: transactionTypeFor(q.subjectType), subjectId: q.subjectId, lines: q.lines, destination: customer.country, tax }, data.offerCode, !data.applyOffers);
+  return { ...offer, hasBillingAddress: !!billingAddressOf(await deps.repos.addresses.listAllByOwner(q.userId)) };
+}
+
+/**
+ * Staff approve a sent quotation for a customer who agreed, or already paid, outside the website. It makes the same
+ * order as the customer's own approval, never uses their RootsLocker Credit, tells the customer, and is audited as
+ * `quotation.approved_on_behalf` with the reason. `canRecordPayment`: whether this person may record money (payments:write).
+ */
+export async function approveQuotationOnBehalf(deps: Deps, id: string, input: unknown, actor: AdminActor, canRecordPayment: boolean) {
+  const data = parse(approveOnBehalfInput, input);
+  if (data.payment === 'RECEIVED' && !canRecordPayment) {
+    throw new AppError(403, 'FORBIDDEN', 'Only Finance or a Super Admin can record a payment. Approve it as awaiting the transfer and Finance will record it.');
+  }
+  const q = await openQuotationForStaff(deps, id);
+  if (q.totalDisplay !== data.expectedTotal) throw new AppError(409, 'QUOTATION_CHANGED', 'The quotation total changed. Please review it again.');
+  if (!billingAddressOf(await deps.repos.addresses.listAllByOwner(q.userId))) {
+    throw new AppError(400, 'BILLING_ADDRESS_REQUIRED', 'This customer has no billing address, which the invoice needs. Add it on the customer page first.');
+  }
+  const { reason, payment: how, method, reference } = data;
+  const result = await placeApprovedOrder(
+    deps,
+    q,
+    { code: data.offerCode, expectedDiscountInr: data.expectedDiscountInr, noOffers: !data.applyOffers },
+    actor,
+    { audit: { reason, payment: how, ...(how === 'RECEIVED' ? { method, reference } : {}) }, providerCode: how === 'ONLINE' ? undefined : 'MANUAL' },
+  );
+  const paid = result.payment.status === 'PAID'; // an offer made it free
+  await notify(
+    deps,
+    q.userId,
+    'QUOTATION_APPROVED_BY_STAFF',
+    {
+      quotationNumber: q.quotationNumber,
+      total: formatMoney(result.order.amount),
+      next: paid ? 'There is nothing to pay.' : how === 'RECEIVED' ? 'We have your payment, thank you.' : how === 'BANK_TRANSFER' ? 'We will confirm your payment as soon as we receive it.' : 'You can pay now from Payments in your account.',
+    },
+    `/account/quotations/view/?id=${q.id}`,
+  );
+  if (how !== 'RECEIVED' || paid) return result;
+  const providerReference = [WALK_IN_PAYMENT_LABELS[method!], reference].filter(Boolean).join(' ');
+  return { ...result, payment: await markPaymentPaid(deps, result.payment, { providerReference }, actor) };
 }
 
 export async function requestQuotationChanges(deps: Deps, userId: string, id: string, input: unknown, actor: Actor) {

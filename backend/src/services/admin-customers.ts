@@ -4,7 +4,7 @@ import { IdentityExistsError, NotAwaitingFirstSignInError } from '../integration
 import { AppError, badRequest, conflict } from '../lib/errors';
 import { LOCKER_ID_PATTERN, newId } from '../lib/ids';
 import { logger } from '../lib/logger';
-import { countryCode, currency, parse, phone, requiredText } from '../lib/validation';
+import { countryCode, currency, optionalPhone, parse, phone, requiredText } from '../lib/validation';
 import { audit } from './audit';
 import { createAddress, deleteAddress, ensureProfile, profileInput, updateAddress } from './profile';
 import type { AdminActor, Deps } from './context';
@@ -115,12 +115,13 @@ export async function addCustomerNote(deps: Deps, userId: string, input: unknown
 const profileEditInput = z.object({
   fullName: requiredText(120).optional(),
   phone: phone.optional(),
+  whatsappNumber: optionalPhone.optional(),
   country: countryCode.optional(),
   preferredCurrency: currency.optional(),
   reason: requiredText(500),
 });
 
-const EDITABLE = ['fullName', 'phone', 'country', 'preferredCurrency'] as const;
+const EDITABLE = ['fullName', 'phone', 'whatsappNumber', 'country', 'preferredCurrency'] as const;
 
 /**
  * Staff correct a customer's details. Unlike the customer's own form this may change a name that is locked by a
@@ -128,10 +129,12 @@ const EDITABLE = ['fullName', 'phone', 'country', 'preferredCurrency'] as const;
  * Works on suspended accounts too.
  */
 export async function adminUpdateCustomerProfile(deps: Deps, userId: string, input: unknown, actor: AdminActor) {
-  const { reason, ...data } = parse(profileEditInput, input);
-  if (data.country && !getCountry(data.country)) throw badRequest('Unsupported country');
+  const { reason, ...edits } = parse(profileEditInput, input);
+  if (edits.country && !getCountry(edits.country)) throw badRequest('Unsupported country');
   const profile = await deps.repos.users.getOrThrow(userId, 'Customer');
-  const changed = EDITABLE.filter((k) => data[k] !== undefined && data[k] !== profile[k]);
+  // An empty WhatsApp number clears the saved one.
+  const data = { ...edits, whatsappNumber: edits.whatsappNumber || undefined };
+  const changed = EDITABLE.filter((k) => edits[k] !== undefined && data[k] !== profile[k]);
   if (!changed.length) return profile;
   const saved = await deps.repos.users.save({ ...profile, ...Object.fromEntries(changed.map((k) => [k, data[k]])) });
   const before = Object.fromEntries(changed.map((k) => [k, profile[k]]));

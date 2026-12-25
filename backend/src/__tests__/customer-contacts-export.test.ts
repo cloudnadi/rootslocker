@@ -13,8 +13,8 @@ describe('customer contacts CSV', () => {
   it('uses the exact columns, splits the name, compacts the phone and leaves missing fields empty', () => {
     expect(customerContactsCsv([
       { email: 'anil@example.com', fullName: ' Anil  K P ', phone: '+91 98765-43210' },
-      { email: 'madonna@example.com', fullName: 'Madonna' },
-    ])).toBe(`${HEAD}\r\n,anil@example.com,Anil,K P,+919876543210,,\r\n,madonna@example.com,Madonna,,,,\r\n`);
+      { email: 'madonna@example.com', fullName: 'Madonna', whatsappNumber: '+81 90-1234-5678' },
+    ])).toBe(`${HEAD}\r\n,anil@example.com,Anil,K P,+919876543210,,\r\n,madonna@example.com,Madonna,,,,+819012345678\r\n`);
   });
 
   it('quotes commas and quotes, and drops a leading formula character from names', () => {

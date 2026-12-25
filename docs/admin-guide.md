@@ -11,7 +11,7 @@ Passwords are managed by Cognito — administrators can never see customer passw
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
 | Dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View customers | ✓ | ✓ | ✓ | ✓ | | ✓ |
-| Edit customer details and addresses (name, phone, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
+| Edit customer details and addresses (name, phone, WhatsApp number, country, currency, addresses) | ✓ | ✓ | | | | ✓ |
 | Register a customer account (temporary password by email) | ✓ | ✓ | | | | ✓ |
 | Download customer contacts (CSV) | ✓ | | | | | |
 | Suspend customers / notes | ✓ | | | | | |
@@ -90,6 +90,11 @@ The builder previews totals with the live fee configuration. Amounts are entered
 customer sees their currency using the configured exchange rate, which is **locked** into the
 quotation. Customers must explicitly approve; if they request changes, create a new quotation —
 the old one is superseded automatically.
+
+Every quotation that was sent can be downloaded as a PDF: **PDF** beside it under **Quotations** or on the customer's
+page, or **Download PDF** on the quotation itself. It shows what the customer sees (combined lines, notes, duty estimate)
+and its current status, never the staff codes or staff notes. Drafts have no PDF. A cancelled quotation that had been
+sent can be downloaded from its own page.
 
 ### Shipping calculator
 **Admin → Operations → Shipping calculator** (`calculator:use`: Super Admin, Operations, Shopping Agent,

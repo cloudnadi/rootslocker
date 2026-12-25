@@ -58,6 +58,8 @@ export interface UserProfile extends BaseEntity {
   email: string;
   fullName: string;
   phone?: string;
+  /** The customer's WhatsApp number, only when they gave one that differs from `phone`. */
+  whatsappNumber?: string;
   country: string;
   /** Where the customer ships to — used by "Can I ship this?" (asked once on the shopping list). */
   destinationCountry?: string;
@@ -66,6 +68,8 @@ export interface UserProfile extends BaseEntity {
   lockerId?: string;
   status: UserStatus;
   notificationPreferences: NotificationPreferences;
+  /** When the customer switched news and offers off (unsubscribe link or their settings). Cleared when they switch them on again. */
+  marketingOptOutAt?: string;
   onboardingCompleted: boolean;
   /** Government-ID verification summary; absent until the customer submits an ID. Set only by the identity service. */
   identityVerification?: ProfileIdentityVerification;

@@ -19,12 +19,13 @@ const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` :
 
 /**
  * Customer contacts as CSV. A field we do not hold stays empty: CONTACT ID is Brevo's own number (it creates one for
- * each new contact, so ours must not go there), and we do not ask customers for a landline or a separate WhatsApp number.
+ * each new contact, so ours must not go there), and we do not ask customers for a landline. WHATSAPP is
+ * filled only when the customer gave a WhatsApp number; we do not assume that their phone number is on WhatsApp.
  */
-export function customerContactsCsv(customers: Pick<UserProfile, 'email' | 'fullName' | 'phone'>[]): string {
+export function customerContactsCsv(customers: Pick<UserProfile, 'email' | 'fullName' | 'phone' | 'whatsappNumber'>[]): string {
   const rows = customers.map((c) => {
     const { first, last } = splitName(safeText(c.fullName));
-    return ['', c.email, first, safeText(last), compactPhone(c.phone), '', ''];
+    return ['', c.email, first, safeText(last), compactPhone(c.phone), '', compactPhone(c.whatsappNumber)];
   });
   return [CUSTOMER_CONTACT_COLUMNS, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }

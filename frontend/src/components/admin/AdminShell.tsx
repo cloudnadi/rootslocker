@@ -62,6 +62,7 @@ const NAV_GROUPS: NavGroup[] = [
   { key: 'marketing', items: [
     ['/admin/offers/', 'offers', 'offers:read'],
     ['/admin/welcome-offer/', 'welcomeOffer', 'offers:read'],
+    ['/admin/new-year-offer/', 'newYearOffer', 'offers:read'],
     ['/admin/rewards/', 'rewards', 'rewards:read'],
     ['/admin/products/', 'products', 'catalog:write'],
     ['/admin/content/', 'content', 'content:write'],

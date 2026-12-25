@@ -34,6 +34,7 @@ import type { Actor, AdminActor, Deps } from './context';
 import { notify } from './notifications';
 import { markPaymentPaid, orderFromQuotation, startPaymentOrComplete } from './payments';
 import { billingAddressOf, requireBillingAddress } from './profile';
+import { wasSentToCustomer } from './quotation-pdf';
 import { placeOrderWithOffer, previewOffer, withCredit, withOffer } from '../benefits';
 import { resolveShipmentTerms, termsToShipmentChanges } from './shipment-terms';
 import { transitionShipment } from './shipments';
@@ -356,6 +357,8 @@ export async function getAdminQuotationDetail(deps: Deps, id: string) {
     status: expired ? ('EXPIRED' as const) : q.status,
     customer: user ? { userId: user.id, fullName: user.fullName, email: user.email, lockerId: user.lockerId } : undefined,
     ...(payment ? { payment } : {}),
+    /** Sent to the customer at some point, so its PDF can be downloaded. */
+    wasSent: wasSentToCustomer(q, history),
     // Newest first from the store; shown oldest first, as a timeline.
     history: [...history].reverse(),
   };
@@ -417,7 +420,7 @@ async function placeApprovedOrder(
   // Approval, the order and any offer use are written together: all or nothing.
   const { order, quotation: saved } = await placeOrderWithOffer(
     deps,
-    { userId, orderType: transactionType, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil, tax: await taxContextFor(deps, userId, { subjectType: q.subjectType, subjectId: q.subjectId }) },
+    { userId, orderType: transactionType, subjectId: q.subjectId, lines: q.lines, destination: customer.country, holdEndsBy: q.validUntil, tax: await taxContextFor(deps, userId, { subjectType: q.subjectType, subjectId: q.subjectId }) },
     offers,
     (offer, credit) => {
       const approved = deps.repos.quotations.saveOp({ ...q, status: 'APPROVED', approvedAt }, approvedAt);
@@ -495,7 +498,7 @@ export async function previewApprovalOnBehalf(deps: Deps, id: string, input: unk
   const q = await openQuotationForStaff(deps, id);
   const customer = await deps.repos.users.getOrThrow(q.userId, 'Customer');
   const tax = await taxContextFor(deps, q.userId, { subjectType: q.subjectType, subjectId: q.subjectId });
-  const offer = await previewOffer(deps, { userId: q.userId, orderType: transactionTypeFor(q.subjectType), lines: q.lines, destination: customer.country, tax }, data.offerCode, !data.applyOffers);
+  const offer = await previewOffer(deps, { userId: q.userId, orderType: transactionTypeFor(q.subjectType), subjectId: q.subjectId, lines: q.lines, destination: customer.country, tax }, data.offerCode, !data.applyOffers);
   return { ...offer, hasBillingAddress: !!billingAddressOf(await deps.repos.addresses.listAllByOwner(q.userId)) };
 }
 

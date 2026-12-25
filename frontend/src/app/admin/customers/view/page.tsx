@@ -9,6 +9,8 @@ import { AdminLink, JsonDiff, adminApi, errorText, useAdminApi } from '@/compone
 import { CustomerCosting } from '@/components/admin/CustomerCosting';
 import { CustomerCredit } from '@/components/admin/CustomerCredit';
 import { DeactivateCustomer } from '@/components/admin/DeactivateCustomer';
+import { quotationHref } from '@/components/admin/quotation-links';
+import { QuotationPdfButton, listOffersPdf } from '@/components/admin/QuotationPdfButton';
 import { AddressForm } from '@/components/account/AddressForm';
 import { Alert, Badge, Button, Card, DataTable, DefinitionList, ErrorState, Input, Loading, PageHeader, Select, StatusBadge, Td, Textarea } from '@/components/ui';
 import { CountrySelect } from '@/components/ui/CountrySelect';
@@ -120,7 +122,7 @@ function Customer() {
           </div>
           {editing ? <EditProfile profile={p} onDone={(saved) => { setEditing(false); if (saved) void reload(); }} /> : <DefinitionList rows={[
             [t('common.status'), <StatusBadge key="s" entity="user" status={p.status} />],
-            ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', contactPhone(p, data.addresses)], ['Joined', date(p.createdAt)],
+            ['Country', countryLabel(p.country)], ['Currency', p.preferredCurrency], ['Phone', contactPhone(p, data.addresses)], ...(p.whatsappNumber ? [['WhatsApp', p.whatsappNumber] as [string, React.ReactNode]] : []), ['Joined', date(p.createdAt)],
             ...(p.registeredByStaff ? [[t('admin.customers.registeredBy'), (
               <span key="rbs">{p.registeredByStaff.staffEmail ?? p.registeredByStaff.staffId}, {date(p.registeredByStaff.at)}</span>
             )] as [string, React.ReactNode]] : []),
@@ -170,7 +172,7 @@ function Customer() {
         <div>
           <h2 className="mb-3 font-bold">Quotations & orders</h2>
           <DataTable head={['Ref', t('common.status'), t('common.total')]}>
-            {data.quotations.map((q) => <tr key={q.id}><Td>{q.quotationNumber}</Td><Td><StatusBadge entity="quotation" status={q.status} /></Td><Td>{inCurrency(q.totalDisplay, q.displayCurrency)}</Td></tr>)}
+            {data.quotations.map((q) => <tr key={q.id}><Td>{can('quotations:write') ? <AdminLink href={quotationHref(q.id)}>{q.quotationNumber}</AdminLink> : q.quotationNumber}{can('quotations:write') && listOffersPdf(q) && <span className="mt-1 block"><QuotationPdfButton id={q.id} quotationNumber={q.quotationNumber} /></span>}</Td><Td><StatusBadge entity="quotation" status={q.status} /></Td><Td>{inCurrency(q.totalDisplay, q.displayCurrency)}</Td></tr>)}
             {data.orders.map((o) => <tr key={o.id}><Td>{o.orderNumber} <span className="text-xs text-charcoal-600">{o.transactionType}</span></Td><Td><StatusBadge entity="order" status={o.status} /></Td><Td>{money(o.amount)}</Td></tr>)}
           </DataTable>
         </div>
@@ -272,7 +274,7 @@ function EditProfile({ profile, onDone }: { profile: UserProfile; onDone: (saved
     try {
       await adminApi(`/admin/customers/${profile.userId}/profile`, {
         method: 'PATCH',
-        body: { fullName: f.get('fullName'), phone: f.get('phone'), country: f.get('country'), preferredCurrency: f.get('currency'), reason: f.get('reason') },
+        body: { fullName: f.get('fullName'), phone: f.get('phone'), whatsappNumber: f.get('whatsappNumber'), country: f.get('country'), preferredCurrency: f.get('currency'), reason: f.get('reason') },
       });
       onDone(true);
     } catch (e2) {
@@ -287,6 +289,7 @@ function EditProfile({ profile, onDone }: { profile: UserProfile; onDone: (saved
       {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
       <Input name="fullName" label={t('auth.fullName')} defaultValue={profile.fullName} required hint={idLocked ? 'The customer can\'t change this while their ID is pending or verified. Check it against the ID.' : undefined} />
       <Input name="phone" {...PHONE_INPUT} label={t('auth.phone')} defaultValue={profile.phone} required />
+      <Input name="whatsappNumber" {...PHONE_INPUT} autoComplete="off" label={t('profile.whatsappNumber')} hint={t('profile.whatsappNumberHint')} defaultValue={profile.whatsappNumber} optional />
       <CountrySelect residence name="country" label={t('auth.country')} defaultValue={profile.country} />
       <Select name="currency" label={t('auth.currency')} defaultValue={profile.preferredCurrency}>
         {CURRENCIES.map((c) => <option key={c}>{c}</option>)}

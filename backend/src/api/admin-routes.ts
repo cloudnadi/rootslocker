@@ -227,12 +227,13 @@ export function adminRouter(deps: () => Deps) {
   ));
   r.get('/admin/shipments/{id}', can('shipments:read', async (req) => {
     const s = await deps().repos.shipments.getOrThrow(req.params.id!, 'Shipment');
-    const [detail, customer, quotes] = await Promise.all([
+    const [detail, customer, quotes, statusBlockers] = await Promise.all([
       shipments.getShipmentDetail(deps(), s),
       deps().repos.users.get(s.userId),
       deps().repos.quotations.listAllByOwner(s.userId),
+      shipments.shipmentStatusBlockers(deps(), s),
     ]);
-    return { ...detail, customer, quotations: quotes.filter((q) => q.subjectId === s.id) };
+    return { ...detail, customer, quotations: quotes.filter((q) => q.subjectId === s.id), statusBlockers };
   }));
   r.get('/admin/shipments/{id}/label', can('shipments:read', async (req) => shipments.shipmentLabel(deps(), await deps().repos.shipments.getOrThrow(req.params.id!, 'Shipment'))));
   r.post('/admin/shipments/on-behalf', can('shipments:create_on_behalf', (req) => shipments.adminCreateShipmentForCustomer(deps(), req.body, actor(req))), 201);

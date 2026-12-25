@@ -62,7 +62,8 @@ interface Resolution {
 }
 
 /** Evaluates the customer's code (if any) and every active automatic offer, and picks the one that applies. */
-async function resolve(deps: Deps, ctx: OfferCheckout, code?: string): Promise<Resolution> {
+async function resolve(deps: Deps, ctx: OfferCheckout, code?: string, noOffers = false): Promise<Resolution> {
+  if (noOffers) return { claims: new Map() };
   const now = deps.clock.now();
   const first = await isFirstOrder(deps, ctx.userId);
   const claims = new Map<string, OfferClaim[]>();
@@ -138,9 +139,9 @@ function taxReliefOf(config: Pick<PlatformConfig, 'gst'>, ctx: OfferCheckout, be
   return discountTaxReliefInr(lines, { code: 'DISCOUNT', description: labelFor(best.offer), amount: -discountInr, appliesTo: best.offer.eligibleLineCodes }, config.gst, ctx.tax);
 }
 
-/** What the customer will pay: shown on the quotation and checkout screens before they confirm. */
-export async function previewOffer(deps: Deps, ctx: OfferCheckout, code?: string): Promise<OfferPreview> {
-  const { best, codeStatus, personal } = await resolve(deps, ctx, code);
+/** What the customer will pay: shown on the quotation and checkout screens before they confirm. `noOffers`: at full price (staff approving for a customer who paid it). */
+export async function previewOffer(deps: Deps, ctx: OfferCheckout, code?: string, noOffers = false): Promise<OfferPreview> {
+  const { best, codeStatus, personal } = await resolve(deps, ctx, code, noOffers);
   const totalInr = orderTotalInr(ctx.lines);
   const discountInr = discountOf(best);
   const taxReliefInr = taxReliefOf(await deps.repos.config.get(), ctx, best, discountInr);
@@ -189,16 +190,17 @@ const ATTEMPTS = 3;
  *
  * - A code that does not apply is refused with the reason, rather than silently dropped.
  * - `expectedDiscountInr` is the discount the customer was shown; if it changed, nothing is written.
+ * - `noOffers` places the order at full price, without even an automatic offer (staff only).
  */
 export async function placeOrderWithOffer<R extends { order: Order }>(
   deps: Deps,
   ctx: OfferCheckout,
-  opts: { code?: string; expectedDiscountInr?: number; creditInr?: number },
+  opts: { code?: string; expectedDiscountInr?: number; creditInr?: number; noOffers?: boolean },
   build: (offer: OfferDraft | undefined, credit: CheckoutCredit) => { result: R; ops: WriteOp[] },
 ): Promise<R> {
   const config = await deps.repos.config.get();
   for (let attempt = 1; ; attempt++) {
-    const { best, codeStatus, claims, personal, referralCode } = await resolve(deps, ctx, opts.code);
+    const { best, codeStatus, claims, personal, referralCode } = await resolve(deps, ctx, opts.code, opts.noOffers);
     if (codeStatus && !codeStatus.ok) throw new AppError(400, 'OFFER_NOT_APPLICABLE', codeStatus.message, { reason: codeStatus.reason });
     const discountInr = discountOf(best);
     if (opts.expectedDiscountInr !== undefined && opts.expectedDiscountInr !== discountInr) {

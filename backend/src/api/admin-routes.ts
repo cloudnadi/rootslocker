@@ -210,6 +210,9 @@ export function adminRouter(deps: () => Deps) {
   r.get('/admin/quotations/{id}', can('quotations:write', (req) => quotations.getAdminQuotationDetail(deps(), req.params.id!)));
   r.post('/admin/quotations/{id}/send', can('quotations:write', (req) => quotations.sendQuotation(deps(), req.params.id!, actor(req))));
   r.post('/admin/quotations/{id}/cancel', can('quotations:write', (req) => quotations.cancelQuotation(deps(), req.params.id!, actor(req))));
+  // Approve a sent quotation for a customer who agreed or paid outside the website; recording the money needs payments:write.
+  r.post('/admin/quotations/{id}/approval-preview', can('quotations:approve_on_behalf', (req) => quotations.previewApprovalOnBehalf(deps(), req.params.id!, req.body)));
+  r.post('/admin/quotations/{id}/approve-on-behalf', can('quotations:approve_on_behalf', (req) => quotations.approveQuotationOnBehalf(deps(), req.params.id!, req.body, actor(req), req.auth.permissions.has('payments:write'))));
   r.get('/admin/quotations/{id}/deletion-preview', can('records:delete', (req) => recordDeletion.previewQuotationDeletion(deps(), req.params.id!)));
   r.post('/admin/quotations/{id}/delete', can('records:delete', (req) => recordDeletion.deleteQuotation(deps(), req.params.id!, req.body, actor(req))));
 

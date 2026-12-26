@@ -191,9 +191,20 @@ describe('New Year offer e-mail', () => {
     expect(await sendNewYearOffer(deps, {}, ADMIN)).toMatchObject({ count: 1, customers: [{ userId: 'settings' }] });
   });
 
-  it('has news and offers on for a new registration', async () => {
+  it('has news and offers off for a new registration until the customer ticks the box', async () => {
     const { deps } = testDeps('2026-12-26T09:00:00.000Z');
-    expect((await customer(deps, 'new')).notificationPreferences.marketing).toBe(true);
+    await enable(deps);
+    const fresh = await customer(deps, 'new');
+    expect(fresh.notificationPreferences.marketing).toBe(false);
+    expect(fresh.marketingOptOutAt).toBeUndefined();
+    // Sign-up saves the answer: ticked, or left unticked (a no, which "send to everyone" respects).
+    await customer(deps, 'ticked');
+    await customer(deps, 'unticked');
+    await updateProfile(deps, 'ticked', { notificationPreferences: { marketing: true } }, actor('ticked'));
+    const no = await updateProfile(deps, 'unticked', { notificationPreferences: { marketing: false } }, actor('unticked'));
+    expect(no.marketingOptOutAt).toBe('2026-12-26T09:00:00.000Z');
+    expect(await sendNewYearOffer(deps, {}, ADMIN)).toMatchObject({ count: 1, customers: [{ userId: 'ticked' }] });
+    expect(((await sendNewYearOffer(deps, { everyone: true }, ADMIN)).customers ?? []).map((c: { userId: string }) => c.userId).sort()).toEqual(['new', 'ticked']);
   });
 
   it('can be tried again when the e-mail could not be handed over', async () => {

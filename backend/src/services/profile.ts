@@ -47,7 +47,8 @@ export async function ensureProfile(
     preferredLanguage: data.preferredLanguage,
     lockerId,
     status: 'ACTIVE',
-    notificationPreferences: { email: true, inApp: true, sms: false, whatsapp: false, marketing: true },
+    // News and offers stay off until the customer ticks the box at sign-up or switches them on in their profile.
+    notificationPreferences: { email: true, inApp: true, sms: false, whatsapp: false, marketing: false },
     onboardingCompleted: false,
     ...(opts.registeredByStaff ? { registeredByStaff: opts.registeredByStaff } : {}),
     createdAt: now,
@@ -107,8 +108,9 @@ export async function updateProfile(deps: Deps, userId: string, input: unknown, 
   const next: UserProfile = {
     ...profile,
     ...data,
-    // Remembered, so an offer e-mail sent to every customer still leaves out those who said no.
-    ...(marketing === true ? { marketingOptOutAt: undefined } : marketing === false && profile.notificationPreferences.marketing ? { marketingOptOutAt: deps.clock.now().toISOString() } : {}),
+    // Remembered, so an offer e-mail sent to every customer still leaves out those who said no. Leaving the box
+    // unticked at sign-up or in the profile is a no as well, not only switching offers off.
+    ...(marketing === true ? { marketingOptOutAt: undefined } : marketing === false && !profile.marketingOptOutAt ? { marketingOptOutAt: deps.clock.now().toISOString() } : {}),
     whatsappNumber: (data.whatsappNumber ?? profile.whatsappNumber) || undefined,
     // In-app notifications are always on: they're the audit trail customers rely on.
     notificationPreferences: { ...profile.notificationPreferences, ...data.notificationPreferences, inApp: true },

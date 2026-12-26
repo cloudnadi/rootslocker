@@ -522,6 +522,7 @@ const en = {
     acceptTerms: 'I agree to the Terms & Conditions and Privacy Policy',
     acceptTermsStart: 'I agree to the',
     acceptTermsAnd: 'and',
+    marketingOptIn: 'Send me news and festival offers (optional). You can stop them at any time.',
     signIn: 'Sign in',
     signingIn: 'Signing in…',
     createAccount: 'Get my free India address',

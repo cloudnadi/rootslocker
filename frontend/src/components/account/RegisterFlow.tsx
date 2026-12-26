@@ -17,14 +17,14 @@ import { authClient } from '@/lib/auth/client';
 import { isLocalDevAuth } from '@/lib/env';
 import { codeErrorMessage, resendCodeNeutral, signUpNeutral } from '@/lib/auth/neutral-signup';
 
-interface Form { fullName: string; email: string; phone: string; country: string; currency: string; password: string }
+interface Form { fullName: string; email: string; phone: string; country: string; currency: string; password: string; marketing: boolean }
 
 /** Register → verify email → sign in → create profile + locker. */
 export function RegisterFlow() {
   const router = useRouter();
   const client = authClient('customer');
   const [step, setStep] = useState<'details' | 'verify'>('details');
-  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', country: '', currency: 'INR', password: '' });
+  const [form, setForm] = useState<Form>({ fullName: '', email: '', phone: '', country: '', currency: 'INR', password: '', marketing: false });
 
   // Pre-fill from the browser language when it clearly names a destination (ja-JP → Japan). "en-US" is the factory
   // default of most browsers wherever they are used, so it is not trusted: the country then stays on the
@@ -79,6 +79,8 @@ export function RegisterFlow() {
       await api('/auth/profile', {
         body: { fullName: form.fullName, phone: form.phone || undefined, country: form.country, preferredCurrency: form.currency, preferredLanguage: 'en' },
       });
+      // The answer to "Send me news and offers", ticked or not, is saved either way: an unticked box is recorded as a no.
+      await api('/me', { method: 'PATCH', body: { notificationPreferences: { marketing: form.marketing } } }).catch(() => undefined);
       router.replace('/account/onboarding/');
     } catch (err) {
       setError((err as Error).message);
@@ -126,6 +128,9 @@ export function RegisterFlow() {
         <Input name="confirm" label={t('auth.confirmPassword')} type="password" autoComplete="new-password" minLength={12} required />
         <div className="sm:col-span-2">
           <Checkbox required label={<>{t('auth.acceptTermsStart')} <Link className="underline" href="/legal/terms/">{t('legal.links.terms')}</Link> {t('auth.acceptTermsAnd')} <Link className="underline" href="/legal/privacy/">{t('legal.links.privacy')}</Link></>} />
+        </div>
+        <div className="sm:col-span-2">
+          <Checkbox name="marketing" data-testid="register-marketing" label={t('auth.marketingOptIn')} checked={form.marketing} onChange={(e) => setForm((f) => ({ ...f, marketing: e.target.checked }))} />
         </div>
         {error && <div className="sm:col-span-2"><Alert tone="error">{error}</Alert></div>}
         <div className="sm:col-span-2">

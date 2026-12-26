@@ -1,13 +1,14 @@
 'use client';
 
-import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type CostingFigures, type Expense, type ExpenseCategory, type ExpenseJobType, type StaffClaim } from '@rootslocker/shared';
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type CombinedCosting, type CostingFigures, type Expense, type ExpenseCategory, type ExpenseJobType, type StaffClaim } from '@rootslocker/shared';
 import { useState } from 'react';
 import { useAdmin } from '@/components/admin/AdminShell';
+import { CombinedMargin } from '@/components/admin/CombinedMargin';
 import { adminApi, errorText, useAdminApi } from '@/components/admin/common';
 import { Alert, Button, Card, Input, Loading, Select, Stat } from '@/components/ui';
 import { date, inr } from '@/lib/format';
 
-type Costing = CostingFigures & { entries: Expense[]; claims: StaffClaim[] };
+type Costing = CostingFigures & { entries: Expense[]; claims: StaffClaim[]; combined?: CombinedCosting };
 const todayIst = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 const JOB_CATEGORIES = EXPENSE_CATEGORIES;
 
@@ -47,6 +48,8 @@ export function JobCosting({ jobType, jobId }: { jobType: ExpenseJobType; jobId:
       <h2 className="font-bold">Costs and margin <span className="text-xs font-normal text-charcoal-600">(internal — never shown to the customer)</span></h2>
       {costing.loading || own.loading ? <Loading /> : (
         <div className="mt-3 space-y-4">
+          {costing.data?.combined && <CombinedMargin combined={costing.data.combined} />}
+          {(costing.data?.combined?.parts.length ?? 0) > 1 && <h3 className="text-sm font-semibold">This shipment only</h3>}
           {costing.data && (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               <Stat label="Income" value={inr(costing.data.incomeInr)} />

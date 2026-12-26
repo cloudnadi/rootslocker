@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { adminNavLink } from './admin-nav';
 
 /**
  * Minimum critical E2E (UI-driven, two roles):
@@ -297,4 +298,33 @@ test('operations packs, labels and ships; customer tracks to delivery', async ()
 
   await customer.goto('/account/notifications/');
   await expect(customer.getByText('Delivered!')).toBeVisible();
+});
+
+test('the shipment shows its shopping request and one combined margin', async () => {
+  await admin.goto('/admin/shipments/');
+  await admin.getByLabel('Status').selectOption('DELIVERED');
+  await admin.getByRole('link', { name: /^SH-/ }).first().click();
+  const linked = admin.getByRole('heading', { name: 'Shopping requests in this shipment' }).locator('..');
+  await expect(linked).toContainText('Kanjivaram silk saree');
+  const combined = admin.getByRole('region', { name: 'Combined margin' });
+  await expect(combined.getByText('none recorded')).toHaveCount(2);
+  await expect(admin.getByText(/No cost is recorded for SH-\w+, SR-\w+/)).toBeVisible();
+
+  const addCost = async (amount: string, what: string) => {
+    await admin.getByLabel('Amount (₹)').fill(amount);
+    await admin.getByLabel('What was it for?').fill(what);
+    await admin.getByRole('button', { name: 'Add cost' }).click();
+    await expect(admin.getByText(new RegExp(`· ${what}$`))).toBeVisible();
+  };
+  await addCost('2500', 'Courier bill');
+  await linked.getByRole('link', { name: /^SR-/ }).click();
+  await expect(admin.getByRole('heading', { name: /^Request SR-/ })).toBeVisible();
+  await addCost('11800', 'Saree from the shop');
+  await admin.goBack();
+  await expect(admin.getByText('Costs are missing')).toHaveCount(0);
+  await expect(combined).toContainText('₹14,300'); // 2,500 + 11,800
+
+  await (await adminNavLink(admin, 'Costing & margin')).click();
+  const row = admin.getByRole('row').filter({ hasText: /SH-\w+.*SR-\w+/ });
+  await expect(row).toContainText('₹14,300');
 });

@@ -1,3 +1,5 @@
+import type { ShoppingRequestStatus } from './statuses';
+
 /**
  * Money spent on the business. Internal records only: nothing here is ever shown to customers.
  * A cost is linked to the job it was incurred for (company overheads such as tape and boxes are a
@@ -51,4 +53,33 @@ export interface CostingFigures {
   marginInr: number;
   /** Margin as a percentage of income; absent when there is no income. */
   marginPercent?: number;
+}
+
+/** A shopping request whose goods are in a shipment. */
+export interface LinkedShoppingRequest {
+  id: string;
+  requestNumber: string;
+  status: ShoppingRequestStatus;
+  /** Its items that are in this shipment. */
+  itemNames: string[];
+  /** Other shipments (not cancelled) carrying more of the same request. */
+  otherShipments: { id: string; shipmentNumber: string }[];
+}
+
+/** One part of a shipment's combined margin: the shipment itself, or a shopping request in it. */
+export interface CombinedPart extends CostingFigures {
+  jobType: ExpenseJobType;
+  jobId: string;
+  jobNumber: string;
+  /** Paid for, but no cost recorded: the margin reads better than it is. */
+  costMissing: boolean;
+  otherShipments: { id: string; shipmentNumber: string }[];
+}
+
+/**
+ * A shipment together with the shopping requests whose goods it carries. A request split over several shipments is
+ * counted in full on each of them, so combined figures of different shipments must not be added up.
+ */
+export interface CombinedCosting extends CostingFigures {
+  parts: CombinedPart[];
 }

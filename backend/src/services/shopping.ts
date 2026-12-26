@@ -5,6 +5,7 @@ import {
   SHOPPING_REQUEST_TRANSITIONS,
   assertTransition,
   DEFAULT_CONFIG,
+  type LinkedShoppingRequest,
   type LockerItem,
   type PurchaseDocument,
   type Quotation,
@@ -541,6 +542,32 @@ export async function pendingPriceAdjustments(deps: Deps, shipment: Pick<Shipmen
     });
   }
   return out;
+}
+
+/**
+ * The shopping requests whose goods are in a shipment, from the customer's own records. A cancelled shipment has none:
+ * its items went back to the locker and may be in another shipment.
+ */
+export function requestsInShipment(shipment: Shipment, items: LockerItem[], requests: ShoppingRequest[], shipments: Shipment[]): LinkedShoppingRequest[] {
+  if (shipment.status === 'CANCELLED') return [];
+  return [...requests].sort((a, b) => a.requestNumber.localeCompare(b.requestNumber)).flatMap((r) => {
+    const all = items.filter((i) => i.shoppingRequestId === r.id);
+    const here = all.filter((i) => shipment.itemIds.includes(i.id));
+    if (!here.length) return [];
+    const otherShipments = shipments
+      .filter((s) => s.id !== shipment.id && s.status !== 'CANCELLED' && all.some((i) => s.itemIds.includes(i.id)))
+      .map((s) => ({ id: s.id, shipmentNumber: s.shipmentNumber }));
+    return [{ id: r.id, requestNumber: r.requestNumber, status: r.status, itemNames: here.map((i) => i.productName), otherShipments }];
+  });
+}
+
+export async function linkedShoppingRequests(deps: Deps, shipment: Shipment) {
+  const [items, requests, shipments] = await Promise.all([
+    deps.repos.items.listAllByOwner(shipment.userId),
+    deps.repos.shoppingRequests.listAllByOwner(shipment.userId),
+    deps.repos.shipments.listAllByOwner(shipment.userId),
+  ]);
+  return requestsInShipment(shipment, items, requests, shipments);
 }
 
 /** Marks requests' price differences as billed on an approved quotation. */

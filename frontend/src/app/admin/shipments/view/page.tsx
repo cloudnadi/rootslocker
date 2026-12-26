@@ -1,6 +1,6 @@
 'use client';
 
-import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, pickupChargesOf, type Quotation, type ShipmentStatus, type UserProfile, countryLabel } from '@rootslocker/shared';
+import { SHIPMENT_STATUSES, SHIPMENT_TRANSITIONS, canPrintShipmentLabel, pickupChargesOf, type LinkedShoppingRequest, type Quotation, type ShipmentStatus, type UserProfile, countryLabel } from '@rootslocker/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import type { ShipmentDetail } from '@/components/account/types';
@@ -18,6 +18,8 @@ import { date, dims, inCurrency, inr, weight } from '@/lib/format';
 type Detail = ShipmentDetail & {
   customer?: UserProfile;
   quotations: Quotation[];
+  /** Shopping requests whose goods are in this shipment. */
+  shoppingRequests: LinkedShoppingRequest[];
   /** Next statuses that cannot be chosen now, with the reason (the quotation is not approved, the payment is not recorded). */
   statusBlockers?: Partial<Record<ShipmentStatus, string>>;
 };
@@ -83,6 +85,23 @@ function ShipmentAdmin() {
               {s.items.map((i) => <li key={i.id} className="flex justify-between py-2"><AdminLink href={`/admin/lockers/item/?id=${i.id}`}>{i.productName}</AdminLink><span>{weight(i.weightGrams)} · {t(`status.lockerItem.${i.status}`)}</span></li>)}
             </ul>
           </Card>
+          {s.shoppingRequests.length > 0 && (
+            <Card>
+              <h2 className="mb-3 font-bold">Shopping requests in this shipment</h2>
+              <ul className="divide-y divide-charcoal-900/5 text-sm">
+                {s.shoppingRequests.map((r) => (
+                  <li key={r.id} className="flex items-start justify-between gap-3 py-2">
+                    <div>
+                      <AdminLink href={`/admin/shopping-requests/view/?id=${r.id}`}>{r.requestNumber}</AdminLink>
+                      <p className="text-charcoal-600">{r.itemNames.join(', ')}</p>
+                      {r.otherShipments.length > 0 && <p className="text-xs text-charcoal-600">Also in {r.otherShipments.map((o, n) => <span key={o.id}>{n > 0 && ', '}<AdminLink href={`/admin/shipments/view/?id=${o.id}`}>{o.shipmentNumber}</AdminLink></span>)}</p>}
+                    </div>
+                    <StatusBadge entity="shopping" status={r.status} />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {can('quotations:write') && ['PREPARING', 'QUOTATION_PENDING'].includes(s.status) && (
             <QuotationBuilder subjectType="SHIPMENT" subjectId={s.id} pickupPreset={pickupChargesOf(s.items)} repackPreset={s.repackOptions ? { removeSellerBoxes: s.repackOptions.removeSellerBoxes || undefined, fragileItems: s.repackOptions.fragileItemIds.length, giftPreparation: s.repackOptions.giftPreparation } : s.repackRequested ? { removeSellerBoxes: true, fragileItems: 0, giftPreparation: false } : undefined} defaultCurrency={s.customer?.preferredCurrency ?? 'INR'} suggestedShippingInr={s.estimate?.amountInr} onDone={() => { setMsg({ tone: 'success', text: 'Quotation saved.' }); void reload(); }} />
           )}

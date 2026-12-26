@@ -81,8 +81,8 @@ describe('staff expenses', () => {
     await customer(deps, 'cust-1');
     const now = deps.clock.now().toISOString();
     const stamp = { createdAt: now, updatedAt: now, version: 1 };
-    await deps.repos.shipments.create({ id: 'ship-1', shipmentNumber: 'SH-AAA111', userId: 'cust-1', ...stamp } as never);
-    await deps.repos.shipments.create({ id: 'ship-2', shipmentNumber: 'SH-CCC333', userId: 'cust-1', ...stamp } as never);
+    await deps.repos.shipments.create({ id: 'ship-1', shipmentNumber: 'SH-AAA111', userId: 'cust-1', itemIds: [], ...stamp } as never);
+    await deps.repos.shipments.create({ id: 'ship-2', shipmentNumber: 'SH-CCC333', userId: 'cust-1', itemIds: [], ...stamp } as never);
     const order = (id: string, subjectId: string, status: string, baseAmountInr: number) =>
       deps.repos.orders.create({ id, orderNumber: id, userId: 'cust-1', status, subjectType: 'SHIPMENT', subjectId, baseAmountInr, ...stamp } as never);
     await order('o1', 'ship-1', 'PAID', 200000);
@@ -98,6 +98,47 @@ describe('staff expenses', () => {
     expect(o.customers).toEqual([expect.objectContaining({ customerId: 'cust-1', jobs: 2, incomeInr: 300000, costInr: 280000, marginInr: 20000 })]);
     expect(o.total).toMatchObject({ incomeInr: 300000, costInr: 280000 });
     expect((await costingOverview(deps, { from: '2026-09-01' })).jobs).toHaveLength(0);
+  });
+
+  it('adds a shipment and the shopping requests in it into one margin', async () => {
+    const { deps } = testDeps();
+    await customer(deps, 'cust-1');
+    const now = deps.clock.now().toISOString();
+    const stamp = { userId: 'cust-1', createdAt: now, updatedAt: now, version: 1 };
+    const shipment = (id: string, status: string, itemIds: string[]) => deps.repos.shipments.create({ id, shipmentNumber: id.toUpperCase(), status, itemIds, ...stamp } as never);
+    await shipment('ship-1', 'PAID', ['i1', 'i2', 'i4']);
+    await shipment('ship-2', 'PREPARING', ['i3']);
+    await shipment('ship-3', 'CANCELLED', ['i1']);
+    for (const id of ['sr-1', 'sr-2', 'sr-3']) await deps.repos.shoppingRequests.create({ id, requestNumber: id.toUpperCase(), status: 'RECEIVED', items: [], ...stamp } as never);
+    const item = (id: string, shoppingRequestId?: string) => deps.repos.items.create({ id, productName: `Item ${id}`, lockerId: 'L', status: 'STORED', shoppingRequestId, ...stamp } as never);
+    await item('i1', 'sr-1');
+    await item('i2', 'sr-2');
+    await item('i3', 'sr-2'); // sr-2 is split over two shipments
+    await item('i4'); // the customer's own purchase
+    const order = (id: string, subjectType: string, subjectId: string, status: string, baseAmountInr: number) =>
+      deps.repos.orders.create({ id, orderNumber: id, status, subjectType, subjectId, baseAmountInr, ...stamp } as never);
+    await order('o1', 'SHIPMENT', 'ship-1', 'PAID', 200000);
+    await order('o2', 'SHOPPING_REQUEST', 'sr-1', 'PAID', 500000);
+    await order('o3', 'SHOPPING_REQUEST', 'sr-2', 'COMPLETED', 100000);
+    await order('o4', 'SHOPPING_REQUEST', 'sr-3', 'PAID', 77777); // in no shipment
+    await recordExpense(deps, { ...base, amountInr: 150000, jobType: 'SHIPMENT', jobId: 'ship-1' }, STAFF);
+    await recordExpense(deps, { ...base, category: 'PERSONAL_SHOPPING', amountInr: 450000, spentOn: '2026-07-01', jobType: 'SHOPPING_REQUEST', jobId: 'sr-1' }, STAFF);
+
+    const one = await jobCosting(deps, 'SHIPMENT', 'ship-1');
+    expect(one).toMatchObject({ incomeInr: 200000, costInr: 150000 }); // its own figures are unchanged
+    expect(one.combined).toMatchObject({ incomeInr: 800000, costInr: 600000, marginInr: 200000, marginPercent: 25 });
+    expect(one.combined!.parts.map((p) => [p.jobId, p.marginInr, p.costMissing, p.otherShipments.map((s) => s.id)])).toEqual([
+      ['ship-1', 50000, false, []],
+      ['sr-1', 50000, false, []], // the cancelled shipment does not count as another one
+      ['sr-2', 100000, true, ['ship-2']],
+    ]);
+    expect((await jobCosting(deps, 'SHIPMENT', 'ship-3')).combined!.parts).toHaveLength(1);
+    expect((await jobCosting(deps, 'SHOPPING_REQUEST', 'sr-1')).combined).toBeUndefined();
+
+    // By the day the shipment was requested, with costs from before the period still counted.
+    const o = await costingOverview(deps, { from: '2026-08-15' });
+    expect(o.shipments.map((s) => [s.shipmentId, s.marginInr])).toEqual([['ship-2', 100000], ['ship-1', 200000]]);
+    expect((await costingOverview(deps, { from: '2026-10-01' })).shipments).toEqual([]);
   });
 
   it('never reads expenses from customer-facing code', () => {

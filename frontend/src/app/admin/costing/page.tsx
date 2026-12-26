@@ -1,6 +1,6 @@
 'use client';
 
-import { EXPENSE_JOB_LABELS, type CostingFigures, type ExpenseJobType } from '@rootslocker/shared';
+import { EXPENSE_JOB_LABELS, type CombinedCosting, type CostingFigures, type ExpenseJobType } from '@rootslocker/shared';
 import { useState } from 'react';
 import Link from 'next/link';
 import { RequirePermission, useAdmin } from '@/components/admin/AdminShell';
@@ -14,6 +14,7 @@ interface Overview {
   total: CostingFigures;
   jobs: (Row & { jobType: ExpenseJobType; jobId: string; jobNumber: string })[];
   customers: (Row & { jobs: number })[];
+  shipments: (Row & CombinedCosting & { shipmentId: string; shipmentNumber: string })[];
   uncosted: { orders: number; incomeInr: number; items: { orderNumber: string; jobType: ExpenseJobType; jobId: string; incomeInr: number }[] };
 }
 
@@ -66,6 +67,33 @@ export default function Costing() {
                     <Td>{inr(j.incomeInr)}</Td><Td>{inr(j.costInr)}</Td><Td className={tone(j)}>{inr(j.marginInr)}</Td><Td className={tone(j)}>{pct(j)}</Td>
                   </tr>
                 ))}
+              </DataTable>
+            )}
+          </section>
+          <section>
+            <h2 className="mb-1 text-lg font-bold">By shipment, with its shopping requests</h2>
+            <p className="mb-3 text-sm text-charcoal-600">Shipments requested in the chosen dates. Each line adds the shipment and the shopping requests in it, whenever they were paid or their costs spent.</p>
+            {!data.shipments.length ? <EmptyState title={t('common.none')} /> : (
+              <DataTable head={['Shipment', 'Shopping requests', 'Customer', 'Income', 'Cost', 'Margin', 'Margin %']}>
+                {data.shipments.map((s) => {
+                  const requests = s.parts.filter((p) => p.jobType === 'SHOPPING_REQUEST');
+                  const missing = s.parts.filter((p) => p.costMissing);
+                  return (
+                    <tr key={s.shipmentId}>
+                      <Td>{canOpenOrders ? <Link className="font-semibold underline" href={`${VIEW.SHIPMENT}?id=${s.shipmentId}`}>{s.shipmentNumber}</Link> : s.shipmentNumber}</Td>
+                      <Td>{!requests.length ? '—' : requests.map((p) => (
+                        <div key={p.jobId}>
+                          {canOpenOrders ? <Link className="underline" href={`${VIEW.SHOPPING_REQUEST}?id=${p.jobId}`}>{p.jobNumber}</Link> : p.jobNumber}
+                          {p.otherShipments.length > 0 && <p className="text-xs text-charcoal-600">also counted in {p.otherShipments.map((o) => o.shipmentNumber).join(', ')}</p>}
+                        </div>
+                      ))}</Td>
+                      <Td>{s.customerName}<p className="text-xs text-charcoal-600">{s.customerLockerId}</p></Td>
+                      <Td>{inr(s.incomeInr)}</Td>
+                      <Td>{inr(s.costInr)}{missing.length > 0 && <p className="text-xs font-semibold text-red-700">Missing: {missing.map((p) => p.jobNumber).join(', ')}</p>}</Td>
+                      <Td className={tone(s)}>{inr(s.marginInr)}</Td><Td className={tone(s)}>{pct(s)}</Td>
+                    </tr>
+                  );
+                })}
               </DataTable>
             )}
           </section>
